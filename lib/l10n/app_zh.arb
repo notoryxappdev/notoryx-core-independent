@@ -1214,6 +1214,7 @@
   "qrCodeFor": "{title} 的二维码",
   "qrNotMeshcore": "该二维码不是 MeshCore 链接。",
   "allowCameraAccess": "要扫描二维码，请在设备设置中允许 NOTORYX Independent 使用相机。",
+  "a11y_photoLibrary": "照片图库",
   "lockRightAway": "立即",
   "lockAfterMinutes": "{count, plural, other{{count} 分钟后}}",
   "authFailedNothingChanged": "操作未成功，因此没有任何更改。",
