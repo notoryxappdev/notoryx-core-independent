@@ -1214,6 +1214,7 @@
   "qrCodeFor": "{title} の QR コード",
   "qrNotMeshcore": "その QR コードは MeshCore のリンクではありません。",
   "allowCameraAccess": "QR コードを読み取るには、端末の設定で NOTORYX Independent にカメラへのアクセスを許可してください。",
+  "a11y_photoLibrary": "フォトライブラリ",
   "lockRightAway": "すぐに",
   "lockAfterMinutes": "{count, plural, other{{count} 分後}}",
   "authFailedNothingChanged": "うまくいかなかったため、何も変更されていません。",
