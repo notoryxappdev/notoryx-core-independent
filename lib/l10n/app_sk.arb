@@ -1214,6 +1214,7 @@
   "qrCodeFor": "QR kód pre {title}",
   "qrNotMeshcore": "Tento QR kód nie je odkaz MeshCore.",
   "allowCameraAccess": "Ak chcete skenovať QR kódy, povoľte NOTORYX Independent prístup ku kamere v nastaveniach zariadenia.",
+  "a11y_photoLibrary": "Fotoknižnica",
   "lockRightAway": "Okamžite",
   "lockAfterMinutes": "{count, plural, =1{Po 1 minúte} other{Po {count} minútach}}",
   "authFailedNothingChanged": "Nefungovalo to, takže sa nič nezmenilo.",
