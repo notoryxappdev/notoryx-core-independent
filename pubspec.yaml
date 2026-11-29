@@ -51,6 +51,7 @@ dependencies:
   latlong2: ^0.10.1
   geolocator: 14.1.2
   qr_flutter: ^4.1.0
+  image_picker: ^1.1.2
   mobile_scanner: 7.4.2
   package_info_plus: ^10.2.2
   file_picker: ^13.3.2
