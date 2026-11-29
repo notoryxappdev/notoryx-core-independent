@@ -1214,6 +1214,7 @@
   "qrCodeFor": "Código QR de {title}",
   "qrNotMeshcore": "Esse código QR não é um link do MeshCore.",
   "allowCameraAccess": "Permita o acesso à câmera para o NOTORYX Independent nas configurações do aparelho para ler códigos QR.",
+  "a11y_photoLibrary": "Biblioteca de fotos",
   "lockRightAway": "Na hora",
   "lockAfterMinutes": "{count, plural, =1{Depois de 1 minuto} other{Depois de {count} minutos}}",
   "authFailedNothingChanged": "Não funcionou, então nada mudou.",
