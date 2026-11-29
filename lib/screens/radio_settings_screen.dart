@@ -31,6 +31,7 @@ import 'timeline_screen.dart';
 import 'path_graph_screen.dart';
 import 'repeater_test_screen.dart';
 import 'mqtt_screen.dart';
+import 'network_stats_tile.dart';
 import 'sarneg/sarneg_ui.dart';
 import 'ota_update_screen.dart';
 import 'who_repeats_me_screen.dart';
@@ -450,6 +451,7 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
                 ),
               ),
             ),
+            const NetworkStatsShareTile(),
             ListTile(
               leading: const Icon(Icons.info_outline),
               title: Text(context.l10n.aboutThisApp),
@@ -763,6 +765,7 @@ class _OfflineSettings extends StatelessWidget {
                 l10n.areaMessagesSubtitle,
                 () => const AreaMessagesScreen(),
               ),
+              const NetworkStatsShareTile(),
               open(
                 'about',
                 Icons.info_outline,

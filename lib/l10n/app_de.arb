@@ -1672,5 +1672,7 @@
   "cliOlderFirmware": "The command line needs firmware with version code 14 or later. This radio reports version code {code}.",
   "cliDestructiveTitle": "Run this command?",
   "cliDestructiveBody": "'{command}' can't be undone.",
-  "cliRunIt": "Run it"
+  "cliRunIt": "Run it",
+  "networkStatsShare": "Netzwerkstatistik teilen",
+  "networkStatsShareSubtitle": "Sendet alle paar Minuten an meshmayhem.org, wie viele Pakete dein Funkgerät gehört hat, das beste Signal, die meisten Hops und eine kurze, unkenntlich gemachte Kennung für jeden gehörten Knoten, für die aktuellen Netzwerkzahlen auf der Website. Niemals Nachrichten, Namen oder Standorte. Standardmäßig aus: Beim Senden erfährt die Website deine IP-Adresse."
 }

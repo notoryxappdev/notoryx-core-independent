@@ -1672,5 +1672,7 @@
   "cliOlderFirmware": "The command line needs firmware with version code 14 or later. This radio reports version code {code}.",
   "cliDestructiveTitle": "Run this command?",
   "cliDestructiveBody": "'{command}' can't be undone.",
-  "cliRunIt": "Run it"
+  "cliRunIt": "Run it",
+  "networkStatsShare": "네트워크 통계 공유",
+  "networkStatsShareSubtitle": "몇 분마다 무전기가 수신한 패킷 수, 가장 좋은 신호, 가장 많은 홉 수, 수신한 각 노드의 짧은 변환 ID를 meshmayhem.org로 보내 사이트의 실시간 네트워크 수치에 사용합니다. 메시지, 이름, 위치는 절대 보내지 않습니다. 기본값은 꺼짐입니다. 보내면 해당 사이트가 내 IP 주소를 알게 됩니다."
 }

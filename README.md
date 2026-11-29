@@ -126,6 +126,10 @@ and stays the one to use every day. The two install side by side:
   own photo) with frosted-glass lists that keep text at 4.5:1 contrast.
 - App lock, encrypted chat history, encrypted backup and restore,
   identity key backup.
+- **Opt-in network stats** (Radio settings → Share network stats), off by
+  default: a small summary of what your radio hears (packet count, best
+  signal, most hops, scrambled node IDs) for the live network numbers on
+  meshmayhem.org. Never messages, names or locations.
 - 18 languages (AI-translated) with a language picker.
 
 What leaves the phone, and when, is in [`docs/PRIVACY.md`](docs/PRIVACY.md).

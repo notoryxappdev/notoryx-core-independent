@@ -3432,5 +3432,7 @@
   "cliDestructiveTitle": "Run this command?",
   "cliDestructiveBody": "'{command}' can't be undone.",
   "@cliDestructiveBody": {"placeholders": {"command": {"type": "String"}}},
-  "cliRunIt": "Run it"
+  "cliRunIt": "Run it",
+  "networkStatsShare": "Share network stats",
+  "networkStatsShareSubtitle": "Every few minutes, sends meshmayhem.org a count of the packets your radio heard, the best signal, the most hops and a short scrambled ID for each node heard, for the live network numbers on the site. Never messages, names or locations. Off by default: sending tells that site your IP address."
 }
