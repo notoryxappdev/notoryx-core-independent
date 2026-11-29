@@ -1214,6 +1214,7 @@
   "qrCodeFor": "QR-code voor {title}",
   "qrNotMeshcore": "Die QR-code is geen MeshCore-link.",
   "allowCameraAccess": "Geef NOTORYX Independent cameratoegang in je apparaatinstellingen om QR-codes te scannen.",
+  "a11y_photoLibrary": "Fotobibliotheek",
   "lockRightAway": "Direct",
   "lockAfterMinutes": "{count, plural, =1{Na 1 minuut} other{Na {count} minuten}}",
   "authFailedNothingChanged": "Dat werkte niet, dus er is niets veranderd.",
