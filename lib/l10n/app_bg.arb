@@ -1214,6 +1214,7 @@
   "qrCodeFor": "QR код за {title}",
   "qrNotMeshcore": "Този QR код не е връзка на MeshCore.",
   "allowCameraAccess": "Разрешете на NOTORYX Independent достъп до камерата в настройките на устройството, за да сканирате QR кодове.",
+  "a11y_photoLibrary": "Фотобиблиотека",
   "lockRightAway": "Веднага",
   "lockAfterMinutes": "{count, plural, =1{След 1 минута} other{След {count} минути}}",
   "authFailedNothingChanged": "Не се получи, така че нищо не е променено.",
