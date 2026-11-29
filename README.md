@@ -33,8 +33,9 @@ from scratch for this repository, part of the NOTORYX family. MIT licensed.
 
 ## Status
 
-Test builds are out; the latest is **0.1.0 test 53** (28 November 2026). Tests 52 and 53
-added sort chats by most-recent message, scroll to oldest unread, a CLI firmware guard and
+Test builds are out; the latest is **0.1.0 test 54** (28 November 2026). Test 54 added
+opt-in **network stats sharing** for the live network numbers on meshmayhem.org (off by
+default). Tests 52 and 53 added sort chats by most-recent message, scroll to oldest unread, a CLI firmware guard and
 confirmation for destructive commands, a **reachability label** for contacts, telemetry subscribe
 on connect (firmware v1.18+), **in-app nRF52 firmware updates** over Bluetooth (Nordic DFU),
 a **Who Relays Me** screen, a **relay attribution badge** on messages, **deep-link sharing**
