@@ -1214,6 +1214,7 @@
   "qrCodeFor": "Koda QR za {title}",
   "qrNotMeshcore": "Ta koda QR ni povezava MeshCore.",
   "allowCameraAccess": "Za branje kod QR dovolite NOTORYX Independent dostop do kamere v nastavitvah naprave.",
+  "a11y_photoLibrary": "Knjižnica fotografij",
   "lockRightAway": "Takoj",
   "lockAfterMinutes": "{count, plural, =1{Po 1 minuti} other{Po {count} minutah}}",
   "authFailedNothingChanged": "Ni uspelo, zato se ni nič spremenilo.",
