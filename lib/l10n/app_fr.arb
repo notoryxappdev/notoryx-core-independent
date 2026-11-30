@@ -1,5 +1,6 @@
 {
   "@@locale": "fr",
+  "a11y_flash": "Activer/désactiver la lampe de poche",
   "navChats": "Discussions",
   "navContacts": "Contacts",
   "navMap": "Carte",

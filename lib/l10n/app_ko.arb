@@ -1,5 +1,6 @@
 {
   "@@locale": "ko",
+  "a11y_flash": "플래시 토글",
   "navChats": "채팅",
   "navContacts": "연락처",
   "navMap": "지도",

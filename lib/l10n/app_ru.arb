@@ -1,5 +1,6 @@
 {
   "@@locale": "ru",
+  "a11y_flash": "Включить/выключить фонарик",
   "navChats": "Чаты",
   "navContacts": "Контакты",
   "navMap": "Карта",

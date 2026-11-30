@@ -1,5 +1,6 @@
 {
   "@@locale": "pl",
+  "a11y_flash": "Przełącz latarkę",
   "navChats": "Czaty",
   "navContacts": "Kontakty",
   "navMap": "Mapa",

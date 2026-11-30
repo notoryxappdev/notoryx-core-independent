@@ -1,5 +1,6 @@
 {
   "@@locale": "it",
+  "a11y_flash": "Attiva/disattiva torcia",
   "navChats": "Chat",
   "navContacts": "Contatti",
   "navMap": "Mappa",
