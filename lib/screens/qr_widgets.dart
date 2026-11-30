@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -89,8 +90,28 @@ class QrScanScreen extends StatefulWidget {
 }
 
 class _QrScanScreenState extends State<QrScanScreen> {
+  final _controller = MobileScannerController();
   bool _done = false;
   String? _hint;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickFromGallery() async {
+    final file = await ImagePicker().pickImage(source: ImageSource.gallery);
+    if (file == null) return;
+    final capture = await _controller.analyzeImage(file.path);
+    if (capture == null || !mounted) return;
+    for (final code in capture.barcodes) {
+      if (code.rawValue case final text?) {
+        _onText(text);
+        return;
+      }
+    }
+  }
 
   void _onText(String text) {
     if (_done || !mounted) return;
@@ -105,13 +126,35 @@ class _QrScanScreenState extends State<QrScanScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(context.l10n.scanAQRCode)),
+    appBar: AppBar(
+      title: Text(context.l10n.scanAQRCode),
+      actions: [
+        ValueListenableBuilder(
+          valueListenable: _controller,
+          builder: (context, state, child) => IconButton(
+            tooltip: context.l10n.a11y_flash,
+            icon: Icon(
+              state.torchState == TorchState.on
+                  ? Icons.flash_on
+                  : Icons.flash_off,
+            ),
+            onPressed: _controller.toggleTorch,
+          ),
+        ),
+        IconButton(
+          tooltip: context.l10n.a11y_photoLibrary,
+          icon: const Icon(Icons.photo_library_outlined),
+          onPressed: _pickFromGallery,
+        ),
+      ],
+    ),
     body: Stack(
       children: [
         Positioned.fill(
           child:
               widget.scanner?.call(_onText) ??
               MobileScanner(
+                controller: _controller,
                 onDetect: (capture) {
                   for (final code in capture.barcodes) {
                     if (code.rawValue case final text?) _onText(text);

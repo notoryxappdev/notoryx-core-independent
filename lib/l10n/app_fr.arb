@@ -1,5 +1,6 @@
 {
   "@@locale": "fr",
+  "a11y_flash": "Activer/désactiver la lampe de poche",
   "navChats": "Discussions",
   "navContacts": "Contacts",
   "navMap": "Carte",
@@ -1214,6 +1215,7 @@
   "qrCodeFor": "Code QR pour {title}",
   "qrNotMeshcore": "Ce code QR n’est pas un lien MeshCore.",
   "allowCameraAccess": "Autorisez l’accès à l’appareil photo pour NOTORYX Independent dans les réglages de l’appareil pour scanner les codes QR.",
+  "a11y_photoLibrary": "Médiathèque",
   "lockRightAway": "Immédiatement",
   "lockAfterMinutes": "{count, plural, =1{Après 1 minute} other{Après {count} minutes}}",
   "authFailedNothingChanged": "Cela n’a pas fonctionné, rien n’a donc changé.",

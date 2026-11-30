@@ -1,5 +1,6 @@
 {
   "@@locale": "sv",
+  "a11y_flash": "Växla ficklampa",
   "navChats": "Chattar",
   "navContacts": "Kontakter",
   "navMap": "Karta",
@@ -1214,6 +1215,7 @@
   "qrCodeFor": "QR-kod för {title}",
   "qrNotMeshcore": "QR-koden är inte en MeshCore-länk.",
   "allowCameraAccess": "Tillåt kameraåtkomst för NOTORYX Independent i enhetens inställningar för att skanna QR-koder.",
+  "a11y_photoLibrary": "Bildbibliotek",
   "lockRightAway": "Direkt",
   "lockAfterMinutes": "{count, plural, =1{Efter 1 minut} other{Efter {count} minuter}}",
   "authFailedNothingChanged": "Det fungerade inte, så inget ändrades.",

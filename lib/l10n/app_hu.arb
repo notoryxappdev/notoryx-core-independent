@@ -1,5 +1,6 @@
 {
   "@@locale": "hu",
+  "a11y_flash": "Zseblámpa váltása",
   "navChats": "Csevegések",
   "navContacts": "Névjegyek",
   "navMap": "Térkép",
@@ -1214,6 +1215,7 @@
   "qrCodeFor": "QR-kód ehhez: {title}",
   "qrNotMeshcore": "Ez a QR-kód nem MeshCore-hivatkozás.",
   "allowCameraAccess": "A QR-kódok beolvasásához engedélyezd a kamerahozzáférést a NOTORYX Independent számára az eszköz beállításaiban.",
+  "a11y_photoLibrary": "Képkönyvtár",
   "lockRightAway": "Azonnal",
   "lockAfterMinutes": "{count, plural, =1{1 perc után} other{{count} perc után}}",
   "authFailedNothingChanged": "Ez nem sikerült, így semmi sem változott.",

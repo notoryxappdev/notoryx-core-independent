@@ -1,5 +1,6 @@
 {
   "@@locale": "pl",
+  "a11y_flash": "Przełącz latarkę",
   "navChats": "Czaty",
   "navContacts": "Kontakty",
   "navMap": "Mapa",
@@ -1214,6 +1215,7 @@
   "qrCodeFor": "Kod QR dla {title}",
   "qrNotMeshcore": "Ten kod QR nie jest linkiem MeshCore.",
   "allowCameraAccess": "Zezwól NOTORYX Independent na dostęp do aparatu w ustawieniach urządzenia, aby skanować kody QR.",
+  "a11y_photoLibrary": "Biblioteka zdjęć",
   "lockRightAway": "Natychmiast",
   "lockAfterMinutes": "{count, plural, =1{Po 1 minucie} few{Po {count} minutach} many{Po {count} minutach} other{Po {count} minuty}}",
   "authFailedNothingChanged": "Nie zadziałało, więc nic się nie zmieniło.",

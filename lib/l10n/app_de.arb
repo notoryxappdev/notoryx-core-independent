@@ -1,5 +1,6 @@
 {
   "@@locale": "de",
+  "a11y_flash": "Taschenlampe umschalten",
   "navChats": "Chats",
   "navContacts": "Kontakte",
   "navMap": "Karte",
@@ -1214,6 +1215,7 @@
   "qrCodeFor": "QR-Code für {title}",
   "qrNotMeshcore": "Dieser QR-Code ist kein MeshCore-Link.",
   "allowCameraAccess": "Erlaube NOTORYX Independent in den Geräteeinstellungen den Kamerazugriff, um QR-Codes zu scannen.",
+  "a11y_photoLibrary": "Mediathek",
   "lockRightAway": "Sofort",
   "lockAfterMinutes": "{count, plural, =1{Nach 1 Minute} other{Nach {count} Minuten}}",
   "authFailedNothingChanged": "Das hat nicht geklappt, daher hat sich nichts geändert.",
