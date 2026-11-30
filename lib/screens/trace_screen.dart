@@ -229,7 +229,12 @@ class _TraceScreenState extends ConsumerState<TraceScreen> {
             child: Text(reason, textAlign: TextAlign.center),
           ),
         ),
-        _Done(:final card, :final partial, :final hopsStripped, :final totalHops) =>
+        _Done(
+          :final card,
+          :final partial,
+          :final hopsStripped,
+          :final totalHops,
+        ) =>
           ListView(
             padding: const EdgeInsets.all(12),
             children: [
