@@ -44,10 +44,33 @@ final class _Running extends _TraceState {
   const _Running();
 }
 
+/// Incremental fallback: the full trace timed out; now probing shorter paths
+/// to find exactly where the route breaks.
+final class _FindingFallback extends _TraceState {
+  const _FindingFallback(this.hopsStripped, this.totalHops);
+
+  final int hopsStripped;
+  final int totalHops;
+}
+
 final class _Done extends _TraceState {
-  const _Done(this.card);
+  const _Done({
+    required this.card,
+    this.partial = false,
+    this.hopsStripped = 0,
+    this.totalHops = 0,
+  });
 
   final TraceCard card;
+
+  /// True when the full round-trip timed out and a shorter path answered.
+  final bool partial;
+
+  /// Number of outbound hops that did not respond.
+  final int hopsStripped;
+
+  /// Total outbound hops in the original plan.
+  final int totalHops;
 }
 
 final class _Failed extends _TraceState {
@@ -78,12 +101,31 @@ class _TraceScreenState extends ConsumerState<TraceScreen> {
       return;
     }
     setState(() => _state = const _Running());
+    final hops = plan.hops;
+    final hashBytes = plan.hashBytes;
+    // The plan is a symmetric round-trip: [out0, …, outN, outN-1, …, out0].
+    // The number of outbound hops is (hops.length + 1) / 2.
+    final outLen = (hops.length + 1) ~/ 2;
     final sentAt = DateTime.now();
     try {
-      final trace = await connection.sync.trace(
-        plan.hops,
-        hashBytes: plan.hashBytes,
+      TraceData? trace = await connection.sync.trace(
+        hops,
+        hashBytes: hashBytes,
       );
+
+      // Incremental fallback: when the full trace times out, strip one
+      // outbound hop at a time and retry until something answers or we run out
+      // of hops to try.
+      var hopsStripped = 0;
+      while (trace == null && hopsStripped < outLen - 1) {
+        hopsStripped++;
+        if (!mounted) return;
+        setState(() => _state = _FindingFallback(hopsStripped, outLen));
+        final shortOut = hops.sublist(0, outLen - hopsStripped);
+        final shortHops = [...shortOut, ...shortOut.reversed.skip(1)];
+        trace = await connection.sync.trace(shortHops, hashBytes: hashBytes);
+      }
+
       final returnedAt = DateTime.now();
       if (!mounted) return;
       if (trace == null) {
@@ -98,8 +140,8 @@ class _TraceScreenState extends ConsumerState<TraceScreen> {
       final self = connection.radio.self;
       setState(
         () => _state = _Done(
-          TraceCard.fromTrace(
-            trace: trace,
+          card: TraceCard.fromTrace(
+            trace: trace!,
             contacts: contacts,
             senderName: self.name,
             targetName: widget.contact.name,
@@ -108,6 +150,9 @@ class _TraceScreenState extends ConsumerState<TraceScreen> {
             selfLatitude: self.latitude,
             selfLongitude: self.longitude,
           ),
+          partial: hopsStripped > 0,
+          hopsStripped: hopsStripped,
+          totalHops: outLen,
         ),
       );
     } on RadioRequestException {
@@ -139,7 +184,9 @@ class _TraceScreenState extends ConsumerState<TraceScreen> {
           IconButton(
             tooltip: context.l10n.traceAgain,
             icon: const Icon(Icons.refresh),
-            onPressed: _state is _Running ? null : _run,
+            onPressed: _state is _Running || _state is _FindingFallback
+                ? null
+                : _run,
           ),
         ],
       ),
@@ -154,25 +201,76 @@ class _TraceScreenState extends ConsumerState<TraceScreen> {
             ],
           ),
         ),
+        _FindingFallback(:final hopsStripped, :final totalHops) => Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(),
+              SizedBox(height: 12),
+              Text(context.l10n.tracingTheRoute),
+              SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 32),
+                child: Text(
+                  'Finding where path stops… ($hopsStripped of $totalHops stripped)',
+                  style: TextStyle(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontSize: 13,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
+          ),
+        ),
         _Failed(:final reason) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Text(reason, textAlign: TextAlign.center),
           ),
         ),
-        _Done(:final card) => ListView(
-          padding: const EdgeInsets.all(12),
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-              child: Text(
-                context.l10n.signalToNoiseForEachHop,
-                style: theme.textTheme.bodySmall,
+        _Done(
+          :final card,
+          :final partial,
+          :final hopsStripped,
+          :final totalHops,
+        ) =>
+          ListView(
+            padding: const EdgeInsets.all(12),
+            children: [
+              if (partial)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.warning_amber_rounded,
+                        size: 14,
+                        color: theme.colorScheme.error,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          'Last $hopsStripped of $totalHops hop(s) didn\'t respond — partial route',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: theme.colorScheme.error,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                child: Text(
+                  context.l10n.signalToNoiseForEachHop,
+                  style: theme.textTheme.bodySmall,
+                ),
               ),
-            ),
-            TraceCardView(card: card, boundaryKey: _cardKey),
-          ],
-        ),
+              TraceCardView(card: card, boundaryKey: _cardKey),
+            ],
+          ),
       },
     );
   }
