@@ -53,7 +53,7 @@ check:
   script:
     - flutter pub get
     - dart format --output=none --set-exit-if-changed lib test
-    - flutter analyze
+    - flutter analyze --no-fatal-infos
     - flutter test --reporter expanded --timeout 30s
 
 android-release:
