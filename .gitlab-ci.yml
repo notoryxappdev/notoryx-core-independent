@@ -77,6 +77,11 @@ android-release:
         "storePassword=$ANDROID_KEYSTORE_PASSWORD" \
         "keyAlias=$ANDROID_KEY_ALIAS" \
         "keyPassword=$ANDROID_KEY_PASSWORD" > android/key.properties
+    - |
+      sed -i '/org.gradle.jvmargs/d' android/gradle.properties 2>/dev/null || true
+      printf '%s\n' \
+        "org.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=512m" \
+        "org.gradle.daemon=false" >> android/gradle.properties
     - flutter build apk --release --target-platform android-arm64
     - cp build/app/outputs/flutter-apk/app-release.apk app-arm64.apk
     - flutter build apk --release
