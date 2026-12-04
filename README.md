@@ -33,8 +33,9 @@ from scratch for this repository, part of the NOTORYX family. MIT licensed.
 
 ## Status
 
-Test builds are out; the latest is **0.1.0 test 53** (28 November 2026). Tests 52 and 53
-added sort chats by most-recent message, scroll to oldest unread, a CLI firmware guard and
+Test builds are out; the latest is **0.1.0 test 54** (28 November 2026). Test 54 added
+opt-in **network stats sharing** for the live network numbers on meshmayhem.org (off by
+default). Tests 52 and 53 added sort chats by most-recent message, scroll to oldest unread, a CLI firmware guard and
 confirmation for destructive commands, a **reachability label** for contacts, telemetry subscribe
 on connect (firmware v1.18+), **in-app nRF52 firmware updates** over Bluetooth (Nordic DFU),
 a **Who Relays Me** screen, a **relay attribution badge** on messages, **deep-link sharing**
@@ -126,6 +127,10 @@ and stays the one to use every day. The two install side by side:
   own photo) with frosted-glass lists that keep text at 4.5:1 contrast.
 - App lock, encrypted chat history, encrypted backup and restore,
   identity key backup.
+- **Opt-in network stats** (Radio settings → Share network stats), off by
+  default: a small summary of what your radio hears (packet count, best
+  signal, most hops, scrambled node IDs) for the live network numbers on
+  meshmayhem.org. Never messages, names or locations.
 - 18 languages (AI-translated) with a language picker.
 
 What leaves the phone, and when, is in [`docs/PRIVACY.md`](docs/PRIVACY.md).

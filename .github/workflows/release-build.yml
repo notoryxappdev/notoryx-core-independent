@@ -48,6 +48,15 @@ jobs:
             echo "keyPassword=$KEY_PASSWORD"
           } > android/key.properties
 
+      # Private repos get a 7 GB runner: an 8 GB Gradle heap gets the job killed.
+      - name: Fit Gradle in the runner's memory
+        run: |
+          sed -i '/org.gradle.jvmargs/d' android/gradle.properties
+          printf '%s\n' \
+            "org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g" \
+            "kotlin.daemon.jvmargs=-Xmx1g" \
+            "org.gradle.workers.max=2" >> android/gradle.properties
+
       - run: flutter pub get
       # A tag build names the app after its tag (v0.1.0-test.15 gives
       # 0.1.0-test.15), so update checkers such as Obtainium see the
@@ -200,3 +209,69 @@ jobs:
         with:
           name: macos
           path: dist/
+
+  # Publishes a tag build to the GitLab releases project: both APKs, the Mac
+  # and Windows zips, one SHA256SUMS.txt, and notes from
+  # docs/release-notes/<version>.md. Needs the RELEASES_TOKEN secret (a GitLab
+  # token with api scope on the releases project).
+  publish-gitlab:
+    if: github.ref_type == 'tag'
+    needs: [android, windows, macos]
+    runs-on: ubuntu-latest
+    env:
+      RELEASES_PROJECT: notoryx1/notoryx-core-independent-releases
+      PACKAGE: NOTORYX-Independent
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Gather the files and check them
+        run: |
+          mkdir dist
+          cp artifacts/android/*.apk artifacts/macos/*.zip artifacts/windows/*.zip dist/
+          cat artifacts/android/SHA256SUMS-android.txt artifacts/macos/SHA256SUMS-macos.txt \
+            artifacts/windows/SHA256SUMS-windows.txt > dist/SHA256SUMS.txt
+          cd dist && sha256sum -c SHA256SUMS.txt && ls -l
+
+      - name: Upload to GitLab and create the release
+        env:
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          set -eu
+          [ -n "$RELEASES_TOKEN" ] || { echo "::error::RELEASES_TOKEN secret is missing"; exit 1; }
+          API="https://gitlab.com/api/v4/projects/$(python3 -c "import urllib.parse,os;print(urllib.parse.quote(os.environ['RELEASES_PROJECT'],safe=''))")"
+          AUTH="PRIVATE-TOKEN: ${RELEASES_TOKEN}"
+          TAG="$GITHUB_REF_NAME"          # v0.1.0-test.54
+          VER="${TAG#v}"                  # 0.1.0-test.54
+          BUILD="${VER##*.}"              # 54
+
+          code=$(curl -s -o /dev/null -w "%{http_code}" --header "$AUTH" "$API/releases/$TAG")
+          if [ "$code" = "200" ]; then
+            echo "::error::Release $TAG already exists on GitLab; not overwriting it."
+            exit 1
+          fi
+
+          links='[]'
+          for f in dist/*; do
+            name=$(basename "$f")
+            url="$API/packages/generic/$PACKAGE/$VER/$name"
+            status=$(curl -s -o /dev/null -w "%{http_code}" --header "$AUTH" --upload-file "$f" "$url")
+            case "$status" in 200|201) ;; *) echo "::error::Upload of $name failed: HTTP $status"; exit 1;; esac
+            echo "uploaded $name"
+            links=$(echo "$links" | jq --arg n "$name" --arg u "$url" '. + [{name: $n, url: $u, link_type: "package"}]')
+          done
+
+          notes="docs/release-notes/$VER.md"
+          if [ -f "$notes" ]; then desc=$(cat "$notes"); else desc="Test build $BUILD."; fi
+          desc="$desc"$'\n\n### Checksums\n```\n'"$(cat dist/SHA256SUMS.txt)"$'\n```'
+
+          status=$(jq -n --arg name "NOTORYX Core (independent) 0.1.0 test $BUILD" --arg tag "$TAG" \
+              --arg d "$desc" --argjson links "$links" \
+              '{name: $name, tag_name: $tag, ref: "main", description: $d, assets: {links: $links}}' |
+            curl -s -o resp.json -w "%{http_code}" --header "$AUTH" \
+              --header "Content-Type: application/json" --data @- "$API/releases")
+          case "$status" in 200|201) ;; *) echo "::error::Release creation failed: HTTP $status"; cat resp.json; exit 1;; esac
+          echo "Published $TAG: https://gitlab.com/$RELEASES_PROJECT/-/releases/$TAG"

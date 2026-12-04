@@ -12,8 +12,8 @@ import 'area_preset.dart';
 
 /// The live list. The app bundles a copy for first launch and offline use.
 const areaPresetsUrl =
-    'https://raw.githubusercontent.com/TheLogsAreScreaming/'
-    'notoryx-core-independent-releases/main/regional_presets.json';
+    'https://gitlab.com/notoryx1/notoryx-core-independent-releases/'
+    '-/raw/main/regional_presets.json';
 
 /// Settings keys in the store.
 const _cacheSetting = 'area_presets_cache';

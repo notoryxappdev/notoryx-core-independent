@@ -16,6 +16,7 @@ import 'app/scheduled_messages.dart';
 import 'app/telemetry.dart';
 import 'app/connection.dart';
 import 'app/mqtt_bridge.dart';
+import 'app/network_stats_sharing.dart';
 import 'app/network_scan.dart';
 import 'app/zone_alerts.dart';
 import 'app/node_journal.dart';
@@ -138,6 +139,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(botRunnerProvider, (_, _) {});
     ref.listen(channelCleanerProvider, (_, _) {});
     ref.listen(coverageSharingProvider, (_, _) {});
+    ref.listen(networkStatsRunnerProvider, (_, _) {});
     // Connecting closes the connect screen, and disconnecting closes any
     // open conversation. While reconnecting the chats stay open.
     ref.listen(connectionProvider, (previous, next) {

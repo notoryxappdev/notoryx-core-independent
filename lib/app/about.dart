@@ -6,13 +6,9 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'radio_connector.dart';
 import 'connection.dart';
 
-/// Where the source lives.
-const sourceUrl =
-    'https://github.com/TheLogsAreScreaming/notoryx-core-independent';
-
 /// Where builds are published, and where problems are reported.
 const releasesUrl =
-    'https://github.com/TheLogsAreScreaming/notoryx-core-independent-releases';
+    'https://gitlab.com/notoryx1/notoryx-core-independent-releases';
 
 /// This app's name and version as the platform reports it.
 typedef AppVersion = ({String name, String version, String build});

@@ -1,0 +1,505 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../app/connection.dart';
+import '../app/getting_started.dart';
+import '../l10n/l10n.dart';
+import 'about_screen.dart';
+import 'app_lock_screen.dart';
+import 'appearance_screen.dart';
+import 'area_messages_screen.dart';
+import 'area_screen.dart';
+import 'backup_screen.dart';
+import 'blocked_screen.dart';
+import 'bots_screen.dart';
+import 'channel_directory_screen.dart';
+import 'community_presets_screen.dart';
+import 'connection_log_screen.dart';
+import 'coverage_screen.dart';
+import 'field_guide_screen.dart';
+import 'hop_names_screen.dart';
+import 'identity_key_screen.dart';
+import 'map_packs_screen.dart';
+import 'mqtt_screen.dart';
+import 'network_scan_screen.dart';
+import 'node_journal_screen.dart';
+import 'packet_log_screen.dart';
+import 'path_graph_screen.dart';
+import 'quick_messages_screen.dart';
+import 'radio_console_screen.dart';
+import 'radio_noise_screen.dart';
+import 'radio_settings_screen.dart';
+import 'repeater_ids_screen.dart';
+import 'repeater_test_screen.dart';
+import 'safety_screen.dart';
+import 'sarneg/sarneg_ui.dart';
+import 'scheduled_screen.dart';
+import 'timeline_screen.dart';
+import 'track_log_screen.dart';
+import 'trip_brief_screen.dart';
+import 'wardrive_screen.dart';
+import 'who_repeats_me_screen.dart';
+import 'zone_alerts_screen.dart';
+
+/// The groups the Tools page is split into, in the order shown.
+enum ToolSection { messages, mapAndField, network, safety, privacy, app }
+
+/// One tool on the Tools page.
+class ToolEntry {
+  const ToolEntry({
+    required this.id,
+    required this.section,
+    required this.icon,
+    required this.title,
+    required this.page,
+    this.subtitle,
+    this.needsRadio = false,
+  });
+
+  /// Stable name, used as the tile's key.
+  final String id;
+  final ToolSection section;
+  final IconData icon;
+  final String Function(AppLocalizations l10n) title;
+  final String Function(AppLocalizations l10n)? subtitle;
+  final Widget Function() page;
+
+  /// Whether the tool only works with a radio connected.
+  final bool needsRadio;
+
+  /// Whether [query] (already lower-cased) appears in the title or subtitle.
+  bool matches(AppLocalizations l10n, String query) =>
+      query.isEmpty ||
+      title(l10n).toLowerCase().contains(query) ||
+      (subtitle?.call(l10n).toLowerCase().contains(query) ?? false);
+}
+
+/// Every tool the app has, so none is hidden behind another screen.
+final List<ToolEntry> allTools = [
+  // Messages
+  ToolEntry(
+    id: 'quick-messages',
+    section: ToolSection.messages,
+    icon: Icons.bolt_outlined,
+    title: (l) => l.quickMessages,
+    page: () => const QuickMessagesScreen(),
+  ),
+  ToolEntry(
+    id: 'scheduled',
+    section: ToolSection.messages,
+    icon: Icons.schedule_send_outlined,
+    title: (l) => l.scheduledMessages,
+    page: () => const ScheduledScreen(),
+    needsRadio: true,
+  ),
+  ToolEntry(
+    id: 'auto-replies',
+    section: ToolSection.messages,
+    icon: Icons.smart_toy_outlined,
+    title: (l) => l.autoReplies,
+    subtitle: (l) => l.botsAndAwayMessages,
+    page: () => const BotsScreen(),
+  ),
+  ToolEntry(
+    id: 'find-channels',
+    section: ToolSection.messages,
+    icon: Icons.travel_explore,
+    title: (l) => l.findChannels,
+    page: () => const ChannelDirectoryScreen(),
+    needsRadio: true,
+  ),
+  ToolEntry(
+    id: 'sarneg',
+    section: ToolSection.messages,
+    icon: Icons.dialpad,
+    title: (l) => l.sarneg_title,
+    subtitle: (l) => l.sarneg_toolSubtitle,
+    page: () => const SarnegScreen(),
+  ),
+  ToolEntry(
+    id: 'area-messages',
+    section: ToolSection.messages,
+    icon: Icons.radar,
+    title: (l) => l.areaMessages,
+    subtitle: (l) => l.areaMessagesSubtitle,
+    page: () => const AreaMessagesScreen(),
+  ),
+  ToolEntry(
+    id: 'blocked',
+    section: ToolSection.messages,
+    icon: Icons.block,
+    title: (l) => l.blockedSenders,
+    page: () => const BlockedScreen(),
+  ),
+  // Map and field
+  ToolEntry(
+    id: 'map-packs',
+    section: ToolSection.mapAndField,
+    icon: Icons.layers_outlined,
+    title: (l) => l.offlineMapPacks,
+    page: () => const MapPacksScreen(),
+  ),
+  ToolEntry(
+    id: 'track-log',
+    section: ToolSection.mapAndField,
+    icon: Icons.timeline,
+    title: (l) => l.trackLog,
+    page: () => const TrackLogScreen(),
+    needsRadio: true,
+  ),
+  ToolEntry(
+    id: 'zone-alerts',
+    section: ToolSection.mapAndField,
+    icon: Icons.fence_outlined,
+    title: (l) => l.zoneAlerts,
+    page: () => const ZoneAlertsScreen(),
+    needsRadio: true,
+  ),
+  ToolEntry(
+    id: 'wardrive',
+    section: ToolSection.mapAndField,
+    icon: Icons.directions_car_outlined,
+    title: (l) => l.wardrive,
+    page: () => const WardriveScreen(),
+    needsRadio: true,
+  ),
+  ToolEntry(
+    id: 'coverage',
+    section: ToolSection.mapAndField,
+    icon: Icons.map_outlined,
+    title: (l) => l.coverage,
+    page: () => const CoverageScreen(),
+    needsRadio: true,
+  ),
+  ToolEntry(
+    id: 'field-guide',
+    section: ToolSection.mapAndField,
+    icon: Icons.menu_book_outlined,
+    title: (l) => l.fieldGuide,
+    subtitle: (l) => l.shortHelpThatWorksOffline,
+    page: () => const FieldGuideScreen(),
+  ),
+  // Network and repeaters
+  ToolEntry(
+    id: 'repeater-test',
+    section: ToolSection.network,
+    icon: Icons.cell_tower,
+    title: (l) => l.nearbyRepeaterTest,
+    subtitle: (l) => l.nearbyRepeaterTestSubtitle,
+    page: () => const RepeaterTestScreen(),
+    needsRadio: true,
+  ),
+  ToolEntry(
+    id: 'who-repeats-me',
+    section: ToolSection.network,
+    icon: Icons.alt_route,
+    title: (l) => l.whoRepeatsMeTitle,
+    subtitle: (l) => l.whoRepeatsMeSubtitle,
+    page: () => const WhoRepeatsMeScreen(),
+    needsRadio: true,
+  ),
+  ToolEntry(
+    id: 'network-scan',
+    section: ToolSection.network,
+    icon: Icons.wifi_find,
+    title: (l) => l.networkScan,
+    page: () => const NetworkScanScreen(),
+    needsRadio: true,
+  ),
+  ToolEntry(
+    id: 'path-graph',
+    section: ToolSection.network,
+    icon: Icons.account_tree_outlined,
+    title: (l) => l.pathGraph,
+    subtitle: (l) => l.pathGraphSubtitle,
+    page: () => const PathGraphScreen(),
+  ),
+  ToolEntry(
+    id: 'node-journal',
+    section: ToolSection.network,
+    icon: Icons.menu_book_outlined,
+    title: (l) => l.nodeJournal,
+    subtitle: (l) => l.nodeJournalSubtitle,
+    page: () => const NodeJournalScreen(),
+  ),
+  ToolEntry(
+    id: 'timeline',
+    section: ToolSection.network,
+    icon: Icons.view_timeline_outlined,
+    title: (l) => l.timeline,
+    subtitle: (l) => l.timelineSubtitle,
+    page: () => const TimelineScreen(),
+  ),
+  ToolEntry(
+    id: 'repeater-names',
+    section: ToolSection.network,
+    icon: Icons.alt_route,
+    title: (l) => l.repeaterNames,
+    subtitle: (l) => l.repeaterNamesSubtitle,
+    page: () => const HopNamesScreen(),
+  ),
+  ToolEntry(
+    id: 'repeater-ids',
+    section: ToolSection.network,
+    icon: Icons.pin_outlined,
+    title: (l) => l.repeaterIDs,
+    subtitle: (l) => l.whoUsesAnIDAndWhich,
+    page: () => const RepeaterIdsScreen(),
+  ),
+  ToolEntry(
+    id: 'packets-heard',
+    section: ToolSection.network,
+    icon: Icons.podcasts,
+    title: (l) => l.packetsHeard,
+    page: () => const PacketLogScreen(),
+    needsRadio: true,
+  ),
+  ToolEntry(
+    id: 'noise-floor',
+    section: ToolSection.network,
+    icon: Icons.graphic_eq,
+    title: (l) => l.noiseFloorHistory,
+    page: () => const RadioNoiseScreen(),
+    needsRadio: true,
+  ),
+  ToolEntry(
+    id: 'mqtt',
+    section: ToolSection.network,
+    icon: Icons.hub_outlined,
+    title: (l) => l.mqttBridge,
+    subtitle: (l) => l.mqttBridgeSubtitle,
+    page: () => const MqttScreen(),
+    needsRadio: true,
+  ),
+  ToolEntry(
+    id: 'command-line',
+    section: ToolSection.network,
+    icon: Icons.terminal,
+    title: (l) => l.commandLine,
+    subtitle: (l) => l.yourRadioSConsoleAndWi,
+    page: () => const RadioConsoleScreen(),
+    needsRadio: true,
+  ),
+  ToolEntry(
+    id: 'connection-log',
+    section: ToolSection.network,
+    icon: Icons.receipt_long_outlined,
+    title: (l) => l.connectionLog,
+    page: () => const ConnectionLogScreen(),
+  ),
+  // Safety
+  ToolEntry(
+    id: 'safety',
+    section: ToolSection.safety,
+    icon: Icons.health_and_safety_outlined,
+    title: (l) => l.safety,
+    subtitle: (l) => l.safetyTooltip,
+    page: () => const SafetyScreen(),
+  ),
+  ToolEntry(
+    id: 'trip-brief',
+    section: ToolSection.safety,
+    icon: Icons.hiking,
+    title: (l) => l.tripBrief,
+    page: () => const TripBriefScreen(),
+    needsRadio: true,
+  ),
+  // Privacy and backup
+  ToolEntry(
+    id: 'app-lock',
+    section: ToolSection.privacy,
+    icon: Icons.lock_outline,
+    title: (l) => l.appLock,
+    subtitle: (l) => l.fingerprintFaceOrScreenLock,
+    page: () => const AppLockSettingsScreen(),
+  ),
+  ToolEntry(
+    id: 'backup',
+    section: ToolSection.privacy,
+    icon: Icons.backup_outlined,
+    title: (l) => l.backupAndRestore,
+    page: () => const BackupScreen(),
+  ),
+  ToolEntry(
+    id: 'identity-key',
+    section: ToolSection.privacy,
+    icon: Icons.key,
+    title: (l) => l.identityKey,
+    subtitle: (l) => l.identityKeySubtitle,
+    page: () => const IdentityKeyScreen(),
+    needsRadio: true,
+  ),
+  // App
+  ToolEntry(
+    id: 'radio-settings',
+    section: ToolSection.app,
+    icon: Icons.tune,
+    title: (l) => l.radioSettings,
+    page: () => const RadioSettingsScreen(),
+  ),
+  ToolEntry(
+    id: 'local-mesh',
+    section: ToolSection.app,
+    icon: Icons.public,
+    title: (l) => l.localMeshSettings,
+    subtitle: (l) => l.useTheSettingsMostRadiosIn,
+    page: () => const AreaScreen(),
+  ),
+  ToolEntry(
+    id: 'community-presets',
+    section: ToolSection.app,
+    icon: Icons.groups_outlined,
+    title: (l) => l.communityPresets,
+    page: () => const CommunityPresetsScreen(),
+  ),
+  ToolEntry(
+    id: 'appearance',
+    section: ToolSection.app,
+    icon: Icons.palette_outlined,
+    title: (l) => l.appearance,
+    subtitle: (l) => l.themeAndChatTextSize,
+    page: () => const AppearanceScreen(),
+  ),
+  ToolEntry(
+    id: 'about',
+    section: ToolSection.app,
+    icon: Icons.info_outline,
+    title: (l) => l.aboutThisApp,
+    page: () => const AboutScreen(),
+  ),
+];
+
+String toolSectionTitle(AppLocalizations l10n, ToolSection section) =>
+    switch (section) {
+      ToolSection.messages => l10n.toolsSectionMessages,
+      ToolSection.mapAndField => l10n.toolsSectionMapAndField,
+      ToolSection.network => l10n.toolsSectionNetwork,
+      ToolSection.safety => l10n.safety,
+      ToolSection.privacy => l10n.toolsSectionPrivacy,
+      ToolSection.app => l10n.toolsSectionApp,
+    };
+
+/// Every tool in one place, as its own page.
+class ToolsScreen extends StatelessWidget {
+  const ToolsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(context.l10n.allTools)),
+    body: const ToolsList(),
+  );
+}
+
+/// Every tool, grouped, with a search box. The home screen's Tools tab and
+/// [ToolsScreen] both show this.
+class ToolsList extends ConsumerStatefulWidget {
+  const ToolsList({super.key});
+
+  @override
+  ConsumerState<ToolsList> createState() => _ToolsListState();
+}
+
+class _ToolsListState extends ConsumerState<ToolsList> {
+  final _search = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final connected = ref.watch(connectionProvider) is Connected;
+    final listHidden = ref.watch(gettingStartedProvider).value?.hidden ?? false;
+    final shown = [
+      for (final t in allTools)
+        if (t.matches(l10n, _query)) t,
+    ];
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: ListView(
+          key: const ValueKey('tools-list'),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              child: TextField(
+                key: const ValueKey('tools-search'),
+                controller: _search,
+                onChanged: (v) =>
+                    setState(() => _query = v.trim().toLowerCase()),
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search),
+                  labelText: l10n.searchTools,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ),
+            if (shown.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(l10n.noToolsMatch, textAlign: TextAlign.center),
+              ),
+            for (final section in ToolSection.values)
+              if (shown.any((t) => t.section == section)) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      toolSectionTitle(l10n, section),
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  ),
+                ),
+                for (final tool in shown)
+                  if (tool.section == section)
+                    _ToolTile(
+                      tool: tool,
+                      enabled: connected || !tool.needsRadio,
+                    ),
+              ],
+            if (listHidden && _query.isEmpty)
+              ListTile(
+                key: const ValueKey('tools-show-getting-started'),
+                leading: const Icon(Icons.flag_outlined),
+                title: Text(l10n.gsShowListAgain),
+                onTap: () =>
+                    ref.read(gettingStartedProvider.notifier).setHidden(false),
+              ),
+            const SizedBox(height: 24),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ToolTile extends StatelessWidget {
+  const _ToolTile({required this.tool, required this.enabled});
+
+  final ToolEntry tool;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final subtitle = enabled
+        ? tool.subtitle?.call(l10n)
+        : l10n.connectARadioToUseThis;
+    return ListTile(
+      key: ValueKey('tool-${tool.id}'),
+      enabled: enabled,
+      leading: Icon(tool.icon),
+      title: Text(tool.title(l10n)),
+      subtitle: subtitle == null ? null : Text(subtitle),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () =>
+          Navigator.of(context)
+              .push(MaterialPageRoute<void>(builder: (_) => tool.page())),
+    );
+  }
+}

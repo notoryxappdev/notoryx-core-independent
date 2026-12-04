@@ -8,6 +8,10 @@
 #   ANDROID_KEY_ALIAS          release key alias
 #   ANDROID_KEY_PASSWORD       key password
 #   RELEASES_TOKEN             GitLab PAT with 'api' scope
+#
+# Releasing: push a branch named release/<anything> whose pubspec is 0.1.0+N.
+# It builds, signs and publishes release v0.1.0-test.N on RELEASES_PROJECT,
+# with notes from docs/release-notes/0.1.0-test.N.md when that file exists.
 
 stages:
   - check
@@ -15,7 +19,7 @@ stages:
   - publish
 
 variables:
-  APP_NAME: "NOTORYX-Core-Independent"
+  APP_NAME: "NOTORYX-Independent"
   RELEASES_PROJECT: "notoryx1/notoryx-core-independent-releases"
   FLUTTER_VERSION: "3.47.7"
   PUB_CACHE: "$CI_PROJECT_DIR/.pub-cache"
@@ -60,7 +64,7 @@ android-release:
   <<: *flutter_base
   stage: build
   rules:
-    - if: '$CI_COMMIT_BRANCH =~ /^release\//'  
+    - if: '$CI_COMMIT_BRANCH =~ /^release\//'
     - if: '$CI_PIPELINE_SOURCE == "web"'
       when: manual
   script:
@@ -77,6 +81,11 @@ android-release:
         "storePassword=$ANDROID_KEYSTORE_PASSWORD" \
         "keyAlias=$ANDROID_KEY_ALIAS" \
         "keyPassword=$ANDROID_KEY_PASSWORD" > android/key.properties
+    - |
+      sed -i '/org.gradle.jvmargs/d' android/gradle.properties 2>/dev/null || true
+      printf '%s\n' \
+        "org.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=512m" \
+        "org.gradle.daemon=false" >> android/gradle.properties
     - flutter build apk --release --target-platform android-arm64
     - cp build/app/outputs/flutter-apk/app-release.apk app-arm64.apk
     - flutter build apk --release
@@ -104,44 +113,56 @@ publish-release:
     - job: android-release
       artifacts: true
   rules:
-    - if: '$CI_COMMIT_BRANCH =~ /^release\//'  
+    - if: '$CI_COMMIT_BRANCH =~ /^release\//'
   script:
     - apk add --no-cache curl python3 jq
     - |
+      set -eu
       ENCODED=$(python3 -c "import urllib.parse; print(urllib.parse.quote('${RELEASES_PROJECT}', safe=''))")
       API="${CI_API_V4_URL}/projects/${ENCODED}"
-      RELEASE_TAG="v${VERSION}"
-      APK1="${APP_NAME}-${VERSION}-android.apk"
-      APK2="${APP_NAME}-${VERSION}-android-arm64.apk"
+      AUTH="PRIVATE-TOKEN: ${RELEASES_TOKEN}"
+      # pubspec "0.1.0+54" -> package "0.1.0-test.54", tag "v0.1.0-test.54".
+      # Every test build shares 0.1.0, so the build number is what tells them apart.
+      BUILD=$(grep '^version:' pubspec.yaml | cut -d+ -f2)
+      PKG="${VERSION}-test.${BUILD}"
+      RELEASE_TAG="v${PKG}"
+      echo "Publishing ${RELEASE_TAG}"
 
-      for apk in dist/*.apk; do
-        fname=$(basename "$apk")
-        curl --fail \
-          --header "PRIVATE-TOKEN: ${RELEASES_TOKEN}" \
-          --upload-file "$apk" \
-          "${API}/packages/generic/${APP_NAME}/${VERSION}/${fname}"
+      cp dist/SHA256SUMS-android.txt dist/SHA256SUMS.txt
+      LINKS='[]'
+      for f in dist/*.apk dist/SHA256SUMS.txt; do
+        fname=$(basename "$f")
+        status=$(curl -s -o /dev/null -w "%{http_code}" --header "$AUTH" \
+          --upload-file "$f" "${API}/packages/generic/${APP_NAME}/${PKG}/${fname}")
+        case "$status" in 200|201) ;; *) echo "Upload of $fname failed: HTTP $status"; exit 1;; esac
+        echo "  uploaded $fname"
+        LINKS=$(echo "$LINKS" | jq --arg n "$fname" \
+          --arg u "${API}/packages/generic/${APP_NAME}/${PKG}/${fname}" \
+          '. + [{name: $n, url: $u, link_type: "package"}]')
       done
 
-      jq -n \
-        --arg name "${APP_NAME} ${VERSION}" \
-        --arg tag  "${RELEASE_TAG}" \
-        --arg url1 "${API}/packages/generic/${APP_NAME}/${VERSION}/${APK1}" \
-        --arg url2 "${API}/packages/generic/${APP_NAME}/${VERSION}/${APK2}" \
-        --arg ln1  "${APK1}" \
-        --arg ln2  "${APK2}" \
-        '{
-          name: $name,
-          tag_name: $tag,
-          description: ("## " + $name + "\n\nAndroid release."),
-          assets: {links: [
-            {name: $ln1, url: $url1, link_type: "package"},
-            {name: $ln2, url: $url2, link_type: "package"}
-          ]}
-        }' | \
-        curl --fail \
-          --header "PRIVATE-TOKEN: ${RELEASES_TOKEN}" \
-          --header "Content-Type: application/json" \
-          --data @- \
-          "${API}/releases"
+      NOTES="docs/release-notes/${PKG}.md"
+      if [ -f "$NOTES" ]; then DESC=$(cat "$NOTES"); else DESC="Test build ${BUILD}."; fi
+      DESC="${DESC}
 
+      ### Checksums
+      \`\`\`
+      $(cat dist/SHA256SUMS.txt)
+      \`\`\`"
+
+      # An existing release is updated; a new one creates its tag on the releases project's main.
+      code=$(curl -s -o /dev/null -w "%{http_code}" --header "$AUTH" "${API}/releases/${RELEASE_TAG}")
+      if [ "$code" = "200" ]; then
+        status=$(jq -n --arg d "$DESC" '{description: $d}' | curl -s -o /dev/null -w "%{http_code}" \
+          -X PUT --header "$AUTH" --header "Content-Type: application/json" --data @- \
+          "${API}/releases/${RELEASE_TAG}")
+        echo "Release exists; description updated (HTTP $status). New asset links are not re-added."
+      else
+        status=$(jq -n --arg name "NOTORYX Core (independent) ${VERSION} test ${BUILD}" \
+          --arg tag "$RELEASE_TAG" --arg d "$DESC" --argjson links "$LINKS" \
+          '{name: $name, tag_name: $tag, ref: "main", description: $d, assets: {links: $links}}' | \
+          curl -s -o /dev/null -w "%{http_code}" --header "$AUTH" \
+            --header "Content-Type: application/json" --data @- "${API}/releases")
+        case "$status" in 200|201) ;; *) echo "Release creation failed: HTTP $status"; exit 1;; esac
+      fi
       echo "Published ${RELEASE_TAG} to ${RELEASES_PROJECT}"
