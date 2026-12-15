@@ -1719,5 +1719,7 @@
   "gsDone": "Erledigt",
   "traceFindingStop": "Suche, wo die Route endet: {reached} von {total} Hops werden versucht…",
   "tracePartial": "Die Verfolgung kam nur bis Hop {reached} von {total}. Die Hops danach haben nicht geantwortet.",
-  "qrNoneInPhoto": "In diesem Foto wurde kein QR-Code gefunden."
+  "qrNoneInPhoto": "In diesem Foto wurde kein QR-Code gefunden.",
+  "qrPointCamera": "Richte die Kamera auf den QR-Code eines MeshCore-Kontakts oder -Kanals.",
+  "savedRadioDetail": "Funkgerät {id} · zuletzt verbunden am {date}"
 }

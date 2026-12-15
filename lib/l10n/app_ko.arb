@@ -1719,5 +1719,7 @@
   "gsDone": "완료",
   "traceFindingStop": "경로가 끊기는 곳을 찾는 중: {total}개 홉 중 {reached}개 시도 중…",
   "tracePartial": "추적이 {total}개 홉 중 {reached}번째 홉까지만 도달했습니다. 그다음 홉은 응답하지 않았습니다.",
-  "qrNoneInPhoto": "그 사진에서 QR 코드를 찾지 못했습니다."
+  "qrNoneInPhoto": "그 사진에서 QR 코드를 찾지 못했습니다.",
+  "qrPointCamera": "MeshCore 연락처나 채널의 QR 코드에 카메라를 맞추세요.",
+  "savedRadioDetail": "무전기 {id} · 마지막 연결: {date}"
 }

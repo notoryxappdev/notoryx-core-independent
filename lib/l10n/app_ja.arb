@@ -1719,5 +1719,7 @@
   "gsDone": "完了",
   "traceFindingStop": "経路が途切れる場所を調べています: {total} ホップ中 {reached} ホップを試行中…",
   "tracePartial": "トレースは {total} ホップ中 {reached} ホップ目までしか届きませんでした。その先のホップは応答しませんでした。",
-  "qrNoneInPhoto": "その写真に QR コードが見つかりませんでした。"
+  "qrNoneInPhoto": "その写真に QR コードが見つかりませんでした。",
+  "qrPointCamera": "MeshCore の連絡先またはチャンネルの QR コードにカメラを向けてください。",
+  "savedRadioDetail": "無線機 {id} · 最終接続: {date}"
 }

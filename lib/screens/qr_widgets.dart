@@ -196,14 +196,15 @@ class _QrScanScreenState extends State<QrScanScreen> {
         Positioned(
           left: 16,
           right: 16,
-          bottom: 32,
+          // Clear of Android's navigation buttons.
+          bottom: 32 + MediaQuery.viewPaddingOf(context).bottom,
           child: Material(
             color: Colors.black54,
             borderRadius: BorderRadius.circular(12),
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Text(
-                _hint ?? 'Point the camera at a MeshCore contact or channel QR code.',
+                _hint ?? context.l10n.qrPointCamera,
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white),
               ),

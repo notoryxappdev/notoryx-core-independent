@@ -1719,5 +1719,7 @@
   "gsDone": "Готово",
   "traceFindingStop": "Търсене къде прекъсва маршрутът: опит с {reached} от {total} скока…",
   "tracePartial": "Проследяването стигна само до скок {reached} от {total}. Следващите скокове не отговориха.",
-  "qrNoneInPhoto": "В тази снимка не е намерен QR код."
+  "qrNoneInPhoto": "В тази снимка не е намерен QR код.",
+  "qrPointCamera": "Насочете камерата към QR код на контакт или канал на MeshCore.",
+  "savedRadioDetail": "Радио {id} · последно свързване: {date}"
 }

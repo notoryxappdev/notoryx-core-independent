@@ -1719,5 +1719,7 @@
   "gsDone": "Feito",
   "traceFindingStop": "Procurando onde a rota para: tentando {reached} de {total} saltos…",
   "tracePartial": "O rastreio só chegou ao salto {reached} de {total}. Os saltos seguintes não responderam.",
-  "qrNoneInPhoto": "Nenhum código QR encontrado nessa foto."
+  "qrNoneInPhoto": "Nenhum código QR encontrado nessa foto.",
+  "qrPointCamera": "Aponte a câmera para o código QR de um contato ou canal do MeshCore.",
+  "savedRadioDetail": "Rádio {id} · última conexão: {date}"
 }

@@ -1719,5 +1719,7 @@
   "gsDone": "Fait",
   "traceFindingStop": "Recherche de l’endroit où l’itinéraire s’arrête : essai de {reached} sauts sur {total}…",
   "tracePartial": "Le tracé n’est allé que jusqu’au saut {reached} sur {total}. Les sauts suivants n’ont pas répondu.",
-  "qrNoneInPhoto": "Aucun code QR trouvé dans cette photo."
+  "qrNoneInPhoto": "Aucun code QR trouvé dans cette photo.",
+  "qrPointCamera": "Visez le code QR d’un contact ou d’un canal MeshCore.",
+  "savedRadioDetail": "Radio {id} · dernière connexion : {date}"
 }

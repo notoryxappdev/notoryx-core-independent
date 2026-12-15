@@ -1719,5 +1719,7 @@
   "gsDone": "Klar",
   "traceFindingStop": "Letar efter var rutten tar slut: provar {reached} av {total} hopp…",
   "tracePartial": "Spåret nådde bara till hopp {reached} av {total}. Hoppen efter det svarade inte.",
-  "qrNoneInPhoto": "Ingen QR-kod hittades i fotot."
+  "qrNoneInPhoto": "Ingen QR-kod hittades i fotot.",
+  "qrPointCamera": "Rikta kameran mot QR-koden för en MeshCore-kontakt eller -kanal.",
+  "savedRadioDetail": "Radio {id} · senast ansluten: {date}"
 }
