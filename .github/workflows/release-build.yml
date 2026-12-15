@@ -1,8 +1,12 @@
 name: Release build
 
-# Builds the files for a release: an Android APK and a macOS zip, with
-# SHA-256 checksums. Publishing to notoryx-core-independent-releases is done
-# from those artifacts.
+# Builds the files for a release: the Android APKs and the Mac and Windows
+# zips, with SHA-256 checksums.
+# - A tag saves them to a draft release in this private repo. Check them there,
+#   then publish to notoryx-core-independent-releases. Actions artifacts have an
+#   account-wide storage limit; release files don't count towards it.
+# - A manual run saves them as artifacts for three days.
+# - A pull request only checks that everything builds; it saves nothing.
 on:
   workflow_dispatch:
   push:
@@ -12,8 +16,26 @@ on:
       - .github/workflows/release-build.yml
       - android/app/build.gradle.kts
 
+permissions:
+  contents: write
+
 jobs:
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Draft release for this tag
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --draft --prerelease \
+              --title "$GITHUB_REF_NAME build files" \
+              --notes "Build files waiting to be checked and published."
+
   android:
+    needs: draft
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -140,20 +162,40 @@ jobs:
           cp app-arm64.apk "dist/NOTORYX-Independent-$version-android-arm64.apk"
           cd dist && sha256sum *.apk > SHA256SUMS-android.txt
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: android
-          path: dist/
+      - name: Save to the draft release
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" dist/* --clobber
 
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && github.ref_type != 'tag'
+        with:
+          name: android
+          retention-days: 3
+          path: dist/
+
+      - name: Save to the draft release
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip -qr play-bundle.zip build/app/outputs/bundle/release/app-release.aab build/symbols
+          gh release upload "$GITHUB_REF_NAME" play-bundle.zip --clobber
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && github.ref_type != 'tag'
         with:
           name: play-bundle
-          retention-days: 90
+          retention-days: 3
           path: |
             build/app/outputs/bundle/release/app-release.aab
             build/symbols/
 
   windows:
+    needs: draft
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -176,12 +218,22 @@ jobs:
           pwsh -Command "Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath dist/$name"
           cd dist && sha256sum "$name" > SHA256SUMS-windows.txt
 
+      - name: Save to the draft release
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && github.ref_type != 'tag'
         with:
           name: windows
+          retention-days: 3
           path: dist/
 
   macos:
+    needs: draft
     # Apple-silicon runners were out of capacity for hours; the Intel image
     # still builds a universal (Intel and Apple silicon) app.
     runs-on: macos-15-intel
@@ -205,7 +257,16 @@ jobs:
             "dist/NOTORYX-Independent-$version-macos.zip"
           cd dist && shasum -a 256 *.zip > SHA256SUMS-macos.txt
 
+      - name: Save to the draft release
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && github.ref_type != 'tag'
         with:
           name: macos
+          retention-days: 3
           path: dist/
