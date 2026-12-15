@@ -8,7 +8,7 @@ edition) is published as GitHub releases, so Obtainium can keep it current.
 
 1. Install Obtainium, then tap **Add App**.
 2. **App source URL:**
-   `https://github.com/TheLogsAreScreaming/notoryx-core-independent-releases`
+   `https://github.com/notoryxappdev/notoryx-core-independent-releases`
 3. Turn on **Include prereleases**. Every test build is a prerelease, so
    without this Obtainium finds nothing.
 4. **Filter APKs by regular expression:** `arm64` for almost every phone, or

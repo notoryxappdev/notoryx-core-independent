@@ -33,6 +33,10 @@ import 'server_screen.dart';
 import 'safety_screen.dart';
 import 'scheduled_screen.dart';
 import 'channel_mismatch_banner.dart';
+import 'mesh_health_strip.dart';
+import 'getting_started_card.dart';
+import 'tools_screen.dart';
+import '../app/getting_started.dart';
 
 /// A radio's chats and contacts. While the radio is being reconnected a
 /// banner says so and the stored chats stay readable.
@@ -194,17 +198,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           const AreaBanner(),
           if (_tab == 0)
             OwnStatusStrip(radioKey: key, radioName: widget.radioName),
+          if (_tab == 0) const MeshHealthStrip(),
           if (_tab == 0) const ScheduledStrip(),
+          if (_tab == 0) const GettingStartedCard(),
           Expanded(
             child: switch (_tab) {
               0 => _ChatsTab(radioKey: key),
               1 => _ContactsTab(radioKey: key),
-              _ => MapTab(radioKey: key),
+              2 => MapTab(radioKey: key),
+              _ => const ToolsList(),
             },
           ),
         ],
       ),
-      floatingActionButton: _tab == 2
+      floatingActionButton: _tab >= 2
           ? null
           : FloatingActionButton(
               tooltip: _tab == 0
@@ -224,7 +231,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
+        onDestinationSelected: (i) {
+          setState(() => _tab = i);
+          if (i == 3) {
+            ref.read(gettingStartedProvider.notifier).markDone(StartStep.tools);
+          }
+        },
         destinations: [
           NavigationDestination(
             icon: _UnreadBadge(
@@ -246,6 +258,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             icon: const Icon(Icons.map_outlined),
             selectedIcon: const Icon(Icons.map),
             label: context.l10n.navMap,
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.apps_outlined),
+            selectedIcon: const Icon(Icons.apps),
+            label: context.l10n.navTools,
           ),
         ],
       ),

@@ -33,7 +33,8 @@ from scratch for this repository, part of the NOTORYX family. MIT licensed.
 
 ## Status
 
-Test builds are out; the latest is **0.1.0 test 54** (28 November 2026). Test 54 added
+Test builds are out; the latest is **0.1.0 test 55** (4 December 2026). Test 55 added
+a **Tools tab** with search, a **Get started** list and a **mesh health score**. Test 54 added
 opt-in **network stats sharing** for the live network numbers on meshmayhem.org (off by
 default). Tests 52 and 53 added sort chats by most-recent message, scroll to oldest unread, a CLI firmware guard and
 confirmation for destructive commands, a **reachability label** for contacts, telemetry subscribe
@@ -41,14 +42,14 @@ on connect (firmware v1.18+), **in-app nRF52 firmware updates** over Bluetooth (
 a **Who Relays Me** screen, a **relay attribution badge** on messages, **deep-link sharing**
 (open a contact or position from a link or QR code), and **path trace on the map** (tap a node
 to see the route its messages took). Get it from
-[notoryx-core-independent-releases](https://github.com/TheLogsAreScreaming/notoryx-core-independent-releases/releases),
+[notoryx-core-independent-releases](https://github.com/notoryxappdev/notoryx-core-independent-releases/releases),
 which also explains which file to pick and how to get automatic updates
 with Obtainium.
 
 Many features have only been checked by automated tests and CI so far, not
 on real radios. Until this app matches the current NOTORYX Core, that one
 keeps shipping from
-[notoryx-core-releases](https://github.com/TheLogsAreScreaming/notoryx-core-releases)
+[notoryx-core-releases](https://gitlab.com/notoryx1/notoryx-core-releases)
 and stays the one to use every day. The two install side by side:
 
 | | Current NOTORYX Core | This app (NOTORYX Independent) |
