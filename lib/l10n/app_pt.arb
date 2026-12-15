@@ -1716,5 +1716,8 @@
   "gsTools": "Veja todas as ferramentas",
   "gsHideList": "Ocultar a lista",
   "gsShowListAgain": "Mostrar Primeiros passos de novo",
-  "gsDone": "Feito"
+  "gsDone": "Feito",
+  "traceFindingStop": "Procurando onde a rota para: tentando {reached} de {total} saltos…",
+  "tracePartial": "O rastreio só chegou ao salto {reached} de {total}. Os saltos seguintes não responderam.",
+  "qrNoneInPhoto": "Nenhum código QR encontrado nessa foto."
 }

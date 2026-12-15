@@ -1716,5 +1716,8 @@
   "gsTools": "Guarda tutti gli strumenti",
   "gsHideList": "Nascondi l'elenco",
   "gsShowListAgain": "Mostra di nuovo Per iniziare",
-  "gsDone": "Fatto"
+  "gsDone": "Fatto",
+  "traceFindingStop": "Ricerca del punto in cui il percorso si ferma: prova con {reached} salti su {total}…",
+  "tracePartial": "La traccia è arrivata solo al salto {reached} di {total}. I salti successivi non hanno risposto.",
+  "qrNoneInPhoto": "Nessun codice QR trovato in quella foto."
 }

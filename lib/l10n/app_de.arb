@@ -1716,5 +1716,8 @@
   "gsTools": "Alle Werkzeuge ansehen",
   "gsHideList": "Liste ausblenden",
   "gsShowListAgain": "Erste Schritte wieder zeigen",
-  "gsDone": "Erledigt"
+  "gsDone": "Erledigt",
+  "traceFindingStop": "Suche, wo die Route endet: {reached} von {total} Hops werden versucht…",
+  "tracePartial": "Die Verfolgung kam nur bis Hop {reached} von {total}. Die Hops danach haben nicht geantwortet.",
+  "qrNoneInPhoto": "In diesem Foto wurde kein QR-Code gefunden."
 }

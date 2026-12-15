@@ -1716,5 +1716,8 @@
   "gsTools": "Preglejte vsa orodja",
   "gsHideList": "Skrij seznam",
   "gsShowListAgain": "Spet pokaži Prve korake",
-  "gsDone": "Opravljeno"
+  "gsDone": "Opravljeno",
+  "traceFindingStop": "Iskanje, kje se pot ustavi: preizkus {reached} od {total} skokov…",
+  "tracePartial": "Sledenje je prišlo le do skoka {reached} od {total}. Naslednji skoki se niso odzvali.",
+  "qrNoneInPhoto": "Na tej fotografiji ni bilo mogoče najti kode QR."
 }

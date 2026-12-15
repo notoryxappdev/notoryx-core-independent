@@ -76,6 +76,47 @@ void main() {
     expect(find.text('Scan a QR code'), findsOneWidget, reason: 'still open');
   });
 
+  testWidgets(
+    'a photo is read for a MeshCore link, and says when it has none',
+    (tester) async {
+      MeshLink? got;
+      List<String>? codes = const [];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async {
+                got = await Navigator.of(context).push<MeshLink>(
+                  MaterialPageRoute(
+                    builder: (_) => QrScanScreen(
+                      scanner: (_) => const SizedBox(),
+                      photoReader: () async => codes,
+                    ),
+                  ),
+                );
+              },
+              child: const Text('scan'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('scan'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Photo library'));
+      await tester.pumpAndSettle();
+      expect(find.text('No QR code found in that photo.'), findsOneWidget);
+
+      codes = const [
+        'https://example.com',
+        'meshcore://channel/add?name=Public&secret=8b3387e9c5cdea6ac9e5edbaa115cd72',
+      ];
+      await tester.tap(find.byTooltip('Photo library'));
+      await tester.pumpAndSettle();
+      expect((got! as ChannelLink).name, 'Public');
+    },
+  );
+
   testWidgets('the share sheet shows a QR code and the link', (tester) async {
     final link = ChannelLink(name: '#trail', secret: List.filled(16, 1));
     await tester.pumpWidget(

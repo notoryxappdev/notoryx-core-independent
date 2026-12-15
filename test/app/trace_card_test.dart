@@ -66,6 +66,24 @@ void main() {
     expect(c.weakestSnr, -12);
   });
 
+  test('without a target the card is named after the farthest stop', () {
+    final c = TraceCard.fromTrace(
+      trace: TraceData(
+        tag: 1,
+        authCode: 0,
+        hashBytes: 1,
+        hashes: [0x11],
+        snrs: [7.5],
+        finalSnr: 3,
+      ),
+      contacts: contacts,
+      senderName: 'Base',
+      sentAt: sentAt,
+      returnedAt: sentAt,
+    );
+    expect(c.targetName, 'Tower');
+  });
+
   test('unknown hops are shown by hash and left off the sketch', () {
     final c = TraceCard.fromTrace(
       trace: TraceData(

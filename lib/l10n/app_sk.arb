@@ -1716,5 +1716,8 @@
   "gsTools": "Pozrite si všetky nástroje",
   "gsHideList": "Skryť zoznam",
   "gsShowListAgain": "Znova zobraziť Začíname",
-  "gsDone": "Hotovo"
+  "gsDone": "Hotovo",
+  "traceFindingStop": "Hľadá sa, kde trasa končí: skúša sa {reached} z {total} skokov…",
+  "tracePartial": "Sledovanie sa dostalo len po skok {reached} z {total}. Ďalšie skoky neodpovedali.",
+  "qrNoneInPhoto": "Na tejto fotografii sa nenašiel QR kód."
 }

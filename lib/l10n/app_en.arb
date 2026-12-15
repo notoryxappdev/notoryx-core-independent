@@ -3479,5 +3479,10 @@
   "gsTools": "Look through all the tools",
   "gsHideList": "Hide this list",
   "gsShowListAgain": "Show the Get started list again",
-  "gsDone": "Done"
+  "gsDone": "Done",
+  "traceFindingStop": "Looking for where the route stops: trying {reached} of {total} hops…",
+  "@traceFindingStop": {"placeholders": {"reached": {"type": "int"}, "total": {"type": "int"}}},
+  "tracePartial": "The trace only got as far as hop {reached} of {total}. The hops after that didn’t answer.",
+  "@tracePartial": {"placeholders": {"reached": {"type": "int"}, "total": {"type": "int"}}},
+  "qrNoneInPhoto": "No QR code found in that photo."
 }

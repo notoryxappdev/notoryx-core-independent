@@ -1716,5 +1716,8 @@
   "gsTools": "Przejrzyj narzędzia",
   "gsHideList": "Ukryj listę",
   "gsShowListAgain": "Pokaż znów Pierwsze kroki",
-  "gsDone": "Gotowe"
+  "gsDone": "Gotowe",
+  "traceFindingStop": "Szukanie miejsca, w którym trasa się urywa: próba {reached} z {total} skoków…",
+  "tracePartial": "Ślad dotarł tylko do skoku {reached} z {total}. Dalsze skoki nie odpowiedziały.",
+  "qrNoneInPhoto": "Nie znaleziono kodu QR na tym zdjęciu."
 }

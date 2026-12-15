@@ -45,14 +45,15 @@ class TraceCard {
   });
 
   /// Builds a card from a returned [trace]. [contacts] name the hops and
-  /// give their positions; [self] is this radio's own info.
+  /// give their positions; [self] is this radio's own info. Without a
+  /// [targetName] the card is named after the farthest stop reached.
   factory TraceCard.fromTrace({
     required TraceData trace,
     required List<Contact> contacts,
     required String senderName,
-    required String targetName,
     required DateTime sentAt,
     required DateTime returnedAt,
+    String? targetName,
     double? selfLatitude,
     double? selfLongitude,
   }) {
@@ -95,7 +96,7 @@ class TraceCard {
     final elapsed = returnedAt.difference(sentAt);
     return TraceCard(
       senderName: senderName,
-      targetName: targetName,
+      targetName: targetName ?? stops[(count + 1) ~/ 2].label,
       sentAt: sentAt,
       roundTrip: elapsed.isNegative ? Duration.zero : elapsed,
       stops: stops,

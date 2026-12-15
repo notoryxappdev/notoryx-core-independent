@@ -32,6 +32,13 @@ TracePlan? planTrace(Contact contact) {
   return (hops: [...out, ...out.reversed.skip(1)], hashBytes: hashBytes);
 }
 
+/// The round trip in [hops] without its [missing] farthest repeaters, for
+/// finding where a route stops answering.
+List<Uint8List> shortenTrace(List<Uint8List> hops, int missing) {
+  final out = hops.sublist(0, (hops.length + 1) ~/ 2 - missing);
+  return [...out, ...out.reversed.skip(1)];
+}
+
 /// One leg of a trace: who sent, who heard, and how well.
 typedef TraceLeg = ({String from, String to, double snr});
 
