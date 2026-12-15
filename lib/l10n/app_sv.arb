@@ -1716,5 +1716,8 @@
   "gsTools": "Titta igenom verktygen",
   "gsHideList": "Dölj listan",
   "gsShowListAgain": "Visa Kom igång igen",
-  "gsDone": "Klar"
+  "gsDone": "Klar",
+  "traceFindingStop": "Letar efter var rutten tar slut: provar {reached} av {total} hopp…",
+  "tracePartial": "Spåret nådde bara till hopp {reached} av {total}. Hoppen efter det svarade inte.",
+  "qrNoneInPhoto": "Ingen QR-kod hittades i fotot."
 }

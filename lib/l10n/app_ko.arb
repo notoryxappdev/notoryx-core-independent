@@ -1716,5 +1716,8 @@
   "gsTools": "모든 도구 둘러보기",
   "gsHideList": "목록 숨기기",
   "gsShowListAgain": "시작하기 목록 다시 보기",
-  "gsDone": "완료"
+  "gsDone": "완료",
+  "traceFindingStop": "경로가 끊기는 곳을 찾는 중: {total}개 홉 중 {reached}개 시도 중…",
+  "tracePartial": "추적이 {total}개 홉 중 {reached}번째 홉까지만 도달했습니다. 그다음 홉은 응답하지 않았습니다.",
+  "qrNoneInPhoto": "그 사진에서 QR 코드를 찾지 못했습니다."
 }

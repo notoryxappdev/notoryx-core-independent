@@ -24,6 +24,14 @@ Contact _contact({
 );
 
 void main() {
+  test('a shortened trace turns back before the missing hops', () {
+    Uint8List h(int b) => Uint8List.fromList([b]);
+    final full = [h(1), h(2), h(3), h(2), h(1)];
+    expect(shortenTrace(full, 0).map((x) => x.single), [1, 2, 3, 2, 1]);
+    expect(shortenTrace(full, 1).map((x) => x.single), [1, 2, 1]);
+    expect(shortenTrace(full, 2).map((x) => x.single), [1]);
+  });
+
   test('a repeater two hops away is traced out through it and back', () {
     final plan = planTrace(
       _contact(pathLength: 1, path: [0x11], type: NodeType.repeater),

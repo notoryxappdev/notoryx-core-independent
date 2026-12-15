@@ -1716,5 +1716,8 @@
   "gsTools": "Parcourez les outils",
   "gsHideList": "Masquer la liste",
   "gsShowListAgain": "Réafficher Pour commencer",
-  "gsDone": "Fait"
+  "gsDone": "Fait",
+  "traceFindingStop": "Recherche de l’endroit où l’itinéraire s’arrête : essai de {reached} sauts sur {total}…",
+  "tracePartial": "Le tracé n’est allé que jusqu’au saut {reached} sur {total}. Les sauts suivants n’ont pas répondu.",
+  "qrNoneInPhoto": "Aucun code QR trouvé dans cette photo."
 }

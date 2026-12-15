@@ -1716,5 +1716,8 @@
   "gsTools": "Nézd át az eszközöket",
   "gsHideList": "Lista elrejtése",
   "gsShowListAgain": "Első lépések újra",
-  "gsDone": "Kész"
+  "gsDone": "Kész",
+  "traceFindingStop": "Az útvonal megszakadásának keresése: {reached} / {total} ugrás próbája…",
+  "tracePartial": "A nyomkövetés csak eddig az ugrásig jutott: {reached} / {total}. Az utána következők nem válaszoltak.",
+  "qrNoneInPhoto": "Nem található QR-kód ezen a fotón."
 }

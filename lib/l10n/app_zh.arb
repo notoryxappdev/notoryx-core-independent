@@ -1716,5 +1716,8 @@
   "gsTools": "浏览全部工具",
   "gsHideList": "隐藏此列表",
   "gsShowListAgain": "重新显示快速上手",
-  "gsDone": "完成"
+  "gsDone": "完成",
+  "traceFindingStop": "正在查找路由中断的位置：正在尝试 {total} 跳中的前 {reached} 跳…",
+  "tracePartial": "追踪只到达第 {reached} 跳（共 {total} 跳）。之后的节点没有响应。",
+  "qrNoneInPhoto": "在该照片中未找到二维码。"
 }

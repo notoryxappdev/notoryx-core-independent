@@ -1716,5 +1716,8 @@
   "gsTools": "すべてのツールを見る",
   "gsHideList": "リストを隠す",
   "gsShowListAgain": "「はじめに」を再表示",
-  "gsDone": "完了"
+  "gsDone": "完了",
+  "traceFindingStop": "経路が途切れる場所を調べています: {total} ホップ中 {reached} ホップを試行中…",
+  "tracePartial": "トレースは {total} ホップ中 {reached} ホップ目までしか届きませんでした。その先のホップは応答しませんでした。",
+  "qrNoneInPhoto": "その写真に QR コードが見つかりませんでした。"
 }

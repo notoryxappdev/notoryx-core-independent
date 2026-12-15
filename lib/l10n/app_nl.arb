@@ -1716,5 +1716,8 @@
   "gsTools": "Bekijk alle hulpmiddelen",
   "gsHideList": "Lijst verbergen",
   "gsShowListAgain": "Aan de slag weer tonen",
-  "gsDone": "Klaar"
+  "gsDone": "Klaar",
+  "traceFindingStop": "Zoeken waar de route stopt: {reached} van {total} hops proberen…",
+  "tracePartial": "De trace kwam maar tot hop {reached} van {total}. De hops daarna antwoordden niet.",
+  "qrNoneInPhoto": "Geen QR-code gevonden in die foto."
 }

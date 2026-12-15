@@ -80,7 +80,11 @@ Future<MeshLink?> scanMeshLink(BuildContext context) => Navigator.of(context)
 /// Full-screen camera that looks for a MeshCore link. Other QR codes are
 /// ignored with a hint.
 class QrScanScreen extends StatefulWidget {
-  const QrScanScreen({super.key, this.scanner});
+  const QrScanScreen({super.key, this.scanner, this.photoReader});
+
+  /// Replaces picking a photo and reading its QR codes, for tests. Null
+  /// means no photo was picked.
+  final Future<List<String>?> Function()? photoReader;
 
   /// Replaces the camera view, for tests.
   final Widget Function(void Function(String text) onText)? scanner;
@@ -101,16 +105,32 @@ class _QrScanScreenState extends State<QrScanScreen> {
   }
 
   Future<void> _pickFromGallery() async {
-    final file = await ImagePicker().pickImage(source: ImageSource.gallery);
-    if (file == null) return;
-    final capture = await _controller.analyzeImage(file.path);
-    if (capture == null || !mounted) return;
-    for (final code in capture.barcodes) {
-      if (code.rawValue case final text?) {
-        _onText(text);
-        return;
-      }
+    List<String>? codes;
+    try {
+      codes = await (widget.photoReader ?? _readPhoto)();
+    } on Exception {
+      codes = const []; // Unreadable picture: same hint as one without a code.
     }
+    if (codes == null || !mounted) return;
+    if (codes.isEmpty) {
+      setState(() => _hint = context.l10n.qrNoneInPhoto);
+      return;
+    }
+    // A picture can hold several codes; a MeshCore one wins.
+    _onText(
+      codes.firstWhere(
+        (c) => MeshLink.parse(c) != null,
+        orElse: () => codes!.first,
+      ),
+    );
+  }
+
+  /// The QR codes in a photo the person picks, or null if they back out.
+  Future<List<String>?> _readPhoto() async {
+    final file = await ImagePicker().pickImage(source: ImageSource.gallery);
+    if (file == null) return null;
+    final capture = await _controller.analyzeImage(file.path);
+    return [for (final code in capture?.barcodes ?? const []) ?code.rawValue];
   }
 
   void _onText(String text) {

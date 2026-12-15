@@ -106,7 +106,7 @@ class _TraceScreenState extends ConsumerState<TraceScreen> {
     // The plan is a symmetric round-trip: [out0, …, outN, outN-1, …, out0].
     // The number of outbound hops is (hops.length + 1) / 2.
     final outLen = (hops.length + 1) ~/ 2;
-    final sentAt = DateTime.now();
+    var sentAt = DateTime.now();
     try {
       TraceData? trace = await connection.sync.trace(
         hops,
@@ -121,9 +121,12 @@ class _TraceScreenState extends ConsumerState<TraceScreen> {
         hopsStripped++;
         if (!mounted) return;
         setState(() => _state = _FindingFallback(hopsStripped, outLen));
-        final shortOut = hops.sublist(0, outLen - hopsStripped);
-        final shortHops = [...shortOut, ...shortOut.reversed.skip(1)];
-        trace = await connection.sync.trace(shortHops, hashBytes: hashBytes);
+        // Time only the attempt that answers, not the ones that timed out.
+        sentAt = DateTime.now();
+        trace = await connection.sync.trace(
+          shortenTrace(hops, hopsStripped),
+          hashBytes: hashBytes,
+        );
       }
 
       final returnedAt = DateTime.now();
@@ -144,7 +147,9 @@ class _TraceScreenState extends ConsumerState<TraceScreen> {
             trace: trace!,
             contacts: contacts,
             senderName: self.name,
-            targetName: widget.contact.name,
+            // A partial trace never reached the contact, so a shared card
+            // must not claim it did.
+            targetName: hopsStripped == 0 ? widget.contact.name : null,
             sentAt: sentAt,
             returnedAt: returnedAt,
             selfLatitude: self.latitude,
@@ -212,7 +217,10 @@ class _TraceScreenState extends ConsumerState<TraceScreen> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 32),
                 child: Text(
-                  'Finding where path stops… ($hopsStripped of $totalHops stripped)',
+                  context.l10n.traceFindingStop(
+                    totalHops - hopsStripped,
+                    totalHops,
+                  ),
                   style: TextStyle(
                     color: theme.colorScheme.onSurfaceVariant,
                     fontSize: 13,
@@ -251,7 +259,10 @@ class _TraceScreenState extends ConsumerState<TraceScreen> {
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
-                          'Last $hopsStripped of $totalHops hop(s) didn\'t respond — partial route',
+                          context.l10n.tracePartial(
+                            totalHops - hopsStripped,
+                            totalHops,
+                          ),
                           style: TextStyle(
                             fontSize: 12,
                             color: theme.colorScheme.error,
