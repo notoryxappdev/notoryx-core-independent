@@ -3484,5 +3484,8 @@
   "@traceFindingStop": {"placeholders": {"reached": {"type": "int"}, "total": {"type": "int"}}},
   "tracePartial": "The trace only got as far as hop {reached} of {total}. The hops after that didn’t answer.",
   "@tracePartial": {"placeholders": {"reached": {"type": "int"}, "total": {"type": "int"}}},
-  "qrNoneInPhoto": "No QR code found in that photo."
+  "qrNoneInPhoto": "No QR code found in that photo.",
+  "qrPointCamera": "Point the camera at a MeshCore contact or channel QR code.",
+  "savedRadioDetail": "Radio {id} · last connected {date}",
+  "@savedRadioDetail": {"placeholders": {"id": {"type": "String"}, "date": {"type": "String"}}}
 }

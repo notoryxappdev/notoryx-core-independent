@@ -1719,5 +1719,7 @@
   "gsDone": "Klaar",
   "traceFindingStop": "Zoeken waar de route stopt: {reached} van {total} hops proberen…",
   "tracePartial": "De trace kwam maar tot hop {reached} van {total}. De hops daarna antwoordden niet.",
-  "qrNoneInPhoto": "Geen QR-code gevonden in die foto."
+  "qrNoneInPhoto": "Geen QR-code gevonden in die foto.",
+  "qrPointCamera": "Richt de camera op de QR-code van een MeshCore-contact of -kanaal.",
+  "savedRadioDetail": "Radio {id} · laatst verbonden: {date}"
 }

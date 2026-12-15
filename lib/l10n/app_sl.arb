@@ -1719,5 +1719,7 @@
   "gsDone": "Opravljeno",
   "traceFindingStop": "Iskanje, kje se pot ustavi: preizkus {reached} od {total} skokov…",
   "tracePartial": "Sledenje je prišlo le do skoka {reached} od {total}. Naslednji skoki se niso odzvali.",
-  "qrNoneInPhoto": "Na tej fotografiji ni bilo mogoče najti kode QR."
+  "qrNoneInPhoto": "Na tej fotografiji ni bilo mogoče najti kode QR.",
+  "qrPointCamera": "Kamero usmerite v kodo QR stika ali kanala MeshCore.",
+  "savedRadioDetail": "Radio {id} · zadnja povezava: {date}"
 }

@@ -1719,5 +1719,7 @@
   "gsDone": "Hotovo",
   "traceFindingStop": "Hľadá sa, kde trasa končí: skúša sa {reached} z {total} skokov…",
   "tracePartial": "Sledovanie sa dostalo len po skok {reached} z {total}. Ďalšie skoky neodpovedali.",
-  "qrNoneInPhoto": "Na tejto fotografii sa nenašiel QR kód."
+  "qrNoneInPhoto": "Na tejto fotografii sa nenašiel QR kód.",
+  "qrPointCamera": "Namierte fotoaparát na QR kód kontaktu alebo kanála MeshCore.",
+  "savedRadioDetail": "Rádio {id} · naposledy pripojené: {date}"
 }

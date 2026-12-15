@@ -1719,5 +1719,7 @@
   "gsDone": "Готово",
   "traceFindingStop": "Пошук місця обриву маршруту: перевірка переходів {reached} з {total}…",
   "tracePartial": "Трасування дійшло лише до переходу {reached} з {total}. Наступні переходи не відповіли.",
-  "qrNoneInPhoto": "На цьому фото не знайдено QR-коду."
+  "qrNoneInPhoto": "На цьому фото не знайдено QR-коду.",
+  "qrPointCamera": "Наведіть камеру на QR-код контакту або каналу MeshCore.",
+  "savedRadioDetail": "Радіо {id} · останнє підключення: {date}"
 }

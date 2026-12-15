@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/mesh_links.dart';
+import 'package:notoryx_core/l10n/generated/app_localizations.dart';
 import 'package:notoryx_core/screens/qr_widgets.dart';
 
 void main() {
@@ -66,6 +67,28 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect((got! as ChannelLink).name, 'Public');
+  });
+
+  testWidgets('the hint is translated and clear of the navigation bar', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(bottom: 48);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 48);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('de'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: QrScanScreen(scanner: (_) => const SizedBox()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final hint = find.textContaining('Richte die Kamera');
+    expect(hint, findsOneWidget);
+    expect(tester.getBottomLeft(hint).dy, lessThan(800 - 48 - 32));
   });
 
   testWidgets('other QR codes show a hint and keep scanning', (tester) async {

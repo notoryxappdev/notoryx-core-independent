@@ -1719,5 +1719,7 @@
   "gsDone": "完成",
   "traceFindingStop": "正在查找路由中断的位置：正在尝试 {total} 跳中的前 {reached} 跳…",
   "tracePartial": "追踪只到达第 {reached} 跳（共 {total} 跳）。之后的节点没有响应。",
-  "qrNoneInPhoto": "在该照片中未找到二维码。"
+  "qrNoneInPhoto": "在该照片中未找到二维码。",
+  "qrPointCamera": "将相机对准 MeshCore 联系人或频道的二维码。",
+  "savedRadioDetail": "电台 {id} · 上次连接：{date}"
 }

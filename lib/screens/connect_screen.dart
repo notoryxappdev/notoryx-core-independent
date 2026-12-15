@@ -1,10 +1,11 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Radio;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
 import '../app/radio_connector.dart';
+import '../data/data.dart' show Radio;
 import 'appearance_screen.dart';
 import 'backup_screen.dart';
 import 'connection_log_screen.dart';
@@ -102,6 +103,20 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     _connect(TcpTarget(host: parts.first, port: port ?? 5000));
   }
 
+  /// What to say under a saved radio. Two radios can have the same name (a
+  /// reset radio comes back with a new key), so those show which is which.
+  String _savedDetail(Radio radio, List<Radio> saved) {
+    if (saved.where((r) => r.name == radio.name).length < 2) {
+      return context.l10n.readChatsContactsAndTheMap;
+    }
+    return context.l10n.savedRadioDetail(
+      radio.publicKey.substring(0, 8),
+      MaterialLocalizations.of(context).formatShortDate(
+        DateTime.fromMillisecondsSinceEpoch(radio.lastConnectedAt),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(connectionProvider);
@@ -144,7 +159,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
             ListTile(
               leading: const Icon(Icons.forum_outlined),
               title: Text(context.l10n.openSavedChats(radio.name)),
-              subtitle: Text(context.l10n.readChatsContactsAndTheMap),
+              subtitle: Text(_savedDetail(radio, saved)),
               enabled: !connecting,
               onTap: () {
                 ref
