@@ -12,7 +12,7 @@ import 'area_preset.dart';
 
 /// The live list. The app bundles a copy for first launch and offline use.
 const areaPresetsUrl =
-    'https://raw.githubusercontent.com/TheLogsAreScreaming/'
+    'https://raw.githubusercontent.com/notoryxappdev/'
     'notoryx-core-independent-releases/main/regional_presets.json';
 
 /// Settings keys in the store.

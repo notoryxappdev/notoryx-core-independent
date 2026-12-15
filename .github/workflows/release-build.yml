@@ -48,6 +48,15 @@ jobs:
             echo "keyPassword=$KEY_PASSWORD"
           } > android/key.properties
 
+      # Private repos get a 7 GB runner: an 8 GB Gradle heap gets the job killed.
+      - name: Fit Gradle in the runner's memory
+        run: |
+          sed -i '/org.gradle.jvmargs/d' android/gradle.properties
+          printf '%s\n' \
+            "org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g" \
+            "kotlin.daemon.jvmargs=-Xmx1g" \
+            "org.gradle.workers.max=2" >> android/gradle.properties
+
       - run: flutter pub get
       # A tag build names the app after its tag (v0.1.0-test.15 gives
       # 0.1.0-test.15), so update checkers such as Obtainium see the

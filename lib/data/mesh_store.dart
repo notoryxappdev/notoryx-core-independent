@@ -420,6 +420,19 @@ class MeshStore {
       ? Stream.value(const [])
       : (_db.select(_db.messages)..where((m) => m.id.isIn(ids))).watch();
 
+  /// Direct messages sent from [radioKey] and stored at or after [since]
+  /// (milliseconds), as they change. The mesh health score counts how many
+  /// were delivered.
+  Stream<List<Message>> watchOutgoingDirectSince(String radioKey, int since) =>
+      (_db.select(_db.messages)..where(
+            (m) =>
+                m.radioKey.equals(radioKey) &
+                m.outgoing.equals(true) &
+                m.kind.equalsValue(MessageKind.direct) &
+                m.storedAt.isBiggerOrEqualValue(since),
+          ))
+          .watch();
+
   /// When the newest message from the other side of [thread] was stored,
   /// or null if none ever arrived.
   Future<DateTime?> lastIncomingAt(String radioKey, String thread) async {

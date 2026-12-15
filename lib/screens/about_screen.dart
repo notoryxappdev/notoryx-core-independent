@@ -85,11 +85,6 @@ class AboutScreen extends ConsumerWidget {
             url: releasesUrl,
             onCopy: () => _copy(context, releasesUrl, context.l10n.linkCopied),
           ),
-          _Link(
-            label: context.l10n.sourceCode,
-            url: sourceUrl,
-            onCopy: () => _copy(context, sourceUrl, context.l10n.linkCopied),
-          ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.menu_book_outlined),
