@@ -56,3 +56,10 @@ jobs:
       - run: flutter pub get
       - name: Build debug APK (checks native plugins compile)
         run: flutter build apk --debug
+      - name: Release manifest keeps backup off, nothing exported by accident
+        run: |
+          (cd android && ./gradlew --no-daemon -q :app:processReleaseMainManifest)
+          manifest=$(find build/app/intermediates -path '*merged_manifest*release*' -name AndroidManifest.xml | head -n 1)
+          test -n "$manifest" || { echo "Merged release manifest not found"; exit 1; }
+          echo "Checking $manifest"
+          python3 -I tools/check_android_manifest.py "$manifest"
