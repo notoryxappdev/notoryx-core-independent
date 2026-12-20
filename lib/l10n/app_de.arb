@@ -124,6 +124,7 @@
   "resetRoute": "Route zurücksetzen",
   "close": "Schließen",
   "noMessagesYet": "Noch keine Nachrichten",
+  "loadingOlderMessages": "Ältere Nachrichten werden geladen…",
   "mentionsYou": "Erwähnt dich",
   "showOnMap": "Auf Karte zeigen",
   "scheduleMessage": "Nachricht planen",

@@ -124,6 +124,7 @@
   "resetRoute": "Ponastavi pot",
   "close": "Zapri",
   "noMessagesYet": "Še ni sporočil",
+  "loadingOlderMessages": "Nalaganje starejših sporočil…",
   "mentionsYou": "Omenja vas",
   "showOnMap": "Pokaži na zemljevidu",
   "scheduleMessage": "Načrtuj sporočilo",

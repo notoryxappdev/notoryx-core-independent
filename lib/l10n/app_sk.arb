@@ -124,6 +124,7 @@
   "resetRoute": "Obnoviť trasu",
   "close": "Zavrieť",
   "noMessagesYet": "Zatiaľ žiadne správy",
+  "loadingOlderMessages": "Načítavajú sa staršie správy…",
   "mentionsYou": "Spomína vás",
   "showOnMap": "Zobraziť na mape",
   "scheduleMessage": "Naplánovať správu",

@@ -124,6 +124,7 @@
   "resetRoute": "重置路由",
   "close": "关闭",
   "noMessagesYet": "还没有消息",
+  "loadingOlderMessages": "正在加载更早的消息…",
   "mentionsYou": "提到了你",
   "showOnMap": "在地图上显示",
   "scheduleMessage": "定时发送消息",

@@ -124,6 +124,7 @@
   "resetRoute": "経路をリセット",
   "close": "閉じる",
   "noMessagesYet": "まだメッセージはありません",
+  "loadingOlderMessages": "以前のメッセージを読み込んでいます…",
   "mentionsYou": "あなたへのメンション",
   "showOnMap": "地図に表示",
   "scheduleMessage": "メッセージを予約",

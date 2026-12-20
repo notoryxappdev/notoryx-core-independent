@@ -124,6 +124,7 @@
   "resetRoute": "Нулиране на маршрута",
   "close": "Затваряне",
   "noMessagesYet": "Още няма съобщения",
+  "loadingOlderMessages": "Зареждане на по-стари съобщения…",
   "mentionsYou": "Споменава ви",
   "showOnMap": "Показване на картата",
   "scheduleMessage": "Насрочване на съобщение",
