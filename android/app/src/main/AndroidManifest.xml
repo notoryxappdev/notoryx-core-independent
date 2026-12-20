@@ -71,12 +71,9 @@
             android:name=".KeepAliveService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
-        <!-- Nordic DFU foreground service for nRF52 firmware updates over BLE.
-             Not exported: only this app may start a firmware write. The app
-             starts DFU itself with an explicit intent, so no other app needs it. -->
-        <service
-            android:name="no.nordicsemi.android.dfu.DfuService"
-            android:exported="false" />
+        <!-- nRF52 firmware updates (Nordic DFU): the nordic_dfu plugin declares
+             its own DfuService classes, not exported, in its manifest, and
+             they merge in from there. Don't declare them here. -->
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
