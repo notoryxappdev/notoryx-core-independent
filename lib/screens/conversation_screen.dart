@@ -82,6 +82,13 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   /// The message being replied to, and who sent it.
   ({Message message, String name})? _replyTo;
 
+  /// How many of the latest messages this chat loads. Grows by
+  /// [threadPage] each time you scroll up to the oldest one loaded.
+  int _shown = threadPage;
+
+  /// The messages last shown, kept on screen while a longer page loads.
+  List<Message> _lastMessages = const [];
+
   @override
   void initState() {
     super.initState();
@@ -960,6 +967,24 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     );
   }
 
+  /// The row above the oldest message loaded. Being shown means you
+  /// scrolled up to it, so the next page is loaded.
+  Widget _loadOlder(List<Message> shownNow) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && shownNow.length >= _shown) {
+        setState(() => _shown += threadPage);
+      }
+    });
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Center(
+        child: CircularProgressIndicator(
+          semanticsLabel: context.l10n.loadingOlderMessages,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final radioKey = ref.watch(radioKeyProvider);
@@ -967,12 +992,19 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final connected = ref.watch(connectionProvider) is Connected;
     final messages = radioKey == null
         ? const <Message>[]
-        : ref
+        : _lastMessages =
+              ref
                   .watch(
-                    threadProvider((radioKey: radioKey, thread: widget.thread)),
+                    threadProvider((
+                      radioKey: radioKey,
+                      thread: widget.thread,
+                      newest: _shown,
+                    )),
                   )
                   .value ??
-              const <Message>[];
+              _lastMessages;
+    // A full page means there may be older messages still to load.
+    final hasOlder = messages.length >= _shown;
     final retrying = ref.watch(retryingProvider).value ?? const <int>{};
     final contacts = radioKey == null
         ? const <Contact>[]
@@ -1082,13 +1114,14 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
               ),
             ),
           Expanded(
-            child: items.isEmpty
+            child: items.isEmpty && !hasOlder
                 ? Center(child: Text(context.l10n.noMessagesYet))
                 : ListView.builder(
                     reverse: true,
                     padding: const EdgeInsets.all(12),
-                    itemCount: items.length,
+                    itemCount: items.length + (hasOlder ? 1 : 0),
                     itemBuilder: (context, i) {
+                      if (i == items.length) return _loadOlder(messages);
                       final item = items[items.length - 1 - i];
                       final message = item.message;
                       final replyTo = item.replyTo;

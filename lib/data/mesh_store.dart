@@ -751,12 +751,21 @@ class MeshStore {
   }) => _thread(radioKey, thread, console).get();
 
   /// A conversation, oldest first. With [console], the command text
-  /// exchanged with a server instead of chat.
+  /// exchanged with a server instead of chat. With [newest], only that many
+  /// of the latest messages, so a long chat doesn't load all its history
+  /// on every new message.
   Stream<List<Message>> watchThread(
     String radioKey,
     String thread, {
     bool console = false,
-  }) => _thread(radioKey, thread, console).watch();
+    int? newest,
+  }) {
+    if (newest == null) return _thread(radioKey, thread, console).watch();
+    final latest = _thread(radioKey, thread, console)
+      ..orderBy([(m) => OrderingTerm.desc(m.id)])
+      ..limit(newest);
+    return latest.watch().map((m) => m.reversed.toList());
+  }
 
   SimpleSelectStatement<$MessagesTable, Message> _thread(
     String radioKey,

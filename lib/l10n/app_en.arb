@@ -123,6 +123,7 @@
   "resetRoute": "Reset route",
   "close": "Close",
   "noMessagesYet": "No messages yet",
+  "loadingOlderMessages": "Loading older messages…",
   "mentionsYou": "Mentions you",
   "showOnMap": "Show on map",
   "scheduleMessage": "Schedule message",

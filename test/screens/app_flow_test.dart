@@ -405,6 +405,52 @@ void main() {
     await cleanUp(tester);
   });
 
+  testWidgets('a long chat loads in pages as you scroll up', (tester) async {
+    final self = decodeFrame(selfInfoFrame(name: 'Base')) as SelfInfo;
+    await tester.runAsync(() async {
+      final store = MeshStore(db);
+      await store.rememberRadio(self);
+      for (var i = 0; i < 2 * threadPage + 50; i++) {
+        await store.saveIncoming(
+          self.publicKey.hex,
+          decodeFrame(channelMessageFrame('Ridge: m$i', channel: 1))
+              as ChannelMessage,
+        );
+      }
+    });
+    await connect(tester);
+    await tester.tap(find.text('#trail'));
+    await settle(tester);
+
+    final newest = 'm${2 * threadPage + 49}';
+    expect(find.text(newest), findsOneWidget);
+    final scope = ProviderScope.containerOf(tester.element(find.text(newest)));
+    int? loaded(int pages) => scope
+        .read(
+          threadProvider((
+            radioKey: self.publicKey.hex,
+            thread: Threads.channel(1),
+            newest: pages * threadPage,
+          )),
+        )
+        .value
+        ?.length;
+    expect(loaded(1), threadPage, reason: 'only the newest page at first');
+    final list = tester.getCenter(
+      find
+          .ancestor(of: find.text(newest), matching: find.byType(Scrollable))
+          .first,
+    );
+    for (var i = 0; i < 60 && find.text('m0').evaluate().isEmpty; i++) {
+      await tester.dragFrom(list, const Offset(0, 3000));
+      await settle(tester);
+    }
+    expect(find.text('m0'), findsOneWidget, reason: 'oldest, after 3 pages');
+    expect(loaded(3), 2 * threadPage + 50);
+    expect(find.bySemanticsLabel('Loading older messages…'), findsNothing);
+    await cleanUp(tester);
+  });
+
   testWidgets('new messages show unread badges until the chat is opened', (
     tester,
   ) async {

@@ -124,6 +124,7 @@
   "resetRoute": "경로 초기화",
   "close": "닫기",
   "noMessagesYet": "아직 메시지가 없습니다",
+  "loadingOlderMessages": "이전 메시지를 불러오는 중…",
   "mentionsYou": "나를 언급함",
   "showOnMap": "지도에 표시",
   "scheduleMessage": "메시지 예약",

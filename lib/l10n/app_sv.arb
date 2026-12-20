@@ -124,6 +124,7 @@
   "resetRoute": "Återställ rutt",
   "close": "Stäng",
   "noMessagesYet": "Inga meddelanden än",
+  "loadingOlderMessages": "Läser in äldre meddelanden…",
   "mentionsYou": "Nämner dig",
   "showOnMap": "Visa på kartan",
   "scheduleMessage": "Schemalägg meddelande",

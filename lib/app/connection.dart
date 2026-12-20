@@ -493,9 +493,16 @@ final conversationsProvider = StreamProvider.family<List<Message>, String>(
   (ref, radioKey) => ref.watch(storeProvider).watchConversations(radioKey),
 );
 
-final threadProvider =
-    StreamProvider.family<List<Message>, ({String radioKey, String thread})>(
-      (ref, id) => ref.watch(storeProvider).watchThread(id.radioKey, id.thread),
+/// How many messages a chat loads at a time, newest first.
+const threadPage = 200;
+
+/// The latest [newest] messages of a chat, oldest first. Each size is its
+/// own query, dropped once the chat stops showing it.
+final threadProvider = StreamProvider.autoDispose
+    .family<List<Message>, ({String radioKey, String thread, int newest})>(
+      (ref, id) => ref
+          .watch(storeProvider)
+          .watchThread(id.radioKey, id.thread, newest: id.newest),
     );
 
 /// Ids of direct messages still being resent.

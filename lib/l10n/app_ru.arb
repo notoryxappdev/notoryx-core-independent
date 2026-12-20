@@ -124,6 +124,7 @@
   "resetRoute": "Сбросить маршрут",
   "close": "Закрыть",
   "noMessagesYet": "Сообщений пока нет",
+  "loadingOlderMessages": "Загрузка более ранних сообщений…",
   "mentionsYou": "Упоминает вас",
   "showOnMap": "Показать на карте",
   "scheduleMessage": "Запланировать сообщение",

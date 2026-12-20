@@ -208,6 +208,26 @@ void main() {
     expect(bodies, ['one', 'two']);
   });
 
+  test('a thread can load only its newest messages, oldest first', () async {
+    final thread = Threads.channel(0);
+    for (var i = 1; i <= 5; i++) {
+      await store.saveIncoming(radio, _channel('A: m$i', ts: i));
+    }
+    final latest = store.watchThread(radio, thread, newest: 3);
+    expect((await latest.first).map((m) => m.body), ['m3', 'm4', 'm5']);
+
+    final updates = <List<String>>[];
+    final sub = latest.listen((m) => updates.add([for (final x in m) x.body]));
+    await pumpEventQueue();
+    await store.saveIncoming(radio, _channel('A: m6', ts: 6));
+    await pumpEventQueue();
+    await sub.cancel();
+    expect(updates.last, ['m4', 'm5', 'm6']);
+
+    final more = await store.watchThread(radio, thread, newest: 10).first;
+    expect(more.map((m) => m.body), ['m1', 'm2', 'm3', 'm4', 'm5', 'm6']);
+  });
+
   test('conversations list each thread once, newest first', () async {
     await store.saveIncoming(radio, _channel('A: old', ts: 1));
     await store.saveIncoming(radio, _direct('hello', ts: 2));

@@ -124,6 +124,7 @@
   "resetRoute": "Route resetten",
   "close": "Sluiten",
   "noMessagesYet": "Nog geen berichten",
+  "loadingOlderMessages": "Oudere berichten laden…",
   "mentionsYou": "Noemt jou",
   "showOnMap": "Op kaart tonen",
   "scheduleMessage": "Bericht inplannen",

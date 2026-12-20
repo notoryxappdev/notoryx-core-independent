@@ -124,6 +124,7 @@
   "resetRoute": "Útvonal alaphelyzetbe",
   "close": "Bezárás",
   "noMessagesYet": "Még nincsenek üzenetek",
+  "loadingOlderMessages": "Régebbi üzenetek betöltése…",
   "mentionsYou": "Megemlít téged",
   "showOnMap": "Megjelenítés a térképen",
   "scheduleMessage": "Üzenet ütemezése",

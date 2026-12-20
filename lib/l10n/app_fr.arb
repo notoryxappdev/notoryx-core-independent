@@ -124,6 +124,7 @@
   "resetRoute": "Réinitialiser l’itinéraire",
   "close": "Fermer",
   "noMessagesYet": "Aucun message pour l’instant",
+  "loadingOlderMessages": "Chargement des messages plus anciens…",
   "mentionsYou": "Vous mentionne",
   "showOnMap": "Afficher sur la carte",
   "scheduleMessage": "Programmer un message",
