@@ -319,7 +319,8 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
             ),
             if (device.buildDate case final date? when date.isNotEmpty)
               _Info(context.l10n.infoBuilt, date),
-            if (state.target case BleTarget(:final deviceId)) ...[
+            if (state.target case BleTarget(:final deviceId)
+                when canUpdateFirmwareOverBle) ...[
               ListTile(
                 key: const ValueKey('settings-ota-update'),
                 leading: const Icon(Icons.system_update_alt),

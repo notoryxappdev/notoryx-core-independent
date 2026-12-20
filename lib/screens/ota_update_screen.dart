@@ -1,4 +1,5 @@
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:nordic_dfu/nordic_dfu.dart';
 
@@ -8,9 +9,19 @@ import '../l10n/l10n.dart';
 /// Protocol 11 corresponds to firmware v1.15.0.
 const _minDfuVersionCode = 11;
 
+/// Whether in-app firmware updates can run here. The Nordic DFU plugin
+/// works on Android, iPhone and Mac only.
+bool get canUpdateFirmwareOverBle =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.macOS);
+
 /// In-app firmware update for nRF52-based radios, using the Nordic DFU
-/// protocol. Only reachable when the radio is connected over BLE and its
-/// firmware reports a version code ≥ [_minDfuVersionCode].
+/// protocol. Only reachable when the radio is connected over BLE on a
+/// platform where [canUpdateFirmwareOverBle]. Firmware that reports a
+/// version code below [_minDfuVersionCode] gets a warning instead of the
+/// update buttons.
 class OtaUpdateScreen extends StatefulWidget {
   const OtaUpdateScreen({
     super.key,

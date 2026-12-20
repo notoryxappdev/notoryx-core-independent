@@ -1,4 +1,6 @@
 import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:flutter/foundation.dart'
+    show debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -162,6 +164,33 @@ void main() {
     await tester.scrollUntilVisible(find.text('Battery'), 200);
     expect(find.text('4.01 V'), findsOneWidget);
     await cleanUp(tester);
+  });
+
+  testWidgets('firmware update shows only where Nordic DFU runs', (
+    tester,
+  ) async {
+    const tile = ValueKey('settings-ota-update');
+    for (final (platform, shown) in [
+      (TargetPlatform.android, true),
+      (TargetPlatform.iOS, true),
+      (TargetPlatform.macOS, true),
+      (TargetPlatform.windows, false),
+      (TargetPlatform.linux, false),
+    ]) {
+      debugDefaultTargetPlatformOverride = platform;
+      try {
+        await openSettings(tester);
+        await tester.scrollUntilVisible(find.text('Capacity'), 200);
+        expect(
+          find.byKey(tile),
+          shown ? findsOneWidget : findsNothing,
+          reason: '$platform',
+        );
+        await cleanUp(tester);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    }
   });
 
   testWidgets('renaming the radio changes it and shows the new name', (
