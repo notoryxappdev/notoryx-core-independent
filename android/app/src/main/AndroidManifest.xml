@@ -20,7 +20,10 @@
     <application
         android:label="NOTORYX Independent"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules">
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -68,10 +71,12 @@
             android:name=".KeepAliveService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
-        <!-- Nordic DFU foreground service for nRF52 firmware updates over BLE. -->
+        <!-- Nordic DFU foreground service for nRF52 firmware updates over BLE.
+             Not exported: only this app may start a firmware write. The app
+             starts DFU itself with an explicit intent, so no other app needs it. -->
         <service
             android:name="no.nordicsemi.android.dfu.DfuService"
-            android:exported="true" />
+            android:exported="false" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
