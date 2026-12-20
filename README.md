@@ -97,8 +97,9 @@ and stays the one to use every day. The two install side by side:
   room when the radio is full.
 - A photo or colour for any node, shown wherever it appears (on this phone
   only).
-- Map with offline areas and your own MBTiles packs, track log with GPX
-  export, zone and trail alerts, wardrive coverage map.
+- Map that keeps the places you've viewed for use with no signal (up to
+  500 MB), plus your own MBTiles packs; track log with GPX export, zone
+  and trail alerts, wardrive coverage map.
 - **Terrain check:** ground profile between you and a node, with its
   Fresnel zone and a clear / partly blocked / blocked verdict.
 - **Live Traffic map** of packets heard, hop by hop, a stale-node badge and

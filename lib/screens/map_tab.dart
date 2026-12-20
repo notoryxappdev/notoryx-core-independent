@@ -42,7 +42,12 @@ final mapTilesProvider = Provider<Widget?>((ref) {
   // Wait for the saved tiles: the first tile layer fixes where they live.
   final cache = ref.watch(mapCacheProvider).value;
   if (cache == null) return null;
-  final network = NetworkTileProvider(cachingProvider: cache);
+  final client = OfflineTileClient(cache);
+  ref.onDispose(client.close);
+  final network = NetworkTileProvider(
+    cachingProvider: cache,
+    httpClient: client,
+  );
   // An offline map pack in use is drawn first, online tiles fill the rest.
   final pack = ref.watch(activeMapPackPathProvider).value;
   return TileLayer(
