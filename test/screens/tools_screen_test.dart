@@ -94,6 +94,20 @@ void main() {
       isTrue,
     );
 
+    // Tools tied to a firmware version stay out with no radio to ask.
+    await tester.enterText(
+      find.byKey(const ValueKey('tools-search')),
+      'command line',
+    );
+    await settle();
+    expect(find.byKey(const ValueKey('tool-command-line')), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('tools-search')),
+      'frequency hopping',
+    );
+    await settle();
+    expect(find.byKey(const ValueKey('tool-fhss')), findsNothing);
+
     await tester.enterText(find.byKey(const ValueKey('tools-search')), 'zzz');
     await settle();
     expect(find.text('No tools match'), findsOneWidget);
