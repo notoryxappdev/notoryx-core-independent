@@ -6,6 +6,7 @@ import '../app/connection.dart';
 import '../data/backup_crypto.dart';
 import '../data/core_import.dart';
 import '../l10n/l10n.dart';
+import 'key_loss_guard.dart';
 
 /// Save everything to an encrypted file, or bring it back on a new phone.
 class BackupScreen extends ConsumerStatefulWidget {
@@ -18,6 +19,7 @@ class BackupScreen extends ConsumerStatefulWidget {
 class _BackupScreenState extends ConsumerState<BackupScreen> {
   final _password = TextEditingController();
   final _again = TextEditingController();
+  final _passwordFocus = FocusNode();
   bool _show = false;
   String? _working;
 
@@ -25,6 +27,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   void dispose() {
     _password.dispose();
     _again.dispose();
+    _passwordFocus.dispose();
     super.dispose();
   }
 
@@ -75,30 +78,24 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       if (!mounted) return;
       setState(() => _working = null);
       final when = backup.info.exportedAt.toLocal();
-      final sure = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(context.l10n.replaceEverythingOnThisDevice),
-          content: Text(
-            context.l10n.theBackupFromAppReplacesAll(
-              MaterialLocalizations.of(context).formatMediumDate(when),
-              TimeOfDay.fromDateTime(when).format(context),
-              backup.info.appVersion,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(context.l10n.cancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(context.l10n.replace),
-            ),
-          ],
-        ),
+      final materialL10n = MaterialLocalizations.of(context);
+      final choice = await askKeyLoss(
+        context,
+        title: l10n.replaceEverythingOnThisDevice,
+        body:
+            '${l10n.theBackupFromAppReplacesAll(materialL10n.formatMediumDate(when), TimeOfDay.fromDateTime(when).format(context), backup.info.appVersion)}'
+            '\n\n${l10n.keyLossRestore}',
+        proceed: l10n.replace,
+        backUp: l10n.saveBackupFile,
       );
-      if (sure != true || !mounted) return;
+      if (!mounted) return;
+      if (choice == KeyLossChoice.backUp) {
+        // Saving needs a password, so go to its box when there isn't one.
+        if (_passwordProblem == null) return await _backUp();
+        _passwordFocus.requestFocus();
+        return;
+      }
+      if (choice != KeyLossChoice.proceed) return;
       setState(() => _working = l10n.restoringBusy);
       final summary = await service.restore(backup);
       messenger.showSnackBar(
@@ -197,6 +194,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           const SizedBox(height: 12),
           TextField(
             controller: _password,
+            focusNode: _passwordFocus,
             obscureText: !_show,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(

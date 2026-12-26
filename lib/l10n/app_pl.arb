@@ -415,7 +415,6 @@
   "theRadioCouldNotMakeThat": "Radio nie mogło wprowadzić tej zmiany.",
   "added2": "Dodano: {added}.",
   "addedOfTheRadioRefusedThe": "Dodano {added} z {length}. Radio odrzuciło następny.",
-  "leaveOneFirst": "{e} Najpierw opuść jeden.",
   "theRadioDidnTAnswer": "Radio nie odpowiedziało.",
   "couldnTReadTheRadio": "Nie udało się odczytać radia.",
   "copied": "Skopiowano {coordinates}",
@@ -947,7 +946,6 @@
   "firmwareVersionText": "{version} (protokół {code})",
   "infoBuilt": "Zbudowano",
   "infoCapacity": "Pojemność",
-  "capacityText": "kontakty: {contacts}, kanały: {channels}",
   "infoBattery": "Bateria",
   "infoStorage": "Pamięć",
   "storageUsed": "Użyto {used} z {total} KB",
@@ -1773,5 +1771,14 @@
   "fhssApplyTitle": "Zastosować ten plan?",
   "fhssApplyBody": "Każde radio w twojej sieci mesh musi mieć ten sam plan. Po zastosowaniu to radio od razu przestanie słyszeć radia na stałej częstotliwości.",
   "fhssTurnOff": "Wyłącz przeskoki",
-  "fhssNoReply": "Radio nie odpowiedziało."
+  "fhssNoReply": "Radio nie odpowiedziało.",
+  "channelsOfMax": "kanały: {count} z {max}",
+  "repeatersOfMax": "przemienniki: {count} z {max}",
+  "channelsAllInUse": "Wszystkie miejsca na kanały w tym radiu ({max}) są zajęte. Najpierw opuść jakiś kanał.",
+  "keyLossWarning": "Wiadomości bezpośrednie przestaną działać u wszystkich, którzy mają stary klucz, dopóki nie dodadzą Cię ponownie.",
+  "keyLossFirmware": "Aktualizacja zwykle zachowuje klucz prywatny radia, ale nieudana aktualizacja lub pakiet kasujący radio może go utracić. Wiadomości bezpośrednie przestałyby wtedy działać u wszystkich, którzy mają stary klucz, dopóki nie dodadzą Cię ponownie.",
+  "keyLossRemote": "To kasuje lub zastępuje klucz prywatny urządzenia {name}. Wiadomości bezpośrednie i logowanie przestaną działać u wszystkich, którzy mają stary klucz, dopóki nie dodadzą go ponownie. Stąd nie można zrobić kopii tego klucza.",
+  "keyLossRestore": "Zastąpione zostaną też klucze zapisane w tej aplikacji, w tym klucze kanałów prywatnych. Te, których nie ma w pliku kopii, przepadną, jeśli najpierw nie zapiszesz kopii zapasowej. Własny klucz radia się nie zmieni.",
+  "keyLossBackUpFirst": "Najpierw zrób kopię klucza",
+  "keyLossAccept": "Mam kopię zapasową lub godzę się na utratę klucza"
 }

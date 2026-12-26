@@ -415,7 +415,6 @@
   "theRadioCouldNotMakeThat": "Das Funkgerät konnte diese Änderung nicht vornehmen.",
   "added2": "{added} hinzugefügt.",
   "addedOfTheRadioRefusedThe": "{added} von {length} hinzugefügt. Das Funkgerät hat den nächsten abgelehnt.",
-  "leaveOneFirst": "{e} Verlass zuerst einen.",
   "theRadioDidnTAnswer": "Das Funkgerät hat nicht geantwortet.",
   "couldnTReadTheRadio": "Das Funkgerät konnte nicht gelesen werden.",
   "copied": "{coordinates} kopiert",
@@ -947,7 +946,6 @@
   "firmwareVersionText": "{version} (Protokoll {code})",
   "infoBuilt": "Erstellt",
   "infoCapacity": "Kapazität",
-  "capacityText": "{contacts} Kontakte, {channels} Kanäle",
   "infoBattery": "Akku",
   "infoStorage": "Speicher",
   "storageUsed": "{used} von {total} KB belegt",
@@ -1773,5 +1771,14 @@
   "fhssApplyTitle": "Diesen Plan übernehmen?",
   "fhssApplyBody": "Jedes Funkgerät in deinem Mesh braucht denselben Plan. Sobald du ihn übernimmst, hört dieses Funkgerät keine Funkgeräte auf der festen Frequenz mehr.",
   "fhssTurnOff": "Frequenzsprung ausschalten",
-  "fhssNoReply": "Das Funkgerät hat nicht geantwortet."
+  "fhssNoReply": "Das Funkgerät hat nicht geantwortet.",
+  "channelsOfMax": "{count} von {max} Kanälen",
+  "repeatersOfMax": "{count} von {max} Repeatern",
+  "channelsAllInUse": "Alle {max} Kanalplätze dieses Funkgeräts sind belegt. Verlasse zuerst einen Kanal.",
+  "keyLossWarning": "Direktnachrichten funktionieren für alle, die den alten Schlüssel haben, nicht mehr, bis sie dich neu hinzufügen.",
+  "keyLossFirmware": "Ein Update behält normalerweise den privaten Schlüssel des Funkgeräts, aber ein fehlgeschlagenes Update oder ein Paket, das das Funkgerät löscht, kann ihn vernichten. Direktnachrichten funktionieren dann für alle, die den alten Schlüssel haben, nicht mehr, bis sie dich neu hinzufügen.",
+  "keyLossRemote": "Das löscht oder ersetzt den privaten Schlüssel von {name}. Direktnachrichten und Anmeldungen dort funktionieren für alle, die den alten Schlüssel haben, nicht mehr, bis sie es neu hinzufügen. Der Schlüssel kann von hier aus nicht gesichert werden.",
+  "keyLossRestore": "Auch die in dieser App gespeicherten Schlüssel werden ersetzt, darunter die Schlüssel privater Kanäle. Was nicht in der Sicherungsdatei steht, geht verloren, wenn du nicht zuerst eine Sicherung speicherst. Der eigene Schlüssel deines Funkgeräts ändert sich nicht.",
+  "keyLossBackUpFirst": "Schlüssel zuerst sichern",
+  "keyLossAccept": "Ich habe eine Sicherung oder nehme den Verlust des Schlüssels in Kauf"
 }

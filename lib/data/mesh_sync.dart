@@ -81,10 +81,13 @@ final class LoginNoReply extends LoginResult {
 
 /// Every channel slot on the radio is in use.
 final class ChannelsFull implements Exception {
-  const ChannelsFull();
+  const ChannelsFull(this.slots);
+
+  /// How many slots the radio has.
+  final int slots;
 
   @override
-  String toString() => 'Every channel slot on the radio is in use.';
+  String toString() => 'All $slots channel slots on the radio are in use.';
 }
 
 /// Most text the firmware takes in one direct message, in UTF-8 bytes.
@@ -473,7 +476,8 @@ class MeshSync {
     return (maxDirectTextBytes - name - 2).clamp(0, maxDirectTextBytes);
   }
 
-  /// Number of channel slots on the radio.
+  /// Number of channel slots on the radio, as it reported when connecting.
+  /// Firmware too old to say gets the usual 8.
   int get channelSlots => _radio?.device.maxChannels ?? 8;
 
   /// Puts a channel in the first free slot and returns the slot. If a
@@ -489,7 +493,7 @@ class MeshSync {
     final slot = Iterable<int>.generate(channelSlots)
         .where((i) => !used.contains(i))
         .firstOrNull;
-    if (slot == null) throw const ChannelsFull();
+    if (slot == null) throw ChannelsFull(channelSlots);
     await _writeChannel(slot, name, secret);
     return slot;
   }
@@ -1104,7 +1108,14 @@ class MeshSync {
 
   /// Has the radio sign [data] with its own key.
   Future<Uint8List> sign(List<int> data) async {
-    await _session.request<SignStartReply>(const SignStart());
+    final start = await _session.request<SignStartReply>(const SignStart());
+    if (data.length > start.maxLength) {
+      throw ArgumentError.value(
+        data.length,
+        'data',
+        'longer than the ${start.maxLength} bytes the radio signs',
+      );
+    }
     for (var i = 0; i < data.length; i += 128) {
       final end = math.min(i + 128, data.length);
       await _session.run(SignData(data.sublist(i, end)));

@@ -415,7 +415,6 @@
   "theRadioCouldNotMakeThat": "O rádio não conseguiu fazer essa mudança.",
   "added2": "{added} adicionados.",
   "addedOfTheRadioRefusedThe": "{added} de {length} adicionados. O rádio recusou o próximo.",
-  "leaveOneFirst": "{e} Saia de um primeiro.",
   "theRadioDidnTAnswer": "O rádio não respondeu.",
   "couldnTReadTheRadio": "Não foi possível ler o rádio.",
   "copied": "{coordinates} copiado",
@@ -947,7 +946,6 @@
   "firmwareVersionText": "{version} (protocolo {code})",
   "infoBuilt": "Compilado",
   "infoCapacity": "Capacidade",
-  "capacityText": "{contacts} contatos, {channels} canais",
   "infoBattery": "Bateria",
   "infoStorage": "Armazenamento",
   "storageUsed": "{used} de {total} KB usados",
@@ -1773,5 +1771,14 @@
   "fhssApplyTitle": "Aplicar este plano?",
   "fhssApplyBody": "Todos os rádios da sua malha precisam deste mesmo plano. Assim que você aplicar, este rádio deixará de ouvir os rádios na frequência fixa.",
   "fhssTurnOff": "Desligar o salto",
-  "fhssNoReply": "O rádio não respondeu."
+  "fhssNoReply": "O rádio não respondeu.",
+  "channelsOfMax": "{count} de {max} canais",
+  "repeatersOfMax": "{count} de {max} repetidores",
+  "channelsAllInUse": "Todos os {max} espaços de canal deste rádio estão em uso. Saia de um canal primeiro.",
+  "keyLossWarning": "As mensagens diretas deixarão de funcionar para todos que têm a chave antiga, até que adicionem você de novo.",
+  "keyLossFirmware": "Uma atualização normalmente mantém a chave privada do rádio, mas uma atualização com falha ou um pacote que apague o rádio pode perdê-la. As mensagens diretas deixariam de funcionar para todos que têm a chave antiga, até que adicionem você de novo.",
+  "keyLossRemote": "Isto apaga ou substitui a chave privada de {name}. As mensagens diretas e os logins deixarão de funcionar para todos que têm a chave antiga, até que o adicionem de novo. Não é possível fazer backup dessa chave por aqui.",
+  "keyLossRestore": "As chaves guardadas neste app também são substituídas, incluindo as de canais privados. As que não estiverem no arquivo de backup serão perdidas se você não salvar um backup antes. A chave do seu rádio não muda.",
+  "keyLossBackUpFirst": "Fazer backup da chave primeiro",
+  "keyLossAccept": "Tenho um backup ou aceito perder a chave"
 }

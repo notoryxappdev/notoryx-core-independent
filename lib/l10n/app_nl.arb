@@ -415,7 +415,6 @@
   "theRadioCouldNotMakeThat": "De radio kon die wijziging niet doorvoeren.",
   "added2": "{added} toegevoegd.",
   "addedOfTheRadioRefusedThe": "{added} van {length} toegevoegd. De radio weigerde de volgende.",
-  "leaveOneFirst": "{e} Verlaat er eerst een.",
   "theRadioDidnTAnswer": "De radio antwoordde niet.",
   "couldnTReadTheRadio": "Kon de radio niet uitlezen.",
   "copied": "{coordinates} gekopieerd",
@@ -947,7 +946,6 @@
   "firmwareVersionText": "{version} (protocol {code})",
   "infoBuilt": "Gebouwd",
   "infoCapacity": "Capaciteit",
-  "capacityText": "{contacts} contacten, {channels} kanalen",
   "infoBattery": "Batterij",
   "infoStorage": "Opslag",
   "storageUsed": "{used} van {total} KB gebruikt",
@@ -1773,5 +1771,14 @@
   "fhssApplyTitle": "Dit plan toepassen?",
   "fhssApplyBody": "Elke radio in je mesh heeft ditzelfde plan nodig. Zodra je het toepast, hoort deze radio geen radio's op de vaste frequentie meer.",
   "fhssTurnOff": "Hoppen uitzetten",
-  "fhssNoReply": "De radio antwoordde niet."
+  "fhssNoReply": "De radio antwoordde niet.",
+  "channelsOfMax": "{count} van {max} kanalen",
+  "repeatersOfMax": "{count} van {max} repeaters",
+  "channelsAllInUse": "Alle {max} kanaalplaatsen van deze radio zijn in gebruik. Verlaat eerst een kanaal.",
+  "keyLossWarning": "Directe berichten werken niet meer voor iedereen die de oude sleutel heeft, totdat ze je opnieuw toevoegen.",
+  "keyLossFirmware": "Een update behoudt normaal de privésleutel van de radio, maar een mislukte update of een pakket dat de radio wist kan hem verloren laten gaan. Directe berichten werken dan niet meer voor iedereen die de oude sleutel heeft, totdat ze je opnieuw toevoegen.",
+  "keyLossRemote": "Dit wist of vervangt de privésleutel van {name}. Directe berichten en aanmeldingen werken niet meer voor iedereen die de oude sleutel heeft, totdat ze het opnieuw toevoegen. Van deze sleutel kun je hier geen back-up maken.",
+  "keyLossRestore": "Ook de sleutels in deze app worden vervangen, inclusief die van privékanalen. Sleutels die niet in het back-upbestand staan gaan verloren, tenzij je eerst een back-up opslaat. De eigen sleutel van je radio verandert niet.",
+  "keyLossBackUpFirst": "Eerst een back-up van de sleutel",
+  "keyLossAccept": "Ik heb een back-up of accepteer dat ik de sleutel kwijtraak"
 }

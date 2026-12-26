@@ -415,7 +415,6 @@
   "theRadioCouldNotMakeThat": "电台无法进行该更改。",
   "added2": "已添加 {added}。",
   "addedOfTheRadioRefusedThe": "已添加 {length} 个中的 {added} 个。电台拒绝了下一个。",
-  "leaveOneFirst": "{e} 请先退出一个。",
   "theRadioDidnTAnswer": "电台没有回应。",
   "couldnTReadTheRadio": "无法读取电台。",
   "copied": "已复制 {coordinates}",
@@ -947,7 +946,6 @@
   "firmwareVersionText": "{version}（协议 {code}）",
   "infoBuilt": "构建时间",
   "infoCapacity": "容量",
-  "capacityText": "{contacts} 个联系人，{channels} 个频道",
   "infoBattery": "电池",
   "infoStorage": "存储",
   "storageUsed": "已用 {used}/{total} KB",
@@ -1773,5 +1771,14 @@
   "fhssApplyTitle": "应用此方案？",
   "fhssApplyBody": "你的网状网络中每台电台都需要使用同一方案。一旦应用，此电台将不再收到固定频率上的电台。",
   "fhssTurnOff": "关闭跳频",
-  "fhssNoReply": "电台没有回应。"
+  "fhssNoReply": "电台没有回应。",
+  "channelsOfMax": "{count}/{max} 个频道",
+  "repeatersOfMax": "{count}/{max} 个中继器",
+  "channelsAllInUse": "此电台的 {max} 个频道位置已全部占用。请先退出一个频道。",
+  "keyLossWarning": "所有持有旧密钥的人都将无法再与你收发私信，直到他们重新添加你。",
+  "keyLossFirmware": "更新通常会保留电台的私钥，但更新失败或使用会清除电台的安装包可能会丢失私钥。届时所有持有旧密钥的人都将无法再与你收发私信，直到他们重新添加你。",
+  "keyLossRemote": "这会清除或替换 {name} 的私钥。所有持有旧密钥的人都将无法再向它发送私信或登录，直到他们重新添加它。无法从这里备份它的密钥。",
+  "keyLossRestore": "此应用中保存的密钥也会被替换，包括私人频道的密钥。如果不先保存备份，备份文件中没有的密钥将会丢失。电台自身的密钥不会改变。",
+  "keyLossBackUpFirst": "先备份密钥",
+  "keyLossAccept": "我已有备份，或接受丢失密钥"
 }

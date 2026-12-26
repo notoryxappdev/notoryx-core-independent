@@ -415,7 +415,6 @@
   "theRadioCouldNotMakeThat": "A rádió nem tudta végrehajtani ezt a módosítást.",
   "added2": "{added} hozzáadva.",
   "addedOfTheRadioRefusedThe": "{length} közül {added} hozzáadva. A rádió a következőt elutasította.",
-  "leaveOneFirst": "{e} Előbb hagyj el egyet.",
   "theRadioDidnTAnswer": "A rádió nem válaszolt.",
   "couldnTReadTheRadio": "Nem sikerült leolvasni a rádiót.",
   "copied": "{coordinates} másolva",
@@ -947,7 +946,6 @@
   "firmwareVersionText": "{version} ({code}. protokoll)",
   "infoBuilt": "Fordítva",
   "infoCapacity": "Kapacitás",
-  "capacityText": "{contacts} névjegy, {channels} csatorna",
   "infoBattery": "Akkumulátor",
   "infoStorage": "Tárhely",
   "storageUsed": "{total} KB-ból {used} KB használatban",
@@ -1773,5 +1771,14 @@
   "fhssApplyTitle": "Alkalmazod ezt a tervet?",
   "fhssApplyBody": "A hálózatod minden rádiójának ugyanez a terv kell. Amint alkalmazod, ez a rádió nem hallja többé a fix frekvencián lévő rádiókat.",
   "fhssTurnOff": "Ugratás kikapcsolása",
-  "fhssNoReply": "A rádió nem válaszolt."
+  "fhssNoReply": "A rádió nem válaszolt.",
+  "channelsOfMax": "{count} / {max} csatorna",
+  "repeatersOfMax": "{count} / {max} átjátszó",
+  "channelsAllInUse": "A rádió mind a(z) {max} csatornahelye foglalt. Előbb lépj ki egy csatornából.",
+  "keyLossWarning": "A közvetlen üzenetek nem működnek tovább azoknál, akiknél a régi kulcs van, amíg újra fel nem vesznek.",
+  "keyLossFirmware": "A frissítés általában megőrzi a rádió privát kulcsát, de egy sikertelen frissítés vagy a rádiót törlő csomag miatt elveszhet. Ekkor a közvetlen üzenetek nem működnek tovább azoknál, akiknél a régi kulcs van, amíg újra fel nem vesznek.",
+  "keyLossRemote": "Ez törli vagy lecseréli {name} privát kulcsát. A közvetlen üzenetek és a bejelentkezések nem működnek tovább azoknál, akiknél a régi kulcs van, amíg újra fel nem veszik. Erről a kulcsról innen nem készíthető mentés.",
+  "keyLossRestore": "Az alkalmazásban tárolt kulcsok is lecserélődnek, a privát csatornák kulcsai is. Ami nincs a mentésfájlban, elvész, ha előbb nem készítesz mentést. A rádió saját kulcsa nem változik.",
+  "keyLossBackUpFirst": "Előbb a kulcs mentése",
+  "keyLossAccept": "Van mentésem, vagy elfogadom a kulcs elvesztését"
 }

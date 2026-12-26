@@ -138,6 +138,8 @@ void main() {
           )
           .last,
     );
+    await tester.ensureVisible(find.text('Backup and restore'));
+    await settle(tester);
     await tester.tap(find.text('Backup and restore'));
     await settle(tester);
 
@@ -212,6 +214,28 @@ void main() {
     await settleUntil(tester, find.text('Replace everything on this device?'));
     expect(find.text('Replace everything on this device?'), findsOneWidget);
     expect(find.textContaining('(app 0.1.0-test.16)'), findsOneWidget);
+    expect(
+      find.textContaining('including private channel keys'),
+      findsOneWidget,
+    );
+    // Saving a backup first restores nothing and asks for its password.
+    await tester.tap(find.byKey(const ValueKey('key-loss-back-up')));
+    await settle(tester);
+    expect(find.text('Replace everything on this device?'), findsNothing);
+    expect(await quick(tester), '["Changed"]');
+    await tester.ensureVisible(find.text('Choose backup file'));
+    await settle(tester);
+    await tester.tap(find.text('Choose backup file'));
+    await settle(tester);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Password').last,
+      'trail mix 42',
+    );
+    await tester.tap(find.text('Open'));
+    await settle(tester);
+    await settleUntil(tester, find.text('Replace everything on this device?'));
+    await tester.tap(find.byKey(const ValueKey('key-loss-accept')));
+    await tester.pump();
     await tester.tap(find.text('Replace'));
     await settle(tester);
     await settleUntil(tester, find.textContaining('Restored'));

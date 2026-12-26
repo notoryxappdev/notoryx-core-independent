@@ -415,7 +415,6 @@
   "theRadioCouldNotMakeThat": "La radio n’a pas pu effectuer ce changement.",
   "added2": "{added} ajoutés.",
   "addedOfTheRadioRefusedThe": "{added} sur {length} ajoutés. La radio a refusé le suivant.",
-  "leaveOneFirst": "{e} Quittez-en d’abord un.",
   "theRadioDidnTAnswer": "La radio n’a pas répondu.",
   "couldnTReadTheRadio": "Impossible de lire la radio.",
   "copied": "{coordinates} copié",
@@ -947,7 +946,6 @@
   "firmwareVersionText": "{version} (protocole {code})",
   "infoBuilt": "Compilé",
   "infoCapacity": "Capacité",
-  "capacityText": "{contacts} contacts, {channels} canaux",
   "infoBattery": "Batterie",
   "infoStorage": "Stockage",
   "storageUsed": "{used} sur {total} Ko utilisés",
@@ -1773,5 +1771,14 @@
   "fhssApplyTitle": "Appliquer ce plan ?",
   "fhssApplyBody": "Toutes les radios de votre maillage doivent avoir ce même plan. Dès que vous l'appliquez, cette radio n'entendra plus les radios sur la fréquence fixe.",
   "fhssTurnOff": "Désactiver le saut",
-  "fhssNoReply": "La radio n'a pas répondu."
+  "fhssNoReply": "La radio n'a pas répondu.",
+  "channelsOfMax": "{count} canaux sur {max}",
+  "repeatersOfMax": "{count} répéteurs sur {max}",
+  "channelsAllInUse": "Les {max} emplacements de canal de cette radio sont utilisés. Quittez d’abord un canal.",
+  "keyLossWarning": "Les messages directs cesseront de fonctionner pour tous ceux qui ont l’ancienne clé, jusqu’à ce qu’ils vous ajoutent à nouveau.",
+  "keyLossFirmware": "Une mise à jour conserve normalement la clé privée de la radio, mais une mise à jour ratée ou un paquet qui efface la radio peut la faire perdre. Les messages directs cesseraient alors de fonctionner pour tous ceux qui ont l’ancienne clé, jusqu’à ce qu’ils vous ajoutent à nouveau.",
+  "keyLossRemote": "Cela efface ou remplace la clé privée de {name}. Les messages directs et les connexions cesseront de fonctionner pour tous ceux qui ont l’ancienne clé, jusqu’à ce qu’ils l’ajoutent à nouveau. Sa clé ne peut pas être sauvegardée d’ici.",
+  "keyLossRestore": "Les clés enregistrées dans cette app sont aussi remplacées, y compris celles des canaux privés. Celles qui ne sont pas dans le fichier de sauvegarde sont perdues si vous n’enregistrez pas d’abord une sauvegarde. La clé de votre radio ne change pas.",
+  "keyLossBackUpFirst": "Sauvegarder d’abord la clé",
+  "keyLossAccept": "J’ai une sauvegarde, ou j’accepte de perdre la clé"
 }

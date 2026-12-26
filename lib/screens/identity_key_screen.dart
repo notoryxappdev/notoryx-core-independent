@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app/connection.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
+import 'key_loss_guard.dart';
 
 /// The key in [text]: 128 hex digits, ignoring spaces, line breaks and a
 /// leading 0x. Null when it isn't one.
@@ -105,10 +106,17 @@ class _IdentityKeyScreenState extends ConsumerState<IdentityKeyScreen> {
     final key = parsePrivateKeyHex(_pasted.text);
     if (key == null) return;
     final l = context.l10n;
-    if (!await _ask(l.replaceIdentityQ, l.replaceIdentityWarning, l.replace)) {
-      return;
-    }
+    final choice = await askKeyLoss(
+      context,
+      title: l.replaceIdentityQ,
+      body: '${l.replaceIdentityWarning}\n\n${l.keyLossWarning}',
+      proceed: l.replace,
+      // Nothing to offer once the current key is on this screen.
+      backUp: _key == null ? l.keyLossBackUpFirst : null,
+    );
     if (!mounted) return;
+    if (choice == KeyLossChoice.backUp) return _reveal();
+    if (choice != KeyLossChoice.proceed) return;
     setState(() => _working = true);
     try {
       await ref.read(connectionProvider.notifier).importIdentityKey(key);

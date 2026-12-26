@@ -2,18 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/risky_commands.dart';
 import '../radio/radio.dart';
 import '../l10n/l10n.dart';
+import 'key_loss_guard.dart';
 
 /// The first firmware version code whose radios answer command-line frames.
 const cliMinVersionCode = 14;
-
-const _destructiveCommands = ['reboot', 'factory_reset', 'format', 'wipefs'];
-
-bool _isDestructive(String command) {
-  final lower = command.trim().toLowerCase();
-  return _destructiveCommands.any((d) => lower == d || lower.startsWith('$d '));
-}
 
 /// The connected radio's own command line, and Wi-Fi setup for radios
 /// built with it. Commands go over the cable or Bluetooth, not the mesh.
@@ -64,13 +59,24 @@ class _RadioConsoleScreenState extends ConsumerState<RadioConsoleScreen> {
   Future<void> _send() async {
     final text = _command.text.trim();
     if (text.isEmpty || _busy) return;
-    if (_isDestructive(text)) {
+    if (commandLosesKey(text)) {
+      final l10n = context.l10n;
+      final sure = await confirmOwnKeyLoss(
+        context,
+        title: l10n.cliDestructiveTitle,
+        body:
+            '${l10n.cliDestructiveBody(riskyCommandName(text))}\n\n'
+            '${l10n.keyLossWarning}',
+        proceed: l10n.cliRunIt,
+      );
+      if (!sure || !mounted) return;
+    } else if (isDestructiveCommand(text)) {
       final l10n = context.l10n;
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (_) => AlertDialog(
           title: Text(l10n.cliDestructiveTitle),
-          content: Text(l10n.cliDestructiveBody(text.split(' ').first)),
+          content: Text(l10n.cliDestructiveBody(riskyCommandName(text))),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),

@@ -129,6 +129,13 @@ final class DeviceInfo extends ReplyFrame {
 
   /// Present from version code 10.
   final int? pathHashMode;
+
+  /// Bytes per repeater hash on the paths this radio floods, 1 to 3. Null
+  /// when the radio doesn't say, or reports a mode this app doesn't know.
+  int? get pathHashBytes => switch (pathHashMode) {
+    final mode? when mode >= 0 && mode < 3 => mode + 1,
+    _ => null,
+  };
 }
 
 /// A direct message or login request left the radio.

@@ -415,7 +415,6 @@
   "theRadioCouldNotMakeThat": "Radion kunde inte göra den ändringen.",
   "added2": "{added} tillagda.",
   "addedOfTheRadioRefusedThe": "{added} av {length} tillagda. Radion nekade nästa.",
-  "leaveOneFirst": "{e} Lämna en först.",
   "theRadioDidnTAnswer": "Radion svarade inte.",
   "couldnTReadTheRadio": "Kunde inte läsa radion.",
   "copied": "{coordinates} kopierade",
@@ -947,7 +946,6 @@
   "firmwareVersionText": "{version} (protokoll {code})",
   "infoBuilt": "Byggd",
   "infoCapacity": "Kapacitet",
-  "capacityText": "{contacts} kontakter, {channels} kanaler",
   "infoBattery": "Batteri",
   "infoStorage": "Lagring",
   "storageUsed": "{used} av {total} KB använt",
@@ -1773,5 +1771,14 @@
   "fhssApplyTitle": "Tillämpa den här planen?",
   "fhssApplyBody": "Alla radior i ditt mesh behöver samma plan. Den här radion slutar höra radior på den fasta frekvensen så snart du tillämpar den.",
   "fhssTurnOff": "Stäng av frekvenshopp",
-  "fhssNoReply": "Radion svarade inte."
+  "fhssNoReply": "Radion svarade inte.",
+  "channelsOfMax": "{count} av {max} kanaler",
+  "repeatersOfMax": "{count} av {max} repeatrar",
+  "channelsAllInUse": "Alla {max} kanalplatser på den här radion används. Lämna en kanal först.",
+  "keyLossWarning": "Direktmeddelanden slutar fungera för alla som har den gamla nyckeln, tills de lägger till dig igen.",
+  "keyLossFirmware": "En uppdatering behåller normalt radions privata nyckel, men en misslyckad uppdatering eller ett paket som raderar radion kan göra att den går förlorad. Direktmeddelanden slutar då fungera för alla som har den gamla nyckeln, tills de lägger till dig igen.",
+  "keyLossRemote": "Detta raderar eller ersätter den privata nyckeln för {name}. Direktmeddelanden och inloggningar slutar fungera för alla som har den gamla nyckeln, tills de lägger till den igen. Nyckeln kan inte säkerhetskopieras härifrån.",
+  "keyLossRestore": "Nycklarna som sparats i appen ersätts också, även nycklar till privata kanaler. De som inte finns i säkerhetskopian går förlorade om du inte sparar en säkerhetskopia först. Radions egen nyckel ändras inte.",
+  "keyLossBackUpFirst": "Säkerhetskopiera nyckeln först",
+  "keyLossAccept": "Jag har en säkerhetskopia eller godtar att nyckeln går förlorad"
 }

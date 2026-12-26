@@ -415,7 +415,6 @@
   "theRadioCouldNotMakeThat": "Radio te spremembe ni mogel izvesti.",
   "added2": "Dodano: {added}.",
   "addedOfTheRadioRefusedThe": "Dodano {added} od {length}. Radio je naslednjega zavrnil.",
-  "leaveOneFirst": "{e} Najprej enega zapustite.",
   "theRadioDidnTAnswer": "Radio ni odgovoril.",
   "couldnTReadTheRadio": "Radia ni bilo mogoče prebrati.",
   "copied": "Kopirano {coordinates}",
@@ -947,7 +946,6 @@
   "firmwareVersionText": "{version} (protokol {code})",
   "infoBuilt": "Zgrajeno",
   "infoCapacity": "Zmogljivost",
-  "capacityText": "Stikov: {contacts}, kanalov: {channels}",
   "infoBattery": "Baterija",
   "infoStorage": "Shramba",
   "storageUsed": "Uporabljeno {used} od {total} KB",
@@ -1773,5 +1771,14 @@
   "fhssApplyTitle": "Želiš uporabiti ta načrt?",
   "fhssApplyBody": "Vsak radio v tvojem omrežju potrebuje ta isti načrt. Takoj ko ga uporabiš, ta radio ne bo več slišal radiev na fiksni frekvenci.",
   "fhssTurnOff": "Izklopi skakanje",
-  "fhssNoReply": "Radio ni odgovoril."
+  "fhssNoReply": "Radio ni odgovoril.",
+  "channelsOfMax": "Kanali: {count} od {max}",
+  "repeatersOfMax": "Repetitorji: {count} od {max}",
+  "channelsAllInUse": "Vsa mesta za kanale v tem radiu ({max}) so zasedena. Najprej zapustite kakšen kanal.",
+  "keyLossWarning": "Neposredna sporočila bodo nehala delovati za vse, ki imajo stari ključ, dokler vas znova ne dodajo.",
+  "keyLossFirmware": "Posodobitev običajno ohrani zasebni ključ radia, vendar ga lahko neuspela posodobitev ali paket, ki izbriše radio, izgubi. Neposredna sporočila bi potem nehala delovati za vse, ki imajo stari ključ, dokler vas znova ne dodajo.",
+  "keyLossRemote": "To izbriše ali zamenja zasebni ključ vozlišča {name}. Neposredna sporočila in prijave bodo nehale delovati za vse, ki imajo stari ključ, dokler ga znova ne dodajo. Tega ključa od tukaj ni mogoče varnostno kopirati.",
+  "keyLossRestore": "Zamenjajo se tudi ključi, shranjeni v tej aplikaciji, vključno s ključi zasebnih kanalov. Tisti, ki jih ni v datoteki varnostne kopije, se izgubijo, če prej ne shranite varnostne kopije. Lastni ključ radia se ne spremeni.",
+  "keyLossBackUpFirst": "Najprej varnostno kopiraj ključ",
+  "keyLossAccept": "Imam varnostno kopijo ali sprejmem izgubo ključa"
 }

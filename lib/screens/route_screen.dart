@@ -34,6 +34,9 @@ class _RouteScreenState extends ConsumerState<RouteScreen> {
 
   /// Hops of the route being built by hand, or null when not building.
   List<String>? _custom;
+
+  /// Hash size of [_custom], kept while it is being built.
+  int? _customSize;
   bool _saving = false;
 
   Contact _live(List<Contact> contacts) =>
@@ -79,6 +82,7 @@ class _RouteScreenState extends ConsumerState<RouteScreen> {
       if (!mounted) return;
       setState(() {
         _custom = null;
+        _customSize = null;
         _trace = null;
       });
       messenger.showSnackBar(
@@ -103,8 +107,17 @@ class _RouteScreenState extends ConsumerState<RouteScreen> {
     final radioKey = ref.watch(radioKeyProvider) ?? widget.contact.radioKey;
     final contacts = ref.watch(contactsProvider(radioKey)).value ?? const [];
     final heard = ref.watch(heardPathsProvider(radioKey)).value ?? const [];
-    final connected = ref.watch(connectionProvider) is Connected;
+    final connection = ref.watch(connectionProvider);
+    final connected = connection is Connected;
     final contact = _live(contacts);
+    final customSize =
+        _customSize ??
+        routeHashBytes(
+          contact,
+          radioDefault: connection is Connected
+              ? connection.radio.device.pathHashBytes
+              : null,
+        );
     final repeaters = [
       for (final c in contacts)
         if (NodeType.fromByte(c.type) case NodeType.repeater || NodeType.room)
@@ -207,13 +220,16 @@ class _RouteScreenState extends ConsumerState<RouteScreen> {
           const Divider(height: 32),
           _CustomRoute(
             hops: _custom,
-            hashBytes: routeHashBytes(contact),
+            hashBytes: customSize,
             repeaters: repeaters,
             heard: heard,
             name: name,
             enabled: connected && !_saving,
-            onChanged: (hops) => setState(() => _custom = hops),
-            onSave: (hops) => _apply(contact, hops, routeHashBytes(contact)),
+            onChanged: (hops) => setState(() {
+              _custom = hops;
+              _customSize = hops == null ? null : customSize;
+            }),
+            onSave: (hops) => _apply(contact, hops, customSize),
           ),
           const SizedBox(height: 24),
         ],
@@ -549,9 +565,16 @@ class _CustomRoute extends StatelessWidget {
               ActionChip(
                 avatar: const Icon(Icons.add),
                 label: Text(l10n.addHop),
-                onPressed: () => _pick(context, hops),
+                onPressed: hops.length < maxRouteHops(hashBytes)
+                    ? () => _pick(context, hops)
+                    : null,
               ),
             ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            l10n.repeatersOfMax(hops.length, maxRouteHops(hashBytes)),
+            style: Theme.of(context).textTheme.bodySmall,
           ),
           if (!fits && hops.isNotEmpty)
             Padding(

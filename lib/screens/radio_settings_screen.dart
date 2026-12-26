@@ -132,6 +132,8 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
     if (state is! Connected) return const _OfflineSettings();
     final self = state.radio.self;
     final device = state.radio.device;
+    final contacts = ref.watch(contactsProvider(state.radio.key)).value ?? [];
+    final channels = ref.watch(channelsProvider(state.radio.key)).value ?? [];
     final autoAdd = _autoAdd;
     final theme = Theme.of(context);
 
@@ -341,10 +343,16 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
             ],
             _Info(
               context.l10n.infoCapacity,
-              context.l10n.capacityText(
-                device.maxContacts ?? '?',
-                device.maxChannels ?? '?',
-              ),
+              [
+                context.l10n.contactsOfMax(
+                  contacts.length,
+                  device.maxContacts ?? '?',
+                ),
+                context.l10n.channelsOfMax(
+                  channels.length,
+                  device.maxChannels ?? '?',
+                ),
+              ].join('\n'),
             ),
             if (_battery case final battery?) ...[
               _Info(

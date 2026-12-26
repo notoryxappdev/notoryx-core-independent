@@ -107,6 +107,7 @@ class ScriptedRadio {
         versionCode: versionCode,
         maxChannels: 3,
         maxContacts: contactLimit,
+        pathHashMode: pathHashMode,
       ),
     ],
     CommandCode.setDeviceTime => [okFrame()],
@@ -147,6 +148,10 @@ class ScriptedRadio {
     CommandCode.sendTracePath => _trace(frame),
     CommandCode.sendTelemetryRequest => _telemetry(frame),
     CommandCode.getStats => _stats(frame),
+    CommandCode.exportPrivateKey => [
+      [ResponseCode.privateKey, ...privateKey],
+    ],
+    CommandCode.importPrivateKey => _importKey(frame),
     CommandCode.runCliCommand => [
       [
         ResponseCode.cliReply,
@@ -155,6 +160,16 @@ class ScriptedRadio {
     ],
     _ => [],
   };
+
+  /// The path hash mode reported by DeviceQuery: 0 to 2 for 1 to 3 bytes.
+  int pathHashMode = 0;
+
+  List<int> privateKey = List.filled(64, 0xAB);
+
+  List<List<int>> _importKey(List<int> frame) {
+    privateKey = frame.sublist(1);
+    return [okFrame()];
+  }
 
   // Settings the radio settings screen changes.
   String name = 'Base';
