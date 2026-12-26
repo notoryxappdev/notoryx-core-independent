@@ -415,7 +415,6 @@
   "theRadioCouldNotMakeThat": "Rádio nedokázalo vykonať túto zmenu.",
   "added2": "Pridané: {added}.",
   "addedOfTheRadioRefusedThe": "Pridané {added} z {length}. Rádio ďalší odmietlo.",
-  "leaveOneFirst": "{e} Najskôr jeden opustite.",
   "theRadioDidnTAnswer": "Rádio neodpovedalo.",
   "couldnTReadTheRadio": "Rádio sa nepodarilo načítať.",
   "copied": "Skopírované {coordinates}",
@@ -947,7 +946,6 @@
   "firmwareVersionText": "{version} (protokol {code})",
   "infoBuilt": "Zostavené",
   "infoCapacity": "Kapacita",
-  "capacityText": "{contacts} kontaktov, {channels} kanálov",
   "infoBattery": "Batéria",
   "infoStorage": "Úložisko",
   "storageUsed": "Použité {used} z {total} KB",
@@ -1773,5 +1771,14 @@
   "fhssApplyTitle": "Použiť tento plán?",
   "fhssApplyBody": "Tento istý plán potrebuje každé rádio v tvojej sieti. Hneď po použití toto rádio prestane počuť rádiá na pevnej frekvencii.",
   "fhssTurnOff": "Vypnúť preskakovanie",
-  "fhssNoReply": "Rádio neodpovedalo."
+  "fhssNoReply": "Rádio neodpovedalo.",
+  "channelsOfMax": "{count} z {max} kanálov",
+  "repeatersOfMax": "{count} z {max} opakovačov",
+  "channelsAllInUse": "Všetky miesta pre kanály v tomto rádiu ({max}) sú obsadené. Najskôr opustite niektorý kanál.",
+  "keyLossWarning": "Priame správy prestanú fungovať všetkým, ktorí majú starý kľúč, kým si vás znova nepridajú.",
+  "keyLossFirmware": "Aktualizácia zvyčajne zachová súkromný kľúč rádia, ale neúspešná aktualizácia alebo balík, ktorý rádio vymaže, ho môže zničiť. Priame správy by potom prestali fungovať všetkým, ktorí majú starý kľúč, kým si vás znova nepridajú.",
+  "keyLossRemote": "Toto vymaže alebo nahradí súkromný kľúč uzla {name}. Priame správy a prihlásenia prestanú fungovať všetkým, ktorí majú starý kľúč, kým si ho znova nepridajú. Tento kľúč sa odtiaľto nedá zálohovať.",
+  "keyLossRestore": "Nahradia sa aj kľúče uložené v tejto aplikácii vrátane kľúčov súkromných kanálov. Tie, ktoré nie sú v súbore zálohy, sa stratia, ak si najprv neuložíte zálohu. Vlastný kľúč rádia sa nezmení.",
+  "keyLossBackUpFirst": "Najprv zálohovať kľúč",
+  "keyLossAccept": "Mám zálohu alebo súhlasím so stratou kľúča"
 }

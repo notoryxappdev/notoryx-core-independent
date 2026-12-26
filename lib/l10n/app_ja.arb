@@ -415,7 +415,6 @@
   "theRadioCouldNotMakeThat": "無線機がその変更を行えませんでした。",
   "added2": "{added} を追加しました。",
   "addedOfTheRadioRefusedThe": "{length} 件中 {added} 件を追加しました。無線機が次を拒否しました。",
-  "leaveOneFirst": "{e} 先に1つ退出してください。",
   "theRadioDidnTAnswer": "無線機が応答しませんでした。",
   "couldnTReadTheRadio": "無線機を読み込めませんでした。",
   "copied": "{coordinates} をコピーしました",
@@ -947,7 +946,6 @@
   "firmwareVersionText": "{version}(プロトコル {code})",
   "infoBuilt": "ビルド日",
   "infoCapacity": "容量",
-  "capacityText": "連絡先 {contacts}、チャンネル {channels}",
   "infoBattery": "バッテリー",
   "infoStorage": "ストレージ",
   "storageUsed": "{total} KB 中 {used} KB 使用",
@@ -1773,5 +1771,14 @@
   "fhssApplyTitle": "このプランを適用しますか？",
   "fhssApplyBody": "メッシュ内のすべての無線機に同じプランが必要です。適用するとすぐに、この無線機は固定周波数の無線機を受信できなくなります。",
   "fhssTurnOff": "ホッピングをオフにする",
-  "fhssNoReply": "無線機が応答しませんでした。"
+  "fhssNoReply": "無線機が応答しませんでした。",
+  "channelsOfMax": "チャンネル {count}/{max}",
+  "repeatersOfMax": "中継局 {count}/{max}",
+  "channelsAllInUse": "この無線機のチャンネル枠 {max} 個はすべて使用中です。先にチャンネルを1つ退出してください。",
+  "keyLossWarning": "古い鍵を持っている全員とのダイレクトメッセージは、相手があなたを追加し直すまで使えなくなります。",
+  "keyLossFirmware": "通常、更新しても無線機の秘密鍵は残りますが、更新の失敗や無線機を消去するパッケージによって失われることがあります。その場合、古い鍵を持っている全員とのダイレクトメッセージは、相手があなたを追加し直すまで使えなくなります。",
+  "keyLossRemote": "{name} の秘密鍵が消去または置き換えられます。古い鍵を持っている全員のダイレクトメッセージとログインは、追加し直すまで使えなくなります。この鍵はここからバックアップできません。",
+  "keyLossRestore": "プライベートチャンネルの鍵を含め、このアプリに保存された鍵も置き換えられます。先にバックアップを保存しないと、バックアップファイルにない鍵は失われます。無線機自体の鍵は変わりません。",
+  "keyLossBackUpFirst": "先に鍵をバックアップ",
+  "keyLossAccept": "バックアップがある、または鍵を失うことを了承します"
 }

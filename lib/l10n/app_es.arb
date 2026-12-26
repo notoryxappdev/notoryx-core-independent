@@ -415,7 +415,6 @@
   "theRadioCouldNotMakeThat": "La radio no pudo hacer ese cambio.",
   "added2": "Añadidos: {added}.",
   "addedOfTheRadioRefusedThe": "Añadidos {added} de {length}. La radio rechazó el siguiente.",
-  "leaveOneFirst": "{e} Sal de uno primero.",
   "theRadioDidnTAnswer": "La radio no respondió.",
   "couldnTReadTheRadio": "No se pudo leer la radio.",
   "copied": "Copiado {coordinates}",
@@ -947,7 +946,6 @@
   "firmwareVersionText": "{version} (protocolo {code})",
   "infoBuilt": "Compilado",
   "infoCapacity": "Capacidad",
-  "capacityText": "{contacts} contactos, {channels} canales",
   "infoBattery": "Batería",
   "infoStorage": "Almacenamiento",
   "storageUsed": "{used} de {total} KB usados",
@@ -1773,5 +1771,14 @@
   "fhssApplyTitle": "¿Aplicar este plan?",
   "fhssApplyBody": "Todas las radios de tu malla necesitan este mismo plan. En cuanto lo apliques, esta radio dejará de oír a las radios en la frecuencia fija.",
   "fhssTurnOff": "Desactivar los saltos",
-  "fhssNoReply": "La radio no respondió."
+  "fhssNoReply": "La radio no respondió.",
+  "channelsOfMax": "{count} de {max} canales",
+  "repeatersOfMax": "{count} de {max} repetidores",
+  "channelsAllInUse": "Los {max} espacios de canal de esta radio están en uso. Sal de un canal primero.",
+  "keyLossWarning": "Los mensajes directos dejarán de funcionar para todos los que tengan la clave antigua, hasta que te añadan de nuevo.",
+  "keyLossFirmware": "Una actualización normalmente conserva la clave privada de la radio, pero una actualización fallida o un paquete que borre la radio puede perderla. Los mensajes directos dejarían de funcionar para todos los que tengan la clave antigua, hasta que te añadan de nuevo.",
+  "keyLossRemote": "Esto borra o reemplaza la clave privada de {name}. Los mensajes directos y los inicios de sesión dejarán de funcionar para todos los que tengan la clave antigua, hasta que lo añadan de nuevo. Su clave no se puede respaldar desde aquí.",
+  "keyLossRestore": "También se reemplazan las claves guardadas en esta app, incluidas las de canales privados. Las que no estén en el archivo de copia se pierden si no guardas antes una copia. La clave propia de tu radio no cambia.",
+  "keyLossBackUpFirst": "Respaldar la clave primero",
+  "keyLossAccept": "Tengo una copia o acepto perder la clave"
 }

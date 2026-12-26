@@ -1033,14 +1033,6 @@
       }
     }
   },
-  "leaveOneFirst": "{e} Leave one first.",
-  "@leaveOneFirst": {
-    "placeholders": {
-      "e": {
-        "type": "Object"
-      }
-    }
-  },
   "theRadioDidnTAnswer": "The radio didn’t answer.",
   "couldnTReadTheRadio": "Couldn’t read the radio.",
   "copied": "Copied {coordinates}",
@@ -2370,8 +2362,6 @@
   "@firmwareVersionText": {"placeholders": {"version": {"type": "Object"}, "code": {"type": "Object"}}},
   "infoBuilt": "Built",
   "infoCapacity": "Capacity",
-  "capacityText": "{contacts} contacts, {channels} channels",
-  "@capacityText": {"placeholders": {"contacts": {"type": "Object"}, "channels": {"type": "Object"}}},
   "infoBattery": "Battery",
   "infoStorage": "Storage",
   "storageUsed": "{used} of {total} KB used",
@@ -3545,5 +3535,18 @@
   "fhssApplyTitle": "Apply this plan?",
   "fhssApplyBody": "Every radio on your mesh needs this same plan. This radio will stop hearing radios on the fixed frequency as soon as you apply.",
   "fhssTurnOff": "Turn hopping off",
-  "fhssNoReply": "The radio didn’t answer."
+  "fhssNoReply": "The radio didn’t answer.",
+  "channelsOfMax": "{count} of {max} channels",
+  "@channelsOfMax": {"placeholders": {"count": {"type": "Object"}, "max": {"type": "Object"}}},
+  "repeatersOfMax": "{count} of {max} repeaters",
+  "@repeatersOfMax": {"placeholders": {"count": {"type": "Object"}, "max": {"type": "Object"}}},
+  "channelsAllInUse": "All {max} of this radio’s channel slots are in use. Leave a channel first.",
+  "@channelsAllInUse": {"placeholders": {"max": {"type": "Object"}}},
+  "keyLossWarning": "Direct messages will stop working for everyone who holds the old key, until they add you again.",
+  "keyLossFirmware": "An update normally keeps the radio’s private key, but a failed update or a package that erases the radio can lose it. Direct messages would then stop working for everyone who holds the old key, until they add you again.",
+  "keyLossRemote": "This erases or replaces the private key of {name}. Direct messages and logins to it will stop working for everyone who holds the old key, until they add it again. Its key can’t be backed up from here.",
+  "@keyLossRemote": {"placeholders": {"name": {"type": "String"}}},
+  "keyLossRestore": "The keys stored in this app are replaced too, including private channel keys. Any that aren’t in the backup file are lost unless you save a backup first. Your radio’s own key doesn’t change.",
+  "keyLossBackUpFirst": "Back up key first",
+  "keyLossAccept": "I have a backup, or I accept losing the key"
 }

@@ -35,7 +35,9 @@ Future<bool> _run(
     if (done != null) messenger.showSnackBar(SnackBar(content: Text(done)));
     return true;
   } on ChannelsFull catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text(l10n.leaveOneFirst(e))));
+    messenger.showSnackBar(
+      SnackBar(content: Text(l10n.channelsAllInUse(e.slots))),
+    );
   } on RadioRequestException {
     messenger.showSnackBar(
       SnackBar(content: Text(l10n.theRadioCouldNotMakeThat)),

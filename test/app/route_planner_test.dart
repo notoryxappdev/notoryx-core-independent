@@ -62,6 +62,10 @@ void main() {
     expect(routeHops(contact(pathLength: 2, path: [0x11, 0x22])), ['11', '22']);
     final twoByte = contact(pathLength: 0x40 | 2, path: [1, 2, 3, 4]);
     expect(routeHashBytes(twoByte), 2);
+    expect(routeHashBytes(twoByte, radioDefault: 3), 2);
+    final none = contact(pathLength: pathUnknown);
+    expect(routeHashBytes(none), 1);
+    expect(routeHashBytes(none, radioDefault: 3), 3);
     expect(routeHops(twoByte), ['0102', '0304']);
   });
 
@@ -168,6 +172,7 @@ void main() {
     expect(routeFits(['1122'], 1), isFalse);
     expect(routeFits(List.filled(33, 'aabb'), 2), isFalse);
     expect(routeFits(['11'], 4), isFalse);
+    expect([1, 2, 3].map(maxRouteHops), [63, 32, 21]);
     expect(routeBytes(['11', '22']), [0x11, 0x22]);
     expect(encodeRouteLength(3, 2), 0x43);
   });

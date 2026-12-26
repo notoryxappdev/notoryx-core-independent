@@ -4,10 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'region_setup_screen.dart';
 
 import '../app/connection.dart';
+import '../app/risky_commands.dart';
 import '../data/data.dart';
 import '../radio/radio.dart';
 import 'antenna_hunt_screen.dart';
 import 'conversation_screen.dart';
+import 'key_loss_guard.dart';
 import 'node_avatar.dart';
 import 'node_details.dart';
 import 'repeater_tools.dart';
@@ -141,6 +143,10 @@ class _ServerScreenState extends ConsumerState<ServerScreen> {
     if (text.isEmpty || sync == null) return;
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
+    if (commandLosesKey(text)) {
+      if (!await confirmRemoteKeyLoss(context, widget.node.name)) return;
+      if (!mounted) return;
+    }
     setState(() => _sending = true);
     try {
       await sync.sendCommand(_key, text);

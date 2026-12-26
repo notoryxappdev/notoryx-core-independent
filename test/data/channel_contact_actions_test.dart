@@ -53,7 +53,7 @@ void main() {
     await sync.addChannel('#a', hashtagSecret('#a'));
     await expectLater(
       sync.addChannel('#b', hashtagSecret('#b')),
-      throwsA(isA<ChannelsFull>()),
+      throwsA(isA<ChannelsFull>().having((e) => e.slots, 'slots', 3)),
     );
   });
 

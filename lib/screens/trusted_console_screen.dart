@@ -2,16 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/risky_commands.dart';
 import '../data/data.dart';
 import '../radio/radio.dart';
 import '../l10n/l10n.dart';
-
-const _destructiveCommands = ['reboot', 'factory_reset', 'format', 'wipefs'];
-
-bool _isDestructive(String command) {
-  final lower = command.trim().toLowerCase();
-  return _destructiveCommands.any((d) => lower == d || lower.startsWith('$d '));
-}
+import 'key_loss_guard.dart';
 
 /// Runs commands on a trusted contact's radio, if they've allowed you.
 class TrustedConsoleScreen extends ConsumerStatefulWidget {
@@ -40,12 +35,15 @@ class _TrustedConsoleScreenState extends ConsumerState<TrustedConsoleScreen> {
     if (text.isEmpty || state is! Connected || _sending) return;
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
-    if (_isDestructive(text)) {
+    if (commandLosesKey(text)) {
+      if (!await confirmRemoteKeyLoss(context, widget.contact.name)) return;
+      if (!mounted) return;
+    } else if (isDestructiveCommand(text)) {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (_) => AlertDialog(
           title: Text(l10n.cliDestructiveTitle),
-          content: Text(l10n.cliDestructiveBody(text.split(' ').first)),
+          content: Text(l10n.cliDestructiveBody(riskyCommandName(text))),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),

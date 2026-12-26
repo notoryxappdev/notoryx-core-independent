@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:nordic_dfu/nordic_dfu.dart';
 
 import '../l10n/l10n.dart';
+import 'key_loss_guard.dart';
 
 /// Minimum firmware protocol version that reliably supports BLE DFU.
 /// Protocol 11 corresponds to firmware v1.15.0.
@@ -62,24 +63,13 @@ class _OtaUpdateScreenState extends State<OtaUpdateScreen> {
   Future<void> _confirmAndStart() async {
     if (_filePath == null) return;
     final l10n = context.l10n;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.otaConfirmTitle),
-        content: Text(l10n.otaConfirmBody(_fileName!)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(l10n.otaFlashIt),
-          ),
-        ],
-      ),
+    final confirmed = await confirmOwnKeyLoss(
+      context,
+      title: l10n.otaConfirmTitle,
+      body: '${l10n.otaConfirmBody(_fileName!)}\n\n${l10n.keyLossFirmware}',
+      proceed: l10n.otaFlashIt,
     );
-    if (confirmed != true) return;
+    if (!confirmed || !mounted) return;
     _startDfu();
   }
 

@@ -7,6 +7,7 @@
 /// often, and how well this radio hears the last one).
 library;
 
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../data/data.dart';
@@ -49,9 +50,16 @@ List<String>? routeHops(Contact contact) {
   ];
 }
 
-/// The hash size of [contact]'s route, 1 when it has none.
-int routeHashBytes(Contact contact) =>
-    contact.outPathLength == pathUnknown ? 1 : (contact.outPathLength >> 6) + 1;
+/// The hash size of [contact]'s route. When it has none, [radioDefault]:
+/// the size the radio reports using, 1 on firmware that doesn't report it.
+int routeHashBytes(Contact contact, {int? radioDefault}) =>
+    contact.outPathLength == pathUnknown
+    ? radioDefault ?? 1
+    : (contact.outPathLength >> 6) + 1;
+
+/// Most repeaters a stored route holds at [hashBytes] each. The hop count
+/// has six bits, and all the hashes together fit in [maxPathSize].
+int maxRouteHops(int hashBytes) => math.min(63, maxPathSize ~/ hashBytes);
 
 /// [contact]'s own hash at [hashBytes], as repeaters list it on paths.
 String nodeHash(Contact contact, int hashBytes) =>
@@ -315,8 +323,7 @@ RouteOption _rate(
 bool routeFits(List<String> hops, int hashBytes) =>
     hashBytes >= 1 &&
     hashBytes <= 3 &&
-    hops.length < 64 &&
-    hops.length * hashBytes <= maxPathSize &&
+    hops.length <= maxRouteHops(hashBytes) &&
     hops.every((h) => h.length == hashBytes * 2);
 
 /// [hops] as the bytes of a stored route.

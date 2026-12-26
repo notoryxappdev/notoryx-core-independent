@@ -124,6 +124,7 @@ void main() {
     expect(info.firmwareVersion, 'v1.18.0');
     expect(info.clientRepeat, isTrue);
     expect(info.pathHashMode, 0);
+    expect(info.pathHashBytes, 1);
   });
 
   test('device info, old firmware without the optional bytes', () {
@@ -140,6 +141,7 @@ void main() {
     expect(info.maxChannels, 8);
     expect(info.clientRepeat, isNull);
     expect(info.pathHashMode, isNull);
+    expect(info.pathHashBytes, isNull);
 
     final ancient = decodeFrame([ResponseCode.deviceInfo, 2]) as DeviceInfo;
     expect(ancient.firmwareVersionCode, 2);
