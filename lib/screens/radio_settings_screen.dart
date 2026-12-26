@@ -17,6 +17,7 @@ import 'about_screen.dart';
 import 'appearance_screen.dart';
 import '../app/channel_cleanup.dart';
 import 'radio_console_screen.dart';
+import 'fhss_screen.dart';
 import 'backup_screen.dart';
 import 'area_messages_screen.dart';
 import 'hop_names_screen.dart';
@@ -483,6 +484,17 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
                 ),
               ),
             ),
+            if (device.firmwareVersionCode >= cliMinVersionCode)
+              ListTile(
+                key: const ValueKey('settings-fhss'),
+                leading: const Icon(Icons.shuffle),
+                title: Text(context.l10n.fhssTitle),
+                subtitle: Text(context.l10n.fhssSubtitle),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const FhssScreen()),
+                ),
+              ),
             ListTile(
               leading: const Icon(Icons.hub_outlined),
               title: Text(context.l10n.mqttBridge),

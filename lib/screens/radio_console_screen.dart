@@ -5,7 +5,8 @@ import '../app/connection.dart';
 import '../radio/radio.dart';
 import '../l10n/l10n.dart';
 
-const _minVersionCode = 14;
+/// The first firmware version code whose radios answer command-line frames.
+const cliMinVersionCode = 14;
 
 const _destructiveCommands = ['reboot', 'factory_reset', 'format', 'wipefs'];
 
@@ -110,7 +111,7 @@ class _RadioConsoleScreenState extends ConsumerState<RadioConsoleScreen> {
       _ => null,
     };
     final bool olderFirmware =
-        versionCode != null && versionCode < _minVersionCode;
+        versionCode != null && versionCode < cliMinVersionCode;
 
     return Scaffold(
       appBar: AppBar(

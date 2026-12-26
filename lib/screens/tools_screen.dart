@@ -16,6 +16,7 @@ import 'channel_directory_screen.dart';
 import 'community_presets_screen.dart';
 import 'connection_log_screen.dart';
 import 'coverage_screen.dart';
+import 'fhss_screen.dart';
 import 'field_guide_screen.dart';
 import 'hop_names_screen.dart';
 import 'identity_key_screen.dart';
@@ -54,6 +55,7 @@ class ToolEntry {
     required this.page,
     this.subtitle,
     this.needsRadio = false,
+    this.minFirmware,
   });
 
   /// Stable name, used as the tile's key.
@@ -66,6 +68,10 @@ class ToolEntry {
 
   /// Whether the tool only works with a radio connected.
   final bool needsRadio;
+
+  /// The lowest firmware version code the tool works with. A tool with one
+  /// is only listed while a radio at least that new is connected.
+  final int? minFirmware;
 
   /// Whether [query] (already lower-cased) appears in the title or subtitle.
   bool matches(AppLocalizations l10n, String query) =>
@@ -281,6 +287,16 @@ final List<ToolEntry> allTools = [
     needsRadio: true,
   ),
   ToolEntry(
+    id: 'fhss',
+    section: ToolSection.network,
+    icon: Icons.shuffle,
+    title: (l) => l.fhssTitle,
+    subtitle: (l) => l.fhssSubtitle,
+    page: () => const FhssScreen(),
+    needsRadio: true,
+    minFirmware: cliMinVersionCode,
+  ),
+  ToolEntry(
     id: 'connection-log',
     section: ToolSection.network,
     icon: Icons.receipt_long_outlined,
@@ -412,11 +428,20 @@ class _ToolsListState extends ConsumerState<ToolsList> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final connected = ref.watch(connectionProvider) is Connected;
+    final connection = ref.watch(connectionProvider);
+    final connected = connection is Connected;
+    final int? firmware = switch (connection) {
+      Connected(:final radio) => radio.device.firmwareVersionCode,
+      _ => null,
+    };
     final listHidden = ref.watch(gettingStartedProvider).value?.hidden ?? false;
+    bool runsOn(ToolEntry t) => switch (t.minFirmware) {
+      null => true,
+      final min => firmware != null && firmware >= min,
+    };
     final shown = [
       for (final t in allTools)
-        if (t.matches(l10n, _query)) t,
+        if (t.matches(l10n, _query) && runsOn(t)) t,
     ];
     return Center(
       child: ConstrainedBox(

@@ -55,7 +55,7 @@ void main() {
     }
   }
 
-  Future<void> openSettings(WidgetTester tester) async {
+  Future<void> openSettings(WidgetTester tester, {int? versionCode}) async {
     db = MeshDatabase.inMemory();
     await tester.pumpWidget(
       ProviderScope(
@@ -65,6 +65,7 @@ void main() {
             _Connector(() {
               final link = FakeRadioLink();
               radio = ScriptedRadio(link);
+              if (versionCode != null) radio.versionCode = versionCode;
               return link;
             }),
           ),
@@ -163,6 +164,27 @@ void main() {
     expect(find.textContaining('910.525 MHz'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Battery'), 200);
     expect(find.text('4.01 V'), findsOneWidget);
+    await cleanUp(tester);
+  });
+
+  testWidgets('frequency hopping shows only for firmware with a command line', (
+    tester,
+  ) async {
+    const tile = ValueKey('settings-fhss');
+    await openSettings(tester);
+    await tester.scrollUntilVisible(find.text('Command line'), 200);
+    expect(find.byKey(tile), findsNothing);
+    await cleanUp(tester);
+
+    await openSettings(tester, versionCode: 14);
+    await tester.scrollUntilVisible(find.byKey(tile), 200);
+    await tester.tap(find.byKey(tile));
+    await settle(tester);
+    // The scripted radio's command line doesn't know `get fhss`.
+    expect(
+      find.textContaining('doesn’t support frequency hopping'),
+      findsOneWidget,
+    );
     await cleanUp(tester);
   });
 
