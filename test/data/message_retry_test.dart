@@ -188,7 +188,7 @@ void main() {
     await db.close();
   });
 
-  test('text over 160 bytes is refused before anything is stored', () async {
+  test('text over 159 bytes is refused before anything is stored', () async {
     final db = MeshDatabase.inMemory();
     final store = MeshStore(db);
     final link = FakeRadioLink();
@@ -196,7 +196,7 @@ void main() {
     final sync = MeshSync(RadioSession(link), store);
     final key = (await sync.start(now: _now)).key;
     expect(
-      () => sync.sendDirect(_alice, 'x' * 161, now: _now),
+      () => sync.sendDirect(_alice, 'x' * 160, now: _now),
       throwsArgumentError,
     );
     await pumpEventQueue();

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notoryx_core/data/mesh_sync.dart';
 import 'package:notoryx_core/radio/radio.dart';
 
 final _key = PublicKey(List.generate(32, (i) => i + 1));
@@ -99,6 +100,15 @@ void main() {
       '010203040506'
       '4869',
     );
+  });
+
+  test('the longest direct message fits what older firmware reads', () {
+    final command = SendTextMessage(
+      recipient: _key,
+      text: 'x' * maxDirectTextBytes,
+      timestamp: 1234567890,
+    );
+    expect(command.encode(), hasLength(172));
   });
 
   test('channel message: plain type, index, timestamp, text', () {

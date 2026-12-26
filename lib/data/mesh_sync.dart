@@ -90,8 +90,14 @@ final class ChannelsFull implements Exception {
   String toString() => 'All $slots channel slots on the radio are in use.';
 }
 
-/// Most text the firmware takes in one direct message, in UTF-8 bytes.
-const maxDirectTextBytes = 160;
+/// Most text the firmware puts in one message, in UTF-8 bytes.
+const maxTextBytes = 160;
+
+/// Most text one direct message can hand to the radio, in UTF-8 bytes. The
+/// command has 13 bytes in front of the text, and firmware before v1.16
+/// quietly cuts every command at 172 bytes (`MAX_FRAME_SIZE` in its
+/// src/helpers/BaseSerialInterface.h).
+const maxDirectTextBytes = 159;
 
 /// What the app knows once a radio is connected and synced.
 typedef ConnectedRadio = ({String key, SelfInfo self, DeviceInfo device});
@@ -469,11 +475,11 @@ class MeshSync {
   // Channels
 
   /// Longest channel post in UTF-8 bytes. The radio puts "`name`: " in front
-  /// of the text and cuts anything past [maxDirectTextBytes], so our name
+  /// of the text and cuts anything past [maxTextBytes], so our name
   /// takes that much room away.
   int get maxChannelTextBytes {
     final name = utf8.encode(_radio?.self.name ?? '').length;
-    return (maxDirectTextBytes - name - 2).clamp(0, maxDirectTextBytes);
+    return (maxTextBytes - name - 2).clamp(0, maxTextBytes);
   }
 
   /// Number of channel slots on the radio, as it reported when connecting.
@@ -1327,7 +1333,7 @@ final class _DirectSend {
   // The firmware carries attempts above 3 in two extra payload bytes, which
   // a message at the length limit doesn't have room for.
   int _attemptByte() {
-    final fits = utf8.encode(text).length <= maxDirectTextBytes - 2;
+    final fits = utf8.encode(text).length <= maxTextBytes - 2;
     return fits ? attempt % 256 : attempt % 4;
   }
 }
