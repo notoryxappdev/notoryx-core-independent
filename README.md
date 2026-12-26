@@ -33,7 +33,9 @@ from scratch for this repository, part of the NOTORYX family. MIT licensed.
 
 ## Status
 
-Test builds are out; the latest is **0.1.0 test 57** (15 December 2026). Test 57 shows which
+Test builds are out; the latest is **0.1.0 test 58** (25 December 2026). Test 58 adds
+**frequency hopping** settings for radios whose firmware supports it and loads chats in
+pages. Test 57 shows which
 saved radio is which when two share a name, and fixes the QR scanner's messages. Test 56 added
 scanning a QR code **from a photo** and a path trace that shows **where a route stops**. Test 55 added
 a **Tools tab** with search, a **Get started** list and a **mesh health score**. Test 54 added
