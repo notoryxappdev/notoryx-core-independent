@@ -155,16 +155,22 @@ bool isImageLink(String url) {
 }
 
 /// The picture at [url], or null if it isn't one, is too big, or fails.
-Future<Uint8List?> fetchLinkImage(Uri url) async {
+/// The website is told [clientName], and may send the request on to another
+/// address up to [maxRedirects] times.
+Future<Uint8List?> fetchLinkImage(
+  Uri url, {
+  String clientName = 'NOTORYX-Independent link preview',
+  int maxRedirects = 3,
+}) async {
   if (url.scheme != 'https' && url.scheme != 'http') return null;
   final client = HttpClient()
     ..connectionTimeout = const Duration(seconds: 5)
-    ..userAgent = 'NOTORYX-Independent link preview';
+    ..userAgent = clientName;
   try {
     final request = await client
         .getUrl(url)
         .timeout(const Duration(seconds: 5));
-    request.maxRedirects = 3;
+    request.maxRedirects = maxRedirects;
     final response = await request.close().timeout(const Duration(seconds: 10));
     final type = response.headers.contentType;
     if (response.statusCode != 200 ||
