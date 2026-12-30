@@ -38,6 +38,10 @@ class ScriptedRadio {
   int codingRate = 5;
   int radioParamChanges = 0;
 
+  /// Takes the next LoRa change but loses the answer, as when the
+  /// connection drops at that moment.
+  bool loseLoraAnswer = false;
+
   /// Whether the radio also repeats, and the kHz it may do that on.
   bool clientRepeat = false;
   List<(int, int)> repeatKhz = [
@@ -59,6 +63,10 @@ class ScriptedRadio {
     spreadingFactor = frame[9];
     codingRate = frame[10];
     radioParamChanges++;
+    if (loseLoraAnswer) {
+      loseLoraAnswer = false;
+      return [];
+    }
     return [okFrame()];
   }
 

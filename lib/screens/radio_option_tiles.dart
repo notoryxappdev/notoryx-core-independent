@@ -55,7 +55,10 @@ class RepeatForOthersTile extends ConsumerWidget {
     final self = radio.self;
     if (!on) {
       final restored = context.l10n.repeatOffRestored;
-      final earlier = decodeLora(await store.setting(setting));
+      final earlier = decodeLora(
+        await store.setting(setting),
+        nowMhz: self.frequencyMhz,
+      );
       final done = await onChange([
         earlier ?? loraWith(self, repeat: false),
       ], done: earlier == null ? null : restored);
@@ -78,11 +81,8 @@ class RepeatForOthersTile extends ConsumerWidget {
       builder: (_) => _RepeatFrequencyDialog(allowed: allowed),
     );
     if (mhz == null) return;
-    await store.saveSetting(setting, encodeLora(self));
-    final moved = await onChange([
-      loraWith(self, repeat: true, frequencyMhz: mhz),
-    ]);
-    if (!moved) await store.removeSetting(setting);
+    await store.saveSetting(setting, encodeLora(self, movedToMhz: mhz));
+    await onChange([loraWith(self, repeat: true, frequencyMhz: mhz)]);
   }
 
   @override

@@ -31,6 +31,7 @@ class ConnectedApp {
     Future<void> Function(ConnectedApp app)? before,
     Locale locale = const Locale('en'),
     double textScale = 1,
+    Duration answerTimeout = const Duration(seconds: 5),
   }) async {
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
     final app = ConnectedApp._(tester);
@@ -39,7 +40,7 @@ class ConnectedApp {
     prepare?.call(app.radio);
     await tester.runAsync(() async {
       app.sync = MeshSync(
-        RadioSession(link),
+        RadioSession(link, timeout: answerTimeout),
         app.store,
         serverReplyFloor: const Duration(milliseconds: 60),
         serverReplyGrace: Duration.zero,

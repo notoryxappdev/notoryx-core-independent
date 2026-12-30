@@ -27,10 +27,12 @@ void main() {
     Future<ConnectedApp> open(
       WidgetTester tester, {
       void Function(ScriptedRadio radio)? prepare,
+      Duration answerTimeout = const Duration(seconds: 5),
     }) => ConnectedApp.open(
       tester,
       home: (_) => const RadioSettingsScreen(),
       prepare: prepare,
+      answerTimeout: answerTimeout,
     );
 
     Finder keyed(String key) => find.byKey(ValueKey('settings-$key'));
@@ -64,6 +66,55 @@ void main() {
       expect(app.radio.frequencyKhz, 910525, reason: 'back where it was');
       expect(app.radio.spreadingFactor, 7);
       expect(find.textContaining('Repeating is off'), findsOneWidget);
+      await app.close();
+    });
+
+    testWidgets('a lost answer still leaves a way back', (tester) async {
+      final app = await open(
+        tester,
+        answerTimeout: const Duration(milliseconds: 150),
+      );
+      final tile = keyed('repeat-for-others');
+      await app.scrollTo(tile);
+      app.radio.loseLoraAnswer = true;
+      await app.tap(tile);
+      await app.tap(find.text('918.000 MHz'));
+      await app.settle(12);
+      expect(app.radio.frequencyKhz, 918000, reason: 'it moved all the same');
+      expect(tester.widget<SwitchListTile>(tile).value, isTrue);
+
+      await app.tap(tile);
+      expect(app.radio.clientRepeat, isFalse);
+      expect(app.radio.frequencyKhz, 910525);
+      await app.close();
+    });
+
+    testWidgets('a frequency picked since then is left alone', (tester) async {
+      final app = await open(tester);
+      final tile = keyed('repeat-for-others');
+      await app.scrollTo(tile);
+      await app.tap(tile);
+      await app.tap(find.text('918.000 MHz'));
+
+      final container = ProviderScope.containerOf(tester.element(tile));
+      await tester.runAsync(
+        () => container
+            .read(connectionProvider.notifier)
+            .setRadioParams(
+              const SetRadioParams(
+                frequencyMhz: 869.495,
+                bandwidthKhz: 125,
+                spreadingFactor: 8,
+                codingRate: 5,
+                clientRepeat: true,
+              ),
+            ),
+      );
+      await app.settle();
+      await app.tap(tile);
+      expect(app.radio.clientRepeat, isFalse);
+      expect(app.radio.frequencyKhz, 869495, reason: 'chosen by hand');
+      expect(app.radio.spreadingFactor, 8);
       await app.close();
     });
 
