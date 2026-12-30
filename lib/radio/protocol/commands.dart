@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'area_limit.dart';
@@ -767,5 +768,191 @@ final class SendTracePath extends RadioCommand {
     for (final hop in hops) {
       out.bytes(hop);
     }
+  }
+}
+
+/// Sends a contact's own advert out again, to radios in direct range only.
+final class ShareContact extends RadioCommand {
+  const ShareContact(this.contact);
+
+  final PublicKey contact;
+
+  @override
+  void _write(FrameWriter out) {
+    out
+      ..u8(CommandCode.shareContact)
+      ..bytes(contact.bytes);
+  }
+}
+
+/// Asks for a contact's advert packet, or the radio's own when [contact] is
+/// null. Answered with [ExportedContact]; not found when the radio never
+/// heard that contact's advert.
+final class ExportContact extends RadioCommand {
+  const ExportContact([this.contact]);
+
+  final PublicKey? contact;
+
+  @override
+  void _write(FrameWriter out) {
+    out.u8(CommandCode.exportContact);
+    if (contact case final key?) out.bytes(key.bytes);
+  }
+}
+
+/// Asks for the settings only this board has, such as its GPS. Answered with
+/// [CustomSettings].
+final class GetCustomSettings extends RadioCommand {
+  const GetCustomSettings();
+
+  @override
+  void _write(FrameWriter out) => out.u8(CommandCode.getCustomSettings);
+}
+
+final class SetCustomSetting extends RadioCommand {
+  const SetCustomSetting(this.name, this.value);
+
+  final String name;
+  final String value;
+
+  @override
+  void _write(FrameWriter out) {
+    out
+      ..u8(CommandCode.setCustomSetting)
+      ..string('$name:$value');
+  }
+}
+
+/// Sends [data] to a node as a request. The [SentReply] carries a tag, and
+/// the answer comes later as a [BinaryResponse] with the same tag. The radio
+/// waits for one answer at a time: another request makes it forget this one.
+final class SendBinaryRequest extends RadioCommand {
+  SendBinaryRequest(this.node, List<int> data)
+    : data = Uint8List.fromList(data) {
+    if (data.isEmpty) throw ArgumentError.value(data, 'data', 'is empty');
+  }
+
+  final PublicKey node;
+  final Uint8List data;
+
+  @override
+  void _write(FrameWriter out) {
+    out
+      ..u8(CommandCode.sendBinaryRequest)
+      ..bytes(node.bytes)
+      ..bytes(data);
+  }
+}
+
+/// Like [SendBinaryRequest], for questions a node answers without a login.
+/// From firmware 13 the node needn't be a contact: the radio then asks it
+/// directly, with no repeaters between.
+final class SendAnonRequest extends RadioCommand {
+  SendAnonRequest(this.node, List<int> data) : data = Uint8List.fromList(data) {
+    if (data.isEmpty) throw ArgumentError.value(data, 'data', 'is empty');
+  }
+
+  final PublicKey node;
+  final Uint8List data;
+
+  @override
+  void _write(FrameWriter out) {
+    out
+      ..u8(CommandCode.sendAnonRequest)
+      ..bytes(node.bytes)
+      ..bytes(data);
+  }
+}
+
+/// Floods a question to a contact to learn which way packets travel there
+/// and back. The answer is a [PathDiscovered] push.
+final class SendPathDiscovery extends RadioCommand {
+  const SendPathDiscovery(this.contact);
+
+  final PublicKey contact;
+
+  @override
+  void _write(FrameWriter out) {
+    out
+      ..u8(CommandCode.sendPathDiscovery)
+      ..u8(0)
+      ..bytes(contact.bytes);
+  }
+}
+
+/// Asks which frequencies the radio may repeat on. Answered with
+/// [RepeatFrequencies].
+final class GetRepeatFrequencies extends RadioCommand {
+  const GetRepeatFrequencies();
+
+  @override
+  void _write(FrameWriter out) => out.u8(CommandCode.getRepeatFrequencies);
+}
+
+/// Sets how many bytes each repeater adds to the paths this radio floods,
+/// 1 to 3.
+final class SetPathHashSize extends RadioCommand {
+  SetPathHashSize(this.bytes) {
+    if (bytes < 1 || bytes > 3) {
+      throw ArgumentError.value(bytes, 'bytes', 'must be 1 to 3');
+    }
+  }
+
+  final int bytes;
+
+  @override
+  void _write(FrameWriter out) {
+    out
+      ..u8(CommandCode.setPathHashMode)
+      ..u8(0)
+      ..u8(bytes - 1);
+  }
+}
+
+/// Asks the radio for circles that lead from here to a place, for an
+/// area-limited message (flood-corridor firmware only). Answered with
+/// [AreaRoute].
+final class PlanAreaRoute extends RadioCommand {
+  const PlanAreaRoute({
+    required this.latitude,
+    required this.longitude,
+    this.wide = false,
+  });
+
+  final double latitude;
+  final double longitude;
+
+  /// Asks for wider circles, which reach more repeaters on the way.
+  final bool wide;
+
+  @override
+  void _write(FrameWriter out) {
+    out
+      ..u8(CommandCode.planAreaRoute)
+      ..i32((latitude * 1e6).round())
+      ..i32((longitude * 1e6).round())
+      ..u8(wide ? 0x02 : 0);
+  }
+}
+
+/// Sets the region name area-limited messages go out in (flood-corridor
+/// firmware only). An empty name goes back to the firmware's own.
+final class SetAreaRegion extends RadioCommand {
+  SetAreaRegion(String name)
+    : name = name.startsWith('#') ? name.substring(1) : name {
+    if (utf8.encode(this.name).length > maxNameBytes) {
+      throw ArgumentError.value(name, 'name', 'too long');
+    }
+  }
+
+  static const maxNameBytes = 31;
+
+  final String name;
+
+  @override
+  void _write(FrameWriter out) {
+    out
+      ..u8(CommandCode.setAreaRegion)
+      ..string(name);
   }
 }

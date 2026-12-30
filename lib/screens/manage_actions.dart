@@ -166,17 +166,21 @@ Future<String?> _pick(
   List<(IconData, String, String)> options,
 ) => showModalBottomSheet<String>(
   context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
   builder: (context) => SafeArea(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final (icon, label, value) in options)
-          ListTile(
-            leading: Icon(icon),
-            title: Text(label),
-            onTap: () => Navigator.pop(context, value),
-          ),
-      ],
+    child: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (icon, label, value) in options)
+            ListTile(
+              leading: Icon(icon),
+              title: Text(label),
+              onTap: () => Navigator.pop(context, value),
+            ),
+        ],
+      ),
     ),
   ),
 );
@@ -434,8 +438,11 @@ Future<void> showContactActions(
         ? (Icons.star, context.l10n.removeFromFavourites, 'favourite')
         : (Icons.star_border, context.l10n.addToFavourites, 'favourite'),
     (Icons.share_outlined, context.l10n.shareContactLink, 'share'),
+    (Icons.verified_outlined, context.l10n.contactCard, 'card'),
+    (Icons.cell_tower, context.l10n.passOnContact, 'pass_on'),
     (Icons.update, context.l10n.forgetLastAdvertTime, 'forget'),
     if (isPerson) ...[
+      (Icons.visibility_outlined, context.l10n.readingsFor, 'readings'),
       (Icons.terminal, context.l10n.useTheirCommandLine, 'their_cli'),
       remoteAllowed
           ? (Icons.lock, context.l10n.stopThemUsingMyCli, 'allow_cli')
@@ -453,6 +460,61 @@ Future<void> showContactActions(
         type: NodeType.fromByte(contact.type),
       );
       await showLinkSheet(context, title: contact.name, link: link);
+    case 'card':
+      final sync = _syncOrNotice(context, ref);
+      if (sync == null) return;
+      Uint8List? advert;
+      final asked = await _run(
+        context,
+        () async => advert = await sync.exportAdvert(key),
+      );
+      if (!asked || !context.mounted) return;
+      if (advert case final packet?) {
+        await showLinkSheet(
+          context,
+          title: contact.name,
+          link: AdvertLink(packet),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.noAdvertYet(contact.name))),
+        );
+      }
+    case 'pass_on':
+      final sync = _syncOrNotice(context, ref);
+      if (sync == null) return;
+      final messenger = ScaffoldMessenger.of(context);
+      final l10n = context.l10n;
+      String outcome;
+      try {
+        await sync.shareContact(key);
+        outcome = l10n.passedOnContact(contact.name);
+      } on RadioRejected catch (e) {
+        // The radio can only pass on an advert it still has.
+        outcome = e.code == RadioErrorCode.unsupportedCommand
+            ? l10n.theRadioCouldNotMakeThat
+            : l10n.noAdvertYet(contact.name);
+      } on RadioRequestException {
+        outcome = l10n.theRadioCouldNotSendIt;
+      }
+      messenger.showSnackBar(SnackBar(content: Text(outcome)));
+    case 'readings':
+      final sync = _syncOrNotice(context, ref);
+      if (sync == null) return;
+      final allowed = await showDialog<_Readings>(
+        context: context,
+        builder: (_) => _ReadingsDialog(contact: contact),
+      );
+      if (allowed == null || !context.mounted) return;
+      await _run(
+        context,
+        () => sync.setReadingsAllowed(
+          key,
+          battery: allowed.battery,
+          location: allowed.location,
+          sensors: allowed.sensors,
+        ),
+      );
     case 'favourite':
       final sync = _syncOrNotice(context, ref);
       if (sync == null) return;
@@ -505,6 +567,84 @@ Future<void> showContactActions(
         () => sync.removeContact(key),
         done: context.l10n.removedName(contact.name),
       );
+  }
+}
+
+typedef _Readings = ({bool battery, bool location, bool sensors});
+
+/// Which of this radio's readings one contact may ask for.
+class _ReadingsDialog extends StatefulWidget {
+  const _ReadingsDialog({required this.contact});
+
+  final Contact contact;
+
+  @override
+  State<_ReadingsDialog> createState() => _ReadingsDialogState();
+}
+
+class _ReadingsDialogState extends State<_ReadingsDialog> {
+  late bool _battery = widget.contact.flags & contactFlagBattery != 0;
+  late bool _location = widget.contact.flags & contactFlagLocation != 0;
+  late bool _sensors = widget.contact.flags & contactFlagSensors != 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      title: Text(l10n.readingsForTitle(widget.contact.name)),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.infoBattery),
+              value: _battery,
+              onChanged: (on) => setState(() => _battery = on),
+            ),
+            // The radio sends these two only along with the battery level.
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.position),
+              value: _location,
+              onChanged: (on) => setState(() {
+                _location = on;
+                _battery |= on;
+              }),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.filterSensors),
+              value: _sensors,
+              onChanged: (on) => setState(() {
+                _sensors = on;
+                _battery |= on;
+              }),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              l10n.readingsForNote,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, (
+            battery: _battery,
+            location: _location,
+            sensors: _sensors,
+          )),
+          child: Text(l10n.save),
+        ),
+      ],
+    );
   }
 }
 

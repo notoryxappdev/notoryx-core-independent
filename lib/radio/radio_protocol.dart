@@ -10,6 +10,7 @@ export 'protocol/commands.dart';
 export 'protocol/contact.dart';
 export 'protocol/frames.dart';
 export 'protocol/lpp.dart';
+export 'protocol/node_requests.dart';
 export 'protocol/packet_header.dart';
 export 'protocol/public_key.dart';
 export 'protocol/server_status.dart';

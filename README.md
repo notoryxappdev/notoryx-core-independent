@@ -114,13 +114,21 @@ and stays the one to use every day. The two install side by side:
   nearby repeater test.
 - **Reachability label** on each contact (can this node be reached right now).
 - **Who Relays Me** screen (which repeaters carry your traffic).
+- **Ask the mesh for a path** to a contact, see the way there and back, and
+  use it as the route.
 - **Deep-link sharing**: open a contact or position from a link, QR code or
   another app.
 
 **Repeaters and rooms**
-- Log in, status, console, ping, neighbours, access control, repeater
-  names and IDs, antenna hunt, network scan across presets, MQTT packet
-  feed.
+- Log in, status, console, ping, neighbours by name and signal, who has
+  access and changing it, the regions a repeater passes on, its owner's
+  note, repeater names and IDs, antenna hunt, network scan across presets,
+  MQTT packet feed.
+
+**Your radio**
+- Repeat for others (on the frequencies the radio allows), path ID size,
+  extra delivery receipts, the radio's own GPS, and who can read its
+  battery, position and sensors.
 
 **Safety and field work**
 - SOS that repeats until answered, SOS relay, check-ins to up to six trip

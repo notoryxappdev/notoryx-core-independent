@@ -2,8 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/area_messages.dart';
+import '../app/connection.dart';
+import '../data/data.dart';
 import '../l10n/l10n.dart';
+import '../radio/protocol/region_scope.dart';
 import '../radio/radio.dart';
+import '../widgets/utf8_limit.dart';
 
 /// Area-limited messages (experimental): on or off, the circle's size, and
 /// whether the connected radio's firmware can do it.
@@ -80,6 +84,8 @@ class AreaMessagesScreen extends ConsumerWidget {
               ],
             ),
           ),
+          if (support case AsyncData(value: AreaSupport.supported))
+            const _RegionTile(),
           Padding(
             padding: const EdgeInsets.all(16),
             child: Text(l.areaMessagesHowTo, style: small),
@@ -88,6 +94,112 @@ class AreaMessagesScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// The region name area messages go out in, kept by the radio.
+class _RegionTile extends ConsumerStatefulWidget {
+  const _RegionTile();
+
+  @override
+  ConsumerState<_RegionTile> createState() => _RegionTileState();
+}
+
+class _RegionTileState extends ConsumerState<_RegionTile> {
+  /// Empty for the firmware's own; null until the radio has said.
+  String? _name;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  MeshSync? get _sync => switch (ref.read(connectionProvider)) {
+    Connected(:final sync) => sync,
+    _ => null,
+  };
+
+  Future<void> _load() async {
+    if (!mounted) return;
+    final name = await _sync?.areaRegion();
+    if (mounted) setState(() => _name = name);
+  }
+
+  Future<void> _edit() async {
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (_) => _RegionNameDialog(initial: _name ?? ''),
+    );
+    final sync = _sync;
+    if (picked == null || sync == null) return;
+    try {
+      await sync.setAreaRegion(picked);
+    } on RadioRequestException {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.theRadioRefusedThatSetting)),
+      );
+    }
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    key: const ValueKey('area-region'),
+    leading: const Icon(Icons.label_outline),
+    title: Text(context.l10n.areaRegion),
+    subtitle: Text(switch (_name) {
+      null => '…',
+      '' => context.l10n.areaRegionDefault,
+      final name => name,
+    }),
+    onTap: _name == null ? null : _edit,
+  );
+}
+
+class _RegionNameDialog extends StatefulWidget {
+  const _RegionNameDialog({required this.initial});
+
+  final String initial;
+
+  @override
+  State<_RegionNameDialog> createState() => _RegionNameDialogState();
+}
+
+class _RegionNameDialogState extends State<_RegionNameDialog> {
+  late final _name = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _save() => Navigator.pop(context, cleanRegionName(_name.text) ?? '');
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(context.l10n.areaRegion),
+    content: TextField(
+      controller: _name,
+      autofocus: true,
+      autocorrect: false,
+      inputFormatters: [Utf8LimitFormatter(SetAreaRegion.maxNameBytes)],
+      decoration: InputDecoration(
+        helperText: context.l10n.areaRegionHelp,
+        helperMaxLines: 6,
+      ),
+      onSubmitted: (_) => _save(),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(context.l10n.cancel),
+      ),
+      FilledButton(onPressed: _save, child: Text(context.l10n.save)),
+    ],
+  );
 }
 
 String _km(double km) => km.toStringAsFixed(0);

@@ -38,8 +38,22 @@ class ScriptedRadio {
   int codingRate = 5;
   int radioParamChanges = 0;
 
+  /// Whether the radio also repeats, and the kHz it may do that on.
+  bool clientRepeat = false;
+  List<(int, int)> repeatKhz = [
+    (433000, 433000),
+    (869495, 869495),
+    (918000, 918000),
+  ];
+
   List<List<int>> _setRadio(List<int> frame) {
     final data = ByteData.sublistView(Uint8List.fromList(frame));
+    final khz = data.getUint32(1, Endian.little);
+    final repeat = frame.length > 11 && frame[11] == 1;
+    if (repeat && !repeatKhz.any((r) => khz >= r.$1 && khz <= r.$2)) {
+      return [errorFrame(RadioErrorCode.illegalArgument)];
+    }
+    clientRepeat = repeat;
     frequencyKhz = data.getUint32(1, Endian.little);
     bandwidthHz = data.getUint32(5, Endian.little);
     spreadingFactor = frame[9];
@@ -92,6 +106,7 @@ class ScriptedRadio {
         maxTxPower: 30,
         locationPolicy: locationPolicy,
         telemetry: telemetry,
+        multiAcks: multiAcks,
         manualAdd: manualAdd,
         latitude: latitude,
         longitude: longitude,
@@ -108,6 +123,7 @@ class ScriptedRadio {
         maxChannels: 3,
         maxContacts: contactLimit,
         pathHashMode: pathHashMode,
+        clientRepeat: clientRepeat,
       ),
     ],
     CommandCode.setDeviceTime => [okFrame()],
@@ -123,14 +139,34 @@ class ScriptedRadio {
     CommandCode.sendTextMessage => _text(frame),
     CommandCode.resetPath => _resetPath(),
     CommandCode.sendChannelText => [okFrame()],
-    CommandCode.sendChannelTextInArea || CommandCode.getAreaRegion =>
+    CommandCode.sendChannelTextInArea ||
+    CommandCode.getAreaRegion ||
+    CommandCode.setAreaRegion ||
+    CommandCode.planAreaRoute =>
       areaLimits
-          ? [
-              frame[0] == CommandCode.getAreaRegion
-                  ? [ResponseCode.areaRegion, ...List.filled(31, 0)]
-                  : okFrame(),
-            ]
+          ? _area(frame)
           : [errorFrame(RadioErrorCode.unsupportedCommand)],
+    CommandCode.shareContact => _share(frame),
+    CommandCode.exportContact => _export(frame),
+    CommandCode.getCustomSettings => [
+      [
+        ResponseCode.customSettings,
+        ...ascii.encode(
+          customSettings.entries.map((e) => '${e.key}:${e.value}').join(','),
+        ),
+      ],
+    ],
+    CommandCode.setCustomSetting => _setCustom(frame),
+    CommandCode.sendBinaryRequest => _binary(frame),
+    CommandCode.sendAnonRequest => _anon(frame),
+    CommandCode.sendPathDiscovery => _discoverPath(frame),
+    CommandCode.getRepeatFrequencies => [
+      [
+        ResponseCode.repeatFrequencies,
+        for (final (low, high) in repeatKhz) ...[...u32(low), ...u32(high)],
+      ],
+    ],
+    CommandCode.setPathHashMode => _setPathHash(frame),
     CommandCode.setAdvertName => _setName(frame),
     CommandCode.setAdvertLatLon => _setPosition(frame),
     CommandCode.setTxPower => _setPower(frame),
@@ -161,6 +197,128 @@ class ScriptedRadio {
     _ => [],
   };
 
+  /// The area-limit region name, empty for the firmware's own.
+  String areaRegion = '';
+
+  /// Circles the radio offers when asked for a way to a place.
+  List<AreaCircle> areaRoute = const [];
+
+  List<List<int>> _area(List<int> frame) => switch (frame[0]) {
+    CommandCode.getAreaRegion => [
+      [ResponseCode.areaRegion, ...padded(areaRegion, 31)],
+    ],
+    CommandCode.setAreaRegion => () {
+      areaRegion = utf8.decode(frame.sublist(1));
+      return [okFrame()];
+    }(),
+    CommandCode.planAreaRoute => [
+      [
+        ResponseCode.areaRoute,
+        areaRoute.isEmpty ? 1 : 0,
+        areaRoute.length,
+        for (final c in areaRoute) ...u32(c.encode()),
+      ],
+    ],
+    _ => [okFrame()],
+  };
+
+  /// Contacts passed on, by first key byte.
+  final shared = <int>[];
+
+  List<List<int>> _share(List<int> frame) {
+    if (!_knows(frame.sublist(1, 33))) {
+      return [errorFrame(RadioErrorCode.notFound)];
+    }
+    shared.add(frame[1]);
+    return [okFrame()];
+  }
+
+  /// The advert packet the radio hands out for itself and every contact;
+  /// empty when it has none.
+  List<int> advert = List.filled(120, 0xAD);
+
+  List<List<int>> _export(List<int> frame) => [
+    advert.isEmpty
+        ? errorFrame(RadioErrorCode.notFound)
+        : [ResponseCode.exportedContact, ...advert],
+  ];
+
+  /// Settings only this board has. Boards with a GPS list `gps`; the
+  /// interval can be set but isn't listed, as on real firmware.
+  final customSettings = <String, String>{};
+  final customChanges = <String>[];
+
+  List<List<int>> _setCustom(List<int> frame) {
+    final text = ascii.decode(frame.sublist(1));
+    final colon = text.indexOf(':');
+    final name = text.substring(0, colon);
+    if (!customSettings.containsKey('gps')) {
+      return [errorFrame(RadioErrorCode.illegalArgument)];
+    }
+    customChanges.add(text);
+    if (name == 'gps') customSettings['gps'] = text.substring(colon + 1);
+    return [okFrame()];
+  }
+
+  bool _knows(List<int> key) => contacts.any((c) => _sameKey(c, [0, ...key]));
+
+  /// What nodes answer to requests, by first key byte and request type.
+  /// Unlisted ones don't answer.
+  final answers = <(int, int), List<int> Function(List<int> request)>{};
+  final requests = <List<int>>[];
+  int _tag = 0xD0;
+
+  /// Sends the answer before the reply that carries its tag, as can happen
+  /// with a fast node.
+  bool answerFirst = false;
+
+  List<List<int>> _binary(List<int> frame) {
+    if (!_knows(frame.sublist(1, 33))) {
+      return [errorFrame(RadioErrorCode.notFound)];
+    }
+    return _answerTo(frame);
+  }
+
+  List<List<int>> _anon(List<int> frame) => _answerTo(frame);
+
+  List<List<int>> _answerTo(List<int> frame) {
+    requests.add(frame);
+    final tag = _tag++;
+    final request = frame.sublist(33);
+    final answer = answers[(frame[1], request[0])]?.call(request);
+    final sent = [ResponseCode.sent, 0, ...u32(tag), ...u32(100)];
+    if (answer == null) return [sent];
+    final push = [PushCode.binaryResponse, 0, ...u32(tag), ...answer];
+    return answerFirst ? [push, sent] : [sent, push];
+  }
+
+  /// The path there and back that a path search finds, by first key byte:
+  /// encoded length, then the hops.
+  final paths = <int, ({List<int> out, List<int> back})>{};
+
+  List<List<int>> _discoverPath(List<int> frame) {
+    final key = frame.sublist(2, 34);
+    if (!_knows(key)) return [errorFrame(RadioErrorCode.notFound)];
+    final found = paths[key[0]];
+    return [
+      [ResponseCode.sent, 1, ...u32(_tag++), ...u32(100)],
+      if (found != null)
+        [
+          PushCode.pathDiscovered,
+          0,
+          ...key.sublist(0, 6),
+          ...found.out,
+          ...found.back,
+        ],
+    ];
+  }
+
+  List<List<int>> _setPathHash(List<int> frame) {
+    if (frame[2] > 2) return [errorFrame(RadioErrorCode.illegalArgument)];
+    pathHashMode = frame[2];
+    return [okFrame()];
+  }
+
   /// The path hash mode reported by DeviceQuery: 0 to 2 for 1 to 3 bytes.
   int pathHashMode = 0;
 
@@ -176,6 +334,7 @@ class ScriptedRadio {
   int txPower = 22;
   int locationPolicy = 0;
   int telemetry = 0;
+  int multiAcks = 0;
   bool manualAdd = false;
   int autoAddFlags = 0;
   int autoAddMaxHops = 0;
@@ -206,6 +365,7 @@ class ScriptedRadio {
     manualAdd = frame[1] == 1;
     telemetry = frame[2];
     locationPolicy = frame[3];
+    multiAcks = frame[4];
     return [okFrame()];
   }
 
