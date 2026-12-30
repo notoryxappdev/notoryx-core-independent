@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'area_limit.dart';
 import 'bytes.dart';
 import 'codes.dart';
 import 'contact.dart';
@@ -229,6 +230,40 @@ final class ChannelInfo extends ReplyFrame {
   bool get isEmpty => name.isEmpty && secret.every((b) => b == 0);
 }
 
+/// A contact's whole advert packet, the reply to [ExportContact]. Another
+/// radio checks its signature when it's added there.
+final class ExportedContact extends ReplyFrame {
+  ExportedContact(List<int> advert) : advert = Uint8List.fromList(advert);
+
+  final Uint8List advert;
+}
+
+/// The settings only this board has, by name.
+final class CustomSettings extends ReplyFrame {
+  const CustomSettings(this.values);
+
+  final Map<String, String> values;
+}
+
+/// Frequencies the radio may repeat on, as lowest and highest MHz.
+final class RepeatFrequencies extends ReplyFrame {
+  const RepeatFrequencies(this.ranges);
+
+  final List<({double lowMhz, double highMhz})> ranges;
+
+  bool allows(double mhz) =>
+      ranges.any((r) => mhz >= r.lowMhz - 0.0005 && mhz <= r.highMhz + 0.0005);
+}
+
+/// Circles leading to a place, the reply to [PlanAreaRoute]. No circles
+/// means the radio couldn't plan one, and [reason] is its own code for why.
+final class AreaRoute extends ReplyFrame {
+  const AreaRoute({required this.reason, required this.circles});
+
+  final int reason;
+  final List<AreaCircle> circles;
+}
+
 /// The radio's auto-add settings, the reply to [CommandCode.getAutoAddConfig].
 /// The region name area-limited posts use; empty means the firmware's
 /// default.
@@ -438,6 +473,40 @@ final class TelemetryResponse extends PushFrame {
   final Uint8List data;
 }
 
+/// A node answered a request. [tag] matches the [SentReply.ackCode] of the
+/// request it answers.
+final class BinaryResponse extends PushFrame {
+  BinaryResponse({required this.tag, required List<int> data})
+    : data = Uint8List.fromList(data);
+
+  final int tag;
+  final Uint8List data;
+}
+
+/// The way packets travelled to a contact and back, the answer to
+/// [SendPathDiscovery]. Lengths are encoded as in a contact's route.
+final class PathDiscovered extends PushFrame {
+  PathDiscovered({
+    required List<int> contactPrefix,
+    required this.outLength,
+    required List<int> out,
+    required this.backLength,
+    required List<int> back,
+  }) : contactPrefix = Uint8List.fromList(contactPrefix),
+       out = Uint8List.fromList(out),
+       back = Uint8List.fromList(back);
+
+  /// First 6 bytes of the contact's key.
+  final Uint8List contactPrefix;
+  final int outLength;
+  final Uint8List out;
+  final int backLength;
+  final Uint8List back;
+
+  int get outHashBytes => (outLength >> 6) + 1;
+  int get backHashBytes => (backLength >> 6) + 1;
+}
+
 /// A trace came back. [snrs] has one entry per hop: how well that hop
 /// heard the trace. [finalSnr] is how well this radio heard the last hop.
 final class TraceData extends PushFrame {
@@ -567,6 +636,13 @@ RadioFrame decodeFrame(List<int> frame) {
       ResponseCode.channelData => _channelData(r),
       ResponseCode.cliReply => CliReply(r.rest()),
       ResponseCode.areaRegion => AreaRegionReply(r.rest()),
+      ResponseCode.areaRoute => _areaRoute(r),
+      ResponseCode.exportedContact => ExportedContact(r.restBytes()),
+      ResponseCode.customSettings => _customSettings(r.rest()),
+      ResponseCode.repeatFrequencies => RepeatFrequencies([
+        for (; r.remaining >= 8;)
+          (lowMhz: r.u32() / 1000, highMhz: r.u32() / 1000),
+      ]),
       PushCode.advert => AdvertHeard(PublicKey(r.bytes(publicKeySize))),
       PushCode.newAdvert => NewAdvert(_contact(r)),
       PushCode.pathUpdated => PathUpdated(PublicKey(r.bytes(publicKeySize))),
@@ -591,6 +667,11 @@ RadioFrame decodeFrame(List<int> frame) {
         nodePrefix: (r..skip(1)).bytes(6),
         data: r.restBytes(),
       ),
+      PushCode.binaryResponse => BinaryResponse(
+        tag: (r..skip(1)).u32(),
+        data: r.restBytes(),
+      ),
+      PushCode.pathDiscovered => _pathDiscovered(r),
       PushCode.contactDeleted => ContactDeleted(
         PublicKey(r.bytes(publicKeySize)),
       ),
@@ -606,6 +687,41 @@ RadioFrame decodeFrame(List<int> frame) {
   } on FormatException catch (e) {
     return MalformedFrame(bytes, e.message);
   }
+}
+
+/// `name:value` pairs with commas between them.
+CustomSettings _customSettings(String text) => CustomSettings({
+  for (final pair in text.split(','))
+    if (pair.indexOf(':') case final colon when colon > 0)
+      pair.substring(0, colon).trim(): pair.substring(colon + 1).trim(),
+});
+
+AreaRoute _areaRoute(FrameReader r) {
+  final reason = r.u8();
+  final count = r.u8();
+  return AreaRoute(
+    reason: reason,
+    circles: [for (var i = 0; i < count; i++) AreaCircle.decode(r.u32())],
+  );
+}
+
+PathDiscovered _pathDiscovered(FrameReader r) {
+  final prefix = (r..skip(1)).bytes(6);
+  final (outLength, out) = _path(r);
+  final (backLength, back) = _path(r);
+  return PathDiscovered(
+    contactPrefix: prefix,
+    outLength: outLength,
+    out: out,
+    backLength: backLength,
+    back: back,
+  );
+}
+
+/// An encoded path length and that many bytes of path.
+(int, Uint8List) _path(FrameReader r) {
+  final length = r.u8();
+  return (length, r.bytes((length & 0x3F) * ((length >> 6) + 1)));
 }
 
 ReplyFrame _stats(FrameReader r) {

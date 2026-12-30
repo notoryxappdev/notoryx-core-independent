@@ -44,11 +44,14 @@ List<String>? routeHops(Contact contact) {
   final count = contact.outPathLength & 0x3F;
   final size = routeHashBytes(contact);
   if (contact.outPath.length < count * size) return null;
-  return [
-    for (var i = 0; i < count; i++)
-      toHex(contact.outPath.sublist(i * size, (i + 1) * size)),
-  ];
+  return splitHops(contact.outPath.sublist(0, count * size), size);
 }
+
+/// The hops of [path], each [size] bytes long, in hex.
+List<String> splitHops(List<int> path, int size) => [
+  for (var i = 0; i + size <= path.length; i += size)
+    toHex(path.sublist(i, i + size)),
+];
 
 /// The hash size of [contact]'s route. When it has none, [radioDefault]:
 /// the size the radio reports using, 1 on firmware that doesn't report it.

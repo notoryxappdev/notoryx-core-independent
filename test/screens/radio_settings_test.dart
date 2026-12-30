@@ -162,7 +162,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('910.525 MHz'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Battery'), 200);
+    // "Battery" is also a row under "Who can read this radio".
+    await tester.scrollUntilVisible(find.text('4.01 V'), 200);
     expect(find.text('4.01 V'), findsOneWidget);
     await cleanUp(tester);
   });

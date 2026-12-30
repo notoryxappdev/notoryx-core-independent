@@ -25,12 +25,17 @@ class RouteScreen extends ConsumerStatefulWidget {
 
 enum _Measure { idle, running, failed }
 
+enum _Search { idle, running, failed }
+
 class _RouteScreenState extends ConsumerState<RouteScreen> {
   _Measure _measure = _Measure.idle;
   TraceData? _trace;
 
   /// The route the trace was taken on, so a new route drops old numbers.
   int? _traceRoute;
+
+  _Search _search = _Search.idle;
+  PathDiscovered? _found;
 
   /// Hops of the route being built by hand, or null when not building.
   List<String>? _custom;
@@ -66,6 +71,29 @@ class _RouteScreenState extends ConsumerState<RouteScreen> {
     }
   }
 
+  /// Asks the mesh which way packets travel to [contact].
+  Future<void> _runSearch(Contact contact) async {
+    final connection = ref.read(connectionProvider);
+    if (connection is! Connected) return;
+    setState(() {
+      _search = _Search.running;
+      _found = null;
+    });
+    PathDiscovered? found;
+    try {
+      found = await connection.sync.nodes.findPath(
+        PublicKey.fromHex(contact.publicKey),
+      );
+    } on RadioRequestException {
+      // Shown as no answer.
+    }
+    if (!mounted) return;
+    setState(() {
+      _found = found;
+      _search = found == null ? _Search.failed : _Search.idle;
+    });
+  }
+
   Future<void> _apply(Contact contact, List<String>? hops, int size) async {
     final connection = ref.read(connectionProvider);
     if (connection is! Connected) return;
@@ -84,6 +112,7 @@ class _RouteScreenState extends ConsumerState<RouteScreen> {
         _custom = null;
         _customSize = null;
         _trace = null;
+        _found = null;
       });
       messenger.showSnackBar(
         SnackBar(
@@ -196,6 +225,19 @@ class _RouteScreenState extends ConsumerState<RouteScreen> {
                     ),
             ),
           const Divider(height: 32),
+          _PathSearch(
+            state: _search,
+            found: _found,
+            isServer:
+                NodeType.fromByte(contact.type) == NodeType.repeater ||
+                NodeType.fromByte(contact.type) == NodeType.room,
+            name: name,
+            onSearch: connected && !_saving ? () => _runSearch(contact) : null,
+            onUse: connected && !_saving
+                ? (hops, size) => _apply(contact, hops, size)
+                : null,
+          ),
+          const Divider(height: 32),
           ListTile(
             title: Text(
               l10n.chooseARoute,
@@ -232,6 +274,99 @@ class _RouteScreenState extends ConsumerState<RouteScreen> {
             onSave: (hops) => _apply(contact, hops, customSize),
           ),
           const SizedBox(height: 24),
+        ],
+      ),
+    );
+  }
+}
+
+/// Asks the mesh for a path, shows the way there and back, and offers it as
+/// the route.
+class _PathSearch extends StatelessWidget {
+  const _PathSearch({
+    required this.state,
+    required this.found,
+    required this.isServer,
+    required this.name,
+    required this.onSearch,
+    required this.onUse,
+  });
+
+  final _Search state;
+  final PathDiscovered? found;
+  final bool isServer;
+  final String Function(String hash) name;
+  final VoidCallback? onSearch;
+  final void Function(List<String> hops, int hashBytes)? onUse;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    String via(List<String> hops) =>
+        hops.isEmpty ? l10n.directNoRepeaters : hops.map(name).join(' → ');
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (state == _Search.running)
+            Row(
+              children: [
+                const SizedBox.square(
+                  dimension: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: Text(l10n.askingForPath)),
+              ],
+            )
+          else ...[
+            OutlinedButton.icon(
+              icon: const Icon(Icons.travel_explore),
+              label: Text(l10n.askForPath),
+              onPressed: onSearch,
+            ),
+            Text(l10n.askForPathDetail),
+          ],
+          if (state == _Search.failed)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                isServer ? l10n.pathNoAnswerServer : l10n.pathNoAnswer,
+              ),
+            ),
+          if (found case final path?)
+            Card(
+              margin: const EdgeInsets.only(top: 12),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.pathThere(
+                        via(splitHops(path.out, path.outHashBytes)),
+                      ),
+                    ),
+                    Text(
+                      l10n.pathBack(
+                        via(splitHops(path.back, path.backHashBytes)),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: onUse == null
+                          ? null
+                          : () => onUse!(
+                              splitHops(path.out, path.outHashBytes),
+                              path.outHashBytes,
+                            ),
+                      child: Text(l10n.useThisRoute),
+                    ),
+                  ],
+                ),
+              ),
+            ),
         ],
       ),
     );

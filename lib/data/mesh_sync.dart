@@ -13,6 +13,7 @@ import '../radio/protocol/signed_post.dart';
 import '../radio/radio.dart';
 import 'database.dart';
 import 'mesh_store.dart';
+import 'node_queries.dart';
 
 /// How hard to try before a direct message counts as failed.
 final class RetryPolicy {
@@ -117,6 +118,7 @@ class MeshSync {
     this.contactRefreshDelay = const Duration(seconds: 2),
     this.retry = const RetryPolicy(),
     this.serverReplyFloor = const Duration(seconds: 10),
+    this.serverReplyGrace = const Duration(seconds: 5),
     this.selfTelemetryWait = const Duration(seconds: 5),
   });
 
@@ -132,8 +134,20 @@ class MeshSync {
   /// Shortest wait for a repeater or room server to answer.
   final Duration serverReplyFloor;
 
+  /// Added to the radio's estimate for the server to do its part.
+  final Duration serverReplyGrace;
+
   /// How long the connected radio gets to report its own readings.
   final Duration selfTelemetryWait;
+
+  /// Questions to other nodes: neighbours, access lists, regions, paths.
+  late final nodes = NodeQueries(
+    _session,
+    _store,
+    radioKey: _requireKey,
+    firmwareLevel: () => _radio?.device.firmwareVersionCode ?? 0,
+    wait: _replyWait,
+  );
 
   /// Direct messages still being tried, by message id.
   final _outbox = <int, _DirectSend>{};
@@ -242,9 +256,53 @@ class MeshSync {
       }
     } finally {
       final self = await _session.request<SelfInfo>(AppStart(appName: appName));
-      _radio = (key: current.key, self: self, device: current.device);
+      // Repeating and path size are reported with the device details.
+      final device =
+          commands.any((c) => c is SetPathHashSize || c is SetRadioParams)
+          ? await _session.request<DeviceInfo>(const DeviceQuery())
+          : current.device;
+      _radio = (key: current.key, self: self, device: device);
     }
     return _radio!;
+  }
+
+  /// The settings only this board has, by name. Empty on firmware or boards
+  /// without any.
+  Future<Map<String, String>> customSettings() async {
+    try {
+      return (await _session.request<CustomSettings>(const GetCustomSettings()))
+          .values;
+    } on RadioRequestException {
+      return const {};
+    }
+  }
+
+  /// The frequencies the radio may repeat on, or null on firmware that
+  /// doesn't say.
+  Future<RepeatFrequencies?> repeatFrequencies() async {
+    try {
+      return await _session.request<RepeatFrequencies>(
+        const GetRepeatFrequencies(),
+      );
+    } on RadioRequestException {
+      return null;
+    }
+  }
+
+  /// Passes a contact's own advert on to radios in direct range.
+  Future<void> shareContact(PublicKey contact) =>
+      _session.run(ShareContact(contact));
+
+  /// A contact's signed advert packet, or this radio's own when [contact]
+  /// is null. Null when the radio has none for that contact.
+  Future<Uint8List?> exportAdvert([PublicKey? contact]) async {
+    try {
+      return (await _session.request<ExportedContact>(ExportContact(contact)))
+          .advert;
+    } on RadioRejected catch (e) {
+      if (e.code == RadioErrorCode.notFound) return null;
+      rethrow;
+    }
   }
 
   /// The radio's identity private key, for a backup. Throws
@@ -655,6 +713,27 @@ class MeshSync {
     );
   }
 
+  /// Chooses which readings [publicKey] may have, for the kinds this radio
+  /// only shares with chosen contacts.
+  Future<void> setReadingsAllowed(
+    PublicKey publicKey, {
+    required bool battery,
+    required bool location,
+    required bool sensors,
+  }) async {
+    final row = await _store.contact(_requireKey(), publicKey.hex);
+    if (row == null) return;
+    const all = contactFlagBattery | contactFlagLocation | contactFlagSensors;
+    await _writeFlags(
+      row,
+      publicKey,
+      row.flags & ~all |
+          (battery ? contactFlagBattery : 0) |
+          (location ? contactFlagLocation : 0) |
+          (sensors ? contactFlagSensors : 0),
+    );
+  }
+
   Future<void> _writeFlags(Contact row, PublicKey publicKey, int flags) async {
     await _session.run(
       AddOrUpdateContact(
@@ -926,7 +1005,7 @@ class MeshSync {
   /// How long to wait for a server's reply: the radio's own estimate plus
   /// time for the server to answer, within sensible bounds.
   Duration _replyWait(SentReply sent) => Duration(
-    milliseconds: (sent.timeoutMs * 2 + 5000).clamp(
+    milliseconds: (sent.timeoutMs * 2 + serverReplyGrace.inMilliseconds).clamp(
       serverReplyFloor.inMilliseconds,
       60000,
     ),
@@ -1031,6 +1110,36 @@ class MeshSync {
       return AreaSupport.unknown;
     } on RadioRequestException {
       return AreaSupport.unknown;
+    }
+  }
+
+  /// The region name area-limited messages go out in: empty for the
+  /// firmware's own, null on firmware without area limits.
+  Future<String?> areaRegion() async {
+    try {
+      return (await _session.request<AreaRegionReply>(const GetAreaRegion()))
+          .name;
+    } on RadioRequestException {
+      return null;
+    }
+  }
+
+  Future<void> setAreaRegion(String name) => _session.run(SetAreaRegion(name));
+
+  /// Circles that lead from this radio to a place, or null when the radio
+  /// can't plan them.
+  Future<List<AreaCircle>?> planAreaRoute({
+    required double latitude,
+    required double longitude,
+    bool wide = false,
+  }) async {
+    try {
+      final route = await _session.request<AreaRoute>(
+        PlanAreaRoute(latitude: latitude, longitude: longitude, wide: wide),
+      );
+      return route.circles.isEmpty ? null : route.circles;
+    } on RadioRequestException {
+      return null;
     }
   }
 

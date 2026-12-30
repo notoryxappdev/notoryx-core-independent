@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../widgets/backdrop.dart';
+import '../widgets/choice_tile.dart';
+import '../widgets/utf8_limit.dart';
 import 'background_layer.dart';
 
 import '../app/refresh_rate.dart';
@@ -11,6 +12,7 @@ import '../app/radio_connector.dart';
 import '../radio/radio.dart';
 import 'area_screen.dart';
 import 'radio_noise_screen.dart';
+import 'radio_option_tiles.dart';
 import 'bots_screen.dart';
 import 'app_lock_screen.dart';
 import 'repeater_ids_screen.dart';
@@ -93,14 +95,15 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
     }
   }
 
-  /// Sends [commands] and reports the outcome.
-  Future<void> _change(List<RadioCommand> commands, {String? done}) async {
+  /// Sends [commands] and reports the outcome. True when the radio took them.
+  Future<bool> _change(List<RadioCommand> commands, {String? done}) async {
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     setState(() => _busy = true);
     try {
       await ref.read(connectionProvider.notifier).changeRadio(commands);
       if (done != null) messenger.showSnackBar(SnackBar(content: Text(done)));
+      return true;
     } on RadioRejected {
       messenger.showSnackBar(
         SnackBar(content: Text(l10n.theRadioRefusedThatSetting)),
@@ -116,17 +119,20 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+    return false;
   }
 
   SetOtherParams _otherParams(
     SelfInfo self, {
     bool? manualAdd,
     int? locationPolicy,
+    int? multiAcks,
+    ({int base, int location, int environment})? telemetryModes,
   }) => SetOtherParams(
     manualAddContacts: manualAdd ?? self.manualAddContacts,
-    telemetryModes: self.telemetryModes,
+    telemetryModes: telemetryModes ?? self.telemetryModes,
     advertLocationPolicy: locationPolicy ?? self.advertLocationPolicy,
-    multiAcks: self.multiAcks,
+    multiAcks: multiAcks ?? self.multiAcks,
   );
 
   @override
@@ -207,6 +213,7 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
                 onChanged: (on) =>
                     _change([_otherParams(self, locationPolicy: on ? 1 : 0)]),
               ),
+              RadioGpsTiles(radioKey: state.radio.key, onChange: _change),
 
               _Section(context.l10n.sectionRadio),
               ListTile(
@@ -243,7 +250,9 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
                     ),
                   );
                   if (params != null) {
-                    await _change([params], done: changed);
+                    await _change([
+                      await keepRepeatingIfAllowed(state.sync, params),
+                    ], done: changed);
                   }
                 },
               ),
@@ -254,6 +263,34 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(builder: (_) => const AreaScreen()),
                 ),
+              ),
+              if (device.clientRepeat case final repeating?)
+                RepeatForOthersTile(
+                  radio: state.radio,
+                  repeating: repeating,
+                  onChange: _change,
+                ),
+              if (device.pathHashBytes case final bytes?)
+                PathIdSizeTile(
+                  key: const ValueKey('settings-path-id-size'),
+                  bytes: bytes,
+                  onChange: _change,
+                ),
+              SwitchListTile(
+                key: const ValueKey('settings-extra-receipts'),
+                secondary: const Icon(Icons.done_all),
+                title: Text(context.l10n.extraReceipts),
+                subtitle: Text(context.l10n.extraReceiptsDetail),
+                value: self.multiAcks > 0,
+                onChanged: (on) =>
+                    _change([_otherParams(self, multiAcks: on ? 1 : 0)]),
+              ),
+
+              _Section(context.l10n.sectionReadings),
+              ReadingsTiles(
+                modes: self.telemetryModes,
+                onChanged: (modes) =>
+                    _change([_otherParams(self, telemetryModes: modes)]),
               ),
 
               _Section(context.l10n.navContacts),
@@ -286,32 +323,23 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
                       setState(() => _autoAdd = next);
                     },
                   ),
-                ListTile(
-                  contentPadding: const EdgeInsets.only(left: 72, right: 16),
-                  title: Text(context.l10n.onlyNodesWithin),
-                  trailing: DropdownButton<int>(
-                    value: autoAdd.maxHops.clamp(0, 8),
-                    items: [
-                      DropdownMenuItem(
-                        value: 0,
-                        child: Text(context.l10n.anyDistance),
-                      ),
-                      for (var h = 1; h <= 8; h++)
-                        DropdownMenuItem(
-                          value: h,
-                          child: Text(context.l10n.hopsLimit(h - 1)),
-                        ),
-                    ],
-                    onChanged: (hops) async {
-                      if (hops == null) return;
-                      final next = AutoAddConfig(
-                        flags: autoAdd.flags,
-                        maxHops: hops,
-                      );
-                      await _change([SetAutoAddConfig(next)]);
-                      setState(() => _autoAdd = next);
-                    },
-                  ),
+                ChoiceTile<int>(
+                  indent: true,
+                  title: context.l10n.onlyNodesWithin,
+                  value: autoAdd.maxHops.clamp(0, 8),
+                  choices: {
+                    0: context.l10n.anyDistance,
+                    for (var h = 1; h <= 8; h++)
+                      h: context.l10n.hopsLimit(h - 1),
+                  },
+                  onChanged: (hops) async {
+                    final next = AutoAddConfig(
+                      flags: autoAdd.flags,
+                      maxHops: hops,
+                    );
+                    await _change([SetAutoAddConfig(next)]);
+                    setState(() => _autoAdd = next);
+                  },
                 ),
               ],
 
@@ -837,8 +865,15 @@ class _Info extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListTile(
     dense: true,
-    title: Text(label),
-    trailing: Text(value, style: Theme.of(context).textTheme.bodyMedium),
+    // Side by side when they fit, one under the other when they don't.
+    title: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      spacing: 16,
+      children: [
+        Text(label),
+        Text(value, style: Theme.of(context).textTheme.bodyMedium),
+      ],
+    ),
   );
 }
 
@@ -889,7 +924,7 @@ class _NameDialogState extends State<_NameDialog> {
     content: TextField(
       controller: _controller,
       autofocus: true,
-      inputFormatters: [_Utf8LimitFormatter(widget.maxBytes)],
+      inputFormatters: [Utf8LimitFormatter(widget.maxBytes)],
       decoration: InputDecoration(labelText: context.l10n.name),
       onSubmitted: (_) => _save(),
     ),
@@ -901,33 +936,6 @@ class _NameDialogState extends State<_NameDialog> {
       FilledButton(onPressed: _save, child: Text(context.l10n.save)),
     ],
   );
-}
-
-/// Stops typing past a UTF-8 byte limit, as the radio stores bytes.
-class _Utf8LimitFormatter extends TextInputFormatter {
-  _Utf8LimitFormatter(this.maxBytes);
-
-  final int maxBytes;
-
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue old,
-    TextEditingValue next,
-  ) => _utf8Length(next.text) <= maxBytes ? next : old;
-
-  static int _utf8Length(String s) {
-    var n = 0;
-    for (final r in s.runes) {
-      n += r < 0x80
-          ? 1
-          : r < 0x800
-          ? 2
-          : r < 0x10000
-          ? 3
-          : 4;
-    }
-    return n;
-  }
 }
 
 class _PositionDialog extends StatefulWidget {

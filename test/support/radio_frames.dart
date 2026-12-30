@@ -61,6 +61,7 @@ List<int> deviceInfoFrame({
   int maxChannels = 8,
   int maxContacts = 100,
   int pathHashMode = 0,
+  bool clientRepeat = false,
 }) => [
   ResponseCode.deviceInfo,
   versionCode,
@@ -70,7 +71,7 @@ List<int> deviceInfoFrame({
   ...padded('', 12),
   ...padded('Test Board', 40),
   ...padded('v1.18.0', 20),
-  0,
+  clientRepeat ? 1 : 0,
   pathHashMode,
 ];
 

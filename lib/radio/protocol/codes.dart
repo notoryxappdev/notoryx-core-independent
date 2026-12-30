@@ -32,6 +32,15 @@ abstract final class CommandCode {
   static const setChannel = 32;
   static const sendTracePath = 36;
   static const setOtherParams = 38;
+  static const shareContact = 16;
+  static const exportContact = 17;
+  static const getCustomSettings = 40;
+  static const setCustomSetting = 41;
+  static const sendBinaryRequest = 50;
+  static const sendPathDiscovery = 52;
+  static const sendAnonRequest = 57;
+  static const getRepeatFrequencies = 60;
+  static const setPathHashMode = 61;
   static const sendTelemetryRequest = 39;
   static const importContact = 18;
   static const setFloodScope = 54;
@@ -52,6 +61,12 @@ abstract final class CommandCode {
   /// Asks for the area-limit region name; stock firmware says unsupported,
   /// which is how support is detected.
   static const getAreaRegion = 69;
+
+  /// Asks for the circles that lead to a place (flood-corridor firmware).
+  static const planAreaRoute = 67;
+
+  /// Sets the area-limit region name (flood-corridor firmware).
+  static const setAreaRegion = 68;
 }
 
 /// First byte of a direct reply to a command.
@@ -74,6 +89,7 @@ abstract final class ResponseCode {
   static const channelMessage = 8;
   static const currentTime = 9;
   static const noMoreMessages = 10;
+  static const exportedContact = 11;
   static const batteryAndStorage = 12;
   static const deviceInfo = 13;
   static const privateKey = 14;
@@ -83,10 +99,15 @@ abstract final class ResponseCode {
   static const channelInfo = 18;
   static const signStart = 19;
   static const signature = 20;
+  static const customSettings = 21;
   static const stats = 24;
   static const autoAddConfig = 25;
+  static const repeatFrequencies = 26;
   static const channelData = 27;
   static const cliReply = 29;
+
+  /// Reply to [CommandCode.planAreaRoute].
+  static const areaRoute = 30;
 
   /// Reply to [CommandCode.getAreaRegion].
   static const areaRegion = 31;
@@ -105,6 +126,8 @@ abstract final class PushCode {
   static const traceData = 0x89;
   static const newAdvert = 0x8A;
   static const telemetryResponse = 0x8B;
+  static const binaryResponse = 0x8C;
+  static const pathDiscovered = 0x8D;
   static const contactDeleted = 0x8F;
   static const contactsFull = 0x90;
   static const controlData = 0x8E;
@@ -133,6 +156,28 @@ enum RadioErrorCode {
 /// The kind of text in a direct message.
 /// Contact flag: this contact may run commands on the radio.
 const contactFlagRemoteCommands = 0x10;
+
+/// Contact flags: which readings this contact may have, used for the kinds
+/// set to [TelemetrySharing.chosen].
+const contactFlagBattery = 0x02;
+const contactFlagLocation = 0x04;
+const contactFlagSensors = 0x08;
+
+/// Who gets one kind of reading from this radio when they ask.
+enum TelemetrySharing {
+  nobody(0),
+  chosen(1),
+  everyone(2);
+
+  const TelemetrySharing(this.value);
+
+  final int value;
+
+  static TelemetrySharing fromBits(int bits) => values.firstWhere(
+    (v) => v.value == bits,
+    orElse: () => TelemetrySharing.nobody,
+  );
+}
 
 enum TextType {
   plain(0),

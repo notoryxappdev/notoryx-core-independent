@@ -10,7 +10,7 @@ Rules for every row: no code from outside projects
 (`tools/check_independence.py` must pass), wording in all 18 languages, tests,
 and a radio check before it's called done.
 
-## Batch 1: look and layout (this branch)
+## Batch 1: look and layout
 
 - [x] Six Core themes (BLACKOUT, Tactical, Okabe-Ito, Night Ops, Rose Gold,
       Bubblegum), plus Automatic and High contrast
@@ -23,18 +23,19 @@ and a radio check before it's called done.
 
 ## Batch 2: radio commands the later work needs
 
-| Command | Unlocks | Size |
-|---|---|---|
-| 50 binary request, push 0x8C | neighbours, access list, live sensors, fleet | M |
-| 52 path discovery, push 0x8D | asking the mesh for a path | S |
-| 40 / 41 custom settings | radio GPS switch and interval | S |
-| 61 path hash size | choosing 1, 2 or 3 byte paths | S |
-| 57 anonymous request | finding regions from repeaters | S |
-| 16 / 17 share and export contact | contact sharing by the radio | S |
-| 67 / 68 flood corridor | corridor, custom firmware only | S |
+Tested against a scripted radio, not yet on a real one.
 
-Already in the app's commands but with no switch yet: off-grid repeat,
-telemetry privacy, extra acknowledgements (S each).
+- [x] Asking a repeater or room server (50, 57): neighbours, who has access,
+      owner's note, regions it passes on
+- [x] Asking the mesh for a path (52)
+- [x] The radio's own GPS: on or off, and how often (40, 41)
+- [x] Path ID size, 1 to 3 bytes (61)
+- [x] Passing a contact on, and sharing its signed card (16, 17)
+- [x] Repeat for others, with the allowed frequencies (60)
+- [x] Extra delivery receipts, and who can read battery, position and sensors
+- [x] Region name for area messages (68)
+- [ ] Planning an area route (67): the command is in, its map screen comes with
+      "Flood corridor" in batch 6
 
 ## Batch 3: everyday chat and alerts
 
@@ -76,13 +77,11 @@ telemetry privacy, extra acknowledgements (S each).
 |---|---|---|
 | Repeater settings form | console only | L |
 | Saved logins, login help, logging back in, clock fix | missing | M |
-| Access list | set only | S-M |
-| Neighbours for guests | partial | S-M |
 | Battery watch: trend and days to empty | missing | M |
 | Fleet page and one change on many repeaters | missing | L |
 | Repeater report card, path size filter help | missing | S each |
 | Repeater firmware update over the air | missing | L |
-| Region list, discovery and per-channel regions | partial | M |
+| Per-channel regions, one list from several repeaters | partial | S-M |
 | Live sensor updates | missing | M |
 
 ## Batch 6: map, coverage and routes

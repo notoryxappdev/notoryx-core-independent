@@ -13,6 +13,7 @@ import 'key_loss_guard.dart';
 import 'node_avatar.dart';
 import 'node_details.dart';
 import 'repeater_tools.dart';
+import 'server_cards.dart';
 import 'server_history_card.dart';
 import '../app/server_history.dart';
 import 'telemetry_screen.dart';
@@ -270,29 +271,13 @@ class _ServerScreenState extends ConsumerState<ServerScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          context.l10n.status,
-                          style: theme.textTheme.titleMedium,
-                        ),
-                      ),
-                      if (_loadingStatus)
-                        const SizedBox.square(
-                          dimension: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      else
-                        TextButton(
-                          onPressed: _refreshStatus,
-                          child: Text(
-                            context.l10n.getStatusOrRefresh(
-                              '${_status == null}',
-                            ),
-                          ),
-                        ),
-                    ],
+                  CardHeader(
+                    title: context.l10n.status,
+                    busy: _loadingStatus,
+                    action: context.l10n.getStatusOrRefresh(
+                      '${_status == null}',
+                    ),
+                    onAction: _refreshStatus,
                   ),
                   if (_statusNote case final note?) Text(note),
                   if (_status case final s?) ..._statusRows(s),
@@ -306,6 +291,14 @@ class _ServerScreenState extends ConsumerState<ServerScreen> {
               nodeKey: widget.node.publicKey,
               version: _checks,
             ),
+
+          if (radioKey != null && role != null && !_isRoom) ...[
+            NeighboursCard(radioKey: radioKey, repeater: _key),
+            RepeaterInfoCard(repeater: _key),
+          ],
+          if (radioKey != null && !_isRoom) RepeaterRegionsCard(repeater: _key),
+          if (radioKey != null && role == ServerRole.admin)
+            AccessListCard(radioKey: radioKey, server: _key),
 
           Card(
             child: ListTile(
