@@ -16,8 +16,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:notoryx_core/app/app_background.dart';
+import 'package:notoryx_core/app/appearance.dart';
 import 'package:notoryx_core/app/compass.dart';
 import 'package:notoryx_core/app/connection.dart';
+import 'package:notoryx_core/app/deep_link_handler.dart';
 import 'package:notoryx_core/app/keep_alive.dart';
 import 'package:notoryx_core/app/node_look.dart';
 import 'package:notoryx_core/app/notifications.dart';
@@ -35,6 +37,7 @@ import 'package:notoryx_core/screens/sarneg/sarneg_ui.dart';
 import '../../test/support/fake_radio_link.dart';
 import '../../test/support/radio_frames.dart';
 import '../../test/support/scripted_radio.dart';
+import '../../test/support/tabs.dart';
 
 class _Connector implements RadioConnector {
   _Connector(this.newLink);
@@ -124,10 +127,10 @@ Future<void> _loadFonts() async {
       Platform.environment['SCREENSHOT_FONTS'] ??
       '${Platform.environment['HOME']}/flutter-stable/bin/cache/'
           'artifacts/material_fonts';
-  Future<void> load(String family, List<String> files) async {
+  Future<void> load(String family, List<String> files, {String? from}) async {
     final loader = FontLoader(family);
     for (final f in files) {
-      final bytes = File('$cache/$f').readAsBytesSync();
+      final bytes = File('${from ?? cache}/$f').readAsBytesSync();
       loader.addFont(Future.value(ByteData.sublistView(bytes)));
     }
     await loader.load();
@@ -140,6 +143,14 @@ Future<void> _loadFonts() async {
     'Roboto-Light.ttf',
     'Roboto-Italic.ttf',
   ]);
+  await load('Inter', [
+    for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold'])
+      'Inter-$w.ttf',
+  ], from: 'assets/fonts');
+  await load('JetBrains Mono', [
+    for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold'])
+      'JetBrainsMono-$w.ttf',
+  ], from: 'assets/fonts');
   await load('MaterialIcons', ['MaterialIcons-Regular.otf']);
   // SARNEG letters use the platform monospace face; any mono font will do.
   final mono = File('/System/Library/Fonts/Supplemental/Andale Mono.ttf');
@@ -252,6 +263,7 @@ void main() {
           radioConnectorProvider.overrideWithValue(connector),
           messageNotifierProvider.overrideWithValue(_Notifier()),
           keepAliveProvider.overrideWithValue(_Keeper()),
+          deepLinkProvider.overrideWith((ref) => const Stream.empty()),
           areaPresetsFetchProvider.overrideWithValue(() async => null),
           mapTilesProvider.overrideWithValue(null),
           phonePositionProvider.overrideWithValue(() async => _home),
@@ -312,11 +324,27 @@ void main() {
     await saveNodeLook(store, _hexKey(5), const NodeColour(Color(0xFFC62828)));
   });
 
-  testWidgets('chats, conversation, contacts, node, terrain, compass', (
+  testWidgets('home, chats, conversation, nodes, terrain, compass', (
     tester,
   ) async {
     await tester.runAsync(colours);
     await start(tester);
+    // A few packets, so the radio card has a signal to show.
+    for (final snr in [30, 24]) {
+      link.emit([
+        PushCode.rxLog,
+        snr,
+        -84 & 0xFF,
+        (PayloadKind.groupText.value << 2) | 1,
+        1, 3, //
+        0x9c, 1, 2,
+      ]);
+    }
+    await settle(tester);
+    await shot(tester, 'home');
+
+    await tester.tap(tab('Chats'));
+    await settle(tester);
     await shot(tester, 'chats');
 
     await tester.tap(find.text('#trail'));
@@ -328,9 +356,9 @@ void main() {
     await tester.pageBack();
     await settle(tester);
 
-    await tester.tap(find.text('Contacts'));
+    await tester.tap(tab('Nodes'));
     await settle(tester);
-    await shot(tester, 'contacts');
+    await shot(tester, 'nodes');
 
     await tester.tap(find.byTooltip('Details for Ridge Repeater'));
     await settle(tester);
@@ -402,7 +430,7 @@ void main() {
   testWidgets('live traffic on the map', (tester) async {
     await tester.runAsync(colours);
     await start(tester);
-    await tester.tap(find.text('Map'));
+    await tester.tap(tab('Map'));
     await settle(tester);
     await tester.tap(find.byKey(const Key('map-traffic')));
     await settle(tester);
@@ -441,6 +469,21 @@ void main() {
     await finish(tester);
   });
 
+  for (final theme in AppThemeChoice.values) {
+    testWidgets('Home in the ${theme.name} theme', (tester) async {
+      await tester.runAsync(
+        () => MeshStore(db).saveSetting(themeSetting, theme.name),
+      );
+      await start(tester);
+      // For looking over, not for the README: too many to keep here.
+      await shot(tester, '../../build/themes/${theme.name}');
+      await tester.tap(tab('More'));
+      await settle(tester);
+      if (theme == AppThemeChoice.blackout) await shot(tester, 'more');
+      await finish(tester);
+    });
+  }
+
   testWidgets('glass over a mesh gradient', (tester) async {
     await tester.runAsync(() async {
       await colours();
@@ -454,6 +497,8 @@ void main() {
       );
     });
     await start(tester);
+    await tester.tap(tab('Chats'));
+    await settle(tester);
     await shot(tester, 'background');
     await finish(tester);
   });

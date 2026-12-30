@@ -31,7 +31,6 @@ import 'radio_noise_screen.dart';
 import 'radio_settings_screen.dart';
 import 'repeater_test_screen.dart';
 import 'safety_screen.dart';
-import 'scheduled_screen.dart';
 import 'search_screen.dart';
 import 'telemetry_screen.dart';
 import 'timeline_screen.dart';
@@ -75,7 +74,6 @@ class HomeTab extends ConsumerWidget {
       _SafetyBlock(radioKey: radioKey),
       const MeshHealthStrip(),
       OwnStatusStrip(radioKey: radioKey, radioName: radioName),
-      const ScheduledStrip(),
     ];
     final around = [
       _NearbyRepeaters(radioKey: radioKey),
@@ -84,27 +82,34 @@ class HomeTab extends ConsumerWidget {
     ];
     return SafeArea(
       bottom: false,
-      child: LayoutBuilder(
-        builder: (context, room) => ListView(
-          key: const ValueKey('home-tab'),
-          padding: EdgeInsets.only(bottom: roomUnderList(context)),
-          children: [
-            const _Header(),
-            const GettingStartedCard(),
-            if (room.maxWidth >= wideLayout)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        children: [
+          // Stays put: Radio settings and Connect are always in reach.
+          const _Header(),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, room) => ListView(
+                key: const ValueKey('home-tab'),
+                padding: EdgeInsets.only(bottom: roomUnderList(context)),
                 children: [
-                  Expanded(flex: 6, child: Column(children: main)),
-                  Expanded(flex: 5, child: Column(children: around)),
+                  const GettingStartedCard(),
+                  if (room.maxWidth >= wideLayout)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(flex: 6, child: Column(children: main)),
+                        Expanded(flex: 5, child: Column(children: around)),
+                      ],
+                    )
+                  else ...[
+                    ...main,
+                    ...around,
+                  ],
                 ],
-              )
-            else ...[
-              ...main,
-              ...around,
-            ],
-          ],
-        ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -257,7 +262,8 @@ class _KnownNodes extends ConsumerWidget {
         (l10n.filterPeople, count(NodeType.chat)),
         (l10n.filterRepeaters, count(NodeType.repeater)),
         (l10n.filterRooms, count(NodeType.room)),
-      ].map((g) => '${g.$1} ${g.$2}').join(' · '),
+        // Joined so a line never breaks between a kind and its number.
+      ].where((g) => g.$2 > 0).map((g) => '${g.$1}\u00A0${g.$2}').join(' · '),
       note: max == null || max == 0
           ? null
           : l10n.contactsOfMax(contacts.length, max),

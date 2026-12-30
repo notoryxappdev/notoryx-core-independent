@@ -10,9 +10,9 @@ from scratch for this repository, part of the NOTORYX family. MIT licensed.
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/chats.png" width="220" alt="Chats tab in the BLACKOUT theme with Public and #trail channels, unread counts and the radio's battery"></td>
+    <td><img src="docs/screenshots/home.png" width="220" alt="Home tab in the BLACKOUT theme: the radio's battery and signal, node counts, quick actions, SOS and Check in"></td>
     <td><img src="docs/screenshots/conversation.png" width="220" alt="The #trail channel with received messages, a SARNEG message with a tap-to-decode line, and one sent message"></td>
-    <td><img src="docs/screenshots/contacts.png" width="220" alt="Contacts tab with repeaters, people and a room in their chosen colours, one marked stale"></td>
+    <td><img src="docs/screenshots/nodes.png" width="220" alt="Nodes tab with search, type filters, repeaters, people and a room in their chosen colours, one marked stale"></td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/traffic.png" width="220" alt="Live Traffic map with an advert drawn hop by hop and its route card"></td>
@@ -25,9 +25,9 @@ from scratch for this repository, part of the NOTORYX family. MIT licensed.
     <td><img src="docs/screenshots/sarneg.png" width="220" alt="SARNEG code word screen with the word hidden, a not-encryption warning, and change, share and scan buttons"></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/appearance.png" width="220" alt="Appearance with the five themes, BLACKOUT selected"></td>
+    <td><img src="docs/screenshots/appearance.png" width="220" alt="Appearance with the eight themes, BLACKOUT selected"></td>
     <td><img src="docs/screenshots/background.png" width="220" alt="Chats on frosted glass cards over a blue and purple mesh gradient"></td>
-    <td>Screens rendered from the app with a test radio and made-up names and places, in the default BLACKOUT theme (November 21, 2026). Regenerate them with <code>flutter test tools/screenshots --update-goldens</code>.</td>
+    <td>Screens rendered from the app with a test radio and made-up names and places, in the default BLACKOUT theme (December 29, 2026). Regenerate them with <code>flutter test tools/screenshots --update-goldens</code>.</td>
   </tr>
 </table>
 
@@ -128,8 +128,8 @@ and stays the one to use every day. The two install side by side:
 
 **Look and privacy**
 - **BLACKOUT** theme by default (black and steel grey, with red and amber
-  kept for warnings), plus Automatic, Trail, High contrast and Colour-blind
-  safe; chat text size; backgrounds (solid, gradient, mesh gradient or your
+  kept for warnings), plus Tactical, Okabe-Ito for colour blindness, Night Ops,
+  Rose Gold, Bubblegum, Automatic and High contrast; chat text size; backgrounds (solid, gradient, mesh gradient or your
   own photo) with frosted-glass lists that keep text at 4.5:1 contrast.
 - App lock, encrypted chat history, encrypted backup and restore,
   identity key backup.

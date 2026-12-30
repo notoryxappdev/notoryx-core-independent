@@ -215,6 +215,7 @@ void main() {
       findsOneWidget,
       reason: 'radio name in the app bar',
     );
+    await goTo(tester, 'Chats', settle);
     expect(find.text('Public'), findsOneWidget);
     expect(find.text('#trail'), findsOneWidget);
 
@@ -466,10 +467,7 @@ void main() {
     link.emit([PushCode.messagesWaiting]);
     await settle(tester);
 
-    final trail = find.ancestor(
-      of: find.text('#trail'),
-      matching: find.byType(ListTile),
-    );
+    final trail = find.byKey(ValueKey('chat-${Threads.channel(1)}'));
     expect(
       find.descendant(of: trail, matching: find.text('2')),
       findsOneWidget,
@@ -898,10 +896,7 @@ void main() {
     expect(notifier.shown, hasLength(1));
     expect(
       find.descendant(
-        of: find.ancestor(
-          of: find.text('#trail'),
-          matching: find.byType(ListTile),
-        ),
+        of: find.byKey(ValueKey('chat-${Threads.channel(1)}')),
         matching: find.byIcon(Icons.notifications_off_outlined),
       ),
       findsOneWidget,
@@ -954,6 +949,8 @@ void main() {
     await connect(tester);
     await tester.longPress(find.text('#trail'));
     await settle(tester);
+    await tester.tap(find.text('Channel options'));
+    await settle(tester);
     await tester.tap(find.text('Leave channel'));
     await settle(tester);
     await tester.tap(find.text('Leave'));
@@ -976,7 +973,7 @@ void main() {
       publicKey: PublicKey(List.filled(32, 4)),
       type: NodeType.chat,
     );
-    await tester.enterText(find.byType(TextField), link.url);
+    await tester.enterText(find.byType(TextField).last, link.url);
     await tester.tap(find.text('Add'));
     await settle(tester);
     expect(find.text('Dana'), findsOneWidget);
@@ -1016,6 +1013,9 @@ void main() {
     );
 
     link.emit(contactFrame('Eve', keyByte: 5)..[0] = PushCode.newAdvert);
+    await settle(tester);
+    // Scroll it out from under the floating bar and + button.
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, -300));
     await settle(tester);
     await tester.tap(find.widgetWithText(TextButton, 'Add'));
     await settle(tester);

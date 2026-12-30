@@ -117,6 +117,12 @@ class CorePalette extends ThemeExtension<CorePalette> {
   /// one that follows the phone.
   factory CorePalette.fromScheme(ColorScheme scheme) {
     final dark = scheme.brightness == Brightness.dark;
+    // Plain text sits on the filled box, so a container too close to the
+    // text colour gives way to a light tint of the accent.
+    final box =
+        contrastBetween(scheme.onSurface, scheme.primaryContainer) >= 4.5
+        ? scheme.primaryContainer
+        : Color.lerp(scheme.surface, scheme.primary, 0.2)!;
     return CorePalette.from(
       brightness: scheme.brightness,
       page: scheme.surface,
@@ -132,7 +138,7 @@ class CorePalette extends ThemeExtension<CorePalette> {
       alert: scheme.error,
       mine: scheme.primaryContainer,
       onMine: scheme.onPrimaryContainer,
-      accentBox: scheme.primaryContainer,
+      accentBox: box,
       secondBox: scheme.secondaryContainer,
     );
   }

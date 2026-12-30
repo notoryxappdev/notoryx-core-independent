@@ -40,12 +40,17 @@ class BackgroundLayer extends ConsumerStatefulWidget {
     super.key,
     required this.child,
     this.scene = BackdropScene.home,
+    this.themeOnly = false,
   });
 
   final Widget child;
 
   /// Where the theme's own background puts its glows.
   final BackdropScene scene;
+
+  /// Draws the theme's background but leaves out the person's own, for
+  /// pages whose text sits straight on it instead of on cards.
+  final bool themeOnly;
 
   @override
   ConsumerState<BackgroundLayer> createState() => _BackgroundLayerState();
@@ -77,6 +82,7 @@ class _BackgroundLayerState extends ConsumerState<BackgroundLayer> {
           .copyWith(scaffoldBackgroundColor: Colors.transparent),
       child: widget.child,
     );
+    if (bg.isCustom && widget.themeOnly) return widget.child;
     if (!bg.isCustom) {
       return Stack(
         fit: StackFit.expand,

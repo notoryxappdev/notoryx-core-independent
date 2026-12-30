@@ -16,6 +16,7 @@ import 'channel_mismatch_banner.dart';
 import 'conversation_screen.dart';
 import 'manage_actions.dart';
 import 'node_avatar.dart';
+import 'scheduled_screen.dart';
 
 /// Opens the chat [thread].
 void openThread(
@@ -138,6 +139,7 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
             ),
             children: [
               ChannelMismatchBanner(radioKey: widget.radioKey),
+              const ScheduledStrip(),
               if (shown.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(Gap.xl),

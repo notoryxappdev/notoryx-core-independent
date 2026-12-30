@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app/appearance.dart';
@@ -31,7 +33,20 @@ import 'app/telemetry_alerts.dart';
 import 'app/db_encryption_control.dart';
 
 void main() {
+  LicenseRegistry.addLicense(_fontLicenses);
   runApp(const ProviderScope(child: NotoryxApp()));
+}
+
+/// The licences of the bundled fonts, for the licence page.
+Stream<LicenseEntry> _fontLicenses() async* {
+  for (final (font, file) in [
+    ('Inter', 'Inter-OFL.txt'),
+    ('JetBrains Mono', 'JetBrainsMono-OFL.txt'),
+  ]) {
+    yield LicenseEntryWithLineBreaks([
+      font,
+    ], await rootBundle.loadString('assets/fonts/$file'));
+  }
 }
 
 /// Lets a notification tap open a chat from outside the widget tree.

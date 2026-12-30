@@ -197,13 +197,16 @@ void main() {
       );
       await tester.tap(find.text('Local mesh settings'));
       await settle(tester);
+      await settle(tester);
       expect(find.textContaining('has no position'), findsOneWidget);
       await tester.tap(find.text('Philadelphia'));
       await settle(tester);
-      await tester.pageBack();
-      await settle(tester);
-      await tester.pageBack();
-      await settle(tester);
+      // Back through Radio settings to Home, letting each screen leave.
+      for (var i = 0; i < 2; i++) {
+        await tester.pageBack();
+        await settle(tester);
+        await settle(tester);
+      }
       expect(find.textContaining('The Philadelphia mesh uses'), findsOneWidget);
 
       await tester.tap(find.text('Review'));

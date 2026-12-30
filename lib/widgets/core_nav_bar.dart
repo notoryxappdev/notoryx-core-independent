@@ -142,6 +142,10 @@ class _NavButton extends StatelessWidget {
       onTap: onTap,
       child: InkWell(
         onTap: onTap,
+        // The sliding highlight shows the press; a square flash behind it
+        // would only smear it.
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: Colors.transparent,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 68),
           child: Padding(

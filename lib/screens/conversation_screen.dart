@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
+import '../widgets/backdrop.dart';
+import 'background_layer.dart';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1056,190 +1059,195 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         ref.watch(compressedThreadsProvider).value?.contains(widget.thread) ??
         false;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.title),
-        actions: [
-          IconButton(
-            tooltip: context.l10n.scheduleMessage,
-            icon: const Icon(Icons.schedule_send),
-            onPressed: _schedule,
-          ),
-          IconButton(
-            tooltip: compressed
-                ? context.l10n.compressionOn
-                : context.l10n.compressionOff,
-            isSelected: compressed,
-            icon: const Icon(Icons.compress),
-            onPressed: () => _toggleCompression(!compressed),
-          ),
-          if (radioKey != null)
+    return BackgroundLayer(
+      scene: BackdropScene.chats,
+      themeOnly: true,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(widget.title),
+          actions: [
             IconButton(
-              tooltip: muted
-                  ? context.l10n.unmuteChat
-                  : context.l10n.muteNotifications,
-              icon: Icon(
-                muted
-                    ? Icons.notifications_off_outlined
-                    : Icons.notifications_active_outlined,
-              ),
-              onPressed: () => ref
-                  .read(storeProvider)
-                  .setMuted(radioKey, widget.thread, !muted),
+              tooltip: context.l10n.scheduleMessage,
+              icon: const Icon(Icons.schedule_send),
+              onPressed: _schedule,
             ),
-        ],
-      ),
-      body: Column(
-        children: [
-          if (threadBlocked)
-            MaterialBanner(
-              content: Text(
-                context.l10n.youBlockedTheirMessagesAreHidden(widget.title),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () =>
-                      ref.read(blockingProvider).unblockKey(directKey),
-                  child: Text(context.l10n.unblock),
+            IconButton(
+              tooltip: compressed
+                  ? context.l10n.compressionOn
+                  : context.l10n.compressionOff,
+              isSelected: compressed,
+              icon: const Icon(Icons.compress),
+              onPressed: () => _toggleCompression(!compressed),
+            ),
+            if (radioKey != null)
+              IconButton(
+                tooltip: muted
+                    ? context.l10n.unmuteChat
+                    : context.l10n.muteNotifications,
+                icon: Icon(
+                  muted
+                      ? Icons.notifications_off_outlined
+                      : Icons.notifications_active_outlined,
                 ),
-              ],
-            ),
-          if (!widget.isChannel)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Text(
-                context.l10n.directMessagesOnlyArriveIfHas(widget.title),
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall,
+                onPressed: () => ref
+                    .read(storeProvider)
+                    .setMuted(radioKey, widget.thread, !muted),
               ),
-            ),
-          Expanded(
-            child: items.isEmpty && !hasOlder
-                ? Center(child: Text(context.l10n.noMessagesYet))
-                : ListView.builder(
-                    reverse: true,
-                    padding: const EdgeInsets.all(12),
-                    itemCount: items.length + (hasOlder ? 1 : 0),
-                    itemBuilder: (context, i) {
-                      if (i == items.length) return _loadOlder(messages);
-                      final item = items[items.length - 1 - i];
-                      final message = item.message;
-                      final replyTo = item.replyTo;
-                      return MediaQuery(
-                        data: MediaQuery.of(context).copyWith(
-                          textScaler: TextScaler.linear(
-                            MediaQuery.textScalerOf(context).scale(1) *
-                                chatScale,
-                          ),
-                        ),
-                        child: _Bubble(
-                          message: message,
-                          flagged: sentinel.banForMessage(message),
-                          body: item.replyText ?? message.body,
-                          showSender: widget.isChannel,
-                          author: _authorName(
-                            context.l10n,
-                            message.authorPrefix,
-                            contacts,
-                          ),
-                          signedBy: _signerLabel(context, message, contacts),
-                          replyTo: replyTo == null
-                              ? null
-                              : (name: senderOf(replyTo), body: replyTo.body),
-                          reactions: item.reactions,
-                          mentionsMe:
-                              !message.outgoing &&
-                              mentions(
-                                message.body,
-                                connection is Connected
-                                    ? connection.radio.self.name
-                                    : null,
-                              ),
-                          onShowPosition: switch (sharedPosition(
-                            message.body,
-                          )) {
-                            final p? => () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => PositionMapScreen(
-                                  position: p,
-                                  label: senderOf(message),
-                                ),
-                              ),
-                            ),
-                            null => null,
-                          },
-                          link: message.outgoing
-                              ? null
-                              : sharedLink(message.body),
-                          onAddLink: (link) => addLink(context, ref, link),
-                          retrying: retrying.contains(message.id),
-                          onReact: canReply && !_sending
-                              ? (emoji) =>
-                                    _send(reactionText(emoji, message.body))
-                              : null,
-                          onLongPress: message.outgoing || canReply || connected
-                              ? () => _showActions(
-                                  message,
-                                  senderOf(message),
-                                  retrying: retrying.contains(message.id),
-                                  canReply: canReply,
-                                  contact: _contact(contacts),
-                                )
-                              : null,
-                        ),
-                      );
-                    },
-                  ),
-          ),
-          if (_replyTo case final reply? when canReply)
-            _ReplyBanner(
-              name: reply.name,
-              body: reply.message.body,
-              onCancel: () => setState(() => _replyTo = null),
-            ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: context.l10n.quickMessages,
-                    onPressed: canReply && !_sending ? _pickQuick : null,
-                    icon: const Icon(Icons.bolt),
-                  ),
-                  if (widget.isChannel) ?_areaToggle(canReply, connection),
-                  IconButton(
-                    tooltip: context.l10n.sharePositionOrContact,
-                    onPressed: canReply && !_sending
-                        ? () => _share(contacts)
-                        : null,
-                    icon: const Icon(Icons.add_location_alt_outlined),
-                  ),
-                  SarnegComposeButton(controller: _text, enabled: canReply),
-                  Expanded(
-                    child: ValueListenableBuilder<TextEditingValue>(
-                      valueListenable: _text,
-                      builder: (context, value, _) => _composerField(
-                        context,
-                        value.text,
-                        canReply: canReply,
-                        connected: connected,
-                        radioKey: radioKey,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton.filled(
-                    tooltip: context.l10n.send,
-                    onPressed: canReply && !_sending ? _send : null,
-                    icon: const Icon(Icons.send),
+          ],
+        ),
+        body: Column(
+          children: [
+            if (threadBlocked)
+              MaterialBanner(
+                content: Text(
+                  context.l10n.youBlockedTheirMessagesAreHidden(widget.title),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () =>
+                        ref.read(blockingProvider).unblockKey(directKey),
+                    child: Text(context.l10n.unblock),
                   ),
                 ],
               ),
+            if (!widget.isChannel)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Text(
+                  context.l10n.directMessagesOnlyArriveIfHas(widget.title),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            Expanded(
+              child: items.isEmpty && !hasOlder
+                  ? Center(child: Text(context.l10n.noMessagesYet))
+                  : ListView.builder(
+                      reverse: true,
+                      padding: const EdgeInsets.all(12),
+                      itemCount: items.length + (hasOlder ? 1 : 0),
+                      itemBuilder: (context, i) {
+                        if (i == items.length) return _loadOlder(messages);
+                        final item = items[items.length - 1 - i];
+                        final message = item.message;
+                        final replyTo = item.replyTo;
+                        return MediaQuery(
+                          data: MediaQuery.of(context).copyWith(
+                            textScaler: TextScaler.linear(
+                              MediaQuery.textScalerOf(context).scale(1) *
+                                  chatScale,
+                            ),
+                          ),
+                          child: _Bubble(
+                            message: message,
+                            flagged: sentinel.banForMessage(message),
+                            body: item.replyText ?? message.body,
+                            showSender: widget.isChannel,
+                            author: _authorName(
+                              context.l10n,
+                              message.authorPrefix,
+                              contacts,
+                            ),
+                            signedBy: _signerLabel(context, message, contacts),
+                            replyTo: replyTo == null
+                                ? null
+                                : (name: senderOf(replyTo), body: replyTo.body),
+                            reactions: item.reactions,
+                            mentionsMe:
+                                !message.outgoing &&
+                                mentions(
+                                  message.body,
+                                  connection is Connected
+                                      ? connection.radio.self.name
+                                      : null,
+                                ),
+                            onShowPosition: switch (sharedPosition(
+                              message.body,
+                            )) {
+                              final p? => () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => PositionMapScreen(
+                                    position: p,
+                                    label: senderOf(message),
+                                  ),
+                                ),
+                              ),
+                              null => null,
+                            },
+                            link: message.outgoing
+                                ? null
+                                : sharedLink(message.body),
+                            onAddLink: (link) => addLink(context, ref, link),
+                            retrying: retrying.contains(message.id),
+                            onReact: canReply && !_sending
+                                ? (emoji) =>
+                                      _send(reactionText(emoji, message.body))
+                                : null,
+                            onLongPress:
+                                message.outgoing || canReply || connected
+                                ? () => _showActions(
+                                    message,
+                                    senderOf(message),
+                                    retrying: retrying.contains(message.id),
+                                    canReply: canReply,
+                                    contact: _contact(contacts),
+                                  )
+                                : null,
+                          ),
+                        );
+                      },
+                    ),
             ),
-          ),
-        ],
+            if (_replyTo case final reply? when canReply)
+              _ReplyBanner(
+                name: reply.name,
+                body: reply.message.body,
+                onCancel: () => setState(() => _replyTo = null),
+              ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                child: Row(
+                  children: [
+                    IconButton(
+                      tooltip: context.l10n.quickMessages,
+                      onPressed: canReply && !_sending ? _pickQuick : null,
+                      icon: const Icon(Icons.bolt),
+                    ),
+                    if (widget.isChannel) ?_areaToggle(canReply, connection),
+                    IconButton(
+                      tooltip: context.l10n.sharePositionOrContact,
+                      onPressed: canReply && !_sending
+                          ? () => _share(contacts)
+                          : null,
+                      icon: const Icon(Icons.add_location_alt_outlined),
+                    ),
+                    SarnegComposeButton(controller: _text, enabled: canReply),
+                    Expanded(
+                      child: ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _text,
+                        builder: (context, value, _) => _composerField(
+                          context,
+                          value.text,
+                          canReply: canReply,
+                          connected: connected,
+                          radioKey: radioKey,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.filled(
+                      tooltip: context.l10n.send,
+                      onPressed: canReply && !_sending ? _send : null,
+                      icon: const Icon(Icons.send),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

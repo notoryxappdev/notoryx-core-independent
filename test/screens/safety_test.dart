@@ -291,6 +291,8 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(find.text('SALUTE report'));
+    await settle(tester);
     await tester.tap(find.text('SALUTE report'));
     await settle(tester);
     await tester.enterText(find.widgetWithText(TextField, 'Size'), '4 people');
