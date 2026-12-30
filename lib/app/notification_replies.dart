@@ -216,10 +216,12 @@ class NotificationReplies {
     ChatLink chat,
     String text,
   ) async {
+    if (!_ref.mounted) return;
     final ended = Completer<MessageStatus?>();
     MessageStatus? status;
     void judge() {
       if (ended.isCompleted) return;
+      if (!_ref.mounted) return ended.complete(null); // the app is closing
       final going = switch (status) {
         // About to go out, for as long as its radio is there.
         MessageStatus.waiting => switch (_ref.read(connectionProvider)) {
