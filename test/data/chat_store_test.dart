@@ -269,6 +269,25 @@ void main() {
       await store.waitAgain(m.id);
       final again = (await store.watchWaiting(radio).first).single;
       expect(again.storedAt, now.millisecondsSinceEpoch);
+      expect(again.sentAt, now.millisecondsSinceEpoch ~/ 1000);
+    });
+
+    test('one that may have gone out before keeps its time', () async {
+      final m = await write('on my way');
+      await store.takeWaiting(radio, m.id);
+      await store.keepWaiting(m.id);
+      await store.hold(m.id);
+      now = now.add(const Duration(days: 3));
+      await store.waitAgain(m.id);
+      final again = (await store.watchWaiting(radio).first).single;
+      expect(again.sentAt, m.sentAt, reason: 'or repeaters pass it on twice');
+      expect(again.storedAt, now.millisecondsSinceEpoch);
+    });
+
+    test('a late ack counts for one put back to wait', () async {
+      final m = await write('on my way');
+      await store.markDeliveredById(m.id);
+      expect((await store.message(m.id))!.status, MessageStatus.delivered);
     });
   });
 

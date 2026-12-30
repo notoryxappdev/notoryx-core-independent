@@ -801,15 +801,18 @@ SELECT k FROM asked WHERE short IN (
   /// Stops a waiting message from going out by itself.
   Future<void> hold(int id) => _setStatus(id, MessageStatus.held);
 
-  /// Lets a held message wait again, as if written now.
+  /// Lets a held message wait again, as if written now. One that may have
+  /// gone out before keeps its time, so nobody gets it twice.
   Future<void> waitAgain(int id) {
     final now = _clock().millisecondsSinceEpoch;
     return (_db.update(_db.messages)..where((m) => m.id.equals(id))).write(
-      MessagesCompanion(
-        status: const Value(MessageStatus.waiting),
-        sentAt: Value(now ~/ 1000),
-        storedAt: Value(now),
-      ),
+      RawValuesInsertable({
+        'status': Constant(MessageStatus.waiting.index),
+        'sent_at': CustomExpression<int>(
+          'CASE WHEN attempts = 0 THEN ${now ~/ 1000} ELSE sent_at END',
+        ),
+        'stored_at': Constant(now),
+      }),
     );
   }
 
@@ -938,6 +941,9 @@ SELECT k FROM asked WHERE short IN (
                   MessageStatus.pending.index,
                   MessageStatus.sent.index,
                   MessageStatus.failed.index,
+                  // Put back to wait when the link went as they confirmed it.
+                  MessageStatus.waiting.index,
+                  MessageStatus.held.index,
                 ]),
           ))
           .write(
@@ -1087,6 +1093,64 @@ SELECT k FROM asked WHERE short IN (
             where: (old) => old.lastReadId.isSmallerThanValue(id),
           ),
         );
+  }
+
+  /// The oldest unread message in [thread], or null when all are read.
+  Future<int?> firstUnread(String radioKey, String thread) async {
+    final row = await _db
+        .customSelect(
+          'SELECT MIN(m.id) AS first FROM messages m '
+          'LEFT JOIN thread_states t '
+          'ON t.radio_key = m.radio_key AND t.thread = m.thread '
+          'WHERE m.radio_key = ? AND m.thread = ? '
+          'AND m.outgoing = 0 AND m.text_type != 1 '
+          'AND m.id > COALESCE(t.last_read_id, 0) '
+          'AND ${shownSql('m.')}',
+          variables: [
+            Variable.withString(radioKey),
+            Variable.withString(thread),
+          ],
+          readsFrom: {_db.messages, _db.threadStates, _db.settings},
+        )
+        .getSingle();
+    return row.read<int?>('first');
+  }
+
+  /// Which of [ids] are messages in [thread].
+  Future<Set<int>> messagesIn(
+    String radioKey,
+    String thread,
+    Iterable<int> ids,
+  ) async {
+    final id = _db.messages.id;
+    final rows =
+        await (_db.selectOnly(_db.messages)
+              ..addColumns([id])
+              ..where(
+                _db.messages.radioKey.equals(radioKey) &
+                    _db.messages.thread.equals(thread) &
+                    id.isIn(ids),
+              ))
+            .get();
+    return {for (final row in rows) row.read(id)!};
+  }
+
+  /// Deletes every message in [thread] from this phone. Bookmarks stay.
+  Future<void> clearThread(String radioKey, String thread) async {
+    final id = _db.messages.id;
+    final rows =
+        await (_db.selectOnly(_db.messages)
+              ..addColumns([id])
+              ..where(
+                _db.messages.radioKey.equals(radioKey) &
+                    _db.messages.thread.equals(thread),
+              ))
+            .get();
+    final ids = [for (final row in rows) row.read(id)!];
+    // The database takes only so many values at a time.
+    for (var i = 0; i < ids.length; i += 500) {
+      await deleteMessages(ids.skip(i).take(500));
+    }
   }
 
   /// Makes [from] and everything after it in [thread] unread. Without one,

@@ -441,7 +441,8 @@ class MeshSync {
 
   /// Sends a message stored while this radio was away, as if typed now. A
   /// refusal leaves it failed and throws; if the link goes first it waits
-  /// again, which throws [RadioDisconnected].
+  /// again, which throws [RadioDisconnected]. One that no longer fits is held
+  /// and throws an [ArgumentError].
   Future<void> sendStored(int id, {String? region, bool signed = false}) async {
     if (_stopped) throw const RadioDisconnected();
     final message = await _store.takeWaiting(_requireKey(), id);
@@ -463,8 +464,14 @@ class MeshSync {
       }
       final wire = signed ? body : await _onAir(thread, body);
       if (utf8.encode(wire).length > maxChannelTextBytes) {
-        // The radio's name got longer since, and takes up the room.
-        return await _store.hold(id);
+        // The radio's name got longer since, and takes up the room, or the
+        // chat isn't compressed any more.
+        await _store.hold(id);
+        throw ArgumentError.value(
+          body,
+          'text',
+          'longer than $maxChannelTextBytes bytes',
+        );
       }
       await _post(
         id,
@@ -1509,6 +1516,16 @@ class MeshSync {
     _contactRefresh = Timer(contactRefreshDelay, () {
       _work = _work.then((_) => _syncContacts()).catchError(_errors.add);
     });
+  }
+
+  /// Reads every contact from the radio again. What changed is found by the
+  /// radio's own clock, so after that was wrong, changes can be missing here.
+  Future<void> readAllContacts() {
+    final read = _work.then((_) async {
+      await _store.saveContacts(_requireKey(), await _session.fetchContacts());
+    });
+    _work = read.onError((_, _) {});
+    return read;
   }
 
   Future<void> _syncContacts() async {

@@ -204,8 +204,48 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
   Future<void> _togglePin(InboxEntry e) =>
       setPinned(ref.read(storeProvider), widget.radioKey, e.thread, !e.pinned);
 
-  Future<void> _markRead(InboxEntry e) =>
-      ref.read(storeProvider).markRead(widget.radioKey, e.thread);
+  Future<void> _markRead(InboxEntry e) => readChat(
+    ref.read(storeProvider),
+    ref.read(messageNotifierProvider),
+    widget.radioKey,
+    e.thread,
+  );
+
+  /// Deletes everything in a chat from this phone, once the person agrees.
+  Future<void> _clear(InboxEntry e) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(context.l10n.clearChatTitle),
+        content: Text(context.l10n.clearChatBody),
+        scrollable: true,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(context.l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(context.l10n.clearChat),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    final store = ref.read(storeProvider);
+    if (ref.read(connectionProvider) case Connected(:final sync)) {
+      for (final id in await store.messagesIn(
+        widget.radioKey,
+        e.thread,
+        sync.retrying,
+      )) {
+        await sync.stopTrying(id);
+      }
+    }
+    // Their notifications go too, which needs the messages to still be there.
+    await _markRead(e);
+    await store.clearThread(widget.radioKey, e.thread);
+  }
 
   /// Swipe one way to mark a chat read, the other to pin it. Holding it
   /// offers the same, for anyone who can't swipe.
@@ -284,6 +324,7 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
               ),
               if (e.isChannel)
                 action('channel', Icons.tune, l10n.channelOptions),
+              action('clear', Icons.delete_outline, l10n.clearChat),
             ],
           ),
         );
@@ -304,6 +345,8 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
           radioKey: widget.radioKey,
           thread: e.thread,
         );
+      case 'clear':
+        await _clear(e);
       case 'channel':
         await showChannelActions(context, ref, channel: e.channel!);
     }

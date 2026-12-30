@@ -641,7 +641,7 @@ void main() {
       expect(phone.onRadio, {1, 2, 3});
     });
 
-    test('saying yes again ends the wait', () async {
+    test('saying yes again removes who was agreed to, and waits on', () async {
       final phone = await on(7);
       now = now.add(const Duration(days: 60));
       await hearSomeone(phone);
@@ -649,7 +649,68 @@ void main() {
       expect(phone.onRadio, {1, 2, 3});
       await phone.turnOn(30);
       expect(phone.onRadio, {1});
-      expect((await phone.state()).waitsUntil, isNull);
+      expect(
+        (await phone.state()).waitsUntil!.isAtSameMomentAs(
+          now.add(const Duration(days: 30)),
+        ),
+        isTrue,
+      );
+    });
+
+    test('turning it off and on does not end the wait', () async {
+      final phone = await on(7);
+      now = now.add(const Duration(days: 60));
+      await phone.cleaner.look();
+      await stopCleanup(store, phone.key);
+      await phone.cleaner.start(7, const []);
+      now = now.add(const Duration(days: 1));
+      await hearSomeone(phone);
+      await phone.cleaner.look();
+      expect(phone.onRadio, {1, 2, 3});
+    });
+
+    test('a radio that was off for weeks wipes nobody', () async {
+      // Turned on again before it has heard anyone.
+      final phone = await connect([heard('Ann', 2, 21), heard('Bo', 3, 22)]);
+      await phone.turnOn(7);
+      expect(phone.onRadio, {2, 3});
+      now = now.add(cleanupEvery);
+      await recordSighting(db, phone.key, nodeKey: _key(2), at: now);
+      await phone.cleaner.look();
+      expect(phone.onRadio, {2, 3}, reason: 'Bo has had no time to be heard');
+      expect((await phone.state()).waitsUntil, isNotNull);
+    });
+
+    test('someone the radio heard under a wrong clock stays', () async {
+      final phone = await connect([heard('New', 1, 0), heard('Bo', 3, 29)]);
+      await phone.turnOn();
+      // Heard again while the radio's clock stood at its starting time, which
+      // a sync of what changed since doesn't show.
+      phone.radio.contacts[1] = contactFrame(
+        'Bo',
+        keyByte: 3,
+        lastModified: 1772323200 + 3600,
+      );
+      now = now.add(const Duration(days: 3));
+      await hearSomeone(phone);
+      await phone.cleaner.look();
+      expect(phone.onRadio, {1, 3});
+    });
+
+    test('nobody goes when the contacts cannot be read again', () async {
+      final phone = await connect([heard('New', 1, 0), heard('Bo', 3, 29)]);
+      await phone.turnOn();
+      phone.link.onSend = (_) => [
+        [ResponseCode.error, 1],
+      ];
+      now = now.add(const Duration(days: 3));
+      await hearSomeone(phone);
+      await expectLater(
+        phone.cleaner.look(),
+        throwsA(isA<RadioRequestException>()),
+      );
+      expect(phone.onRadio, {1, 3});
+      expect((await phone.state()).checked!.isBefore(now), isTrue);
     });
 
     test('an error stops the round, and the rest go next time', () async {

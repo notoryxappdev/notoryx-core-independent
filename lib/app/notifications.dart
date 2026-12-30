@@ -95,6 +95,40 @@ final class NotificationPayload {
   }
 }
 
+/// What a notification is about. On Android each has its own entry in the
+/// phone's settings, with its own sound and its own switch.
+enum AlertKind {
+  /// SOS, check-ins and trip contacts gone quiet.
+  safety('safety'),
+  mention('mentions'),
+  direct('direct'),
+  channel('channels'),
+
+  /// The radio itself, and who is on the mesh.
+  mesh('mesh'),
+
+  /// Zones, trails and sensor limits.
+  places('places');
+
+  const AlertKind(this.id);
+
+  /// What Android knows it by. Never change one: the person's choices for it
+  /// would be lost.
+  final String id;
+
+  String label(AppLocalizations l10n) => switch (this) {
+    safety => l10n.sosAndCheckIns,
+    mention => l10n.alertKindMentions,
+    direct => l10n.directMessages,
+    channel => l10n.filterChannels,
+    mesh => l10n.alertKindMesh,
+    places => l10n.alertKindPlaces,
+  };
+
+  /// What a message or a notice in [chat] is, when nothing makes it special.
+  static AlertKind of(ChatLink chat) => chat.isChannel ? channel : direct;
+}
+
 /// Shows message notifications. The app uses [LocalMessageNotifier]; tests
 /// swap in a fake.
 abstract interface class MessageNotifier {
@@ -111,11 +145,18 @@ abstract interface class MessageNotifier {
     required String title,
     required String body,
     required ChatLink chat,
+    required AlertKind kind,
     String? radioKey,
     bool canReply = false,
     String? sender,
     String? draft,
   });
+
+  /// The ids of this app's notifications that can be seen now.
+  Future<Set<int>> showing();
+
+  /// Takes notifications away.
+  Future<void> cancel(Iterable<int> ids);
 }
 
 final class LocalMessageNotifier implements MessageNotifier {
@@ -128,8 +169,6 @@ final class LocalMessageNotifier implements MessageNotifier {
 
   /// The language the plugin was last set up in.
   String? _language;
-
-  static const _channelId = 'messages';
 
   /// What Apple's systems know a message's buttons by.
   static const _withButtons = 'message';
@@ -187,6 +226,39 @@ final class LocalMessageNotifier implements MessageNotifier {
       onDidReceiveNotificationResponse: _onResponse,
       onDidReceiveBackgroundNotificationResponse: onNotificationAction,
     );
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (android == null) return;
+    // One that is already there only gets its name in the current language.
+    for (final kind in AlertKind.values) {
+      await android.createNotificationChannel(
+        AndroidNotificationChannel(
+          kind.id,
+          kind.label(l10n),
+          importance: Importance.high,
+        ),
+      );
+    }
+    // Everything used to be in this one.
+    await android.deleteNotificationChannel(channelId: 'messages');
+  }
+
+  @override
+  Future<Set<int>> showing() async {
+    try {
+      return {for (final n in await _plugin.getActiveNotifications()) ?n.id};
+    } on Object {
+      return const {}; // not every system can tell
+    }
+  }
+
+  @override
+  Future<void> cancel(Iterable<int> ids) async {
+    for (final id in ids) {
+      await _plugin.cancel(id: id);
+    }
   }
 
   /// A notification was tapped or, on a Mac, one of its buttons was used.
@@ -206,6 +278,7 @@ final class LocalMessageNotifier implements MessageNotifier {
     required String title,
     required String body,
     required ChatLink chat,
+    required AlertKind kind,
     String? radioKey,
     bool canReply = false,
     String? sender,
@@ -224,9 +297,9 @@ final class LocalMessageNotifier implements MessageNotifier {
       body: body,
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
-          _channelId,
-          'Messages',
-          channelDescription: 'New channel and direct messages',
+          // Only names one that isn't there yet; see _setUp.
+          kind.id,
+          kind.label(_l10n()),
           importance: Importance.high,
           priority: Priority.high,
           category: AndroidNotificationCategory.message,
@@ -415,7 +488,7 @@ class _MessageAlerts {
         .show(
           id: count == null
               ? message.id
-              : _summaryId(message.radioKey, message.thread),
+              : summaryId(message.radioKey, message.thread),
           title: locked
               ? 'NOTORYX Core'
               : mentioned
@@ -426,6 +499,11 @@ class _MessageAlerts {
             if (!locked) says else if (count == null) l10n.newMessageHidden,
           ].join('\n'),
           chat: chat,
+          kind: mentionsSos(message.body)
+              ? AlertKind.safety
+              : mentioned
+              ? AlertKind.mention
+              : AlertKind.of(chat),
           radioKey: message.radioKey,
           canReply:
               !locked &&
@@ -434,12 +512,30 @@ class _MessageAlerts {
           sender: message.senderName,
         );
   }
+}
 
-  /// The same for every summary of a channel, so a new one takes the place
-  /// of the last. It's above any message's id, and below 2^28 because the
-  /// plugin numbers a notification's buttons from 16 times its id.
-  static int _summaryId(String radioKey, String thread) =>
-      0x8000000 | ('$radioKey|$thread'.hashCode & 0x7ffffff);
+/// The same for every summary of a channel, so a new one takes the place of
+/// the last. It's above any message's id, and below 2^28 because the plugin
+/// numbers a notification's buttons from 16 times its id.
+int summaryId(String radioKey, String thread) =>
+    0x8000000 | ('$radioKey|$thread'.hashCode & 0x7ffffff);
+
+/// Marks everything in [thread] read, and takes away the notifications about
+/// its messages.
+Future<void> readChat(
+  MeshStore store,
+  MessageNotifier notifier,
+  String radioKey,
+  String thread,
+) async {
+  await store.markRead(radioKey, thread);
+  final showing = await notifier.showing();
+  if (showing.isEmpty) return;
+  final summary = summaryId(radioKey, thread);
+  await notifier.cancel({
+    if (showing.contains(summary)) summary,
+    ...await store.messagesIn(radioKey, thread, showing),
+  });
 }
 
 /// The name to show for [thread]: the channel or contact name, or a key

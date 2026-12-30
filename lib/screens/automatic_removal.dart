@@ -28,6 +28,14 @@ class AutomaticRemoval extends ConsumerWidget {
     if (cleaner == null || cleaner.radioKey != radioKey) {
       return say(l10n.connectToTheRadioFirst);
     }
+    say(l10n.readingBusy);
+    try {
+      await cleaner.refresh();
+    } on RadioRequestException {
+      return say(l10n.theRadioDidnTAnswer);
+    } finally {
+      messenger.hideCurrentSnackBar();
+    }
     final quiet = await cleaner.quietFor(days);
     if (!context.mounted) return;
     final now = ref.read(safetyClockProvider)();

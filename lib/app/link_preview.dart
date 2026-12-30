@@ -18,15 +18,16 @@ const linkPreviewsAutoSetting = 'link_previews_auto';
 /// Most of a page read, in bytes. The tags needed are near the top.
 const _maxBytes = 256 * 1024;
 
-/// The first web link in [text], without trailing punctuation.
-String? firstWebLink(String text) {
-  final m = RegExp(
-    r'https?://[^\s<>"]+',
-    caseSensitive: false,
-  ).firstMatch(text);
-  if (m == null) return null;
-  return m[0]!.replaceFirst(RegExp(r'[.,;:!?)\]]+$'), '');
-}
+final _webLink = RegExp(r'https?://[^\s<>"]+', caseSensitive: false);
+
+/// The web links in [text], without trailing punctuation, and where they are.
+List<({int start, String link})> webLinks(String text) => [
+  for (final m in _webLink.allMatches(text))
+    (start: m.start, link: m[0]!.replaceFirst(RegExp(r'[.,;:!?)\]]+$'), '')),
+];
+
+/// The first web link in [text].
+String? firstWebLink(String text) => webLinks(text).firstOrNull?.link;
 
 typedef LinkPreview = ({String title, String? description, String site});
 

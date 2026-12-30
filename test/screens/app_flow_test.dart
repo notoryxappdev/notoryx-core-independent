@@ -905,6 +905,28 @@ void main() {
     await cleanUp(tester);
   });
 
+  testWidgets('messages still notify after a reconnect behind an open chat', (
+    tester,
+  ) async {
+    await connect(tester);
+    await tester.tap(find.text('#trail'));
+    await settle(tester);
+    final firstLink = link;
+    firstLink.drop();
+    for (var i = 0; i < 10 && identical(link, firstLink); i++) {
+      await tester.pump(const Duration(seconds: 5));
+      await settle(tester);
+    }
+    expect(link, isNot(same(firstLink)), reason: 'it reconnected by itself');
+    expect(find.widgetWithText(AppBar, '#trail'), findsOneWidget);
+    inFront = false;
+    radio.queue.add(channelMessageFrame('Ridge: after', channel: 1));
+    link.emit([PushCode.messagesWaiting]);
+    await settle(tester);
+    expect(notifier.shown.single.body, 'Ridge: after');
+    await cleanUp(tester);
+  });
+
   testWidgets('tapping a notification opens its chat', (tester) async {
     await connect(tester);
     notifier.onOpen!(

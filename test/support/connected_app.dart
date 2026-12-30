@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/radio_connector.dart';
@@ -35,6 +36,7 @@ class ConnectedApp {
     double textScale = 1,
     Duration answerTimeout = const Duration(seconds: 5),
     DateTime Function()? clock,
+    List<Override> overrides = const [],
   }) async {
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
     final app = ConnectedApp._(tester);
@@ -57,6 +59,7 @@ class ConnectedApp {
           databaseProvider.overrideWithValue(app.db),
           connectionProvider.overrideWith(() => app._connection),
           if (clock != null) safetyClockProvider.overrideWithValue(clock),
+          ...overrides,
         ],
         child: MaterialApp(
           locale: locale,

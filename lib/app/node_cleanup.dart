@@ -58,8 +58,9 @@ final class CleanupState {
   /// When the contacts were last looked through.
   final DateTime? checked;
 
-  /// Set when the app had been away for long or the phone's clock changed:
-  /// the days count from here, as everyone would seem old at once.
+  /// Set when the app or the radio had been away for long, or the phone's
+  /// clock changed: the days count from here, as everyone would seem old at
+  /// once.
   final DateTime? since;
 
   /// Newest first.
@@ -133,23 +134,39 @@ Future<void> _change(
 Future<void> stopCleanup(MeshStore store, String radioKey) => _change(
   store,
   radioKey,
-  (now) => CleanupState(checked: now.checked, removed: now.removed),
+  (now) => CleanupState(
+    checked: now.checked,
+    since: now.since,
+    removed: now.removed,
+  ),
 );
 
-/// Whether a clock showing [time] was never set: radios start counting in
-/// May 2024, and phones long before that.
+/// Whether a clock showing [time] was never set: many radios start counting
+/// in May 2024, and phones long before that.
 bool _neverSet(DateTime time) => time.isBefore(DateTime.utc(2025));
 
-/// The last sign of life from [contact], or null when none can be true: when
+/// Whether [time], as a radio tells it, is from a clock never set. Some start
+/// at 1 March 2026, so the months after that can't be told from real ones.
+bool _unsetRadio(DateTime time) =>
+    _neverSet(time) ||
+    (!time.isBefore(DateTime.utc(2026, 3)) &&
+        time.isBefore(DateTime.utc(2026, 9)));
+
+/// The last sign of life from [contact], or null when it can't be known: when
 /// the radio last heard them, the time in their last advert, and when this
 /// phone last heard them ([byPhone]). Messages needn't be looked at, since
 /// anyone with messages stays whatever their age.
 DateTime? lastSignOfLife(Contact contact, DateTime? byPhone, DateTime now) {
-  return _latest([
-    ?advertTime(contact.lastModified),
-    ?plausibleHeard(advertTime(contact.lastAdvert), now),
-    ?byPhone,
-  ]);
+  final onRadio = advertTime(contact.lastModified);
+  final advert = plausibleHeard(advertTime(contact.lastAdvert), now);
+  final advertCounts = advert != null && !_unsetRadio(advert);
+  if (onRadio != null && _unsetRadio(onRadio)) {
+    // The radio heard them, but nobody knows when. That can be later than
+    // this phone did.
+    if (!advertCounts) return null;
+    return _latest([advert, ?byPhone]);
+  }
+  return _latest([?onRadio, if (advertCounts) advert, ?byPhone]);
 }
 
 /// The latest of [times], leaving out those from a clock never set.
@@ -215,29 +232,66 @@ class NodeCleaner {
     final startOver =
         gap == null || gap.isNegative || gap >= _longestGap(state.days);
     final since = startOver ? now : state.since;
+    final waits = since != null && now.difference(since).inDays < state.days;
+    if (!waits) await _sync.readAllContacts();
     await _change(
       _store,
       radioKey,
       (current) => current.copyWith(checked: now, since: since),
     );
-    if (since != null && now.difference(since).inDays < state.days) return;
+    if (waits) return;
     await _remove(state.days, [
       for (final q in await quietFor(state.days)) q.contact.publicKey,
     ]);
   }
+
+  /// Reads the contacts from the radio again, so [quietFor] judges by what it
+  /// knows now. Throws a [RadioRequestException] when it can't.
+  Future<void> refresh() => _sync.readAllContacts();
 
   /// Turns it on for [days] and removes [agreed], the contacts the person was
   /// shown and said yes to. Throws a [RadioRequestException] when the radio
   /// stops it halfway; the others go next time.
   Future<void> start(int days, List<String> agreed) async {
     final now = _clock();
-    await _change(
-      _store,
-      radioKey,
-      (current) =>
-          CleanupState(days: days, checked: now, removed: current.removed),
-    );
+    final newest = (await _signs(now)).newest;
+    // When nobody has been heard for a while, the radio was probably off, and
+    // the person wasn't shown who will seem old once it hears someone again.
+    final wasQuiet = newest == null || now.difference(newest).inDays >= 1;
+    await _change(_store, radioKey, (current) {
+      final since = current.since;
+      final waits = since != null && now.difference(since).inDays < days;
+      return CleanupState(
+        days: days,
+        checked: now,
+        since: waits
+            ? since
+            : wasQuiet
+            ? now
+            : null,
+        removed: current.removed,
+      );
+    });
     await _remove(days, agreed);
+  }
+
+  /// The contacts, the last sign of life from each, and when anyone at all
+  /// was last heard.
+  Future<
+    ({List<Contact> contacts, Map<String, DateTime> signs, DateTime? newest})
+  >
+  _signs(DateTime now) async {
+    final contacts = await _store.contacts(radioKey);
+    final heard = await _store.watchHeardTimes(radioKey).first;
+    final signs = {
+      for (final c in contacts)
+        c.publicKey: ?lastSignOfLife(c, heard[c.publicKey], now),
+    };
+    return (
+      contacts: contacts,
+      signs: signs,
+      newest: _latest([...signs.values, ...heard.values]),
+    );
   }
 
   /// Who would be removed for going unheard for [days], the longest first.
@@ -250,16 +304,10 @@ class NodeCleaner {
       ..._ref.read(serverRolesProvider).keys,
     ];
     final now = _clock();
-    final contacts = await _store.watchContacts(radioKey).first;
-    final heard = await _store.watchHeardTimes(radioKey).first;
-    final signs = {
-      for (final c in contacts)
-        c.publicKey: ?lastSignOfLife(c, heard[c.publicKey], now),
-    };
+    final (:contacts, :signs, :newest) = await _signs(now);
     // Counts up to when anyone at all was heard: where nobody is in reach,
     // the silence says nothing about them.
-    final newest = _latest([...signs.values, ...heard.values]) ?? now;
-    final until = newest.isBefore(now) ? newest : now;
+    final until = newest != null && newest.isBefore(now) ? newest : now;
     final quiet = {
       for (final c in contacts)
         // Any flag is a choice the person made: a favourite, or someone

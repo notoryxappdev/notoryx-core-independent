@@ -5,6 +5,7 @@ typedef ShownNotification = ({
   String title,
   String body,
   ChatLink chat,
+  AlertKind kind,
   String? radioKey,
   bool canReply,
   String? sender,
@@ -26,6 +27,7 @@ class FakeNotifier implements MessageNotifier {
     required String title,
     required String body,
     required ChatLink chat,
+    required AlertKind kind,
     String? radioKey,
     bool canReply = false,
     String? sender,
@@ -35,9 +37,22 @@ class FakeNotifier implements MessageNotifier {
     title: title,
     body: body,
     chat: chat,
+    kind: kind,
     radioKey: radioKey,
     canReply: canReply,
     sender: sender,
     draft: draft,
   ));
+
+  /// What was taken away.
+  final gone = <int>{};
+
+  @override
+  Future<Set<int>> showing() async => {
+    for (final n in shown)
+      if (!gone.contains(n.id)) n.id,
+  };
+
+  @override
+  Future<void> cancel(Iterable<int> ids) async => gone.addAll(ids);
 }

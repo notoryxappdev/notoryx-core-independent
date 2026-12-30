@@ -103,6 +103,7 @@ Future<void> _showUnsent(
   title: payload.unsentTitle ?? payload.chat.title,
   body: [text, ?payload.unsentHint].join('\n'),
   chat: payload.chat,
+  kind: AlertKind.of(payload.chat),
   radioKey: payload.radioKey,
   sender: payload.sender,
   draft: text,
@@ -130,7 +131,7 @@ class NotificationReplies {
   final Ref _ref;
   final _port = ReceivePort();
 
-  /// Remembers which kept reply was last put in a message box.
+  /// Remembers which kept replies were last put in a message box.
   static const _lastTakenSetting = 'notify_draft_taken';
 
   MeshStore get _store => _ref.read(storeProvider);
@@ -166,7 +167,7 @@ class NotificationReplies {
         if (action == replyAction) {
           await _reply(radioKey, payload, text);
         } else if (await _sameChat(radioKey, payload.chat)) {
-          await _store.markRead(radioKey, payload.chat.thread);
+          await readChat(_store, _notifier, radioKey, payload.chat.thread);
         }
       } on Object catch (e) {
         _ref.read(connectionLogProvider).add('notification $action: $e');
@@ -200,15 +201,47 @@ class NotificationReplies {
         body: _l10n.notifyTooLong,
       );
     }
-    await _store.saveWaiting(radioKey, thread: chat.thread, body: body);
-    final connection = _ref.read(connectionProvider);
-    if (connection is Connected && connection.radio.key == radioKey) return;
-    await _notice(
-      chat,
-      radioKey: radioKey,
-      title: _l10n.notifyWaits(chat.title),
-      body: '$text\n${_l10n.deliveryWaitsDetail}',
+    final id = await _store.saveWaiting(
+      radioKey,
+      thread: chat.thread,
+      body: body,
     );
+    await _follow(id, radioKey, chat, text);
+  }
+
+  /// Says so when the reply [id] can't go out now, or didn't.
+  Future<void> _follow(
+    int id,
+    String radioKey,
+    ChatLink chat,
+    String text,
+  ) async {
+    await for (final found in _store.watchMessagesById([id])) {
+      switch (found.firstOrNull?.status) {
+        case MessageStatus.waiting:
+          final connection = _ref.read(connectionProvider);
+          if (connection is Connected && connection.radio.key == radioKey) {
+            continue; // about to go out
+          }
+          return _notice(
+            chat,
+            radioKey: radioKey,
+            title: _l10n.notifyWaits(chat.title),
+            body: '$text\n${_l10n.deliveryWaitsDetail}',
+          );
+        case MessageStatus.pending:
+          continue;
+        case MessageStatus.failed || MessageStatus.held:
+          return _notice(
+            chat,
+            radioKey: radioKey,
+            title: _l10n.notifyNotSent(chat.title),
+            body: text,
+          );
+        default:
+          return;
+      }
+    }
   }
 
   /// Whether [chat] is still the one it was when its notification was shown.
@@ -234,6 +267,7 @@ class NotificationReplies {
     title: title,
     body: body,
     chat: chat,
+    kind: AlertKind.of(chat),
     radioKey: radioKey,
   );
 
@@ -253,7 +287,8 @@ class NotificationReplies {
     // Android hands over the notification that started the app again every
     // time it brings back an app it had closed.
     final mark = '${tapped.id}';
-    if (await _store.setting(_lastTakenSetting) == mark) return;
+    final taken = (await _store.setting(_lastTakenSetting))?.split(',') ?? [];
+    if (taken.contains(mark)) return;
     if (await _sameChat(radioKey, tapped.chat)) {
       await _ref
           .read(chatDraftsProvider)
@@ -261,7 +296,10 @@ class NotificationReplies {
     } else {
       await _tellChanged(tapped.chat, draft);
     }
-    await _store.saveSetting(_lastTakenSetting, mark);
+    await _store.saveSetting(
+      _lastTakenSetting,
+      [mark, ...taken.take(19)].join(','),
+    );
   }
 }
 

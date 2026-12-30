@@ -38,10 +38,9 @@ DeliveryReport deliveryReport(
 
   final tries = message.attempts;
   final triesText = l10n.deliveryTries(tries);
-  final name = contact?.name ?? l10n.deliveryThey;
   final route = switch (contact?.outPathLength) {
     null => null,
-    pathUnknown => l10n.deliveryNoKnownRoute(name),
+    pathUnknown => l10n.deliveryNoKnownRoute(contact!.name),
     final len => l10n.deliveryKnownRoute(contact!.name, len & 0x3F),
   };
   final total = policy.directAttempts + policy.floodAttempts;
@@ -126,7 +125,8 @@ List<DeliveryTip> deliveryTips(
   if (message.kind == MessageKind.channel || message.attempts == 0) {
     return [(text: l10n.deliveryTryAgain, action: again)];
   }
-  final name = contact?.name ?? l10n.deliveryThey;
+  final name =
+      contact?.name ?? l10n.unknownThread(message.thread.substring(2, 8));
   final quietFor = lastHeard == null ? null : now.difference(lastHeard);
   return [
     if (!wroteBack)

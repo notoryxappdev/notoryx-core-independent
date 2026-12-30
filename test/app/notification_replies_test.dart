@@ -29,6 +29,8 @@ class _Fixed extends ConnectionController {
 
   @override
   RadioConnectionState build() => _state;
+
+  void lose() => state = const Disconnected();
 }
 
 void main() {
@@ -158,12 +160,13 @@ void main() {
     late ScriptedRadio radio;
     late ConnectedRadio connected;
     late MeshSync sync;
+    late FakeRadioLink link;
 
     setUp(() async {
       notifier = FakeNotifier();
       db = MeshDatabase.inMemory();
       store = MeshStore(db);
-      final link = FakeRadioLink();
+      link = FakeRadioLink();
       radio = ScriptedRadio(link);
       sync = MeshSync(RadioSession(link), store);
       connected = await sync.start(now: DateTime.now());
@@ -239,6 +242,35 @@ void main() {
       expect(await written(alice), hasLength(1));
       expect(await written(trail), isEmpty);
     });
+
+    test('a reply the radio refuses says so', () async {
+      radio.refuseText = true;
+      start();
+      await press(payload(), text: 'On my way');
+      expect((await written(trail)).single.status, MessageStatus.failed);
+      final shown = notifier.shown.single;
+      expect(shown.title, '#trail: not sent');
+      expect(shown.body, 'On my way');
+      expect(shown.chat.thread, trail);
+      expect(shown.draft, isNull, reason: 'it is in the chat already');
+    });
+
+    test(
+      'a reply that loses the radio on the way waits, and says so',
+      () async {
+        start();
+        final answer = link.onSend!;
+        link.onSend = (frame) {
+          if (frame[0] != CommandCode.sendChannelText) return answer(frame);
+          link.drop();
+          (container.read(connectionProvider.notifier) as _Fixed).lose();
+          return const [];
+        };
+        await press(payload(), text: 'On my way');
+        expect((await written(trail)).single.status, MessageStatus.waiting);
+        expect(notifier.shown.single.title, '#trail: waiting for the radio');
+      },
+    );
 
     test('a post without a name is answered without one', () async {
       start();
@@ -384,6 +416,7 @@ void main() {
         await store.draft(key, trail),
         'Is anyone @[Ridge] On my way @[Ridge] Two',
       );
+      await replies.takeDraft(tapped);
       await replies.takeDraft(payload());
       expect(await store.draft(key, trail), endsWith('Two'));
     });

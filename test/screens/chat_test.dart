@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notoryx_core/app/area_messages.dart';
 import 'package:notoryx_core/app/scheduled_messages.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/screens/chats_tab.dart';
 import 'package:notoryx_core/screens/conversation_screen.dart';
 import 'package:notoryx_core/screens/gif_view.dart';
+import 'package:notoryx_core/widgets/linked_text.dart';
 
 import '../support/connected_app.dart';
 import '../support/radio_frames.dart';
+import '../support/scripted_radio.dart';
 
 final alice = Threads.direct('01' * 32);
 const trail = 'c:1';
@@ -20,7 +24,9 @@ void main() {
     WidgetTester tester, {
     String thread = trail,
     Future<void> Function(ConnectedApp app)? before,
+    void Function(ScriptedRadio radio)? prepare,
     double textScale = 1,
+    List<Override> overrides = const [],
   }) async {
     // Only a chat in front is read.
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -28,7 +34,9 @@ void main() {
     final app = await ConnectedApp.open(
       tester,
       before: before,
+      prepare: prepare,
       textScale: textScale,
+      overrides: overrides,
       home: (_) => Builder(
         builder: (context) => Scaffold(
           body: TextButton(
@@ -169,6 +177,9 @@ void main() {
       expect(find.byIcon(Icons.pause_circle_outline), findsOneWidget);
       await hold(tester, app, 'still here?');
       await pick(tester, app, 'Send now');
+      expect(app.radio.sentTexts, isEmpty);
+      expect(find.text('Send this to #trail now?'), findsOneWidget);
+      await app.tap(find.widgetWithText(FilledButton, 'Send now'));
       expect(app.radio.sentTexts, ['still here?']);
       expect((await stored(app)).single.status, MessageStatus.sent);
       await app.close();
@@ -181,10 +192,151 @@ void main() {
       await pick(tester, app, 'Delivery details');
       expect(find.text('Not sent yet'), findsOneWidget);
       await app.tap(find.text('Send now'));
+      await app.tap(find.widgetWithText(FilledButton, 'Send now'));
       expect((await stored(app)).single.status, MessageStatus.waiting);
       expect(app.radio.sentTexts, isEmpty);
       await app.close();
     });
+
+    testWidgets('names the channel that is there now', (tester) async {
+      final app = await openChat(tester, before: held);
+      await app.run(() => app.sync.renameChannel(1, 'market'));
+      await hold(tester, app, 'still here?');
+      await pick(tester, app, 'Send now');
+      expect(find.textContaining('market now?'), findsOneWidget);
+      await app.tap(find.text('Cancel'));
+      expect(app.radio.sentTexts, isEmpty);
+      expect((await stored(app)).single.status, MessageStatus.held);
+      await app.close();
+    });
+
+    testWidgets('stays when its channel is gone', (tester) async {
+      final app = await openChat(tester, before: held);
+      await app.run(() => app.sync.leaveChannel(1));
+      await app.settle();
+      await hold(tester, app, 'still here?');
+      await pick(tester, app, 'Send now');
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(app.radio.sentTexts, isEmpty);
+      expect((await stored(app)).single.status, MessageStatus.held);
+      await app.close();
+    });
+  });
+
+  testWidgets('a link opens once you have seen where it goes', (tester) async {
+    final opened = <Uri>[];
+    final app = await openChat(
+      tester,
+      overrides: [
+        pageOpenerProvider.overrideWithValue((page) async {
+          opened.add(page);
+          return false;
+        }),
+      ],
+      before: posts(['Ridge: see https://example.org/map, or ask']),
+    );
+    await tester.tapOnText(find.textRange.ofSubstring('example.org/map'));
+    await app.settle();
+    expect(find.text('https://example.org/map'), findsOneWidget);
+    await app.tap(find.text('Cancel'));
+    expect(opened, isEmpty);
+
+    await tester.tapOnText(find.textRange.ofSubstring('example.org/map'));
+    await app.settle();
+    await app.tap(find.text('Open'));
+    expect(opened, [Uri.parse('https://example.org/map')]);
+    expect(find.text('This page couldn’t be opened.'), findsOneWidget);
+    await app.close();
+  });
+
+  testWidgets('a line marks what is new, and stays put', (tester) async {
+    final app = await openChat(
+      tester,
+      before: (app) async {
+        await posts(['Ridge: old'])(app);
+        await app.store.markRead(app.radioKey, trail);
+        await app.store.saveIncoming(
+          app.radioKey,
+          channelPost('Ridge: first new', 1700000100, slot: 1),
+        );
+        await app.store.saveIncoming(
+          app.radioKey,
+          channelPost('Ridge: second new', 1700000101, slot: 1),
+        );
+      },
+    );
+    final line = find.text('New messages');
+    expect(line, findsOneWidget);
+    double y(Finder f) => tester.getCenter(f).dy;
+    expect(y(line), greaterThan(y(find.text('old'))));
+    expect(y(line), lessThan(y(find.text('first new'))));
+
+    await app.run(
+      () => app.store.saveIncoming(
+        app.radioKey,
+        channelPost('Ridge: third', 1700000102, slot: 1),
+      ),
+    );
+    await app.settle();
+    expect(line, findsOneWidget);
+    expect(y(line), lessThan(y(find.text('first new'))));
+    expect(
+      await app.run(() => app.store.firstUnread(app.radioKey, trail)),
+      isNull,
+    );
+    await app.close();
+  });
+
+  testWidgets('a button leads back to the newest message', (tester) async {
+    final app = await openChat(
+      tester,
+      before: posts([for (var i = 0; i < 40; i++) 'Ridge: post $i']),
+    );
+    final down = find.byTooltip('Go to the newest message');
+    expect(down, findsNothing);
+    await tester.drag(find.byType(ListView).first, const Offset(0, 900));
+    await app.settle();
+    expect(find.text('post 39'), findsNothing);
+    await app.tap(down);
+    expect(find.text('post 39'), findsOneWidget);
+    expect(down, findsNothing);
+    await app.close();
+  });
+
+  testWidgets('older messages show their date', (tester) async {
+    final app = await openChat(tester, before: posts(['Ridge: hi']));
+    expect(find.textContaining(RegExp(r'Nov 1[45] ')), findsOneWidget);
+    await app.close();
+  });
+
+  testWidgets('with a limit to an area on, nothing waits without it', (
+    tester,
+  ) async {
+    final app = await openChat(
+      tester,
+      prepare: (radio) => radio
+        ..areaLimits = true
+        ..latitude = 47.6
+        ..longitude = -122.3,
+      before: (app) =>
+          app.store.saveSetting(areaMessagesSetting, '{"on":true,"radius":8}'),
+    );
+    final toggle = find.byKey(const ValueKey('area-toggle'));
+    await app.tap(toggle);
+    await app.setConnected(false);
+    await tester.enterText(find.byType(TextField), 'trail closed');
+    await app.tap(find.byTooltip('Send'));
+    expect(find.text('Connect to the radio first.'), findsOneWidget);
+    expect(find.text('trail closed'), findsOneWidget, reason: 'in the box');
+    expect(await stored(app), isEmpty);
+
+    // Without the limit it can wait. The notice covers the box for a moment.
+    await tester.pump(const Duration(seconds: 5));
+    await app.settle();
+    await app.tap(toggle);
+    await app.tap(find.byTooltip('Send'));
+    expect((await stored(app)).single.status, MessageStatus.waiting);
+    await app.close();
   });
 
   testWidgets('copying takes the whole text', (tester) async {
@@ -506,6 +658,27 @@ void main() {
       // Its channel is gone from the list, but not out of reach.
       await app.tap(find.textContaining('1 message wasn’t sent'));
       expect(find.text('to a channel that is gone'), findsOneWidget);
+      await app.close();
+    });
+
+    testWidgets('clearing a chat asks, and leaves the others', (tester) async {
+      final app = await openList(
+        tester,
+        before: posts(['Ridge: one', 'Ridge: two']),
+      );
+      final other = (await stored(app, 'c:0')).length;
+      expect(await stored(app), isNotEmpty);
+      await tester.longPress(find.byKey(const ValueKey('chat-c:1')));
+      await app.settle();
+      await app.tap(find.text('Clear chat'));
+      await app.tap(find.text('Cancel'));
+      expect(await stored(app), isNotEmpty);
+      await tester.longPress(find.byKey(const ValueKey('chat-c:1')));
+      await app.settle();
+      await app.tap(find.text('Clear chat'));
+      await app.tap(find.widgetWithText(TextButton, 'Clear chat'));
+      expect(await stored(app), isEmpty);
+      expect(await stored(app, 'c:0'), hasLength(other));
       await app.close();
     });
 

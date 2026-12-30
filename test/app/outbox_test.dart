@@ -134,6 +134,15 @@ void main() {
     expect((await state(id)).status, MessageStatus.held);
   });
 
+  test('holds one that no longer fits, and says so when asked again', () async {
+    final id = await write('x' * maxTextBytes);
+    final (radio, sync, _) = await connect();
+    expect((await state(id)).status, MessageStatus.held);
+    await expectLater(sendStoredMessage(sync, store, id), throwsArgumentError);
+    expect((await state(id)).status, MessageStatus.held);
+    expect(radio.sentTexts, isEmpty);
+  });
+
   test('never posts to a channel that took the place of another', () async {
     final moved = await write('for the trail group');
     final same = await write('for everyone', thread: Threads.channel(0));

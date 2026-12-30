@@ -138,6 +138,35 @@ void main() {
       expect(message.canReply, isTrue);
     });
 
+    test('each kind has its own entry', () async {
+      await posts(1);
+      await direct('On my way');
+      await receive([
+        channelMessageFrame('Ridge: @[Base] where are you', channel: 1),
+        channelMessageFrame('Ridge: SOS broken leg', channel: 1),
+      ]);
+      expect(
+        [for (final n in notifier.shown) n.kind],
+        [
+          AlertKind.channel,
+          AlertKind.direct,
+          AlertKind.mention,
+          AlertKind.safety,
+        ],
+      );
+    });
+
+    test('go once their chat is read, and others stay', () async {
+      await posts(2);
+      await direct('On my way');
+      final [first, second, message] = notifier.shown;
+      await readChat(store, notifier, key, trail);
+      expect(notifier.gone, {first.id, second.id});
+      expect(await store.firstUnread(key, trail), isNull);
+      await readChat(store, notifier, key, alice);
+      expect(notifier.gone, {first.id, second.id, message.id});
+    });
+
     test('a chat set to mentions lets through those and an SOS', () async {
       await store.setAlerts(key, trail, ChatAlerts.mentions);
       await receive([
@@ -459,6 +488,7 @@ void main() {
       title: '#trail',
       body: 'Ridge: hi',
       chat: (thread: trail, title: '#trail', isChannel: true),
+      kind: AlertKind.channel,
       radioKey: 'aa',
       canReply: canReply,
       sender: 'Ridge',
@@ -491,6 +521,15 @@ void main() {
       expect(payload.sender, 'Ridge');
       expect(payload.unsentTitle, '#trail: not sent yet');
       expect(payload.unsentHint, 'Tap to open the chat and send it.');
+      expect(android['channelId'], 'channels');
+      expect(
+        {
+          for (final c in calls)
+            if (c.method == 'createNotificationChannel')
+              (c.arguments as Map<Object?, Object?>)['id'],
+        },
+        {for (final kind in AlertKind.values) kind.id},
+      );
       // It has to be able to start the app's own code for a button.
       expect(last('initialize')['callback_handle'], isNotNull);
     });

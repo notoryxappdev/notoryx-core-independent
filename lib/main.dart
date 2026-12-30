@@ -141,9 +141,10 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(messageAlertsProvider);
-    ref.watch(keepAliveWatcherProvider);
-    // Listened, not watched: a packet mustn't rebuild the whole app.
+    // Listened, not watched: a packet mustn't rebuild the whole app, and what
+    // is watched stands still while another page covers this one.
+    ref.listen(messageAlertsProvider, (_, _) {});
+    ref.listen(keepAliveWatcherProvider, (_, _) {});
     ref.listen(packetLogProvider, (_, _) {});
     ref.listen(selfTelemetrySamplerProvider, (_, _) {});
     ref.listen(radioStatsSamplerProvider, (_, _) {});

@@ -57,6 +57,7 @@ import 'position_map_screen.dart';
 import 'quick_messages_screen.dart';
 import 'scheduled_screen.dart';
 import '../l10n/l10n.dart';
+import '../widgets/linked_text.dart';
 import '../widgets/notice.dart';
 import 'link_preview_card.dart';
 import 'mesh_photo_view.dart';
@@ -99,6 +100,16 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   /// Newest message id already marked read.
   int? _readUpTo;
 
+  /// The first message that was new when the chat was opened, or when the app
+  /// came back to the front with it open.
+  int? _newFrom;
+  bool _findNew = true;
+
+  final _scroll = ScrollController();
+
+  /// Whether the newest messages are out of sight.
+  bool _farUp = false;
+
   /// Set when leaving the chat with messages marked unread.
   bool _keepUnread = false;
 
@@ -119,6 +130,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     _openThread = ref.read(openThreadProvider.notifier);
     _store = ref.read(storeProvider);
     _text.addListener(_draftChanged);
+    _scroll.addListener(() {
+      final farUp = _scroll.offset > 400;
+      if (farUp != _farUp) setState(() => _farUp = farUp);
+    });
     unawaited(_loadDraft());
     _draftAdded = ref.read(chatDraftsProvider).added.listen((draft) {
       if (draft.radioKey == _draftRadio && draft.thread == widget.thread) {
@@ -140,6 +155,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     unawaited(_draftAdded.cancel());
     _flushDraft();
     _text.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -148,6 +164,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     // Messages that arrived while the app was in the background are read
     // once it's back in front with this chat open.
     if (state == AppLifecycleState.resumed) {
+      _findNew = true;
       _markRead();
     } else if (_draftSave != null) {
       // A notification can open this chat again before the timer runs.
@@ -322,11 +339,18 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     return areaAround(state.radio.self, settings.radiusCode);
   }
 
-  void _markRead() {
+  Future<void> _markRead() async {
     final radioKey = ref.read(radioKeyProvider);
     if (radioKey == null || _keepUnread) return;
     if (!ref.read(foregroundCheckProvider)()) return;
-    ref.read(storeProvider).markRead(radioKey, widget.thread);
+    final notifier = ref.read(messageNotifierProvider);
+    if (_findNew) {
+      _findNew = false;
+      final first = await _store.firstUnread(radioKey, widget.thread);
+      if (first != null && mounted) setState(() => _newFrom = first);
+      if (_keepUnread) return;
+    }
+    await readChat(_store, notifier, radioKey, widget.thread);
   }
 
   /// [typed] as it goes out: addressed to someone when it's a reply.
@@ -363,6 +387,11 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     setState(() => _sending = true);
     try {
       if (state is! Connected) {
+        if (widget.isChannel && _inArea && ref.read(areaMessagesProvider).on) {
+          // It would go out later without its limit.
+          showNotice(context, l10n.connectToTheRadioFirst);
+          return;
+        }
         if (!await fitsOneMessage(
           _store,
           widget.thread,
@@ -810,14 +839,16 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       case MessageAction.block:
         await _block(message, sender);
       case MessageAction.delete:
-        await _delete(item, retrying: retrying);
+        await _delete(item);
     }
   }
 
-  /// Shows [text], with a way to [undo] what was done. It covers the message
-  /// box, so it goes by itself, except where a screen reader needs the time.
   /// Sends a failed message again, or one that was held back.
   Future<void> _sendAgain(Message message) async {
+    if (message.status == MessageStatus.held && !await _stillFor(message)) {
+      return;
+    }
+    if (!mounted) return;
     final state = ref.read(connectionProvider);
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
@@ -829,6 +860,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       } else {
         await _store.waitAgain(message.id);
       }
+    } on ArgumentError {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.thatMessageIsTooLongTo)),
+      );
     } on RadioDisconnected {
       return; // waits in the chat for the radio to come back
     } on RadioRequestException {
@@ -836,6 +871,41 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         SnackBar(content: Text(l10n.theRadioCouldNotSendIt)),
       );
     }
+  }
+
+  /// Whether the held [message] can go where its chat leads now. Another
+  /// channel can have taken the place of the one it was written for, so the
+  /// person is asked by name.
+  Future<bool> _stillFor(Message message) async {
+    if (message.kind != MessageKind.channel) return true;
+    final channel = (await _store.channels(message.radioKey))
+        .where((c) => Threads.channel(c.slot) == message.thread)
+        .firstOrNull;
+    if (!mounted) return false;
+    final l10n = context.l10n;
+    if (channel == null) {
+      showNotice(context, l10n.bookmarksChatGone(widget.title));
+      return false;
+    }
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.heldSendTo(channel.name)),
+        content: Text(message.body),
+        scrollable: true,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n.sendNow),
+          ),
+        ],
+      ),
+    );
+    return sure == true;
   }
 
   Future<void> _stopTrying(Message message) async {
@@ -884,7 +954,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   }
 
   /// Deletes a message from this phone, with the reactions shown on it.
-  Future<void> _delete(ChatItem item, {required bool retrying}) async {
+  Future<void> _delete(ChatItem item) async {
     final message = item.message;
     final sure = await showDialog<bool>(
       context: context,
@@ -909,8 +979,13 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     );
     if (sure != true || !mounted) return;
     if (_replyTo?.message.id == message.id) setState(() => _replyTo = null);
-    if (retrying) await _stopTrying(message);
+    // It may have started to go out while the question was open.
+    await _stopTrying(message);
+    final now = await _store.message(message.id);
     await _store.deleteMessages([message.id, ...item.reactionIds]);
+    if (mounted && neverSent(message) && now != null && !neverSent(now)) {
+      showNotice(context, context.l10n.deleteMessageBody);
+    }
   }
 
   /// Who wrote a room post: the contact whose key starts with [prefix].
@@ -939,19 +1014,21 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         : null;
     final km = areaKmLabel(settings.radiusKm);
     final usable = support == AreaSupport.supported && circle != null;
-    final on = _inArea && usable;
+    // Stays chosen while the radio is away, when nothing goes out.
+    final on = _inArea && (usable || connection is! Connected);
     final tooltip = switch (support) {
+      _ when on => l.areaLimitOn(km),
       AreaSupport.unsupported => l.areaNotOnThisFirmware,
       AreaSupport.unknown || null => l.areaSupportUnknown,
       AreaSupport.supported when circle == null => l.areaNeedsPosition,
-      _ => on ? l.areaLimitOn(km) : l.areaLimitOff(km),
+      _ => l.areaLimitOff(km),
     };
     // isSelected tells screen readers whether the limit is on.
     return IconButton(
       key: const ValueKey('area-toggle'),
       tooltip: tooltip,
       isSelected: on,
-      onPressed: canSend && !_sending && usable
+      onPressed: canSend && !_sending && (usable || on)
           ? () => setState(() => _inArea = !_inArea)
           : null,
       icon: const Icon(Icons.public),
@@ -1048,6 +1125,17 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         if (hiddenReason(m) == null) m,
     ];
     final items = chatItems(shown, senderOf: senderOf);
+    // Where the line above what's new goes. With older messages still to
+    // load, the first new one may be among those.
+    final firstNew = switch (_newFrom) {
+      final from? => items.indexWhere(
+        (i) => !i.message.outgoing && i.message.id >= from,
+      ),
+      null => -1,
+    };
+    final newId = firstNew > 0 || (firstNew == 0 && !hasOlder)
+        ? items[firstNew].message.id
+        : null;
 
     final compressed =
         ref.watch(compressedThreadsProvider).value?.contains(widget.thread) ??
@@ -1139,75 +1227,92 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
             Expanded(
               child: items.isEmpty && !hasOlder
                   ? Center(child: Text(context.l10n.noMessagesYet))
-                  : ListView.builder(
-                      reverse: true,
-                      padding: const EdgeInsets.all(12),
-                      itemCount: items.length + (hasOlder ? 1 : 0),
-                      itemBuilder: (context, i) {
-                        if (i == items.length) return _loadOlder(messages);
-                        final item = items[items.length - 1 - i];
-                        final message = item.message;
-                        final replyTo = item.replyTo;
-                        final bookmark = _bookmarkOf(message, bookmarks);
-                        return MediaQuery(
-                          data: MediaQuery.of(context).copyWith(
-                            textScaler: TextScaler.linear(
-                              MediaQuery.textScalerOf(context).scale(1) *
-                                  chatScale,
+                  : _WithWayDown(
+                      show: _farUp,
+                      onDown: () => _scroll.jumpTo(0),
+                      child: ListView.builder(
+                        controller: _scroll,
+                        reverse: true,
+                        padding: const EdgeInsets.all(12),
+                        itemCount: items.length + (hasOlder ? 1 : 0),
+                        itemBuilder: (context, i) {
+                          if (i == items.length) return _loadOlder(messages);
+                          final item = items[items.length - 1 - i];
+                          final message = item.message;
+                          final replyTo = item.replyTo;
+                          final bookmark = _bookmarkOf(message, bookmarks);
+                          final bubble = MediaQuery(
+                            data: MediaQuery.of(context).copyWith(
+                              textScaler: TextScaler.linear(
+                                MediaQuery.textScalerOf(context).scale(1) *
+                                    chatScale,
+                              ),
                             ),
-                          ),
-                          child: _Bubble(
-                            message: message,
-                            flagged: sentinel.banForMessage(message),
-                            body: item.replyText ?? message.body,
-                            showSender: widget.isChannel,
-                            author: _authorName(
-                              context.l10n,
-                              message.authorPrefix,
-                              contacts,
-                            ),
-                            signedBy: _signerLabel(context, message, contacts),
-                            replyTo: replyTo == null
-                                ? null
-                                : (name: senderOf(replyTo), body: replyTo.body),
-                            reactions: item.reactions,
-                            bookmarked: bookmark != null,
-                            mentionsMe:
-                                !message.outgoing &&
-                                mentions(message.body, myName),
-                            onShowPosition: switch (sharedPosition(
-                              message.body,
-                            )) {
-                              final p? => () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => PositionMapScreen(
-                                    position: p,
-                                    label: senderOf(message),
+                            child: _Bubble(
+                              message: message,
+                              flagged: sentinel.banForMessage(message),
+                              body: item.replyText ?? message.body,
+                              showSender: widget.isChannel,
+                              author: _authorName(
+                                context.l10n,
+                                message.authorPrefix,
+                                contacts,
+                              ),
+                              signedBy: _signerLabel(
+                                context,
+                                message,
+                                contacts,
+                              ),
+                              replyTo: replyTo == null
+                                  ? null
+                                  : (
+                                      name: senderOf(replyTo),
+                                      body: replyTo.body,
+                                    ),
+                              reactions: item.reactions,
+                              bookmarked: bookmark != null,
+                              mentionsMe:
+                                  !message.outgoing &&
+                                  mentions(message.body, myName),
+                              onShowPosition: switch (sharedPosition(
+                                message.body,
+                              )) {
+                                final p? => () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => PositionMapScreen(
+                                      position: p,
+                                      label: senderOf(message),
+                                    ),
                                   ),
                                 ),
-                              ),
-                              null => null,
-                            },
-                            link: message.outgoing
-                                ? null
-                                : sharedLink(message.body),
-                            onAddLink: (link) => addLink(context, ref, link),
-                            retrying: retrying.contains(message.id),
-                            onReact: canWrite && connected && !_sending
-                                ? (emoji) =>
-                                      _send(reactionText(emoji, message.body))
-                                : null,
-                            onLongPress: () => _showActions(
-                              item,
-                              senderOf(message),
+                                null => null,
+                              },
+                              link: message.outgoing
+                                  ? null
+                                  : sharedLink(message.body),
+                              onAddLink: (link) => addLink(context, ref, link),
                               retrying: retrying.contains(message.id),
-                              canWrite: canWrite,
-                              bookmark: bookmark,
-                              contact: _contact(contacts),
+                              onReact: canWrite && connected && !_sending
+                                  ? (emoji) =>
+                                        _send(reactionText(emoji, message.body))
+                                  : null,
+                              onLongPress: () => _showActions(
+                                item,
+                                senderOf(message),
+                                retrying: retrying.contains(message.id),
+                                canWrite: canWrite,
+                                bookmark: bookmark,
+                                contact: _contact(contacts),
+                              ),
                             ),
-                          ),
-                        );
-                      },
+                          );
+                          if (message.id != newId) return bubble;
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [const _NewLine(), bubble],
+                          );
+                        },
+                      ),
                     ),
             ),
             if (widget.isChannel ||
@@ -1346,9 +1451,12 @@ class _Bubble extends StatelessWidget {
     final shownName = mine
         ? null
         : author ?? (showSender ? message.senderName : null);
-    final time = TimeOfDay.fromDateTime(
-      DateTime.fromMillisecondsSinceEpoch(message.sentAt * 1000),
-    ).format(context);
+    final at = DateTime.fromMillisecondsSinceEpoch(message.sentAt * 1000);
+    final time = [
+      if (!DateUtils.isSameDay(at, DateTime.now()))
+        MaterialLocalizations.of(context).formatShortMonthDay(at),
+      TimeOfDay.fromDateTime(at).format(context),
+    ].join(' ');
 
     final details = [
       time,
@@ -1434,7 +1542,7 @@ class _Bubble extends StatelessWidget {
                         else if (gifIdIn(body) case final id?)
                           GifView(id: id)
                         else
-                          Text(body),
+                          LinkedText(body),
                         if (isSarnegMessage(body))
                           SarnegDecodeLine(
                             text: body,
@@ -1553,6 +1661,71 @@ class _Bubble extends StatelessWidget {
     if (hops == 0) return null;
     return '↻ $hops';
   }
+}
+
+/// The line above the first message that was new when the chat was opened.
+class _NewLine extends StatelessWidget {
+  const _NewLine();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final line = Expanded(child: Divider(color: theme.colorScheme.primary));
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          line,
+          Flexible(
+            flex: 4,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(
+                context.l10n.newMessagesHere,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ),
+          ),
+          line,
+        ],
+      ),
+    );
+  }
+}
+
+/// [child] with a button in its corner back to the newest message, while
+/// [show] says so.
+class _WithWayDown extends StatelessWidget {
+  const _WithWayDown({
+    required this.show,
+    required this.onDown,
+    required this.child,
+  });
+
+  final bool show;
+  final VoidCallback onDown;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      Positioned.fill(child: child),
+      if (show)
+        PositionedDirectional(
+          end: 12,
+          bottom: 8,
+          child: FloatingActionButton.small(
+            heroTag: null,
+            tooltip: context.l10n.toNewestMessage,
+            onPressed: onDown,
+            child: const Icon(Icons.keyboard_arrow_down),
+          ),
+        ),
+    ],
+  );
 }
 
 /// Inside your own bubble, every colour is worked out from the bubble's,

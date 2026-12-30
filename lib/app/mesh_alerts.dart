@@ -288,6 +288,7 @@ void _notify(
         title: title,
         body: body,
         chat: chat,
+        kind: AlertKind.mesh,
         radioKey: radioKey,
       ),
 );

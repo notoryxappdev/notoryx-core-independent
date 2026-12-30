@@ -58,6 +58,28 @@ buttons haven't been tried on a phone yet either.
 - [x] Who passed on my advert
 - [x] GIFs, loaded only once you turn them on
 - [x] Contact groups, sorting, and removing old contacts by itself
+- [x] Web links that open in the browser, clearing a chat, a line above what's
+      new, the date on older messages
+- [x] Notifications that go once the chat is read, and an entry for each kind
+      in Android's settings
+
+A second comparison on 2026-12-30 found more, still to do:
+
+| Feature | Now | Size |
+|---|---|---|
+| Whether a repeater passed on your channel post, and how often | adverts only | M |
+| One switch each for direct message and channel alerts | chat by chat | S |
+| How much of a message an alert shows | follows the app lock | S |
+| Opening a chat at the first new message | line only | S |
+| A person's details from their chat | missing | S |
+| Spam filter off for one channel; the same spam from several names | missing | S-M |
+| New messages read aloud by themselves | by hand | S |
+| Translating by itself, and before sending | by hand | M |
+| Channel messages your radio missed, from the internet | missing | M |
+| Asking the online analyzer about one message | whole radio only | S |
+| Tapping a quote to go to the message, more emoji | missing | S |
+| Finding a chat by name, your own order of chats | pins only | S |
+| Number of tries, Cyrillic to Latin letters | fixed / missing | S each |
 
 ## Batch 4: safety, trips and teams
 
