@@ -26,6 +26,10 @@ class ScriptedRadio {
     1: ('#trail', List.filled(16, 0x11)),
   };
   final adverts = <bool>[];
+  bool refuseAdvert = false;
+
+  /// What the radio's clock reads, in Unix seconds.
+  int deviceTime = 1767000000;
 
   /// The radio's advertised position, if any.
   double? latitude;
@@ -139,7 +143,7 @@ class ScriptedRadio {
     ],
     CommandCode.setDeviceTime => [okFrame()],
     CommandCode.getDeviceTime => [
-      [ResponseCode.currentTime, ...u32(1700000000)],
+      [ResponseCode.currentTime, ...u32(deviceTime)],
     ],
     CommandCode.getContacts => _contacts(frame),
     CommandCode.getChannel => [_channel(frame[1])],
@@ -553,6 +557,7 @@ class ScriptedRadio {
   }
 
   List<List<int>> _advert(List<int> frame) {
+    if (refuseAdvert) return [errorFrame(RadioErrorCode.tableFull)];
     adverts.add(frame.length > 1 && frame[1] == 1);
     return [okFrame()];
   }

@@ -306,4 +306,26 @@ void main() {
     await store.removeBookmark(kept.id);
     expect(await store.watchBookmarks(radio).first, isEmpty);
   });
+
+  test('a removed bookmark goes back where it was', () async {
+    final messages = [
+      for (var i = 0; i < 3; i++) await receive('Ann: note $i', i),
+    ];
+    Future<void> save(Message m) =>
+        store.saveBookmark(m, title: 'Public', author: 'Ann');
+    for (final m in messages) {
+      await save(m);
+    }
+    final before = await store.watchBookmarks(radio).first;
+    await store.removeBookmark(before[1].id);
+    expect(await store.watchBookmarks(radio).first, hasLength(2));
+    await store.restoreBookmark(before[1]);
+    expect(await store.watchBookmarks(radio).first, before);
+
+    // Saved again before it was put back: still one.
+    await store.removeBookmark(before[1].id);
+    await save(messages[1]);
+    await store.restoreBookmark(before[1]);
+    expect(await store.watchBookmarks(radio).first, hasLength(3));
+  });
 }

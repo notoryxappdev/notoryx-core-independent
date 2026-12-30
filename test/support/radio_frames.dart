@@ -142,3 +142,27 @@ List<int> repeaterStatusBlock({int battery = 4100, int upTime = 90061}) => [
   ...u32(800), // receive air time
   ...u32(5), // receive errors
 ];
+
+/// The radio's report of an advert it heard, sent [at] this Unix time by
+/// [key] and passed on by the repeaters with the IDs in [path]. The low two
+/// bits of [header] say how it travelled: 0x11 is a flooded advert.
+List<int> heardAdvertFrame({
+  required int at,
+  List<int>? key,
+  List<List<int>> path = const [],
+  double snr = 5,
+  int header = 0x11,
+}) => [
+  PushCode.rxLog,
+  (snr * 4).round() & 0xFF,
+  -90 & 0xFF,
+  header,
+  if (header & 3 case 0 || 3) ...[0x34, 0x12, 0, 0], // region codes
+  if (path.isEmpty) 0 else (path.first.length - 1) << 6 | path.length,
+  for (final id in path) ...id,
+  ...key ?? testKey,
+  ...u32(at),
+  ...List.filled(64, 0x5A), // signature
+  0x81, // a chat node, with its name
+  ...utf8.encode('Test Node'),
+];
