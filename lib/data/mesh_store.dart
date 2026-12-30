@@ -909,6 +909,24 @@ class MeshStore {
         },
       );
 
+  /// The messages among [ids] that chats still show as unread, oldest first.
+  Future<List<Message>> stillUnread(Iterable<int> ids) => _db
+      .customSelect(
+        'SELECT m.* FROM messages m '
+        'LEFT JOIN thread_states t '
+        'ON t.radio_key = m.radio_key AND t.thread = m.thread '
+        'WHERE m.id IN (SELECT value FROM json_each(?)) '
+        'AND m.id > COALESCE(t.last_read_id, 0) '
+        'AND ${shownSql('m.')} '
+        'ORDER BY m.id',
+        variables: [
+          Variable.withString(jsonEncode([...ids])),
+        ],
+        readsFrom: {_db.messages, _db.threadStates, _db.settings},
+      )
+      .asyncMap(_db.messages.mapFromRow)
+      .get();
+
   /// Marks everything in [thread] up to now as read.
   Future<void> markRead(String radioKey, String thread) async {
     final newest = _db.messages.id.max();

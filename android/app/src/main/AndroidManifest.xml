@@ -67,6 +67,10 @@
         <receiver
             android:name=".ClipboardClearReceiver"
             android:exported="false" />
+        <!-- "Reply" and "Mark as read" on a message's notification. -->
+        <receiver
+            android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver"
+            android:exported="false" />
         <service
             android:name=".KeepAliveService"
             android:exported="false"

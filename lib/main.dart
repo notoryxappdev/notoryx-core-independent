@@ -24,6 +24,7 @@ import 'app/zone_alerts.dart';
 import 'app/node_journal.dart';
 import 'app/path_graph.dart';
 import 'app/message_filters.dart';
+import 'app/notification_replies.dart';
 import 'app/notifications.dart';
 import 'app/outbox.dart';
 import 'l10n/l10n.dart';
@@ -87,8 +88,8 @@ class _RadioGate extends ConsumerStatefulWidget {
 }
 
 class _RadioGateState extends ConsumerState<_RadioGate> {
-  /// A chat a notification asked for before its radio's chats were showing.
-  ChatLink? _pendingChat;
+  /// A notification tapped before any radio's chats were showing.
+  NotificationPayload? _pending;
 
   /// What the home screen last showed, kept through a connection attempt.
   ({String key, String name})? _shown;
@@ -98,8 +99,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       listenForWidgetTaps(_openSafety);
-      final launched = await ref.read(messageNotifierProvider).init(_openChat);
-      if (launched != null) _openChat(launched);
+      await ref.read(messageNotifierProvider).init(_openChat);
     });
   }
 
@@ -111,14 +111,20 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     );
   }
 
-  void _openChat(ChatLink chat) {
+  Future<void> _openChat(NotificationPayload tapped) async {
+    if (!mounted) return;
+    final replies = ref.read(notificationRepliesProvider);
+    await replies.takeDraft(tapped);
     // Alerts about no one chat (your own radio) just bring the app up.
+    final chat = tapped.chat;
     if (!mounted || chat.thread.isEmpty) return;
-    if (ref.read(radioKeyProvider) case null || '') {
-      _pendingChat = chat; // opened once the chats are showing
+    final showing = ref.read(radioKeyProvider);
+    if (showing == null || showing.isEmpty) {
+      _pending = tapped; // opened once the chats are showing
       return;
     }
-    _pendingChat = null;
+    _pending = null;
+    if (!await replies.canOpen(tapped, showing: showing) || !mounted) return;
     _navigator.currentState?.popUntil((route) => route.isFirst);
     _navigator.currentState?.push(
       MaterialPageRoute<void>(
@@ -153,6 +159,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(homeWidgetSyncProvider, (_, _) {});
     ref.listen(scheduledSenderProvider, (_, _) {});
     ref.listen(outboxSenderProvider, (_, _) {});
+    ref.listen(notificationRepliesProvider, (_, _) {});
     ref.listen(filterKeeperProvider, (_, _) {});
     ref.listen(botRunnerProvider, (_, _) {});
     ref.listen(channelCleanerProvider, (_, _) {});
@@ -168,9 +175,9 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
       if (live(previous) != live(next)) {
         Navigator.of(context).popUntil((route) => route.isFirst);
       }
-      if (hasChats && _pendingChat != null) {
-        final chat = _pendingChat!;
-        WidgetsBinding.instance.addPostFrameCallback((_) => _openChat(chat));
+      if (hasChats && _pending != null) {
+        final tapped = _pending!;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _openChat(tapped));
       }
     });
     final state = ref.watch(connectionProvider);

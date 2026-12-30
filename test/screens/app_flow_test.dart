@@ -18,6 +18,7 @@ import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/keep_alive.dart';
 import 'package:notoryx_core/app/deep_link_handler.dart';
 import 'package:notoryx_core/app/mesh_links.dart';
+import 'package:notoryx_core/app/notification_replies.dart';
 import 'package:notoryx_core/app/notifications.dart';
 import 'package:notoryx_core/app/radio_connector.dart';
 import 'package:notoryx_core/app/appearance.dart';
@@ -28,6 +29,7 @@ import 'package:notoryx_core/presets/area_presets_provider.dart';
 import 'package:notoryx_core/radio/radio.dart';
 import 'package:notoryx_core/app/area_messages.dart' show areaMessagesSetting;
 
+import '../support/fake_notifier.dart';
 import '../support/fake_radio_link.dart';
 import '../support/radio_frames.dart';
 import '../support/scripted_radio.dart';
@@ -90,25 +92,6 @@ class _FakeBackgroundKeeper implements BackgroundKeeper {
   Future<void> requestBatteryUnrestricted() async => requests++;
 }
 
-class _FakeNotifier implements MessageNotifier {
-  final shown = <({String title, String body, ChatLink chat})>[];
-  void Function(ChatLink chat)? onOpen;
-
-  @override
-  Future<ChatLink?> init(void Function(ChatLink chat) onOpen) async {
-    this.onOpen = onOpen;
-    return null;
-  }
-
-  @override
-  Future<void> show({
-    required int id,
-    required String title,
-    required String body,
-    required ChatLink chat,
-  }) async => shown.add((title: title, body: body, chat: chat));
-}
-
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
@@ -116,7 +99,7 @@ void main() {
   late ScriptedRadio radio;
   late _FakeConnector connector;
   late MeshDatabase db;
-  late _FakeNotifier notifier;
+  late FakeNotifier notifier;
   late _FakeBackgroundKeeper keepAlive;
 
   /// Adjusts each scripted radio as it's created.
@@ -132,7 +115,7 @@ void main() {
       return link;
     });
     db = MeshDatabase.inMemory();
-    notifier = _FakeNotifier();
+    notifier = FakeNotifier();
     keepAlive = _FakeBackgroundKeeper();
     inFront = true;
   });
@@ -920,13 +903,104 @@ void main() {
 
   testWidgets('tapping a notification opens its chat', (tester) async {
     await connect(tester);
-    notifier.onOpen!((
-      thread: Threads.channel(1),
-      title: '#trail',
-      isChannel: true,
-    ));
+    notifier.onOpen!(
+      NotificationPayload(
+        chat: (thread: Threads.channel(1), title: '#trail', isChannel: true),
+      ),
+    );
     await settle(tester);
     expect(find.widgetWithText(AppBar, '#trail'), findsOneWidget);
+    await cleanUp(tester);
+  });
+
+  testWidgets('a notification of another radio only brings up the app', (
+    tester,
+  ) async {
+    await connect(tester);
+    notifier.onOpen!(
+      NotificationPayload(
+        chat: (thread: Threads.channel(1), title: '#trail', isChannel: true),
+        radioKey: 'ff' * 32,
+      ),
+    );
+    await settle(tester);
+    expect(find.widgetWithText(AppBar, '#trail'), findsNothing);
+    expect(find.text('Public'), findsOneWidget, reason: 'still the chat list');
+    await cleanUp(tester);
+  });
+
+  testWidgets('a reply that was not sent lands in the message box', (
+    tester,
+  ) async {
+    await connect(tester);
+    final key = (await tester.runAsync(
+      () => MeshStore(db).watchRadios().first,
+    ))!.single.publicKey;
+    Future<void> tapUnsent(String text, int id) async {
+      notifier.onOpen!(
+        NotificationPayload(
+          chat: (thread: Threads.channel(1), title: '#trail', isChannel: true),
+          id: id,
+          radioKey: key,
+          sender: 'Ridge',
+          draft: text,
+        ),
+      );
+      await settle(tester);
+    }
+
+    String box() =>
+        tester.widget<TextField>(find.byType(TextField)).controller!.text;
+
+    await tapUnsent('On my way', 1);
+    expect(find.widgetWithText(AppBar, '#trail'), findsOneWidget);
+    expect(box(), '@[Ridge] On my way');
+
+    // With the chat open, and something typed just before leaving the app.
+    await tester.enterText(find.byType(TextField), 'Nearly there');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 30)),
+    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tapUnsent('Ten minutes', 2);
+    expect(box(), 'Nearly there @[Ridge] Ten minutes');
+
+    // The chat opened again is still the one in front.
+    radio.queue.add(channelMessageFrame('Ridge: great', channel: 1));
+    link.emit([PushCode.messagesWaiting]);
+    await settle(tester);
+    expect(notifier.shown, isEmpty);
+    await cleanUp(tester);
+  });
+
+  testWidgets('a reply kept as a draft shows up in the open chat', (
+    tester,
+  ) async {
+    await connect(tester);
+    await tester.tap(find.text('#trail'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), 'Nearly there');
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(TextField)),
+    );
+    final drafts = container.read(chatDraftsProvider);
+    final key = container.read(radioKeyProvider)!;
+    await tester.runAsync(
+      () => drafts.add(key, Threads.channel(0), 'for everyone'),
+    );
+    await tester.runAsync(
+      () => drafts.add(key, Threads.channel(1), 'too long'),
+    );
+    await settle(tester);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      'Nearly there too long',
+    );
+    await tester.pageBack();
+    await settle(tester);
+    expect(find.text('Draft: Nearly there too long'), findsOneWidget);
+    expect(find.text('Draft: for everyone'), findsOneWidget);
     await cleanUp(tester);
   });
 
