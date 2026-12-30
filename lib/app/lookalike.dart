@@ -65,8 +65,12 @@ bool looksAlike(String name, String trusted) =>
     _alike(_glance(name), _glance(trusted));
 
 /// Contacts whose name could be taken for a favourite of the same kind, by
-/// public key, with that favourite.
-Map<String, Contact> lookalikes(List<Contact> contacts) {
+/// public key, with that favourite. [known] holds the names the person has
+/// said are fine, by public key; a new name is checked again.
+Map<String, Contact> lookalikes(
+  List<Contact> contacts, {
+  Map<String, String> known = const {},
+}) {
   final trusted = [
     for (final c in contacts)
       if (isFavourite(c)) (contact: c, glance: _glance(c.name)),
@@ -74,7 +78,7 @@ Map<String, Contact> lookalikes(List<Contact> contacts) {
   if (trusted.isEmpty) return const {};
   final found = <String, Contact>{};
   for (final c in contacts) {
-    if (isFavourite(c)) continue;
+    if (isFavourite(c) || known[c.publicKey] == c.name) continue;
     final glance = _glance(c.name);
     for (final t in trusted) {
       if (t.contact.type == c.type && _alike(glance, t.glance)) {
@@ -86,7 +90,20 @@ Map<String, Contact> lookalikes(List<Contact> contacts) {
   return found;
 }
 
-final lookalikesProvider = Provider.family<Map<String, Contact>, String>(
-  (ref, radioKey) =>
-      lookalikes(ref.watch(contactsProvider(radioKey)).value ?? const []),
+const _knownPrefix = 'lookalike_known:';
+
+final _knownNamesProvider = StreamProvider<Map<String, String>>(
+  (ref) => ref.watch(storeProvider).watchSettingsWithPrefix(_knownPrefix),
 );
+
+/// [lookalikes] among a radio's contacts, as they change.
+final lookalikesProvider = Provider.family<Map<String, Contact>, String>(
+  (ref, radioKey) => lookalikes(
+    ref.watch(contactsProvider(radioKey)).value ?? const [],
+    known: ref.watch(_knownNamesProvider).value ?? const {},
+  ),
+);
+
+/// Stops the warning for this contact, until it changes its name.
+Future<void> saveKnownName(MeshStore store, Contact contact) =>
+    store.saveSetting('$_knownPrefix${contact.publicKey}', contact.name);

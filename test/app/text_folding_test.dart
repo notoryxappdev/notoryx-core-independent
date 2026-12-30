@@ -77,5 +77,14 @@ void main() {
       expect(found.keys, ['b']);
       expect(found['b']!.publicKey, 'a');
     });
+
+    test('a name you said is fine is quiet until it changes', () {
+      final contacts = [
+        _contact('a', 'Alice', favourite: true),
+        _contact('b', 'Alice'),
+      ];
+      expect(lookalikes(contacts, known: {'b': 'Alice'}), isEmpty);
+      expect(lookalikes(contacts, known: {'b': 'Alicia'}).keys, ['b']);
+    });
   });
 }
