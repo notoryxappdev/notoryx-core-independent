@@ -95,6 +95,9 @@ class ScriptedRadio {
   /// The attempt byte of every direct message sent, in order.
   final textAttempts = <int>[];
 
+  /// What every direct message and channel post said, in order.
+  final sentTexts = <String>[];
+
   List<List<int>> _answer(List<int> frame) => switch (frame[0]) {
     // Signing: ready for 8 KB, then a dummy signature.
     33 => [
@@ -146,7 +149,8 @@ class ScriptedRadio {
     ],
     CommandCode.sendTextMessage => _text(frame),
     CommandCode.resetPath => _resetPath(),
-    CommandCode.sendChannelText => [okFrame()],
+    CommandCode.sendChannelText => _post(frame),
+    CommandCode.setFloodScope => [okFrame()],
     CommandCode.sendChannelTextInArea ||
     CommandCode.getAreaRegion ||
     CommandCode.setAreaRegion ||
@@ -579,9 +583,16 @@ class ScriptedRadio {
     }
     final attempt = frame[2];
     textAttempts.add(attempt);
+    sentTexts.add(utf8.decode(frame.sublist(13)));
     return [
       [ResponseCode.sent, routed ? 0 : 1, ...u32(ack + attempt), ...u32(5000)],
     ];
+  }
+
+  List<List<int>> _post(List<int> frame) {
+    if (refuseText) return [errorFrame(RadioErrorCode.tableFull)];
+    sentTexts.add(utf8.decode(frame.sublist(7)));
+    return [okFrame()];
   }
 
   List<List<int>> _resetPath() {

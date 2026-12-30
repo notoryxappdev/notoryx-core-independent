@@ -116,6 +116,11 @@ List<int> channelMessageFrame(String text, {int channel = 0}) => [
   ...utf8.encode(text),
 ];
 
+/// A post on [slot] as it arrives, sent [at] this Unix time.
+ChannelMessage channelPost(String text, int at, {int slot = 0}) => decodeFrame(
+  channelMessageFrame(text, channel: slot)..replaceRange(7, 11, u32(at)),
+) as ChannelMessage;
+
 /// A repeater's 56-byte status block, as in the firmware's RepeaterStats.
 List<int> repeaterStatusBlock({int battery = 4100, int upTime = 90061}) => [
   ...u16(battery),

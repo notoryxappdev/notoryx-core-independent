@@ -23,7 +23,9 @@ import 'app/network_scan.dart';
 import 'app/zone_alerts.dart';
 import 'app/node_journal.dart';
 import 'app/path_graph.dart';
+import 'app/message_filters.dart';
 import 'app/notifications.dart';
+import 'app/outbox.dart';
 import 'l10n/l10n.dart';
 import 'screens/app_lock_screen.dart';
 import 'screens/conversation_screen.dart';
@@ -150,6 +152,8 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(mqttBridgeProvider, (_, _) {});
     ref.listen(homeWidgetSyncProvider, (_, _) {});
     ref.listen(scheduledSenderProvider, (_, _) {});
+    ref.listen(outboxSenderProvider, (_, _) {});
+    ref.listen(filterKeeperProvider, (_, _) {});
     ref.listen(botRunnerProvider, (_, _) {});
     ref.listen(channelCleanerProvider, (_, _) {});
     ref.listen(coverageSharingProvider, (_, _) {});

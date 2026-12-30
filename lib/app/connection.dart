@@ -8,6 +8,7 @@ import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
 import 'connection_log.dart';
+import 'message_filters.dart';
 import 'radio_connector.dart';
 import 'channel_conflicts.dart';
 
@@ -294,7 +295,11 @@ class ConnectionController extends Notifier<RadioConnectionState> {
     // Watch for the drop straight away, so one during setup isn't missed.
     unawaited(link.done.then((_) => _onLinkDropped(link, target)));
     final session = _session = RadioSession(link);
-    final sync = _sync = MeshSync(session, ref.read(storeProvider));
+    final sync = _sync = MeshSync(
+      session,
+      ref.read(storeProvider),
+      judge: ref.read(messageFiltersProvider).judge,
+    );
     final radio = await sync.start();
     if (!ref.mounted || generation != _generation) {
       _log.add('connected, but no longer wanted; closing');

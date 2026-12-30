@@ -5,6 +5,12 @@ import 'package:notoryx_core/data/data.dart';
 /// added, newest first.
 Future<void> rollBackTo(MeshDatabase db, int version) async {
   final steps = <int, List<String>>{
+    16: [
+      'DROP TABLE bookmarks',
+      'DROP TABLE removed_messages',
+      'ALTER TABLE thread_states DROP COLUMN silent',
+      'ALTER TABLE messages DROP COLUMN hidden_by',
+    ],
     15: ['DROP TABLE journal_sightings', 'DROP TABLE journal_nodes'],
     14: ['DROP TABLE photo_chunks'],
     13: ['DROP TABLE heard_paths'],

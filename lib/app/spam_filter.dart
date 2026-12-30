@@ -22,6 +22,9 @@ const spamCopiesShown = 2;
 
 final _sosWord = RegExp(r'\bsos\b', caseSensitive: false);
 
+/// Whether [body] could be a call for help, which no filter may hide.
+bool mentionsSos(String body) => _sosWord.hasMatch(body);
+
 /// Whether the filter is on.
 final spamFilterProvider = StreamProvider<bool>(
   (ref) => ref
@@ -45,7 +48,7 @@ Set<int> spamRepeats(Iterable<Message> oldestFirst, {String? myName}) {
     if (m.outgoing || m.kind != MessageKind.channel || sender == null) {
       continue;
     }
-    if (_sosWord.hasMatch(m.body) || mentions(m.body, myName)) continue;
+    if (mentionsSos(m.body) || mentions(m.body, myName)) continue;
     final text = m.body.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
     final times = seen.putIfAbsent('${m.thread}|$sender|$text', () => [])
       ..removeWhere((t) => m.storedAt - t > spamWindow.inMilliseconds);

@@ -43,6 +43,8 @@ bool databaseSetAside = false;
     PhotoChunks,
     JournalNodes,
     JournalSightings,
+    RemovedMessages,
+    Bookmarks,
   ],
 )
 class MeshDatabase extends _$MeshDatabase {
@@ -71,7 +73,7 @@ class MeshDatabase extends _$MeshDatabase {
   factory MeshDatabase.inMemory() => MeshDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 15;
+  int get schemaVersion => 16;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -139,6 +141,13 @@ class MeshDatabase extends _$MeshDatabase {
         await m.createTable(journalNodes);
         await m.createTable(journalSightings);
         await m.createIndex(journalSightingsByNode);
+      }
+      // 16: filters, deleting, bookmarks, and chats that never notify.
+      if (from < 16) {
+        await m.addColumn(messages, messages.hiddenBy);
+        if (from >= 4) await m.addColumn(threadStates, threadStates.silent);
+        await m.createTable(removedMessages);
+        await m.createTable(bookmarks);
       }
     },
     beforeOpen: (details) async {

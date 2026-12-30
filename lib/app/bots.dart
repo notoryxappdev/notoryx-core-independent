@@ -13,6 +13,7 @@ import 'blocking.dart';
 import 'bot_commands.dart';
 import 'chat_send.dart';
 import 'connection.dart';
+import 'message_filters.dart';
 import 'notifications.dart';
 import 'safety.dart';
 
@@ -302,7 +303,7 @@ final botRunnerProvider = Provider<void>((ref) {
       settings,
       m,
       senderName: name,
-      blocked: blocks.blocks(m),
+      blocked: blocks.blocks(m) || hiddenReason(m) != null,
       now: ref.read(safetyClockProvider)(),
       position: switch ((
         state.radio.self.latitude,

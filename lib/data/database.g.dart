@@ -1557,6 +1557,17 @@ class $MessagesTable extends Messages with TableInfo<$MessagesTable, Message> {
     requiredDuringInsert: false,
     defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
   );
+  static const VerificationMeta _hiddenByMeta = const VerificationMeta(
+    'hiddenBy',
+  );
+  @override
+  late final GeneratedColumn<String> hiddenBy = GeneratedColumn<String>(
+    'hidden_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1580,6 +1591,7 @@ class $MessagesTable extends Messages with TableInfo<$MessagesTable, Message> {
     signer,
     signatureValid,
     dedupeKey,
+    hiddenBy,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1722,6 +1734,12 @@ class $MessagesTable extends Messages with TableInfo<$MessagesTable, Message> {
         dedupeKey.isAcceptableOrUnknown(data['dedupe_key']!, _dedupeKeyMeta),
       );
     }
+    if (data.containsKey('hidden_by')) {
+      context.handle(
+        _hiddenByMeta,
+        hiddenBy.isAcceptableOrUnknown(data['hidden_by']!, _hiddenByMeta),
+      );
+    }
     return context;
   }
 
@@ -1819,6 +1837,10 @@ class $MessagesTable extends Messages with TableInfo<$MessagesTable, Message> {
         DriftSqlType.string,
         data['${effectivePrefix}dedupe_key'],
       ),
+      hiddenBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}hidden_by'],
+      ),
     );
   }
 
@@ -1881,6 +1903,10 @@ class Message extends DataClass implements Insertable<Message> {
 
   /// Incoming only: identifies a message so a repeat delivery is dropped.
   final String? dedupeKey;
+
+  /// Incoming channel posts: why the filters hid it. Null when they didn't,
+  /// empty when the person said to show it all the same.
+  final String? hiddenBy;
   const Message({
     required this.id,
     required this.radioKey,
@@ -1903,6 +1929,7 @@ class Message extends DataClass implements Insertable<Message> {
     this.signer,
     this.signatureValid,
     this.dedupeKey,
+    this.hiddenBy,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1954,6 +1981,9 @@ class Message extends DataClass implements Insertable<Message> {
     if (!nullToAbsent || dedupeKey != null) {
       map['dedupe_key'] = Variable<String>(dedupeKey);
     }
+    if (!nullToAbsent || hiddenBy != null) {
+      map['hidden_by'] = Variable<String>(hiddenBy);
+    }
     return map;
   }
 
@@ -1998,6 +2028,9 @@ class Message extends DataClass implements Insertable<Message> {
       dedupeKey: dedupeKey == null && nullToAbsent
           ? const Value.absent()
           : Value(dedupeKey),
+      hiddenBy: hiddenBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(hiddenBy),
     );
   }
 
@@ -2032,6 +2065,7 @@ class Message extends DataClass implements Insertable<Message> {
       signer: serializer.fromJson<String?>(json['signer']),
       signatureValid: serializer.fromJson<bool?>(json['signatureValid']),
       dedupeKey: serializer.fromJson<String?>(json['dedupeKey']),
+      hiddenBy: serializer.fromJson<String?>(json['hiddenBy']),
     );
   }
   @override
@@ -2063,6 +2097,7 @@ class Message extends DataClass implements Insertable<Message> {
       'signer': serializer.toJson<String?>(signer),
       'signatureValid': serializer.toJson<bool?>(signatureValid),
       'dedupeKey': serializer.toJson<String?>(dedupeKey),
+      'hiddenBy': serializer.toJson<String?>(hiddenBy),
     };
   }
 
@@ -2088,6 +2123,7 @@ class Message extends DataClass implements Insertable<Message> {
     Value<String?> signer = const Value.absent(),
     Value<bool?> signatureValid = const Value.absent(),
     Value<String?> dedupeKey = const Value.absent(),
+    Value<String?> hiddenBy = const Value.absent(),
   }) => Message(
     id: id ?? this.id,
     radioKey: radioKey ?? this.radioKey,
@@ -2112,6 +2148,7 @@ class Message extends DataClass implements Insertable<Message> {
         ? signatureValid.value
         : this.signatureValid,
     dedupeKey: dedupeKey.present ? dedupeKey.value : this.dedupeKey,
+    hiddenBy: hiddenBy.present ? hiddenBy.value : this.hiddenBy,
   );
   Message copyWithCompanion(MessagesCompanion data) {
     return Message(
@@ -2144,6 +2181,7 @@ class Message extends DataClass implements Insertable<Message> {
           ? data.signatureValid.value
           : this.signatureValid,
       dedupeKey: data.dedupeKey.present ? data.dedupeKey.value : this.dedupeKey,
+      hiddenBy: data.hiddenBy.present ? data.hiddenBy.value : this.hiddenBy,
     );
   }
 
@@ -2170,7 +2208,8 @@ class Message extends DataClass implements Insertable<Message> {
           ..write('region: $region, ')
           ..write('signer: $signer, ')
           ..write('signatureValid: $signatureValid, ')
-          ..write('dedupeKey: $dedupeKey')
+          ..write('dedupeKey: $dedupeKey, ')
+          ..write('hiddenBy: $hiddenBy')
           ..write(')'))
         .toString();
   }
@@ -2198,6 +2237,7 @@ class Message extends DataClass implements Insertable<Message> {
     signer,
     signatureValid,
     dedupeKey,
+    hiddenBy,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -2223,7 +2263,8 @@ class Message extends DataClass implements Insertable<Message> {
           other.region == this.region &&
           other.signer == this.signer &&
           other.signatureValid == this.signatureValid &&
-          other.dedupeKey == this.dedupeKey);
+          other.dedupeKey == this.dedupeKey &&
+          other.hiddenBy == this.hiddenBy);
 }
 
 class MessagesCompanion extends UpdateCompanion<Message> {
@@ -2248,6 +2289,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
   final Value<String?> signer;
   final Value<bool?> signatureValid;
   final Value<String?> dedupeKey;
+  final Value<String?> hiddenBy;
   const MessagesCompanion({
     this.id = const Value.absent(),
     this.radioKey = const Value.absent(),
@@ -2270,6 +2312,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
     this.signer = const Value.absent(),
     this.signatureValid = const Value.absent(),
     this.dedupeKey = const Value.absent(),
+    this.hiddenBy = const Value.absent(),
   });
   MessagesCompanion.insert({
     this.id = const Value.absent(),
@@ -2293,6 +2336,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
     this.signer = const Value.absent(),
     this.signatureValid = const Value.absent(),
     this.dedupeKey = const Value.absent(),
+    this.hiddenBy = const Value.absent(),
   }) : radioKey = Value(radioKey),
        kind = Value(kind),
        thread = Value(thread),
@@ -2323,6 +2367,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
     Expression<String>? signer,
     Expression<bool>? signatureValid,
     Expression<String>? dedupeKey,
+    Expression<String>? hiddenBy,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2346,6 +2391,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
       if (signer != null) 'signer': signer,
       if (signatureValid != null) 'signature_valid': signatureValid,
       if (dedupeKey != null) 'dedupe_key': dedupeKey,
+      if (hiddenBy != null) 'hidden_by': hiddenBy,
     });
   }
 
@@ -2371,6 +2417,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
     Value<String?>? signer,
     Value<bool?>? signatureValid,
     Value<String?>? dedupeKey,
+    Value<String?>? hiddenBy,
   }) {
     return MessagesCompanion(
       id: id ?? this.id,
@@ -2394,6 +2441,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
       signer: signer ?? this.signer,
       signatureValid: signatureValid ?? this.signatureValid,
       dedupeKey: dedupeKey ?? this.dedupeKey,
+      hiddenBy: hiddenBy ?? this.hiddenBy,
     );
   }
 
@@ -2467,6 +2515,9 @@ class MessagesCompanion extends UpdateCompanion<Message> {
     if (dedupeKey.present) {
       map['dedupe_key'] = Variable<String>(dedupeKey.value);
     }
+    if (hiddenBy.present) {
+      map['hidden_by'] = Variable<String>(hiddenBy.value);
+    }
     return map;
   }
 
@@ -2493,7 +2544,8 @@ class MessagesCompanion extends UpdateCompanion<Message> {
           ..write('region: $region, ')
           ..write('signer: $signer, ')
           ..write('signatureValid: $signatureValid, ')
-          ..write('dedupeKey: $dedupeKey')
+          ..write('dedupeKey: $dedupeKey, ')
+          ..write('hiddenBy: $hiddenBy')
           ..write(')'))
         .toString();
   }
@@ -2758,8 +2810,27 @@ class $ThreadStatesTable extends ThreadStates
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _silentMeta = const VerificationMeta('silent');
   @override
-  List<GeneratedColumn> get $columns => [radioKey, thread, lastReadId, muted];
+  late final GeneratedColumn<bool> silent = GeneratedColumn<bool>(
+    'silent',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("silent" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    radioKey,
+    thread,
+    lastReadId,
+    muted,
+    silent,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -2803,6 +2874,12 @@ class $ThreadStatesTable extends ThreadStates
         muted.isAcceptableOrUnknown(data['muted']!, _mutedMeta),
       );
     }
+    if (data.containsKey('silent')) {
+      context.handle(
+        _silentMeta,
+        silent.isAcceptableOrUnknown(data['silent']!, _silentMeta),
+      );
+    }
     return context;
   }
 
@@ -2828,6 +2905,10 @@ class $ThreadStatesTable extends ThreadStates
         DriftSqlType.bool,
         data['${effectivePrefix}muted'],
       )!,
+      silent: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}silent'],
+      )!,
     );
   }
 
@@ -2843,12 +2924,18 @@ class ThreadState extends DataClass implements Insertable<ThreadState> {
 
   /// Newest message id seen; incoming messages above it are unread.
   final int lastReadId;
+
+  /// Only messages that mention you notify.
   final bool muted;
+
+  /// With [muted]: not even those do.
+  final bool silent;
   const ThreadState({
     required this.radioKey,
     required this.thread,
     required this.lastReadId,
     required this.muted,
+    required this.silent,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2857,6 +2944,7 @@ class ThreadState extends DataClass implements Insertable<ThreadState> {
     map['thread'] = Variable<String>(thread);
     map['last_read_id'] = Variable<int>(lastReadId);
     map['muted'] = Variable<bool>(muted);
+    map['silent'] = Variable<bool>(silent);
     return map;
   }
 
@@ -2866,6 +2954,7 @@ class ThreadState extends DataClass implements Insertable<ThreadState> {
       thread: Value(thread),
       lastReadId: Value(lastReadId),
       muted: Value(muted),
+      silent: Value(silent),
     );
   }
 
@@ -2879,6 +2968,7 @@ class ThreadState extends DataClass implements Insertable<ThreadState> {
       thread: serializer.fromJson<String>(json['thread']),
       lastReadId: serializer.fromJson<int>(json['lastReadId']),
       muted: serializer.fromJson<bool>(json['muted']),
+      silent: serializer.fromJson<bool>(json['silent']),
     );
   }
   @override
@@ -2889,6 +2979,7 @@ class ThreadState extends DataClass implements Insertable<ThreadState> {
       'thread': serializer.toJson<String>(thread),
       'lastReadId': serializer.toJson<int>(lastReadId),
       'muted': serializer.toJson<bool>(muted),
+      'silent': serializer.toJson<bool>(silent),
     };
   }
 
@@ -2897,11 +2988,13 @@ class ThreadState extends DataClass implements Insertable<ThreadState> {
     String? thread,
     int? lastReadId,
     bool? muted,
+    bool? silent,
   }) => ThreadState(
     radioKey: radioKey ?? this.radioKey,
     thread: thread ?? this.thread,
     lastReadId: lastReadId ?? this.lastReadId,
     muted: muted ?? this.muted,
+    silent: silent ?? this.silent,
   );
   ThreadState copyWithCompanion(ThreadStatesCompanion data) {
     return ThreadState(
@@ -2911,6 +3004,7 @@ class ThreadState extends DataClass implements Insertable<ThreadState> {
           ? data.lastReadId.value
           : this.lastReadId,
       muted: data.muted.present ? data.muted.value : this.muted,
+      silent: data.silent.present ? data.silent.value : this.silent,
     );
   }
 
@@ -2920,13 +3014,14 @@ class ThreadState extends DataClass implements Insertable<ThreadState> {
           ..write('radioKey: $radioKey, ')
           ..write('thread: $thread, ')
           ..write('lastReadId: $lastReadId, ')
-          ..write('muted: $muted')
+          ..write('muted: $muted, ')
+          ..write('silent: $silent')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(radioKey, thread, lastReadId, muted);
+  int get hashCode => Object.hash(radioKey, thread, lastReadId, muted, silent);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2934,7 +3029,8 @@ class ThreadState extends DataClass implements Insertable<ThreadState> {
           other.radioKey == this.radioKey &&
           other.thread == this.thread &&
           other.lastReadId == this.lastReadId &&
-          other.muted == this.muted);
+          other.muted == this.muted &&
+          other.silent == this.silent);
 }
 
 class ThreadStatesCompanion extends UpdateCompanion<ThreadState> {
@@ -2942,12 +3038,14 @@ class ThreadStatesCompanion extends UpdateCompanion<ThreadState> {
   final Value<String> thread;
   final Value<int> lastReadId;
   final Value<bool> muted;
+  final Value<bool> silent;
   final Value<int> rowid;
   const ThreadStatesCompanion({
     this.radioKey = const Value.absent(),
     this.thread = const Value.absent(),
     this.lastReadId = const Value.absent(),
     this.muted = const Value.absent(),
+    this.silent = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ThreadStatesCompanion.insert({
@@ -2955,6 +3053,7 @@ class ThreadStatesCompanion extends UpdateCompanion<ThreadState> {
     required String thread,
     this.lastReadId = const Value.absent(),
     this.muted = const Value.absent(),
+    this.silent = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : radioKey = Value(radioKey),
        thread = Value(thread);
@@ -2963,6 +3062,7 @@ class ThreadStatesCompanion extends UpdateCompanion<ThreadState> {
     Expression<String>? thread,
     Expression<int>? lastReadId,
     Expression<bool>? muted,
+    Expression<bool>? silent,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2970,6 +3070,7 @@ class ThreadStatesCompanion extends UpdateCompanion<ThreadState> {
       if (thread != null) 'thread': thread,
       if (lastReadId != null) 'last_read_id': lastReadId,
       if (muted != null) 'muted': muted,
+      if (silent != null) 'silent': silent,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2979,6 +3080,7 @@ class ThreadStatesCompanion extends UpdateCompanion<ThreadState> {
     Value<String>? thread,
     Value<int>? lastReadId,
     Value<bool>? muted,
+    Value<bool>? silent,
     Value<int>? rowid,
   }) {
     return ThreadStatesCompanion(
@@ -2986,6 +3088,7 @@ class ThreadStatesCompanion extends UpdateCompanion<ThreadState> {
       thread: thread ?? this.thread,
       lastReadId: lastReadId ?? this.lastReadId,
       muted: muted ?? this.muted,
+      silent: silent ?? this.silent,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3005,6 +3108,9 @@ class ThreadStatesCompanion extends UpdateCompanion<ThreadState> {
     if (muted.present) {
       map['muted'] = Variable<bool>(muted.value);
     }
+    if (silent.present) {
+      map['silent'] = Variable<bool>(silent.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -3018,6 +3124,7 @@ class ThreadStatesCompanion extends UpdateCompanion<ThreadState> {
           ..write('thread: $thread, ')
           ..write('lastReadId: $lastReadId, ')
           ..write('muted: $muted, ')
+          ..write('silent: $silent, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -8025,6 +8132,722 @@ class JournalSightingsCompanion extends UpdateCompanion<JournalSighting> {
   }
 }
 
+class $RemovedMessagesTable extends RemovedMessages
+    with TableInfo<$RemovedMessagesTable, RemovedMessage> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RemovedMessagesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _fingerprintMeta = const VerificationMeta(
+    'fingerprint',
+  );
+  @override
+  late final GeneratedColumn<String> fingerprint = GeneratedColumn<String>(
+    'fingerprint',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _atMeta = const VerificationMeta('at');
+  @override
+  late final GeneratedColumn<int> at = GeneratedColumn<int>(
+    'at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [fingerprint, at];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'removed_messages';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<RemovedMessage> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('fingerprint')) {
+      context.handle(
+        _fingerprintMeta,
+        fingerprint.isAcceptableOrUnknown(
+          data['fingerprint']!,
+          _fingerprintMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_fingerprintMeta);
+    }
+    if (data.containsKey('at')) {
+      context.handle(_atMeta, at.isAcceptableOrUnknown(data['at']!, _atMeta));
+    } else if (isInserting) {
+      context.missing(_atMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {fingerprint};
+  @override
+  RemovedMessage map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RemovedMessage(
+      fingerprint: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}fingerprint'],
+      )!,
+      at: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}at'],
+      )!,
+    );
+  }
+
+  @override
+  $RemovedMessagesTable createAlias(String alias) {
+    return $RemovedMessagesTable(attachedDatabase, alias);
+  }
+}
+
+class RemovedMessage extends DataClass implements Insertable<RemovedMessage> {
+  final String fingerprint;
+
+  /// Unix milliseconds.
+  final int at;
+  const RemovedMessage({required this.fingerprint, required this.at});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['fingerprint'] = Variable<String>(fingerprint);
+    map['at'] = Variable<int>(at);
+    return map;
+  }
+
+  RemovedMessagesCompanion toCompanion(bool nullToAbsent) {
+    return RemovedMessagesCompanion(
+      fingerprint: Value(fingerprint),
+      at: Value(at),
+    );
+  }
+
+  factory RemovedMessage.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RemovedMessage(
+      fingerprint: serializer.fromJson<String>(json['fingerprint']),
+      at: serializer.fromJson<int>(json['at']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'fingerprint': serializer.toJson<String>(fingerprint),
+      'at': serializer.toJson<int>(at),
+    };
+  }
+
+  RemovedMessage copyWith({String? fingerprint, int? at}) => RemovedMessage(
+    fingerprint: fingerprint ?? this.fingerprint,
+    at: at ?? this.at,
+  );
+  RemovedMessage copyWithCompanion(RemovedMessagesCompanion data) {
+    return RemovedMessage(
+      fingerprint: data.fingerprint.present
+          ? data.fingerprint.value
+          : this.fingerprint,
+      at: data.at.present ? data.at.value : this.at,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RemovedMessage(')
+          ..write('fingerprint: $fingerprint, ')
+          ..write('at: $at')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(fingerprint, at);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RemovedMessage &&
+          other.fingerprint == this.fingerprint &&
+          other.at == this.at);
+}
+
+class RemovedMessagesCompanion extends UpdateCompanion<RemovedMessage> {
+  final Value<String> fingerprint;
+  final Value<int> at;
+  final Value<int> rowid;
+  const RemovedMessagesCompanion({
+    this.fingerprint = const Value.absent(),
+    this.at = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  RemovedMessagesCompanion.insert({
+    required String fingerprint,
+    required int at,
+    this.rowid = const Value.absent(),
+  }) : fingerprint = Value(fingerprint),
+       at = Value(at);
+  static Insertable<RemovedMessage> custom({
+    Expression<String>? fingerprint,
+    Expression<int>? at,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (fingerprint != null) 'fingerprint': fingerprint,
+      if (at != null) 'at': at,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  RemovedMessagesCompanion copyWith({
+    Value<String>? fingerprint,
+    Value<int>? at,
+    Value<int>? rowid,
+  }) {
+    return RemovedMessagesCompanion(
+      fingerprint: fingerprint ?? this.fingerprint,
+      at: at ?? this.at,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (fingerprint.present) {
+      map['fingerprint'] = Variable<String>(fingerprint.value);
+    }
+    if (at.present) {
+      map['at'] = Variable<int>(at.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RemovedMessagesCompanion(')
+          ..write('fingerprint: $fingerprint, ')
+          ..write('at: $at, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $BookmarksTable extends Bookmarks
+    with TableInfo<$BookmarksTable, Bookmark> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BookmarksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _radioKeyMeta = const VerificationMeta(
+    'radioKey',
+  );
+  @override
+  late final GeneratedColumn<String> radioKey = GeneratedColumn<String>(
+    'radio_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _threadMeta = const VerificationMeta('thread');
+  @override
+  late final GeneratedColumn<String> thread = GeneratedColumn<String>(
+    'thread',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _authorMeta = const VerificationMeta('author');
+  @override
+  late final GeneratedColumn<String> author = GeneratedColumn<String>(
+    'author',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _bodyMeta = const VerificationMeta('body');
+  @override
+  late final GeneratedColumn<String> body = GeneratedColumn<String>(
+    'body',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sentAtMeta = const VerificationMeta('sentAt');
+  @override
+  late final GeneratedColumn<int> sentAt = GeneratedColumn<int>(
+    'sent_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _savedAtMeta = const VerificationMeta(
+    'savedAt',
+  );
+  @override
+  late final GeneratedColumn<int> savedAt = GeneratedColumn<int>(
+    'saved_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    radioKey,
+    thread,
+    title,
+    author,
+    body,
+    sentAt,
+    savedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'bookmarks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Bookmark> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('radio_key')) {
+      context.handle(
+        _radioKeyMeta,
+        radioKey.isAcceptableOrUnknown(data['radio_key']!, _radioKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_radioKeyMeta);
+    }
+    if (data.containsKey('thread')) {
+      context.handle(
+        _threadMeta,
+        thread.isAcceptableOrUnknown(data['thread']!, _threadMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_threadMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('author')) {
+      context.handle(
+        _authorMeta,
+        author.isAcceptableOrUnknown(data['author']!, _authorMeta),
+      );
+    }
+    if (data.containsKey('body')) {
+      context.handle(
+        _bodyMeta,
+        body.isAcceptableOrUnknown(data['body']!, _bodyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bodyMeta);
+    }
+    if (data.containsKey('sent_at')) {
+      context.handle(
+        _sentAtMeta,
+        sentAt.isAcceptableOrUnknown(data['sent_at']!, _sentAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sentAtMeta);
+    }
+    if (data.containsKey('saved_at')) {
+      context.handle(
+        _savedAtMeta,
+        savedAt.isAcceptableOrUnknown(data['saved_at']!, _savedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_savedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {radioKey, thread, sentAt, body},
+  ];
+  @override
+  Bookmark map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Bookmark(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      radioKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}radio_key'],
+      )!,
+      thread: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}thread'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      author: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}author'],
+      ),
+      body: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body'],
+      )!,
+      sentAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sent_at'],
+      )!,
+      savedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}saved_at'],
+      )!,
+    );
+  }
+
+  @override
+  $BookmarksTable createAlias(String alias) {
+    return $BookmarksTable(attachedDatabase, alias);
+  }
+}
+
+class Bookmark extends DataClass implements Insertable<Bookmark> {
+  final int id;
+  final String radioKey;
+  final String thread;
+
+  /// The chat's name when it was saved.
+  final String title;
+
+  /// Who wrote it, or null for your own.
+  final String? author;
+  final String body;
+
+  /// Sender's clock, Unix seconds.
+  final int sentAt;
+
+  /// Unix milliseconds.
+  final int savedAt;
+  const Bookmark({
+    required this.id,
+    required this.radioKey,
+    required this.thread,
+    required this.title,
+    this.author,
+    required this.body,
+    required this.sentAt,
+    required this.savedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['radio_key'] = Variable<String>(radioKey);
+    map['thread'] = Variable<String>(thread);
+    map['title'] = Variable<String>(title);
+    if (!nullToAbsent || author != null) {
+      map['author'] = Variable<String>(author);
+    }
+    map['body'] = Variable<String>(body);
+    map['sent_at'] = Variable<int>(sentAt);
+    map['saved_at'] = Variable<int>(savedAt);
+    return map;
+  }
+
+  BookmarksCompanion toCompanion(bool nullToAbsent) {
+    return BookmarksCompanion(
+      id: Value(id),
+      radioKey: Value(radioKey),
+      thread: Value(thread),
+      title: Value(title),
+      author: author == null && nullToAbsent
+          ? const Value.absent()
+          : Value(author),
+      body: Value(body),
+      sentAt: Value(sentAt),
+      savedAt: Value(savedAt),
+    );
+  }
+
+  factory Bookmark.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Bookmark(
+      id: serializer.fromJson<int>(json['id']),
+      radioKey: serializer.fromJson<String>(json['radioKey']),
+      thread: serializer.fromJson<String>(json['thread']),
+      title: serializer.fromJson<String>(json['title']),
+      author: serializer.fromJson<String?>(json['author']),
+      body: serializer.fromJson<String>(json['body']),
+      sentAt: serializer.fromJson<int>(json['sentAt']),
+      savedAt: serializer.fromJson<int>(json['savedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'radioKey': serializer.toJson<String>(radioKey),
+      'thread': serializer.toJson<String>(thread),
+      'title': serializer.toJson<String>(title),
+      'author': serializer.toJson<String?>(author),
+      'body': serializer.toJson<String>(body),
+      'sentAt': serializer.toJson<int>(sentAt),
+      'savedAt': serializer.toJson<int>(savedAt),
+    };
+  }
+
+  Bookmark copyWith({
+    int? id,
+    String? radioKey,
+    String? thread,
+    String? title,
+    Value<String?> author = const Value.absent(),
+    String? body,
+    int? sentAt,
+    int? savedAt,
+  }) => Bookmark(
+    id: id ?? this.id,
+    radioKey: radioKey ?? this.radioKey,
+    thread: thread ?? this.thread,
+    title: title ?? this.title,
+    author: author.present ? author.value : this.author,
+    body: body ?? this.body,
+    sentAt: sentAt ?? this.sentAt,
+    savedAt: savedAt ?? this.savedAt,
+  );
+  Bookmark copyWithCompanion(BookmarksCompanion data) {
+    return Bookmark(
+      id: data.id.present ? data.id.value : this.id,
+      radioKey: data.radioKey.present ? data.radioKey.value : this.radioKey,
+      thread: data.thread.present ? data.thread.value : this.thread,
+      title: data.title.present ? data.title.value : this.title,
+      author: data.author.present ? data.author.value : this.author,
+      body: data.body.present ? data.body.value : this.body,
+      sentAt: data.sentAt.present ? data.sentAt.value : this.sentAt,
+      savedAt: data.savedAt.present ? data.savedAt.value : this.savedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Bookmark(')
+          ..write('id: $id, ')
+          ..write('radioKey: $radioKey, ')
+          ..write('thread: $thread, ')
+          ..write('title: $title, ')
+          ..write('author: $author, ')
+          ..write('body: $body, ')
+          ..write('sentAt: $sentAt, ')
+          ..write('savedAt: $savedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, radioKey, thread, title, author, body, sentAt, savedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Bookmark &&
+          other.id == this.id &&
+          other.radioKey == this.radioKey &&
+          other.thread == this.thread &&
+          other.title == this.title &&
+          other.author == this.author &&
+          other.body == this.body &&
+          other.sentAt == this.sentAt &&
+          other.savedAt == this.savedAt);
+}
+
+class BookmarksCompanion extends UpdateCompanion<Bookmark> {
+  final Value<int> id;
+  final Value<String> radioKey;
+  final Value<String> thread;
+  final Value<String> title;
+  final Value<String?> author;
+  final Value<String> body;
+  final Value<int> sentAt;
+  final Value<int> savedAt;
+  const BookmarksCompanion({
+    this.id = const Value.absent(),
+    this.radioKey = const Value.absent(),
+    this.thread = const Value.absent(),
+    this.title = const Value.absent(),
+    this.author = const Value.absent(),
+    this.body = const Value.absent(),
+    this.sentAt = const Value.absent(),
+    this.savedAt = const Value.absent(),
+  });
+  BookmarksCompanion.insert({
+    this.id = const Value.absent(),
+    required String radioKey,
+    required String thread,
+    required String title,
+    this.author = const Value.absent(),
+    required String body,
+    required int sentAt,
+    required int savedAt,
+  }) : radioKey = Value(radioKey),
+       thread = Value(thread),
+       title = Value(title),
+       body = Value(body),
+       sentAt = Value(sentAt),
+       savedAt = Value(savedAt);
+  static Insertable<Bookmark> custom({
+    Expression<int>? id,
+    Expression<String>? radioKey,
+    Expression<String>? thread,
+    Expression<String>? title,
+    Expression<String>? author,
+    Expression<String>? body,
+    Expression<int>? sentAt,
+    Expression<int>? savedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (radioKey != null) 'radio_key': radioKey,
+      if (thread != null) 'thread': thread,
+      if (title != null) 'title': title,
+      if (author != null) 'author': author,
+      if (body != null) 'body': body,
+      if (sentAt != null) 'sent_at': sentAt,
+      if (savedAt != null) 'saved_at': savedAt,
+    });
+  }
+
+  BookmarksCompanion copyWith({
+    Value<int>? id,
+    Value<String>? radioKey,
+    Value<String>? thread,
+    Value<String>? title,
+    Value<String?>? author,
+    Value<String>? body,
+    Value<int>? sentAt,
+    Value<int>? savedAt,
+  }) {
+    return BookmarksCompanion(
+      id: id ?? this.id,
+      radioKey: radioKey ?? this.radioKey,
+      thread: thread ?? this.thread,
+      title: title ?? this.title,
+      author: author ?? this.author,
+      body: body ?? this.body,
+      sentAt: sentAt ?? this.sentAt,
+      savedAt: savedAt ?? this.savedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (radioKey.present) {
+      map['radio_key'] = Variable<String>(radioKey.value);
+    }
+    if (thread.present) {
+      map['thread'] = Variable<String>(thread.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (author.present) {
+      map['author'] = Variable<String>(author.value);
+    }
+    if (body.present) {
+      map['body'] = Variable<String>(body.value);
+    }
+    if (sentAt.present) {
+      map['sent_at'] = Variable<int>(sentAt.value);
+    }
+    if (savedAt.present) {
+      map['saved_at'] = Variable<int>(savedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BookmarksCompanion(')
+          ..write('id: $id, ')
+          ..write('radioKey: $radioKey, ')
+          ..write('thread: $thread, ')
+          ..write('title: $title, ')
+          ..write('author: $author, ')
+          ..write('body: $body, ')
+          ..write('sentAt: $sentAt, ')
+          ..write('savedAt: $savedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$MeshDatabase extends GeneratedDatabase {
   _$MeshDatabase(QueryExecutor e) : super(e);
   $MeshDatabaseManager get managers => $MeshDatabaseManager(this);
@@ -8051,6 +8874,10 @@ abstract class _$MeshDatabase extends GeneratedDatabase {
   late final $JournalSightingsTable journalSightings = $JournalSightingsTable(
     this,
   );
+  late final $RemovedMessagesTable removedMessages = $RemovedMessagesTable(
+    this,
+  );
+  late final $BookmarksTable bookmarks = $BookmarksTable(this);
   late final Index messagesByThread = Index(
     'messages_by_thread',
     'CREATE INDEX messages_by_thread ON messages (radio_key, thread, id)',
@@ -8106,6 +8933,8 @@ abstract class _$MeshDatabase extends GeneratedDatabase {
     photoChunks,
     journalNodes,
     journalSightings,
+    removedMessages,
+    bookmarks,
     messagesByThread,
     messagesByAck,
     telemetryByNode,
@@ -9731,6 +10560,7 @@ typedef $$MessagesTableCreateCompanionBuilder = MessagesCompanion Function({
   Value<String?> signer,
   Value<bool?> signatureValid,
   Value<String?> dedupeKey,
+  Value<String?> hiddenBy,
 });
 typedef $$MessagesTableUpdateCompanionBuilder = MessagesCompanion Function({
   Value<int> id,
@@ -9754,6 +10584,7 @@ typedef $$MessagesTableUpdateCompanionBuilder = MessagesCompanion Function({
   Value<String?> signer,
   Value<bool?> signatureValid,
   Value<String?> dedupeKey,
+  Value<String?> hiddenBy,
 });
 
 final class $$MessagesTableReferences
@@ -9886,6 +10717,11 @@ class $$MessagesTableFilterComposer
 
   ColumnFilters<String> get dedupeKey => $composableBuilder(
     column: $table.dedupeKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get hiddenBy => $composableBuilder(
+    column: $table.hiddenBy,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -10022,6 +10858,11 @@ class $$MessagesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get hiddenBy => $composableBuilder(
+    column: $table.hiddenBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$RadiosTableOrderingComposer get radioKey {
     final $$RadiosTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -10123,6 +10964,9 @@ class $$MessagesTableAnnotationComposer
   GeneratedColumn<String> get dedupeKey =>
       $composableBuilder(column: $table.dedupeKey, builder: (column) => column);
 
+  GeneratedColumn<String> get hiddenBy =>
+      $composableBuilder(column: $table.hiddenBy, builder: (column) => column);
+
   $$RadiosTableAnnotationComposer get radioKey {
     final $$RadiosTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -10196,6 +11040,7 @@ class $$MessagesTableTableManager
                 Value<String?> signer = const Value.absent(),
                 Value<bool?> signatureValid = const Value.absent(),
                 Value<String?> dedupeKey = const Value.absent(),
+                Value<String?> hiddenBy = const Value.absent(),
               }) => MessagesCompanion(
                 id: id,
                 radioKey: radioKey,
@@ -10218,6 +11063,7 @@ class $$MessagesTableTableManager
                 signer: signer,
                 signatureValid: signatureValid,
                 dedupeKey: dedupeKey,
+                hiddenBy: hiddenBy,
               ),
           createCompanionCallback:
               ({
@@ -10242,6 +11088,7 @@ class $$MessagesTableTableManager
                 Value<String?> signer = const Value.absent(),
                 Value<bool?> signatureValid = const Value.absent(),
                 Value<String?> dedupeKey = const Value.absent(),
+                Value<String?> hiddenBy = const Value.absent(),
               }) => MessagesCompanion.insert(
                 id: id,
                 radioKey: radioKey,
@@ -10264,6 +11111,7 @@ class $$MessagesTableTableManager
                 signer: signer,
                 signatureValid: signatureValid,
                 dedupeKey: dedupeKey,
+                hiddenBy: hiddenBy,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -10470,6 +11318,7 @@ typedef $$ThreadStatesTableCreateCompanionBuilder =
       required String thread,
       Value<int> lastReadId,
       Value<bool> muted,
+      Value<bool> silent,
       Value<int> rowid,
     });
 typedef $$ThreadStatesTableUpdateCompanionBuilder =
@@ -10478,6 +11327,7 @@ typedef $$ThreadStatesTableUpdateCompanionBuilder =
       Value<String> thread,
       Value<int> lastReadId,
       Value<bool> muted,
+      Value<bool> silent,
       Value<int> rowid,
     });
 
@@ -10524,6 +11374,11 @@ class $$ThreadStatesTableFilterComposer
 
   ColumnFilters<bool> get muted => $composableBuilder(
     column: $table.muted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get silent => $composableBuilder(
+    column: $table.silent,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -10575,6 +11430,11 @@ class $$ThreadStatesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get silent => $composableBuilder(
+    column: $table.silent,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$RadiosTableOrderingComposer get radioKey {
     final $$RadiosTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -10618,6 +11478,9 @@ class $$ThreadStatesTableAnnotationComposer
 
   GeneratedColumn<bool> get muted =>
       $composableBuilder(column: $table.muted, builder: (column) => column);
+
+  GeneratedColumn<bool> get silent =>
+      $composableBuilder(column: $table.silent, builder: (column) => column);
 
   $$RadiosTableAnnotationComposer get radioKey {
     final $$RadiosTableAnnotationComposer composer = $composerBuilder(
@@ -10675,12 +11538,14 @@ class $$ThreadStatesTableTableManager
                 Value<String> thread = const Value.absent(),
                 Value<int> lastReadId = const Value.absent(),
                 Value<bool> muted = const Value.absent(),
+                Value<bool> silent = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ThreadStatesCompanion(
                 radioKey: radioKey,
                 thread: thread,
                 lastReadId: lastReadId,
                 muted: muted,
+                silent: silent,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -10689,12 +11554,14 @@ class $$ThreadStatesTableTableManager
                 required String thread,
                 Value<int> lastReadId = const Value.absent(),
                 Value<bool> muted = const Value.absent(),
+                Value<bool> silent = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ThreadStatesCompanion.insert(
                 radioKey: radioKey,
                 thread: thread,
                 lastReadId: lastReadId,
                 muted: muted,
+                silent: silent,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -14454,6 +15321,418 @@ typedef $$JournalSightingsTableProcessedTableManager =
       JournalSighting,
       PrefetchHooks Function()
     >;
+typedef $$RemovedMessagesTableCreateCompanionBuilder =
+    RemovedMessagesCompanion Function({
+      required String fingerprint,
+      required int at,
+      Value<int> rowid,
+    });
+typedef $$RemovedMessagesTableUpdateCompanionBuilder =
+    RemovedMessagesCompanion Function({
+      Value<String> fingerprint,
+      Value<int> at,
+      Value<int> rowid,
+    });
+
+class $$RemovedMessagesTableFilterComposer
+    extends Composer<_$MeshDatabase, $RemovedMessagesTable> {
+  $$RemovedMessagesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get fingerprint => $composableBuilder(
+    column: $table.fingerprint,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get at => $composableBuilder(
+    column: $table.at,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$RemovedMessagesTableOrderingComposer
+    extends Composer<_$MeshDatabase, $RemovedMessagesTable> {
+  $$RemovedMessagesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get fingerprint => $composableBuilder(
+    column: $table.fingerprint,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get at => $composableBuilder(
+    column: $table.at,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$RemovedMessagesTableAnnotationComposer
+    extends Composer<_$MeshDatabase, $RemovedMessagesTable> {
+  $$RemovedMessagesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get fingerprint => $composableBuilder(
+    column: $table.fingerprint,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get at =>
+      $composableBuilder(column: $table.at, builder: (column) => column);
+}
+
+class $$RemovedMessagesTableTableManager
+    extends
+        RootTableManager<
+          _$MeshDatabase,
+          $RemovedMessagesTable,
+          RemovedMessage,
+          $$RemovedMessagesTableFilterComposer,
+          $$RemovedMessagesTableOrderingComposer,
+          $$RemovedMessagesTableAnnotationComposer,
+          $$RemovedMessagesTableCreateCompanionBuilder,
+          $$RemovedMessagesTableUpdateCompanionBuilder,
+          (
+            RemovedMessage,
+            BaseReferences<
+              _$MeshDatabase,
+              $RemovedMessagesTable,
+              RemovedMessage
+            >,
+          ),
+          RemovedMessage,
+          PrefetchHooks Function()
+        > {
+  $$RemovedMessagesTableTableManager(
+    _$MeshDatabase db,
+    $RemovedMessagesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RemovedMessagesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RemovedMessagesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RemovedMessagesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> fingerprint = const Value.absent(),
+                Value<int> at = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RemovedMessagesCompanion(
+                fingerprint: fingerprint,
+                at: at,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String fingerprint,
+                required int at,
+                Value<int> rowid = const Value.absent(),
+              }) => RemovedMessagesCompanion.insert(
+                fingerprint: fingerprint,
+                at: at,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$RemovedMessagesTable, RemovedMessage>(table),
+                  BaseReferences<
+                    _$MeshDatabase,
+                    $RemovedMessagesTable,
+                    RemovedMessage
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$RemovedMessagesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$MeshDatabase,
+      $RemovedMessagesTable,
+      RemovedMessage,
+      $$RemovedMessagesTableFilterComposer,
+      $$RemovedMessagesTableOrderingComposer,
+      $$RemovedMessagesTableAnnotationComposer,
+      $$RemovedMessagesTableCreateCompanionBuilder,
+      $$RemovedMessagesTableUpdateCompanionBuilder,
+      (
+        RemovedMessage,
+        BaseReferences<_$MeshDatabase, $RemovedMessagesTable, RemovedMessage>,
+      ),
+      RemovedMessage,
+      PrefetchHooks Function()
+    >;
+typedef $$BookmarksTableCreateCompanionBuilder = BookmarksCompanion Function({
+  Value<int> id,
+  required String radioKey,
+  required String thread,
+  required String title,
+  Value<String?> author,
+  required String body,
+  required int sentAt,
+  required int savedAt,
+});
+typedef $$BookmarksTableUpdateCompanionBuilder = BookmarksCompanion Function({
+  Value<int> id,
+  Value<String> radioKey,
+  Value<String> thread,
+  Value<String> title,
+  Value<String?> author,
+  Value<String> body,
+  Value<int> sentAt,
+  Value<int> savedAt,
+});
+
+class $$BookmarksTableFilterComposer
+    extends Composer<_$MeshDatabase, $BookmarksTable> {
+  $$BookmarksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get radioKey => $composableBuilder(
+    column: $table.radioKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get thread => $composableBuilder(
+    column: $table.thread,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get author => $composableBuilder(
+    column: $table.author,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sentAt => $composableBuilder(
+    column: $table.sentAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get savedAt => $composableBuilder(
+    column: $table.savedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$BookmarksTableOrderingComposer
+    extends Composer<_$MeshDatabase, $BookmarksTable> {
+  $$BookmarksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get radioKey => $composableBuilder(
+    column: $table.radioKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get thread => $composableBuilder(
+    column: $table.thread,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get author => $composableBuilder(
+    column: $table.author,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sentAt => $composableBuilder(
+    column: $table.sentAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get savedAt => $composableBuilder(
+    column: $table.savedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$BookmarksTableAnnotationComposer
+    extends Composer<_$MeshDatabase, $BookmarksTable> {
+  $$BookmarksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get radioKey =>
+      $composableBuilder(column: $table.radioKey, builder: (column) => column);
+
+  GeneratedColumn<String> get thread =>
+      $composableBuilder(column: $table.thread, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get author =>
+      $composableBuilder(column: $table.author, builder: (column) => column);
+
+  GeneratedColumn<String> get body =>
+      $composableBuilder(column: $table.body, builder: (column) => column);
+
+  GeneratedColumn<int> get sentAt =>
+      $composableBuilder(column: $table.sentAt, builder: (column) => column);
+
+  GeneratedColumn<int> get savedAt =>
+      $composableBuilder(column: $table.savedAt, builder: (column) => column);
+}
+
+class $$BookmarksTableTableManager
+    extends
+        RootTableManager<
+          _$MeshDatabase,
+          $BookmarksTable,
+          Bookmark,
+          $$BookmarksTableFilterComposer,
+          $$BookmarksTableOrderingComposer,
+          $$BookmarksTableAnnotationComposer,
+          $$BookmarksTableCreateCompanionBuilder,
+          $$BookmarksTableUpdateCompanionBuilder,
+          (Bookmark, BaseReferences<_$MeshDatabase, $BookmarksTable, Bookmark>),
+          Bookmark,
+          PrefetchHooks Function()
+        > {
+  $$BookmarksTableTableManager(_$MeshDatabase db, $BookmarksTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BookmarksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BookmarksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BookmarksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> radioKey = const Value.absent(),
+                Value<String> thread = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String?> author = const Value.absent(),
+                Value<String> body = const Value.absent(),
+                Value<int> sentAt = const Value.absent(),
+                Value<int> savedAt = const Value.absent(),
+              }) => BookmarksCompanion(
+                id: id,
+                radioKey: radioKey,
+                thread: thread,
+                title: title,
+                author: author,
+                body: body,
+                sentAt: sentAt,
+                savedAt: savedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String radioKey,
+                required String thread,
+                required String title,
+                Value<String?> author = const Value.absent(),
+                required String body,
+                required int sentAt,
+                required int savedAt,
+              }) => BookmarksCompanion.insert(
+                id: id,
+                radioKey: radioKey,
+                thread: thread,
+                title: title,
+                author: author,
+                body: body,
+                sentAt: sentAt,
+                savedAt: savedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$BookmarksTable, Bookmark>(table),
+                  BaseReferences<_$MeshDatabase, $BookmarksTable, Bookmark>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BookmarksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$MeshDatabase,
+      $BookmarksTable,
+      Bookmark,
+      $$BookmarksTableFilterComposer,
+      $$BookmarksTableOrderingComposer,
+      $$BookmarksTableAnnotationComposer,
+      $$BookmarksTableCreateCompanionBuilder,
+      $$BookmarksTableUpdateCompanionBuilder,
+      (Bookmark, BaseReferences<_$MeshDatabase, $BookmarksTable, Bookmark>),
+      Bookmark,
+      PrefetchHooks Function()
+    >;
 
 class $MeshDatabaseManager {
   final _$MeshDatabase _db;
@@ -14494,4 +15773,8 @@ class $MeshDatabaseManager {
       $$JournalNodesTableTableManager(_db, _db.journalNodes);
   $$JournalSightingsTableTableManager get journalSightings =>
       $$JournalSightingsTableTableManager(_db, _db.journalSightings);
+  $$RemovedMessagesTableTableManager get removedMessages =>
+      $$RemovedMessagesTableTableManager(_db, _db.removedMessages);
+  $$BookmarksTableTableManager get bookmarks =>
+      $$BookmarksTableTableManager(_db, _db.bookmarks);
 }

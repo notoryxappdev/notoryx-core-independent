@@ -120,6 +120,7 @@ class MeshSync {
     this.serverReplyFloor = const Duration(seconds: 10),
     this.serverReplyGrace = const Duration(seconds: 5),
     this.selfTelemetryWait = const Duration(seconds: 5),
+    this.judge,
   });
 
   final RadioSession _session;
@@ -139,6 +140,9 @@ class MeshSync {
 
   /// How long the connected radio gets to report its own readings.
   final Duration selfTelemetryWait;
+
+  /// Decides whether a message that just arrived is hidden.
+  final MessageJudge? judge;
 
   /// Questions to other nodes: neighbours, access lists, regions, paths.
   late final nodes = NodeQueries(
@@ -164,6 +168,7 @@ class MeshSync {
   final _early = <Object>[];
   ConnectedRadio? _radio;
   Timer? _contactRefresh;
+  bool _stopped = false;
   Future<void> _work = Future.value();
 
   final _errors = StreamController<Object>.broadcast();
@@ -222,6 +227,7 @@ class MeshSync {
     final slots = started.device.maxChannels ?? 8;
     final fetched = await _session.fetchChannels(slots);
     await _noteChannelMismatches(key, fetched, slots);
+    await _holdMovedPosts(key, fetched);
     await _store.saveChannels(key, fetched);
 
     for (final event in List.of(_early)) {
@@ -360,11 +366,15 @@ class MeshSync {
   /// is dropped and it floods up to [RetryPolicy.floodAttempts] times. With
   /// no ack after that it is marked failed. [stopTrying] gives up early and
   /// [resend] starts again.
+  ///
+  /// If the link goes first it is marked failed too, or with [waitIfGone]
+  /// waits for the radio to come back.
   Future<int> sendDirect(
     PublicKey to,
     String text, {
     DateTime? now,
     bool compress = true,
+    bool waitIfGone = false,
   }) async {
     final key = _requireKey();
     _checkDirectText(text);
@@ -372,6 +382,7 @@ class MeshSync {
       to: to,
       text: compress ? await _onAir(Threads.direct(to.hex), text) : text,
       sentAt: _seconds(now),
+      waitIfGone: waitIfGone,
     );
     // Encode first so a message too long for the radio is refused before
     // anything is stored.
@@ -423,9 +434,62 @@ class MeshSync {
       // Keep counting so each packet differs from earlier tries; repeaters
       // drop packets they have already passed on.
       attempt: message.attempts,
+      waitIfGone: true,
     )..id = id;
     await _begin(job);
   }
+
+  /// Sends a message stored while this radio was away, as if typed now. A
+  /// refusal leaves it failed and throws; if the link goes first it waits
+  /// again, which throws [RadioDisconnected].
+  Future<void> sendStored(int id, {String? region, bool signed = false}) async {
+    if (_stopped) throw const RadioDisconnected();
+    final message = await _store.takeWaiting(_requireKey(), id);
+    if (message == null) return;
+    final Message(:thread, :body, :sentAt) = message;
+    final target = thread.substring(2);
+    try {
+      if (message.kind == MessageKind.direct) {
+        await _begin(
+          _DirectSend(
+            to: PublicKey.fromHex(target),
+            text: await _onAir(thread, body),
+            sentAt: sentAt,
+            attempt: message.attempts,
+            waitIfGone: true,
+          )..id = id,
+        );
+        return;
+      }
+      final wire = signed ? body : await _onAir(thread, body);
+      if (utf8.encode(wire).length > maxChannelTextBytes) {
+        // The radio's name got longer since, and takes up the room.
+        return await _store.hold(id);
+      }
+      await _post(
+        id,
+        SendChannelText(
+          channel: int.parse(target),
+          text: wire,
+          timestamp: sentAt,
+        ),
+        body,
+        region: region,
+        signed: signed,
+      );
+    } on RadioRequestException catch (e) {
+      await _notSent(id, waitIfGone: true, error: e);
+      rethrow;
+    }
+  }
+
+  Future<void> _notSent(
+    int id, {
+    required bool waitIfGone,
+    required RadioRequestException error,
+  }) => waitIfGone && error is RadioDisconnected
+      ? _store.keepWaiting(id)
+      : _store.markFailed(id);
 
   /// Stops resending [id] and marks it failed.
   Future<void> stopTrying(int id) async {
@@ -441,8 +505,8 @@ class MeshSync {
     _notifyRetrying();
     try {
       await _transmit(job);
-    } on RadioRequestException {
-      await _fail(job);
+    } on RadioRequestException catch (e) {
+      await _fail(job, gone: e is RadioDisconnected);
       rethrow;
     }
   }
@@ -488,18 +552,21 @@ class MeshSync {
     }
     try {
       await _transmit(job);
-    } on RadioRequestException {
-      await _fail(job);
+    } on RadioRequestException catch (e) {
+      await _fail(job, gone: e is RadioDisconnected);
     }
   }
 
-  Future<void> _fail(_DirectSend job) async {
+  /// Gives up on [job], or leaves it waiting when only the radio is [gone].
+  Future<void> _fail(_DirectSend job, {bool gone = false}) async {
     job.timer?.cancel();
     if (_outbox[job.id] == job) {
       _outbox.remove(job.id);
       _notifyRetrying();
     }
-    await _store.markFailed(job.id);
+    await (gone && job.waitIfGone
+        ? _store.keepWaiting(job.id)
+        : _store.markFailed(job.id));
   }
 
   Future<void> _delivered(String key, int ackCode) async {
@@ -535,10 +602,11 @@ class MeshSync {
   /// Longest channel post in UTF-8 bytes. The radio puts "`name`: " in front
   /// of the text and cuts anything past [maxTextBytes], so our name
   /// takes that much room away.
-  int get maxChannelTextBytes {
-    final name = utf8.encode(_radio?.self.name ?? '').length;
-    return (maxTextBytes - name - 2).clamp(0, maxTextBytes);
-  }
+  int get maxChannelTextBytes => channelTextRoom(_radio?.self.name ?? '');
+
+  /// [maxChannelTextBytes] for a radio called [name], connected or not.
+  static int channelTextRoom(String name) =>
+      (maxTextBytes - utf8.encode(name).length - 2).clamp(0, maxTextBytes);
 
   /// Number of channel slots on the radio, as it reported when connecting.
   /// Firmware too old to say gets the usual 8.
@@ -611,6 +679,28 @@ class MeshSync {
     }
     final encoded = encodeMismatches(found);
     if (encoded != stored) await _store.saveSetting(mismatchKey(key), encoded);
+  }
+
+  /// Holds back waiting posts whose slot has another channel in it now, so
+  /// they can't go out to people they weren't written for.
+  Future<void> _holdMovedPosts(String key, List<ChannelInfo> fetched) async {
+    final waiting = await _store.waitingMessages(key);
+    if (waiting.isEmpty) return;
+    final before = {
+      for (final c in await _store.channels(key))
+        Threads.channel(c.slot): c.secret,
+    };
+    final now = {
+      for (final c in fetched)
+        if (!c.isEmpty) Threads.channel(c.index): c.secret,
+    };
+    for (final m in waiting) {
+      if (m.kind != MessageKind.channel) continue;
+      final (old, current) = (before[m.thread], now[m.thread]);
+      if (old == null || current == null || !_sameBytes(old, current)) {
+        await _store.hold(m.id);
+      }
+    }
   }
 
   Future<void> _dropMismatch(String key, int slot) async {
@@ -1021,6 +1111,9 @@ class MeshSync {
   /// With [area] (experimental) the post is limited to those circles, on
   /// firmware that supports it; on firmware that doesn't, it goes out
   /// normally. [region] isn't used with an area.
+  ///
+  /// If the link goes first it is marked failed, or with [waitIfGone] waits
+  /// for the radio to come back.
   Future<int> sendChannel(
     int slot,
     String text, {
@@ -1029,6 +1122,7 @@ class MeshSync {
     bool signed = false,
     List<AreaCircle>? area,
     bool compress = true,
+    bool waitIfGone = false,
   }) async {
     final sentAt = _seconds(now);
     // Signed posts go out as written, so any app can check them.
@@ -1053,25 +1147,38 @@ class MeshSync {
           );
     // Refuse a message too long either way before anything is stored.
     limited?.encode();
-    return _send(Threads.channel(slot), text, sentAt, plain, (id) async {
+    return _send(Threads.channel(slot), text, sentAt, plain, waitIfGone, (
+      id,
+    ) async {
       if (limited != null && await _sendInArea(limited)) {
         await _store.markSent(id);
         if (signed) _signLater(id, slot, sentAt, text);
         return;
       }
-      final scoped = region != null && await _setScope(regionKey(region));
-      try {
-        await _session.run(plain);
-      } finally {
-        // Direct messages and SOS must never pick up the region.
-        if (scoped) await _setScope(null);
-      }
-      if (scoped) await _store.setMessageRegion(id, region);
-      await _store.markSent(id);
-      // The post is out. Signing follows on its own, so it never holds up
-      // an SOS, and a failed signature can't make the post look unsent.
-      if (signed) _signLater(id, slot, sentAt, text);
+      await _post(id, plain, text, region: region, signed: signed);
     });
+  }
+
+  /// Puts channel message [id] on the air. [text] is it before compression.
+  Future<void> _post(
+    int id,
+    SendChannelText command,
+    String text, {
+    String? region,
+    bool signed = false,
+  }) async {
+    final scoped = region != null && await _setScope(regionKey(region));
+    try {
+      await _session.run(command);
+    } finally {
+      // Direct messages and SOS must never pick up the region.
+      if (scoped) await _setScope(null);
+    }
+    if (scoped) await _store.setMessageRegion(id, region);
+    await _store.markSent(id);
+    // The post is out. Signing follows on its own, so it never holds up an
+    // SOS, and a failed signature can't make the post look unsent.
+    if (signed) _signLater(id, command.channel, command.timestamp, text);
   }
 
   void _signLater(int id, int slot, int sentAt, String text) => unawaited(
@@ -1143,18 +1250,20 @@ class MeshSync {
     }
   }
 
-  /// Stops syncing. Direct messages still waiting for an ack are marked
-  /// failed, since no ack can arrive without the radio.
+  /// Stops syncing. No ack can arrive without the radio, so direct messages
+  /// still without one are given up on, or wait for the radio if they were
+  /// sent to.
   Future<void> stop() async {
+    _stopped = true;
     _contactRefresh?.cancel();
     for (final s in _subscriptions) {
       await s.cancel();
     }
     _subscriptions.clear();
     await _work;
-    final waiting = _outbox.values.toList();
-    for (final job in waiting) {
-      await _fail(job);
+    final unconfirmed = _outbox.values.toList();
+    for (final job in unconfirmed) {
+      await _fail(job, gone: true);
     }
     await _retryingChanges.close();
     await _contactsFullChanges.close();
@@ -1172,6 +1281,7 @@ class MeshSync {
     String text,
     int sentAt,
     RadioCommand command,
+    bool waitIfGone,
     Future<void> Function(int id) transmit,
   ) async {
     final key = _requireKey();
@@ -1186,8 +1296,8 @@ class MeshSync {
     );
     try {
       await transmit(id);
-    } on RadioRequestException {
-      await _store.markFailed(id);
+    } on RadioRequestException catch (e) {
+      await _notSent(id, waitIfGone: waitIfGone, error: e);
       rethrow;
     }
     return id;
@@ -1348,6 +1458,7 @@ class MeshSync {
           region: event is ChannelMessage
               ? _heardRegions.remove('${event.channel}:${event.timestamp}')
               : null,
+          judge: judge,
         );
         if (stored != null && !_incoming.isClosed) _incoming.add(stored);
         if (event is ChannelMessage) {
@@ -1418,11 +1529,15 @@ final class _DirectSend {
     required this.text,
     required this.sentAt,
     this.attempt = 0,
+    this.waitIfGone = false,
   });
 
   final PublicKey to;
   final String text;
   final int sentAt;
+
+  /// Whether to wait for the radio, rather than fail, when the link goes.
+  final bool waitIfGone;
   late int id;
 
   /// Attempts sent so far, counting earlier rounds for a resend.

@@ -1574,6 +1574,14 @@ class _StatusIcon extends StatelessWidget {
       MessageStatus.delivered => (Icons.done_all, context.l10n.deliveredStatus),
       MessageStatus.failed => (Icons.error_outline, context.l10n.notSent),
       MessageStatus.received => (Icons.check, context.l10n.receivedStatus),
+      MessageStatus.waiting => (
+        Icons.hourglass_empty,
+        context.l10n.waitingStatus,
+      ),
+      MessageStatus.held => (
+        Icons.pause_circle_outline,
+        context.l10n.deliveryHeld,
+      ),
     };
     return Semantics(
       label: label,

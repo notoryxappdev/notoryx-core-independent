@@ -1,6 +1,7 @@
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
+import 'time_ago.dart';
 
 /// A plain-language account of where a sent message got to, and why.
 typedef DeliveryReport = ({String headline, List<String> details});
@@ -15,6 +16,15 @@ DeliveryReport deliveryReport(
   Contact? contact,
   RetryPolicy policy = const RetryPolicy(),
 }) {
+  if (message.status == MessageStatus.waiting) {
+    return (
+      headline: l10n.deliveryWaitingForRadio,
+      details: [l10n.deliveryWaitsDetail],
+    );
+  }
+  if (message.status == MessageStatus.held) {
+    return (headline: l10n.deliveryHeld, details: [l10n.deliveryHeldDetail]);
+  }
   if (message.kind == MessageKind.channel) {
     return (
       headline: switch (message.status) {
@@ -73,15 +83,60 @@ DeliveryReport deliveryReport(
     case MessageStatus.failed:
       return (
         headline: l10n.deliveryNoConfirmationAfter(triesText),
-        details: [
-          l10n.deliveryCommonReasons,
-          l10n.deliveryReasonNotAdded(name),
-          l10n.deliveryReasonOffOrOutOfReach,
-          l10n.deliveryReasonRouteChanged,
-          ?route,
-        ],
+        details: [?route],
       );
-    case MessageStatus.received:
+    case MessageStatus.received || MessageStatus.waiting || MessageStatus.held:
       return (headline: l10n.receivedStatus, details: const []);
   }
+}
+
+/// Something to do about a message that didn't get through.
+enum DeliveryAction {
+  sendAgain,
+
+  /// Sends your advert, so they can add you.
+  advertise,
+
+  /// Lets you pick the route the next try takes.
+  chooseRoute,
+}
+
+/// One thing to try, and the button that does it, if any.
+typedef DeliveryTip = ({String text, DeliveryAction? action});
+
+/// What to try when [message] failed, the likeliest help first. [wroteBack]
+/// says whether anything ever came from them in this chat, and [lastHeard]
+/// when their radio was last heard.
+List<DeliveryTip> deliveryTips(
+  Message message, {
+  required AppLocalizations l10n,
+  required bool wroteBack,
+  required DateTime now,
+  Contact? contact,
+  DateTime? lastHeard,
+}) {
+  if (message.status != MessageStatus.failed) return const [];
+  const again = DeliveryAction.sendAgain;
+  if (message.kind == MessageKind.channel || message.attempts == 0) {
+    return [(text: l10n.deliveryTryAgain, action: again)];
+  }
+  final name = contact?.name ?? l10n.deliveryThey;
+  final quietFor = lastHeard == null ? null : now.difference(lastHeard);
+  return [
+    if (!wroteBack)
+      (text: l10n.deliveryTryAdvert(name), action: DeliveryAction.advertise),
+    if (quietFor == null)
+      (text: l10n.deliveryNeverHeard(name), action: null)
+    else if (quietFor > const Duration(hours: 12))
+      (
+        text: l10n.deliveryQuietSince(
+          name,
+          timeAgo(lastHeard!.millisecondsSinceEpoch ~/ 1000, now, l10n),
+        ),
+        action: null,
+      ),
+    (text: l10n.deliveryTryMoving, action: again),
+    if (contact != null)
+      (text: l10n.deliveryTryRoute, action: DeliveryAction.chooseRoute),
+  ];
 }
