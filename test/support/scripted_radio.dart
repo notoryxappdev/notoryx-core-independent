@@ -81,6 +81,9 @@ class ScriptedRadio {
   bool wrongStartReply = false;
   bool refuseText = false;
 
+  /// Whether channel posts are refused too; follows [refuseText] unless set.
+  bool? refusePosts;
+
   /// Firmware version code returned by DeviceQuery. Default 13 keeps the
   /// auto-telemetry-seed in MeshSync.start() from firing in most tests.
   int versionCode = 13;
@@ -598,7 +601,9 @@ class ScriptedRadio {
   }
 
   List<List<int>> _post(List<int> frame) {
-    if (refuseText) return [errorFrame(RadioErrorCode.tableFull)];
+    if (refusePosts ?? refuseText) {
+      return [errorFrame(RadioErrorCode.tableFull)];
+    }
     sentTexts.add(utf8.decode(frame.sublist(7)));
     return [okFrame()];
   }

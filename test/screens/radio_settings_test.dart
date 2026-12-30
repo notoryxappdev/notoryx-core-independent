@@ -179,6 +179,8 @@ void main() {
 
     await openSettings(tester, versionCode: 14);
     await tester.scrollUntilVisible(find.byKey(tile), 200);
+    // Laid out again where the scroll left it.
+    await tester.pump();
     await tester.tap(find.byKey(tile));
     await settle(tester);
     // The scripted radio's command line doesn't know `get fhss`.

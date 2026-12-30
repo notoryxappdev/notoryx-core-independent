@@ -197,10 +197,13 @@ void main() {
         ).encode(),
       ),
     );
-    expect(find.textContaining('Nobody is removed before'), findsOneWidget);
+    expect(
+      find.textContaining('Nobody else is removed before'),
+      findsOneWidget,
+    );
     await choose(app, 'Off');
     expect(find.textContaining('Off\n'), findsOneWidget);
-    expect(find.textContaining('Nobody is removed before'), findsNothing);
+    expect(find.textContaining('Nobody else is removed before'), findsNothing);
     expect(find.textContaining('Last checked'), findsNothing);
     expect(find.text('Removed automatically'), findsOneWidget);
     expect((await saved(tester, app)).days, 0);

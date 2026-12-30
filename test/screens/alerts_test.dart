@@ -195,19 +195,30 @@ void main() {
         ),
       ),
     );
-    for (var i = 0; i < 6; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 15)),
-      );
-      await tester.pump(const Duration(milliseconds: 60));
+    // The database needs real time, the screen needs frames.
+    Future<void> settle(int rounds) async {
+      for (var i = 0; i < rounds; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 15)),
+        );
+        await tester.pump(const Duration(milliseconds: 60));
+      }
     }
-    expect(find.byType(SwitchListTile), findsNWidgets(3));
+
+    await settle(6);
+    // Busy channels and the three mesh alerts.
+    expect(find.byType(SwitchListTile), findsNWidgets(4));
     await tester.drag(find.byType(ListView), const Offset(0, -900));
     await tester.pump();
     expect(find.text('Zone & trail alerts'), findsOneWidget);
     expect(find.text('Battery and sensor alerts'), findsNothing);
     await tester.pumpWidget(const SizedBox());
-    await tester.runAsync(db.close);
+    // As ConnectedApp.close does. The busy channels switch was watching the
+    // database, and closing it waits for that to end.
+    await settle(4);
+    await tester.runAsync(
+      () => db.close().timeout(const Duration(seconds: 2), onTimeout: () {}),
+    );
     await tester.pump(const Duration(seconds: 1));
   });
 

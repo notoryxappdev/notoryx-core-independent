@@ -1022,7 +1022,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   /// The "limit to area" toggle beside the box, when the experimental
   /// option is on. Disabled, with the reason as its tooltip, when the
   /// firmware can't or the radio has no position.
-  Widget? _areaToggle(bool canSend, RadioConnectionState connection) {
+  Widget? _areaToggle(bool canWrite, RadioConnectionState connection) {
     final settings = ref.watch(areaMessagesProvider);
     if (!settings.on) return null;
     final l = context.l10n;
@@ -1046,7 +1046,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       key: const ValueKey('area-toggle'),
       tooltip: tooltip,
       isSelected: on,
-      onPressed: canSend && !_sending && (usable || on)
+      // With the radio away it can only be turned off, so the post can wait.
+      onPressed:
+          canWrite && !_sending && (connection is Connected ? usable || on : on)
           ? () => setState(() => _inArea = !_inArea)
           : null,
       icon: const Icon(Icons.public),
@@ -1373,8 +1375,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                       onPressed: canWrite && !_sending ? _pickQuick : null,
                       icon: const Icon(Icons.bolt),
                     ),
-                    if (widget.isChannel)
-                      ?_areaToggle(canWrite && connected, connection),
+                    if (widget.isChannel) ?_areaToggle(canWrite, connection),
                     IconButton(
                       tooltip: context.l10n.sharePositionOrContact,
                       onPressed: canWrite && !_sending

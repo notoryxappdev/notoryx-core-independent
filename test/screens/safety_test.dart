@@ -310,8 +310,11 @@ void main() {
     await addAlice(tester);
     expect(find.widgetWithText(InputChip, 'Alice'), findsOneWidget);
 
-    // Alice's radio refuses the first one: shown as missed.
-    radio.refuseText = true;
+    // The direct message to Alice is refused the first time: shown as
+    // missed. The post to the channel goes out.
+    radio
+      ..refuseText = true
+      ..refusePosts = false;
     await tester.tap(find.text('At camp'));
     await settle(tester);
     // The refused one is stored too, as failed.
