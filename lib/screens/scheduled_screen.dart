@@ -5,6 +5,7 @@ import '../app/connection.dart';
 import '../app/safety.dart';
 import '../app/scheduled_messages.dart';
 import '../l10n/l10n.dart';
+import '../widgets/core_widgets.dart';
 
 /// Offers when to send, and returns the time. Null if cancelled.
 Future<DateTime?> pickSendTime(BuildContext context, DateTime now) async {
@@ -61,11 +62,9 @@ class ScheduledStrip extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final count = ref.watch(scheduledMessagesProvider).value?.length ?? 0;
     if (count == 0) return const SizedBox.shrink();
-    return ListTile(
-      dense: true,
-      leading: const Icon(Icons.schedule_send),
-      title: Text(context.l10n.scheduledCount(count)),
-      trailing: const Icon(Icons.chevron_right),
+    return ActionRow(
+      icon: Icons.schedule_send,
+      title: context.l10n.scheduledCount(count),
       onTap: () => Navigator.of(
         context,
       ).push(MaterialPageRoute<void>(builder: (_) => const ScheduledScreen())),

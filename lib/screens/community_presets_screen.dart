@@ -38,7 +38,6 @@ class _CommunityPresetsScreenState
               decoration: InputDecoration(
                 labelText: context.l10n.search,
                 prefixIcon: Icon(Icons.search),
-                border: OutlineInputBorder(),
               ),
               onChanged: (v) => setState(() => _query = v),
             ),

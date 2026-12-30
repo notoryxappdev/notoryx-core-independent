@@ -19,6 +19,7 @@ import '../support/fake_notifier.dart';
 import '../support/fake_radio_link.dart';
 import '../support/radio_frames.dart';
 import '../support/scripted_radio.dart';
+import '../support/tabs.dart';
 
 import 'package:notoryx_core/app/deep_link_handler.dart';
 
@@ -97,8 +98,7 @@ void main() {
     await openConnect(tester);
     await tester.tap(find.text('MeshCore-Base'));
     await settle(tester);
-    await tester.tap(find.byTooltip('Safety: SOS and check-ins'));
-    await settle(tester);
+    await openSafetyScreen(tester, settle);
     await tester.tap(find.text('Main chat'));
     await settle(tester);
     await tester.tap(find.text('#trail').last);

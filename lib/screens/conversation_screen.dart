@@ -31,6 +31,7 @@ import '../app/shared_items.dart';
 import '../data/data.dart';
 import '../radio/protocol/mesh_photo.dart';
 import '../radio/radio.dart';
+import '../theme/core_palette.dart';
 import 'area_messages_screen.dart' show areaKmLabel;
 import 'sentinel_screen.dart';
 import 'manage_actions.dart';
@@ -572,7 +573,6 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
             : radioKey != null
             ? context.l10n.waitingForReconnect
             : context.l10n.mqttNotConnected,
-        border: const OutlineInputBorder(),
         counterText: showCount ? '$used/$max' : null,
         counterStyle: used > max
             ? TextStyle(color: Theme.of(context).colorScheme.error)
@@ -1333,136 +1333,149 @@ class _Bubble extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
               decoration: BoxDecoration(
                 color: mine
-                    ? scheme.primaryContainer
+                    ? CorePalette.of(context).mine
                     : mentionsMe
                     ? scheme.tertiaryContainer
                     : scheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(18),
                 border: mentionsMe
                     ? Border.all(color: scheme.tertiary, width: 2)
                     : null,
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (flagged case final ban?)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 2),
-                      child: SentinelFlag(ban),
-                    ),
-                  if (mentionsMe)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
+              child: _BubbleColours(
+                own: mine,
+                child: Builder(
+                  builder: (context) {
+                    final scheme = Theme.of(context).colorScheme;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          Icons.alternate_email,
-                          size: 14,
-                          color: scheme.onTertiaryContainer,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          context.l10n.mentionsYou,
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(color: scheme.onTertiaryContainer),
-                        ),
-                      ],
-                    ),
-                  if (shownName case final name?)
-                    Text(
-                      name,
-                      style: TextStyle(
-                        color: scheme.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  if (replyTo case final quoted?)
-                    _Quote(name: quoted.name, body: quoted.body),
-                  if (photoIdIn(body) case final id?)
-                    MeshPhotoView(id: id)
-                  else
-                    Text(body),
-                  if (isSarnegMessage(body))
-                    SarnegDecodeLine(
-                      text: body,
-                      at: DateTime.fromMillisecondsSinceEpoch(
-                        message.sentAt * 1000,
-                      ),
-                    ),
-                  const SizedBox(height: 2),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Wraps rather than overflowing a narrow bubble.
-                      Flexible(
-                        child: Text(
-                          details,
-                          style: Theme.of(context).textTheme.labelSmall,
-                        ),
-                      ),
-                      if (mine) ...[
-                        const SizedBox(width: 4),
-                        _StatusIcon(message.status),
-                      ],
-                    ],
-                  ),
-                  if (firstWebLink(body) case final url?)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: LinkPreviewCard(url: url),
-                    ),
-                  if (onShowPosition != null || link != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        children: [
-                          if (onShowPosition case final show?)
-                            ActionChip(
-                              avatar: const Icon(Icons.map_outlined, size: 18),
-                              label: Text(context.l10n.showOnMap),
-                              onPressed: show,
-                            ),
-                          if (link case final link?)
-                            ActionChip(
-                              avatar: Icon(
-                                link is ChannelLink
-                                    ? Icons.tag
-                                    : Icons.person_add_alt,
-                                size: 18,
+                        if (flagged case final ban?)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 2),
+                            child: SentinelFlag(ban),
+                          ),
+                        if (mentionsMe)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.alternate_email,
+                                size: 14,
+                                color: scheme.onTertiaryContainer,
                               ),
-                              label: Text(switch (link) {
-                                ChannelLink(:final name) =>
-                                  context.l10n.joinName(name),
-                                ContactLink(:final name) =>
-                                  context.l10n.addName(name),
-                                AdvertLink() => context.l10n.addContact,
-                              }),
-                              onPressed: onAddLink == null
-                                  ? null
-                                  : () => onAddLink!(link),
+                              const SizedBox(width: 4),
+                              Text(
+                                context.l10n.mentionsYou,
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(
+                                      color: scheme.onTertiaryContainer,
+                                    ),
+                              ),
+                            ],
+                          ),
+                        if (shownName case final name?)
+                          Text(
+                            name,
+                            style: TextStyle(
+                              color: scheme.primary,
+                              fontWeight: FontWeight.w600,
                             ),
-                        ],
-                      ),
-                    ),
-                  if (reactions.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Wrap(
-                        spacing: 4,
-                        runSpacing: 4,
-                        children: [
-                          for (final r in reactions)
-                            _ReactionChip(
-                              reaction: r,
-                              onTap: r.mine || onReact == null
-                                  ? null
-                                  : () => onReact!(r.emoji),
+                          ),
+                        if (replyTo case final quoted?)
+                          _Quote(name: quoted.name, body: quoted.body),
+                        if (photoIdIn(body) case final id?)
+                          MeshPhotoView(id: id)
+                        else
+                          Text(body),
+                        if (isSarnegMessage(body))
+                          SarnegDecodeLine(
+                            text: body,
+                            at: DateTime.fromMillisecondsSinceEpoch(
+                              message.sentAt * 1000,
                             ),
-                        ],
-                      ),
-                    ),
-                ],
+                          ),
+                        const SizedBox(height: 2),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // Wraps rather than overflowing a narrow bubble.
+                            Flexible(
+                              child: Text(
+                                details,
+                                style: Theme.of(context).textTheme.labelSmall,
+                              ),
+                            ),
+                            if (mine) ...[
+                              const SizedBox(width: 4),
+                              _StatusIcon(message.status),
+                            ],
+                          ],
+                        ),
+                        if (firstWebLink(body) case final url?)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: LinkPreviewCard(url: url),
+                          ),
+                        if (onShowPosition != null || link != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              children: [
+                                if (onShowPosition case final show?)
+                                  ActionChip(
+                                    avatar: const Icon(
+                                      Icons.map_outlined,
+                                      size: 18,
+                                    ),
+                                    label: Text(context.l10n.showOnMap),
+                                    onPressed: show,
+                                  ),
+                                if (link case final link?)
+                                  ActionChip(
+                                    avatar: Icon(
+                                      link is ChannelLink
+                                          ? Icons.tag
+                                          : Icons.person_add_alt,
+                                      size: 18,
+                                    ),
+                                    label: Text(switch (link) {
+                                      ChannelLink(:final name) =>
+                                        context.l10n.joinName(name),
+                                      ContactLink(:final name) =>
+                                        context.l10n.addName(name),
+                                      AdvertLink() => context.l10n.addContact,
+                                    }),
+                                    onPressed: onAddLink == null
+                                        ? null
+                                        : () => onAddLink!(link),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        if (reactions.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Wrap(
+                              spacing: 4,
+                              runSpacing: 4,
+                              children: [
+                                for (final r in reactions)
+                                  _ReactionChip(
+                                    reaction: r,
+                                    onTap: r.mine || onReact == null
+                                        ? null
+                                        : () => onReact!(r.emoji),
+                                  ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
           ),
@@ -1484,6 +1497,59 @@ class _Bubble extends StatelessWidget {
     final hops = pathLength == 0xFF ? 0 : pathLength & 0x3F;
     if (hops == 0) return null;
     return '↻ $hops';
+  }
+}
+
+/// Inside your own bubble, every colour is worked out from the bubble's,
+/// which can be light on a dark theme.
+class _BubbleColours extends StatelessWidget {
+  const _BubbleColours({required this.own, required this.child});
+
+  final bool own;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!own) return child;
+    final p = CorePalette.of(context);
+    final theme = Theme.of(context);
+    Color step(double t) => Color.lerp(p.mine, p.onMine, t)!;
+    return Theme(
+      data: theme.copyWith(
+        colorScheme: theme.colorScheme.copyWith(
+          surface: p.mine,
+          onSurface: p.onMine,
+          onSurfaceVariant: step(0.8),
+          surfaceContainerLowest: p.mine,
+          surfaceContainerLow: step(0.04),
+          surfaceContainer: step(0.06),
+          surfaceContainerHigh: step(0.08),
+          surfaceContainerHighest: step(0.1),
+          primary: p.onMine,
+          onPrimary: p.mine,
+          secondaryContainer: step(0.14),
+          onSecondaryContainer: p.onMine,
+          outline: step(0.6),
+          outlineVariant: step(0.3),
+          error: contrastBetween(p.alert, p.mine) >= 4.5
+              ? p.alert
+              : readableOn(p.mine) == Colors.black
+              ? const Color(0xFFA3000C)
+              : const Color(0xFFFFD5CF),
+        ),
+        textTheme: theme.textTheme.apply(
+          bodyColor: p.onMine,
+          displayColor: p.onMine,
+        ),
+      ),
+      child: IconTheme.merge(
+        data: IconThemeData(color: p.onMine),
+        child: DefaultTextStyle.merge(
+          style: TextStyle(color: p.onMine),
+          child: child,
+        ),
+      ),
+    );
   }
 }
 

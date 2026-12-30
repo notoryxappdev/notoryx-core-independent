@@ -99,7 +99,6 @@ class _ChannelDirectoryScreenState
                 labelText: context.l10n.anyHashtagChannel,
                 hintText: context.l10n.hiking,
                 prefixIcon: Icon(Icons.search),
-                border: OutlineInputBorder(),
               ),
             ),
           ),

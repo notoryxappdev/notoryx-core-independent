@@ -301,10 +301,7 @@ class _JournalNodeScreenState extends ConsumerState<JournalNodeScreen> {
             controller: _note,
             minLines: 2,
             maxLines: 6,
-            decoration: InputDecoration(
-              labelText: l10n.journalNote,
-              border: const OutlineInputBorder(),
-            ),
+            decoration: InputDecoration(labelText: l10n.journalNote),
             onChanged: (v) => saveJournalNotes(
               ref.read(databaseProvider),
               widget.radioKey,

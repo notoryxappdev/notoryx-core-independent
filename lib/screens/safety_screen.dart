@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'field_log_screen.dart';
@@ -10,6 +11,7 @@ import '../app/safety.dart';
 import '../data/data.dart';
 import '../radio/radio.dart';
 import '../l10n/l10n.dart';
+import '../theme/core_palette.dart';
 import '../app/sos_relay.dart';
 import '../app/post_signing.dart';
 
@@ -153,7 +155,6 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
             decoration: InputDecoration(
               labelText: context.l10n.mainChat,
               helperText: context.l10n.aChannelYourGroupWatchesOr,
-              border: OutlineInputBorder(),
             ),
             items: [
               DropdownMenuItem(value: null, child: Text(context.l10n.none)),
@@ -298,7 +299,6 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
               decoration: InputDecoration(
                 labelText: context.l10n.warnMeIfATripContact,
                 helperText: context.l10n.nothingFromThemACheckIn,
-                border: OutlineInputBorder(),
               ),
               items: [
                 DropdownMenuItem(value: null, child: Text(context.l10n.never)),
@@ -357,10 +357,7 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
           const SizedBox(height: 12),
           DropdownButtonFormField<Duration?>(
             initialValue: safety.timerOn ? safety.every : null,
-            decoration: InputDecoration(
-              labelText: context.l10n.checkInEvery,
-              border: OutlineInputBorder(),
-            ),
+            decoration: InputDecoration(labelText: context.l10n.checkInEvery),
             items: [
               DropdownMenuItem(value: null, child: Text(context.l10n.off)),
               for (final d in checkInChoices)
@@ -468,6 +465,8 @@ class _HoldToSendButtonState extends State<HoldToSendButton>
   void _done(AnimationStatus status) {
     if (status == AnimationStatus.completed) {
       _progress.reset();
+      // A firm buzz says it went, for someone not looking at the screen.
+      HapticFeedback.heavyImpact();
       widget.onSend();
     }
   }
@@ -488,14 +487,10 @@ class _HoldToSendButtonState extends State<HoldToSendButton>
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final p = CorePalette.of(context);
     final enabled = widget.enabled;
-    final background = enabled
-        ? scheme.error
-        : scheme.onSurface.withValues(alpha: 0.12);
-    final foreground = enabled
-        ? scheme.onError
-        : scheme.onSurface.withValues(alpha: 0.38);
+    final background = enabled ? p.alert : p.surface;
+    final foreground = enabled ? readableOn(p.alert) : p.muted;
     return Semantics(
       button: true,
       enabled: enabled,
@@ -518,10 +513,19 @@ class _HoldToSendButtonState extends State<HoldToSendButton>
         child: AnimatedBuilder(
           animation: _progress,
           builder: (context, _) => Container(
-            height: 72,
+            constraints: const BoxConstraints(minHeight: 56),
             decoration: BoxDecoration(
               color: background,
-              borderRadius: BorderRadius.circular(36),
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: enabled
+                  ? [
+                      BoxShadow(
+                        color: p.alert.withValues(alpha: 0.35),
+                        blurRadius: 18,
+                        offset: const Offset(0, 6),
+                      ),
+                    ]
+                  : null,
             ),
             clipBehavior: Clip.antiAlias,
             child: Stack(
@@ -532,23 +536,36 @@ class _HoldToSendButtonState extends State<HoldToSendButton>
                     alignment: AlignmentDirectional.centerStart,
                     widthFactor: _progress.value,
                     child: ColoredBox(
-                      color: scheme.onError.withValues(alpha: 0.25),
+                      color: foreground.withValues(alpha: 0.25),
                     ),
                   ),
                 ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.sos, size: 32, color: foreground),
-                    const SizedBox(width: 8),
-                    Text(
-                      _progress.value > 0
-                          ? context.l10n.keepHolding
-                          : widget.label,
-                      style: Theme.of(context).textTheme.titleLarge
-                          ?.copyWith(color: foreground),
-                    ),
-                  ],
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 14,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    spacing: 8,
+                    children: [
+                      Icon(Icons.sos_rounded, size: 24, color: foreground),
+                      Flexible(
+                        child: Text(
+                          _progress.value > 0
+                              ? context.l10n.keepHolding
+                              : widget.label,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: foreground,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),

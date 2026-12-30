@@ -188,10 +188,19 @@ void main() {
       await connect(tester);
       expect(find.byKey(const ValueKey('area-banner')), findsNothing);
 
-      await tester.tap(find.byTooltip('Local mesh settings'));
+      await tester.tap(find.byTooltip('Radio settings'));
+      await settle(tester);
+      await tester.scrollUntilVisible(
+        find.text('Local mesh settings'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Local mesh settings'));
       await settle(tester);
       expect(find.textContaining('has no position'), findsOneWidget);
       await tester.tap(find.text('Philadelphia'));
+      await settle(tester);
+      await tester.pageBack();
       await settle(tester);
       await tester.pageBack();
       await settle(tester);

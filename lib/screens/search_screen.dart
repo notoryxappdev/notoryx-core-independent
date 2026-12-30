@@ -74,6 +74,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           decoration: InputDecoration(
             hintText: context.l10n.searchMessages,
             border: InputBorder.none,
+            filled: false,
           ),
           onChanged: _changed,
           onSubmitted: _search,

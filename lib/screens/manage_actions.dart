@@ -680,3 +680,40 @@ Future<void> _addMakingRoom(
     await add();
   }, done: context.l10n.swappedContacts(out.name, name));
 }
+
+/// Asks whether to announce this radio to its neighbours or across the
+/// mesh, then does.
+Future<void> showAdvertChoice(BuildContext context, WidgetRef ref) async {
+  final l10n = context.l10n;
+  final flood = await showModalBottomSheet<bool>(
+    context: context,
+    showDragHandle: true,
+    builder: (sheet) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            key: const Key('advert-nearby'),
+            leading: const Icon(Icons.campaign_outlined),
+            title: Text(l10n.advertiseNearby),
+            onTap: () => Navigator.pop(sheet, false),
+          ),
+          ListTile(
+            key: const Key('advert-flood'),
+            leading: const Icon(Icons.public),
+            title: Text(l10n.advertiseAcrossMesh),
+            onTap: () => Navigator.pop(sheet, true),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (flood == null || !context.mounted) return;
+  final sync = _syncOrNotice(context, ref);
+  if (sync == null) return;
+  await _run(
+    context,
+    () => sync.sendAdvert(flood: flood),
+    done: flood ? l10n.advertSentAcrossMesh : l10n.advertSentNearby,
+  );
+}

@@ -46,7 +46,6 @@ class _RepeaterIdsScreenState extends ConsumerState<RepeaterIdsScreen> {
             decoration: InputDecoration(
               labelText: context.l10n.lookUpAnID,
               hintText: context.l10n.a7,
-              border: OutlineInputBorder(),
             ),
             onChanged: (v) => setState(() => _query = v),
           ),

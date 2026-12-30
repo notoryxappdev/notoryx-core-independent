@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/mesh_health.dart';
 import '../l10n/l10n.dart';
+import '../theme/core_palette.dart';
+import '../widgets/core_widgets.dart';
 import 'repeater_test_screen.dart';
 
 String healthLevelText(AppLocalizations l10n, HealthLevel level) =>
@@ -21,10 +23,10 @@ IconData _levelIcon(HealthLevel level) => switch (level) {
   HealthLevel.poor => Icons.signal_cellular_connected_no_internet_0_bar,
 };
 
-Color _levelColour(ColorScheme colours, HealthLevel level) => switch (level) {
-  HealthLevel.strong || HealthLevel.good => colours.primary,
-  HealthLevel.weak => colours.tertiary,
-  HealthLevel.poor => colours.error,
+Color _levelColour(CorePalette colours, HealthLevel level) => switch (level) {
+  HealthLevel.strong || HealthLevel.good => colours.signal,
+  HealthLevel.weak => colours.warn,
+  HealthLevel.poor => colours.alert,
 };
 
 /// What to try about the weakest part, or that all is well.
@@ -37,7 +39,7 @@ String healthTip(AppLocalizations l10n, HealthFactor? weakest) =>
       HealthFactor.signal => l10n.healthTipSignal,
     };
 
-/// One line on the Chats tab: the mesh health score, its level in words and
+/// One line on Home: the mesh health score, its level in words and
 /// what to try. Tapping it shows how the score was worked out. Shows nothing
 /// with no radio connected.
 class MeshHealthStrip extends ConsumerWidget {
@@ -48,25 +50,31 @@ class MeshHealthStrip extends ConsumerWidget {
     final health = ref.watch(meshHealthProvider);
     if (health == null) return const SizedBox.shrink();
     final l10n = context.l10n;
-    final colours = Theme.of(context).colorScheme;
-    return ListTile(
-      key: const ValueKey('mesh-health'),
-      dense: true,
-      visualDensity: VisualDensity.compact,
-      leading: Icon(
-        _levelIcon(health.level),
-        color: _levelColour(colours, health.level),
-      ),
-      title: Text(
-        l10n.meshHealthLine(health.score, healthLevelText(l10n, health.level)),
-      ),
-      subtitle: Text(healthTip(l10n, health.weakest), maxLines: 2),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: () => showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: (_) => const MeshHealthSheet(),
+    final colours = CorePalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: CoreTile(
+        child: ListTile(
+          key: const ValueKey('mesh-health'),
+          leading: Icon(
+            _levelIcon(health.level),
+            color: _levelColour(colours, health.level),
+          ),
+          title: Text(
+            l10n.meshHealthLine(
+              health.score,
+              healthLevelText(l10n, health.level),
+            ),
+          ),
+          subtitle: Text(healthTip(l10n, health.weakest), maxLines: 3),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => showModalBottomSheet<void>(
+            context: context,
+            isScrollControlled: true,
+            showDragHandle: true,
+            builder: (_) => const MeshHealthSheet(),
+          ),
+        ),
       ),
     );
   }

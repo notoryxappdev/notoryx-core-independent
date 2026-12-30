@@ -4,11 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app/connection.dart';
 import '../app/getting_started.dart';
 import '../l10n/l10n.dart';
+import '../theme/core_palette.dart';
+import '../widgets/backdrop.dart';
+import '../widgets/core_nav_bar.dart';
+import '../widgets/core_widgets.dart';
 import 'about_screen.dart';
 import 'app_lock_screen.dart';
 import 'appearance_screen.dart';
 import 'area_messages_screen.dart';
 import 'area_screen.dart';
+import 'background_layer.dart';
 import 'backup_screen.dart';
 import 'blocked_screen.dart';
 import 'bots_screen.dart';
@@ -400,13 +405,16 @@ class ToolsScreen extends StatelessWidget {
   const ToolsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(context.l10n.allTools)),
-    body: const ToolsList(),
+  Widget build(BuildContext context) => BackgroundLayer(
+    scene: BackdropScene.more,
+    child: Scaffold(
+      appBar: AppBar(title: Text(context.l10n.allTools)),
+      body: const ToolsList(),
+    ),
   );
 }
 
-/// Every tool, grouped, with a search box. The home screen's Tools tab and
+/// Every tool, grouped, with a search box. The home screen's More tab and
 /// [ToolsScreen] both show this.
 class ToolsList extends ConsumerStatefulWidget {
   const ToolsList({super.key});
@@ -448,6 +456,7 @@ class _ToolsListState extends ConsumerState<ToolsList> {
         constraints: const BoxConstraints(maxWidth: 720),
         child: ListView(
           key: const ValueKey('tools-list'),
+          padding: EdgeInsets.only(bottom: roomUnderList(context)),
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -459,7 +468,6 @@ class _ToolsListState extends ConsumerState<ToolsList> {
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search),
                   labelText: l10n.searchTools,
-                  border: const OutlineInputBorder(),
                 ),
               ),
             ),
@@ -470,16 +478,7 @@ class _ToolsListState extends ConsumerState<ToolsList> {
               ),
             for (final section in ToolSection.values)
               if (shown.any((t) => t.section == section)) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      toolSectionTitle(l10n, section),
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                  ),
-                ),
+                SectionLabel(toolSectionTitle(l10n, section)),
                 for (final tool in shown)
                   if (tool.section == section)
                     _ToolTile(
@@ -495,7 +494,6 @@ class _ToolsListState extends ConsumerState<ToolsList> {
                 onTap: () =>
                     ref.read(gettingStartedProvider.notifier).setHidden(false),
               ),
-            const SizedBox(height: 24),
           ],
         ),
       ),
@@ -515,16 +513,24 @@ class _ToolTile extends StatelessWidget {
     final subtitle = enabled
         ? tool.subtitle?.call(l10n)
         : l10n.connectARadioToUseThis;
-    return ListTile(
-      key: ValueKey('tool-${tool.id}'),
-      enabled: enabled,
-      leading: Icon(tool.icon),
-      title: Text(tool.title(l10n)),
-      subtitle: subtitle == null ? null : Text(subtitle),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: () =>
-          Navigator.of(context)
-              .push(MaterialPageRoute<void>(builder: (_) => tool.page())),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Gap.lg, 0, Gap.lg, Gap.sm),
+      child: CoreTile(
+        child: ListTile(
+          key: ValueKey('tool-${tool.id}'),
+          enabled: enabled,
+          leading: Icon(tool.icon),
+          title: Text(
+            tool.title(l10n),
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+          ),
+          subtitle: subtitle == null ? null : Text(subtitle),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () =>
+              Navigator.of(context)
+                  .push(MaterialPageRoute<void>(builder: (_) => tool.page())),
+        ),
+      ),
     );
   }
 }

@@ -199,7 +199,6 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
               labelText: context.l10n.password,
-              border: const OutlineInputBorder(),
               suffixIcon: IconButton(
                 tooltip: _show
                     ? context.l10n.hidePassword
@@ -216,7 +215,6 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
               labelText: context.l10n.passwordAgain,
-              border: const OutlineInputBorder(),
               errorText: _password.text.isEmpty ? null : problem,
             ),
           ),

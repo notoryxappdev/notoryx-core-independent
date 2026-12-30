@@ -183,7 +183,6 @@ class _IdentityKeyScreenState extends ConsumerState<IdentityKeyScreen> {
             enableSuggestions: false,
             style: mono,
             decoration: InputDecoration(
-              border: const OutlineInputBorder(),
               hintText: l.pastePrivateKeyHint,
               errorText: pasted.isEmpty || valid ? null : l.privateKeyFormat,
             ),

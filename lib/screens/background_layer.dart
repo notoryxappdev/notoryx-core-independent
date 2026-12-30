@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/app_background.dart';
+import '../theme/core_palette.dart';
+import '../widgets/backdrop.dart';
+import '../widgets/core_widgets.dart';
 
 /// How the glass cards over a custom background should look, or null when
 /// the theme's own background is in use.
@@ -30,13 +33,19 @@ GlassStyle? glassStyleOf(BuildContext context, WidgetRef ref) {
   );
 }
 
-/// Draws the chosen background behind [child], and makes the scaffold
-/// inside see-through so it shows. With the theme background, [child] is
-/// returned as it is.
+/// Draws the background behind [child], the person's own or the theme's,
+/// and makes the scaffold inside see-through so it shows.
 class BackgroundLayer extends ConsumerStatefulWidget {
-  const BackgroundLayer({super.key, required this.child});
+  const BackgroundLayer({
+    super.key,
+    required this.child,
+    this.scene = BackdropScene.home,
+  });
 
   final Widget child;
+
+  /// Where the theme's own background puts its glows.
+  final BackdropScene scene;
 
   @override
   ConsumerState<BackgroundLayer> createState() => _BackgroundLayerState();
@@ -63,7 +72,26 @@ class _BackgroundLayerState extends ConsumerState<BackgroundLayer> {
   @override
   Widget build(BuildContext context) {
     final bg = ref.watch(appBackgroundProvider);
-    if (!bg.isCustom) return widget.child;
+    final clear = Theme(
+      data: Theme.of(context)
+          .copyWith(scaffoldBackgroundColor: Colors.transparent),
+      child: widget.child,
+    );
+    if (!bg.isCustom) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          ThemeBackdrop(
+            scene: widget.scene,
+            still: ref.watch(powerSaveProvider).value ?? false,
+          ),
+          BackdropGround(
+            leather: CorePalette.of(context).leather,
+            child: clear,
+          ),
+        ],
+      );
+    }
     final scheme = Theme.of(context).colorScheme;
     final dim = readableDim(
       chosen: bg.dim,
@@ -76,13 +104,7 @@ class _BackgroundLayerState extends ConsumerState<BackgroundLayer> {
       children: [
         ExcludeSemantics(child: BackgroundPaint(background: bg)),
         ColoredBox(color: scheme.surface.withValues(alpha: dim)),
-        BackdropGroup(
-          child: Theme(
-            data: Theme.of(context)
-                .copyWith(scaffoldBackgroundColor: Colors.transparent),
-            child: widget.child,
-          ),
-        ),
+        BackdropGroup(child: BackdropGround(leather: false, child: clear)),
       ],
     );
   }
@@ -165,8 +187,8 @@ class _Mesh extends StatelessWidget {
   }
 }
 
-/// A frosted-glass card over a custom background; with the theme
-/// background it gives back [child] as it is.
+/// One item of a list on its own card: frosted glass over a custom
+/// background, and a plain tile on the theme's.
 class GlassCard extends ConsumerWidget {
   const GlassCard({
     super.key,
@@ -180,9 +202,14 @@ class GlassCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final style = glassStyleOf(context, ref);
-    if (style == null) return child;
+    if (style == null) {
+      return Padding(
+        padding: margin,
+        child: CoreTile(child: child),
+      );
+    }
     final scheme = Theme.of(context).colorScheme;
-    final radius = BorderRadius.circular(16);
+    final radius = BorderRadius.circular(20);
     final card = DecoratedBox(
       decoration: BoxDecoration(
         color: style.surface.withValues(alpha: style.fill),
