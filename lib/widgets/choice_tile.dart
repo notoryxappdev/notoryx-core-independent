@@ -1,5 +1,35 @@
 import 'package:flutter/material.dart';
 
+/// Shows [choices] as a list with [value] marked, and returns the one
+/// tapped, or null.
+Future<T?> pickChoice<T extends Object>(
+  BuildContext context, {
+  required String title,
+  required T? value,
+  required Map<T, String> choices,
+}) => showDialog<T>(
+  context: context,
+  builder: (context) => SimpleDialog(
+    title: Text(title),
+    children: [
+      for (final MapEntry(key: choice, value: label) in choices.entries)
+        Semantics(
+          selected: choice == value,
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+            leading: Icon(
+              choice == value
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked,
+            ),
+            title: Text(label),
+            onTap: () => Navigator.pop(context, choice),
+          ),
+        ),
+    ],
+  ),
+);
+
 /// A setting with a few choices: shows the current one, and a list to pick
 /// from when tapped. Unlike a drop-down beside the title, it fits long words
 /// and large text on a narrow phone.
@@ -30,27 +60,11 @@ class ChoiceTile<T extends Object> extends StatelessWidget {
   final bool indent;
 
   Future<void> _pick(BuildContext context) async {
-    final picked = await showDialog<T>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: Text(title),
-        children: [
-          for (final MapEntry(key: choice, value: label) in choices.entries)
-            Semantics(
-              selected: choice == value,
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-                leading: Icon(
-                  choice == value
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_unchecked,
-                ),
-                title: Text(label),
-                onTap: () => Navigator.pop(context, choice),
-              ),
-            ),
-        ],
-      ),
+    final picked = await pickChoice(
+      context,
+      title: title,
+      value: value,
+      choices: choices,
     );
     if (picked != null && picked != value) onChanged(picked);
   }

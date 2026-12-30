@@ -32,6 +32,11 @@ final waitingMessagesProvider = StreamProvider.family<List<Message>, String>(
   (ref, radioKey) => ref.watch(storeProvider).watchWaiting(radioKey),
 );
 
+/// What was held back for the person to decide about, oldest first.
+final heldMessagesProvider = StreamProvider.family<List<Message>, String>(
+  (ref, radioKey) => ref.watch(storeProvider).watchHeld(radioKey),
+);
+
 /// Whether [message] has waited too long to go out by itself at [now].
 bool waitedTooLong(Message message, DateTime now) =>
     now.difference(DateTime.fromMillisecondsSinceEpoch(message.storedAt)) >

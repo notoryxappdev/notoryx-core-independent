@@ -259,33 +259,19 @@ Future<void> _shareChannel(BuildContext context, ChannelLink link) =>
       warning: context.l10n.channelLinkWarning,
     );
 
-/// Holding a channel in the Chats tab.
+/// Changes to a channel, from holding it in the Chats tab.
 Future<void> showChannelActions(
   BuildContext context,
   WidgetRef ref, {
-  required String radioKey,
   required Channel channel,
 }) async {
-  final store = ref.read(storeProvider);
-  final thread = Threads.channel(channel.slot);
-  final muted = await store.isMuted(radioKey, thread);
-  if (!context.mounted) return;
   final choice = await _pick(context, [
-    muted
-        ? (Icons.notifications_active_outlined, context.l10n.unmuteChat, 'mute')
-        : (
-            Icons.notifications_off_outlined,
-            context.l10n.muteNotifications,
-            'mute',
-          ),
     (Icons.share_outlined, context.l10n.shareChannelLink, 'share'),
     (Icons.edit_outlined, context.l10n.renameAction, 'rename'),
     (Icons.logout, context.l10n.leaveChannel, 'leave'),
   ]);
   if (choice == null || !context.mounted) return;
   switch (choice) {
-    case 'mute':
-      await store.setMuted(radioKey, thread, !muted);
     case 'share':
       await _shareChannel(
         context,

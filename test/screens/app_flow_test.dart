@@ -843,9 +843,11 @@ void main() {
     expect(find.text('buy now'), findsNothing);
     expect(find.text('summit at noon'), findsOneWidget);
 
-    // Muted, and not in front: a blocked sender doesn't notify, nor does
-    // chatter, but a mention does.
-    await tester.tap(find.byTooltip('Mute notifications'));
+    // Only mentions, and not in front: a blocked sender doesn't notify, nor
+    // does chatter, but a mention does.
+    await tester.tap(find.byKey(const ValueKey('chat-alerts')));
+    await settle(tester);
+    await tester.tap(find.text('Only mentions and calls for help'));
     await settle(tester);
     await tester.pageBack();
     await settle(tester);
@@ -886,7 +888,9 @@ void main() {
     expect(notifier.shown, hasLength(1));
 
     // Mute it, go back: still no notification.
-    await tester.tap(find.byTooltip('Mute notifications'));
+    await tester.tap(find.byKey(const ValueKey('chat-alerts')));
+    await settle(tester);
+    await tester.tap(find.text('Only mentions and calls for help'));
     await settle(tester);
     await tester.pageBack();
     await settle(tester);
@@ -1245,7 +1249,7 @@ void main() {
       findsOneWidget,
       reason: 'the conversation stays open',
     );
-    expect(find.text('Waiting for the radio to reconnect'), findsOneWidget);
+    expect(find.text('Goes out when the radio is back'), findsOneWidget);
 
     await tester.pageBack();
     await settle(tester);

@@ -90,6 +90,12 @@ DeliveryReport deliveryReport(
   }
 }
 
+/// Whether [message] is still to be sent and has never been on the air.
+bool neverSent(Message message) =>
+    message.attempts == 0 &&
+    (message.status == MessageStatus.waiting ||
+        message.status == MessageStatus.held);
+
 /// Something to do about a message that didn't get through.
 enum DeliveryAction {
   sendAgain,

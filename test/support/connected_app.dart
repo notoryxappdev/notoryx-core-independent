@@ -21,6 +21,7 @@ class ConnectedApp {
   late final MeshSync sync;
   final db = MeshDatabase.inMemory();
   late final store = MeshStore(db);
+  late final _connection = _AlreadyConnected(sync);
 
   String get radioKey => sync.radio!.key;
 
@@ -52,7 +53,7 @@ class ConnectedApp {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(app.db),
-          connectionProvider.overrideWith(() => _AlreadyConnected(app.sync)),
+          connectionProvider.overrideWith(() => app._connection),
         ],
         child: MaterialApp(
           locale: locale,
@@ -69,6 +70,19 @@ class ConnectedApp {
     );
     await app.settle();
     return app;
+  }
+
+  /// Takes the radio away as the app sees it, or gives it back.
+  Future<void> setConnected(bool connected) async {
+    _connection.show(connected: connected);
+    await settle();
+  }
+
+  /// Runs database work, which needs real time, and lets the screen show it.
+  Future<T> run<T>(Future<T> Function() work) async {
+    final result = await _tester.runAsync(work);
+    await settle();
+    return result as T;
   }
 
   /// Lets the radio, the database and the screen catch up.
@@ -117,11 +131,19 @@ class _AlreadyConnected extends ConnectionController {
   _AlreadyConnected(this._sync);
 
   final MeshSync _sync;
-
-  @override
-  RadioConnectionState build() => Connected(
+  late final _connected = Connected(
     radio: _sync.radio!,
     sync: _sync,
     target: const BleTarget(deviceId: 'aa', label: 'Test radio', rssi: -60),
   );
+
+  @override
+  RadioConnectionState build() => _connected;
+
+  void show({required bool connected}) => state = connected
+      ? _connected
+      : ViewingSaved(
+          radioKey: _connected.radio.key,
+          radioName: _connected.radio.self.name,
+        );
 }

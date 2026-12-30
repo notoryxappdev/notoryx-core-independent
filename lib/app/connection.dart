@@ -66,7 +66,7 @@ final class Reconnecting extends RadioConnectionState {
 }
 
 /// Looking through a radio's saved chats, contacts and map with no radio
-/// attached. Nothing can be sent, and no connection is being attempted.
+/// attached. Nothing goes out, and no connection is being attempted.
 final class ViewingSaved extends RadioConnectionState {
   const ViewingSaved({
     required this.radioKey,
@@ -467,6 +467,16 @@ final radioKeyProvider = Provider<String?>(
   },
 );
 
+/// The name of that radio.
+final radioNameProvider = Provider<String?>(
+  (ref) => switch (ref.watch(connectionProvider)) {
+    Connected(:final radio) => radio.self.name,
+    Reconnecting(:final radioName) => radioName,
+    ViewingSaved(:final radioName) => radioName,
+    _ => null,
+  },
+);
+
 /// Every radio this phone has been connected to, most recent first.
 final savedRadiosProvider = StreamProvider<List<Radio>>(
   (ref) => ref.watch(storeProvider).watchRadios(),
@@ -527,6 +537,12 @@ final unreadCountsProvider = StreamProvider.family<Map<String, int>, String>(
 );
 
 /// Threads that don't notify or count toward the Chats total.
+/// Which messages notify, for each chat where not all of them do.
+final chatAlertsProvider =
+    StreamProvider.family<Map<String, ChatAlerts>, String>(
+      (ref, radioKey) => ref.watch(storeProvider).watchAlerts(radioKey),
+    );
+
 final mutedThreadsProvider = StreamProvider.family<Set<String>, String>(
   (ref, radioKey) => ref.watch(storeProvider).watchMuted(radioKey),
 );

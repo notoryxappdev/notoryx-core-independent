@@ -77,7 +77,20 @@ ParsedReaction? parseReaction(String body) {
   return ParsedReaction(emoji, quote, cut: cut);
 }
 
-final _mentionStart = RegExp(r'^@\[([^\]]{1,32})\]\s+(.*)$', dotAll: true);
+/// The longest name a mention can hold.
+const _longestName = 32;
+
+/// Whether [name] can be mentioned: its brackets have to close where the
+/// name ends.
+bool canMention(String name) =>
+    name.trim().isNotEmpty &&
+    name.length <= _longestName &&
+    !name.contains(']');
+
+final _mentionStart = RegExp(
+  '^@\\[([^\\]]{1,$_longestName})\\]\\s+(.*)\$',
+  dotAll: true,
+);
 
 /// The name [body] starts by mentioning, and the rest of the text.
 ({String name, String text})? parseReply(String body) {
@@ -115,6 +128,9 @@ final class ChatItem {
 
   /// Reactions to this message, in the order they first arrived.
   final List<ReactionCount> reactions = [];
+
+  /// The messages those came in.
+  final List<int> reactionIds = [];
 }
 
 /// Groups a conversation (oldest first) for display: reactions are folded
@@ -134,6 +150,7 @@ List<ChatItem> chatItems(
         var entry = counts.where((r) => r.emoji == reaction.emoji).firstOrNull;
         if (entry == null) counts.add(entry = ReactionCount(reaction.emoji));
         entry.who.add(senderOf(message));
+        target.reactionIds.add(message.id);
         if (message.outgoing) entry.mine = true;
         continue;
       }

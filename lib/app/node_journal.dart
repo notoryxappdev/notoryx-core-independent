@@ -158,6 +158,22 @@ final journalNodesProvider = StreamProvider.family<List<JournalNode>, String>((
       .watch();
 });
 
+/// When the radio last heard [nodeKey], by this phone's clock, or null.
+Future<DateTime?> journalLastHeard(
+  MeshDatabase db,
+  String radioKey,
+  String nodeKey,
+) async {
+  final node =
+      await (db.select(db.journalNodes)..where(
+            (n) => n.radioKey.equals(radioKey) & n.nodeKey.equals(nodeKey),
+          ))
+          .getSingleOrNull();
+  return node == null
+      ? null
+      : DateTime.fromMillisecondsSinceEpoch(node.lastHeard);
+}
+
 /// Sightings of one node, oldest first.
 final journalSightingsProvider =
     StreamProvider.family<

@@ -159,10 +159,16 @@ class MeshStore {
           .go();
 
   Stream<List<Contact>> watchContacts(String radioKey) =>
-      (_db.select(_db.contacts)
-            ..where((c) => c.radioKey.equals(radioKey))
-            ..orderBy([(c) => OrderingTerm.asc(c.name)]))
-          .watch();
+      _contactsOf(radioKey).watch();
+
+  /// [watchContacts] as it is now.
+  Future<List<Contact>> contacts(String radioKey) =>
+      _contactsOf(radioKey).get();
+
+  SimpleSelectStatement<$ContactsTable, Contact> _contactsOf(String radioKey) =>
+      _db.select(_db.contacts)
+        ..where((c) => c.radioKey.equals(radioKey))
+        ..orderBy([(c) => OrderingTerm.asc(c.name)]);
 
   /// The contact whose key starts with [prefix], if exactly one does.
   Future<Contact?> contactByPrefix(String radioKey, List<int> prefix) async {
@@ -614,20 +620,22 @@ class MeshStore {
 
   /// What's waiting to go out from [radioKey], oldest first.
   Stream<List<Message>> watchWaiting(String radioKey) =>
-      _waiting(radioKey).watch();
+      _withStatus(radioKey, MessageStatus.waiting).watch();
 
   /// [watchWaiting] as it is now.
   Future<List<Message>> waitingMessages(String radioKey) =>
-      _waiting(radioKey).get();
+      _withStatus(radioKey, MessageStatus.waiting).get();
 
-  SimpleSelectStatement<$MessagesTable, Message> _waiting(String radioKey) =>
-      _db.select(_db.messages)
-        ..where(
-          (m) =>
-              m.radioKey.equals(radioKey) &
-              m.status.equalsValue(MessageStatus.waiting),
-        )
-        ..orderBy([(m) => OrderingTerm.asc(m.id)]);
+  /// What was held back for the person to decide about, oldest first.
+  Stream<List<Message>> watchHeld(String radioKey) =>
+      _withStatus(radioKey, MessageStatus.held).watch();
+
+  SimpleSelectStatement<$MessagesTable, Message> _withStatus(
+    String radioKey,
+    MessageStatus status,
+  ) => _db.select(_db.messages)
+    ..where((m) => m.radioKey.equals(radioKey) & m.status.equalsValue(status))
+    ..orderBy([(m) => OrderingTerm.asc(m.id)]);
 
   /// Takes a waiting or held message of [radioKey] to send it now, or null
   /// when it's no longer one. It goes out with the time it is taken, unless

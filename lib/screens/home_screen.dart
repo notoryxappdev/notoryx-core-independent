@@ -14,6 +14,7 @@ import '../widgets/core_nav_bar.dart';
 import 'area_screen.dart';
 import 'background_layer.dart';
 import 'battery_banner.dart';
+import 'bookmarks_screen.dart';
 import 'chats_tab.dart';
 import 'connect_screen.dart';
 import 'contacts_full_banner.dart';
@@ -127,7 +128,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return AppBar(
       title: Text(title),
       actions: [
-        if (_tab == HomeSection.chats)
+        if (_tab == HomeSection.chats) ...[
+          IconButton(
+            tooltip: l10n.bookmarksTitle,
+            icon: const Icon(Icons.bookmarks_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => BookmarksScreen(radioKey: widget.radioKey),
+              ),
+            ),
+          ),
           IconButton(
             tooltip: l10n.searchMessages,
             icon: const Icon(Icons.search),
@@ -137,6 +147,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
           ),
+        ],
       ],
     );
   }

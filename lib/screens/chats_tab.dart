@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
 import '../app/inbox.dart';
+import '../app/notifications.dart';
 import '../app/quick_messages.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
@@ -13,10 +14,13 @@ import '../theme/core_palette.dart';
 import '../widgets/core_nav_bar.dart';
 import 'background_layer.dart';
 import 'channel_mismatch_banner.dart';
+import 'chat_alerts.dart';
 import 'conversation_screen.dart';
 import 'manage_actions.dart';
+import 'message_status_icon.dart';
 import 'node_avatar.dart';
 import 'scheduled_screen.dart';
+import 'unsent_strip.dart';
 
 /// Opens the chat [thread].
 void openThread(
@@ -140,6 +144,7 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
             children: [
               ChannelMismatchBanner(radioKey: widget.radioKey),
               const ScheduledStrip(),
+              UnsentStrip(radioKey: widget.radioKey, onOpen: _openByThread),
               if (shown.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(Gap.xl),
@@ -178,6 +183,23 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
     ),
   );
 
+  /// Also reaches a chat the list doesn't show, such as one whose channel
+  /// is no longer on the radio.
+  Future<void> _openByThread(String thread) async {
+    final chat = await chatLinkFor(
+      ref.read(storeProvider),
+      widget.radioKey,
+      thread,
+    );
+    if (!mounted) return;
+    openThread(
+      context,
+      thread: thread,
+      title: chat.title,
+      isChannel: chat.isChannel,
+    );
+  }
+
   Future<void> _togglePin(InboxEntry e) =>
       setPinned(ref.read(storeProvider), widget.radioKey, e.thread, !e.pinned);
 
@@ -213,19 +235,33 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
 
   Future<void> _showActions(InboxEntry e) async {
     final l10n = context.l10n;
+    final store = ref.read(storeProvider);
+    final alerts = await store.alertsFor(widget.radioKey, e.thread);
+    final canUnread =
+        e.unread == 0 &&
+        await store.lastIncomingAt(widget.radioKey, e.thread) != null;
+    if (!mounted) return;
     final picked = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
       builder: (sheet) {
-        ListTile action(String id, IconData icon, String label) => ListTile(
+        ListTile action(
+          String id,
+          IconData icon,
+          String label, [
+          String? note,
+        ]) => ListTile(
           key: ValueKey('chat-action-$id'),
           leading: Icon(icon),
           title: Text(label),
+          subtitle: note == null ? null : Text(note),
           onTap: () => Navigator.pop(sheet, id),
         );
         return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+          child: ListView(
+            shrinkWrap: true,
             children: [
               action(
                 'pin',
@@ -233,12 +269,17 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
                 e.pinned ? l10n.unpinChat : l10n.pinChat,
               ),
               if (e.unread > 0) action('read', Icons.done_all, l10n.markAsRead),
+              if (canUnread)
+                action(
+                  'unread',
+                  Icons.mark_chat_unread_outlined,
+                  l10n.markAsUnread,
+                ),
               action(
-                'mute',
-                e.muted
-                    ? Icons.notifications_active_outlined
-                    : Icons.notifications_off_outlined,
-                e.muted ? l10n.unmuteChat : l10n.muteNotifications,
+                'alerts',
+                chatAlertsIcon(alerts),
+                l10n.chatAlertsTitle,
+                chatAlertsLabel(l10n, alerts),
               ),
               if (e.isChannel)
                 action('channel', Icons.tune, l10n.channelOptions),
@@ -253,17 +294,17 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
         await _togglePin(e);
       case 'read':
         await _markRead(e);
-      case 'mute':
-        await ref
-            .read(storeProvider)
-            .setMuted(widget.radioKey, e.thread, !e.muted);
-      case 'channel':
-        await showChannelActions(
+      case 'unread':
+        await store.markUnread(widget.radioKey, e.thread);
+      case 'alerts':
+        await pickChatAlerts(
           context,
-          ref,
+          store,
           radioKey: widget.radioKey,
-          channel: e.channel!,
+          thread: e.thread,
         );
+      case 'channel':
+        await showChannelActions(context, ref, channel: e.channel!);
     }
   }
 }
@@ -344,6 +385,14 @@ class _ChatRow extends StatelessWidget {
             if (message.outgoing) l10n.youLabel else ?message.senderName,
             message.body,
           ].join(': ');
+    final stamp = message == null
+        ? null
+        : Text(
+            chatStamp(context, message.sentAt),
+            style: CorePalette.mono(size: 11.5, color: p.muted),
+          );
+    // Beside the name there would be no room left for it.
+    final largeText = MediaQuery.textScalerOf(context).scale(10) > 14;
     return InkWell(
       onTap: onTap,
       onLongPress: onLongPress,
@@ -420,8 +469,22 @@ class _ChatRow extends StatelessWidget {
                       style: TextStyle(color: p.muted, fontSize: 13.5),
                     )
                   else if (said != null)
-                    Text(
-                      said,
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          if (message!.outgoing)
+                            WidgetSpan(
+                              alignment: PlaceholderAlignment.middle,
+                              child: Padding(
+                                padding: const EdgeInsetsDirectional.only(
+                                  end: 4,
+                                ),
+                                child: MessageStatusIcon(message.status),
+                              ),
+                            ),
+                          TextSpan(text: said),
+                        ],
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -429,6 +492,7 @@ class _ChatRow extends StatelessWidget {
                         fontSize: 13.5,
                       ),
                     ),
+                  if (largeText) ?stamp,
                 ],
               ),
             ),
@@ -437,11 +501,7 @@ class _ChatRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               spacing: Gap.xs,
               children: [
-                if (message != null)
-                  Text(
-                    chatStamp(context, message.sentAt),
-                    style: CorePalette.mono(size: 11.5, color: p.muted),
-                  ),
+                if (!largeText) ?stamp,
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   spacing: 6,
