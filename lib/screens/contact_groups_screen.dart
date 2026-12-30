@@ -7,6 +7,7 @@ import '../app/contact_groups.dart';
 import '../app/text_folding.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
+import '../widgets/backdrop.dart';
 import 'background_layer.dart';
 import 'chats_tab.dart';
 import 'node_avatar.dart';
@@ -23,39 +24,42 @@ class ContactGroupsScreen extends ConsumerWidget {
     final l10n = context.l10n;
     final groups = ref.watch(contactGroupsProvider(radioKey)).value;
     final contacts = ref.watch(contactsProvider(radioKey)).value ?? const [];
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.groupTitle)),
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add),
-        label: Text(l10n.groupNew),
-        onPressed: () async {
-          final id = await _askName(context, radioKey);
-          if (id != null && context.mounted) openGroup(context, radioKey, id);
-        },
-      ),
-      body: groups != null && groups.isEmpty
-          ? CentredNote(l10n.groupNoneYet)
-          : ListView(
-              padding: const EdgeInsets.only(top: 4, bottom: 88),
-              children: [
-                for (final g in groups ?? const <ContactGroup>[])
-                  GlassCard(
-                    child: ListTile(
-                      leading: const Icon(Icons.group_outlined),
-                      title: Text(g.name),
-                      subtitle: Text(
-                        l10n.groupCount(
-                          contacts
-                              .where((c) => g.members.contains(c.publicKey))
-                              .length,
+    return BackgroundLayer(
+      scene: BackdropScene.nodes,
+      child: Scaffold(
+        appBar: AppBar(title: Text(l10n.groupTitle)),
+        floatingActionButton: FloatingActionButton.extended(
+          icon: const Icon(Icons.add),
+          label: Text(l10n.groupNew),
+          onPressed: () async {
+            final id = await _askName(context, radioKey);
+            if (id != null && context.mounted) openGroup(context, radioKey, id);
+          },
+        ),
+        body: groups != null && groups.isEmpty
+            ? CentredNote(l10n.groupNoneYet)
+            : ListView(
+                padding: const EdgeInsets.only(top: 4, bottom: 88),
+                children: [
+                  for (final g in groups ?? const <ContactGroup>[])
+                    GlassCard(
+                      child: ListTile(
+                        leading: const Icon(Icons.group_outlined),
+                        title: Text(g.name),
+                        subtitle: Text(
+                          l10n.groupCount(
+                            contacts
+                                .where((c) => g.members.contains(c.publicKey))
+                                .length,
+                          ),
                         ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => openGroup(context, radioKey, g.id),
                       ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => openGroup(context, radioKey, g.id),
                     ),
-                  ),
-              ],
-            ),
+                ],
+              ),
+      ),
     );
   }
 }
@@ -148,66 +152,69 @@ class _ContactGroupScreenState extends ConsumerState<ContactGroupScreen> {
           if (inA != first.contains(b.publicKey)) return inA ? -1 : 1;
           return foldText(a.name).compareTo(foldText(b.name));
         });
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(group.name),
-        actions: [
-          IconButton(
-            tooltip: l10n.groupRename,
-            icon: const Icon(Icons.edit_outlined),
-            onPressed: () => _askName(context, radioKey, group: group),
-          ),
-          IconButton(
-            tooltip: l10n.groupRemove,
-            icon: const Icon(Icons.delete_outline),
-            onPressed: () => _remove(group),
-          ),
-        ],
-      ),
-      body: contacts.isEmpty
-          ? CentredNote(l10n.noContactsOnThisRadioYet)
-          : ListView(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.paddingOf(context).bottom + 16,
-              ),
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: TextField(
-                    controller: _search,
-                    onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.search),
-                      hintText: l10n.searchNodes,
-                      isDense: true,
-                    ),
-                  ),
-                ),
-                if (shown.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      l10n.mapNoNodesMatch,
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                for (final c in shown)
-                  CheckboxListTile(
-                    key: ValueKey(c.publicKey),
-                    secondary: NodeAvatar(
-                      publicKey: c.publicKey,
-                      name: c.name,
-                      type: NodeType.fromByte(c.type),
-                    ),
-                    title: Text(c.name),
-                    subtitle: Text(nodeKind(NodeType.fromByte(c.type), l10n)),
-                    value: group.members.contains(c.publicKey),
-                    onChanged: (inside) => ref
-                        .read(groupEditorProvider(radioKey))
-                        .setMember(group.id, c.publicKey, inside: inside!),
-                  ),
-              ],
+    return BackgroundLayer(
+      scene: BackdropScene.nodes,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(group.name),
+          actions: [
+            IconButton(
+              tooltip: l10n.groupRename,
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => _askName(context, radioKey, group: group),
             ),
+            IconButton(
+              tooltip: l10n.groupRemove,
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => _remove(group),
+            ),
+          ],
+        ),
+        body: contacts.isEmpty
+            ? CentredNote(l10n.noContactsOnThisRadioYet)
+            : ListView(
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.paddingOf(context).bottom + 16,
+                ),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    child: TextField(
+                      controller: _search,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(Icons.search),
+                        hintText: l10n.searchNodes,
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                  if (shown.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        l10n.mapNoNodesMatch,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  for (final c in shown)
+                    CheckboxListTile(
+                      key: ValueKey(c.publicKey),
+                      secondary: NodeAvatar(
+                        publicKey: c.publicKey,
+                        name: c.name,
+                        type: NodeType.fromByte(c.type),
+                      ),
+                      title: Text(c.name),
+                      subtitle: Text(nodeKind(NodeType.fromByte(c.type), l10n)),
+                      value: group.members.contains(c.publicKey),
+                      onChanged: (inside) => ref
+                          .read(groupEditorProvider(radioKey))
+                          .setMember(group.id, c.publicKey, inside: inside!),
+                    ),
+                ],
+              ),
+      ),
     );
   }
 }

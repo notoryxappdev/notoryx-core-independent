@@ -1700,12 +1700,12 @@ class _NewLine extends StatelessWidget {
     final line = Expanded(child: Divider(color: theme.colorScheme.primary));
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          line,
-          Flexible(
-            flex: 4,
-            child: Padding(
+      child: LayoutBuilder(
+        builder: (context, box) => Row(
+          children: [
+            line,
+            Container(
+              constraints: BoxConstraints(maxWidth: box.maxWidth * 0.8),
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Text(
                 context.l10n.newMessagesHere,
@@ -1715,9 +1715,9 @@ class _NewLine extends StatelessWidget {
                 ),
               ),
             ),
-          ),
-          line,
-        ],
+            line,
+          ],
+        ),
       ),
     );
   }
