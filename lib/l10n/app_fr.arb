@@ -2059,7 +2059,7 @@
   "openLinkTitle": "Ouvrir cette page dans le navigateur ?",
   "openLinkFailed": "Impossible d’ouvrir cette page.",
   "alertKindMentions": "Mentions",
-  "alertKindMesh": "Votre radio et le réseau",
+  "alertKindMesh": "Votre radio et le maillage",
   "alertKindPlaces": "Zones et capteurs",
   "newMessagesHere": "Nouveaux messages",
   "toNewestMessage": "Aller au message le plus récent",

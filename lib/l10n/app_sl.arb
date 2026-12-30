@@ -2060,7 +2060,7 @@
   "openLinkFailed": "Te strani ni bilo mogoče odpreti.",
   "alertKindMentions": "Omembe",
   "alertKindMesh": "Vaš radio in omrežje",
-  "alertKindPlaces": "Območja in senzorji",
+  "alertKindPlaces": "Cone in senzorji",
   "newMessagesHere": "Nova sporočila",
   "toNewestMessage": "Na najnovejše sporočilo",
   "clearChat": "Počisti klepet",

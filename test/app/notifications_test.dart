@@ -534,6 +534,47 @@ void main() {
       expect(last('initialize')['callback_handle'], isNotNull);
     });
 
+    test('keeps what was chosen before the kinds were apart', () async {
+      useSystem(
+        TargetPlatform.android,
+        AndroidFlutterLocalNotificationsPlugin.registerWith,
+      );
+      messenger.setMockMethodCallHandler(plugin, (call) async {
+        calls.add(call);
+        return switch (call.method) {
+          'initialize' => true,
+          'getNotificationChannels' => [
+            {
+              'id': 'messages',
+              'name': 'Messages',
+              'description': null,
+              'groupId': null,
+              'showBadge': true,
+              'importance': Importance.low.value,
+              'bypassDnd': false,
+              'playSound': false,
+              'enableLights': false,
+              'enableVibration': false,
+              'vibrationPattern': null,
+              'ledColor': 0,
+              'audioAttributesUsage': 5,
+            },
+          ],
+          _ => null,
+        };
+      });
+      await show();
+      final made = {
+        for (final c in calls)
+          if (c.method == 'createNotificationChannel')
+            (c.arguments as Map<Object?, Object?>)['id']:
+                (c.arguments as Map<Object?, Object?>)['importance'],
+      };
+      expect(made['channels'], Importance.low.value);
+      expect(made['safety'], Importance.high.value);
+      expect(calls.map((c) => c.method), contains('deleteNotificationChannel'));
+    });
+
     test('gets no buttons where nobody can answer', () async {
       useSystem(
         TargetPlatform.android,

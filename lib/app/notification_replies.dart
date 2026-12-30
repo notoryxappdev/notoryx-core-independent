@@ -216,31 +216,55 @@ class NotificationReplies {
     ChatLink chat,
     String text,
   ) async {
-    await for (final found in _store.watchMessagesById([id])) {
-      switch (found.firstOrNull?.status) {
-        case MessageStatus.waiting:
-          final connection = _ref.read(connectionProvider);
-          if (connection is Connected && connection.radio.key == radioKey) {
-            continue; // about to go out
-          }
-          return _notice(
-            chat,
-            radioKey: radioKey,
-            title: _l10n.notifyWaits(chat.title),
-            body: '$text\n${_l10n.deliveryWaitsDetail}',
-          );
-        case MessageStatus.pending:
-          continue;
-        case MessageStatus.failed || MessageStatus.held:
-          return _notice(
-            chat,
-            radioKey: radioKey,
-            title: _l10n.notifyNotSent(chat.title),
-            body: text,
-          );
-        default:
-          return;
-      }
+    final ended = Completer<MessageStatus?>();
+    MessageStatus? status;
+    void judge() {
+      if (ended.isCompleted) return;
+      final going = switch (status) {
+        // About to go out, for as long as its radio is there.
+        MessageStatus.waiting => switch (_ref.read(connectionProvider)) {
+          Connected(:final radio) => radio.key == radioKey,
+          _ => false,
+        },
+        MessageStatus.pending => true,
+        // A direct message is tried again until it arrives or fails.
+        MessageStatus.sent => !chat.isChannel,
+        _ => false,
+      };
+      if (!going) ended.complete(status);
+    }
+
+    final rows = _store.watchMessagesById([id]).listen((found) {
+      status = found.firstOrNull?.status;
+      judge();
+    });
+    // When the radio goes, a message that hasn't had its turn stays as it is.
+    final link = _ref.listen(connectionProvider, (_, _) {
+      if (status != null) judge();
+    });
+    final MessageStatus? end;
+    try {
+      end = await ended.future;
+    } finally {
+      link.close();
+      await rows.cancel();
+    }
+    switch (end) {
+      case MessageStatus.waiting:
+        await _notice(
+          chat,
+          radioKey: radioKey,
+          title: _l10n.notifyWaits(chat.title),
+          body: '$text\n${_l10n.deliveryWaitsDetail}',
+        );
+      case MessageStatus.failed || MessageStatus.held:
+        await _notice(
+          chat,
+          radioKey: radioKey,
+          title: _l10n.notifyNotSent(chat.title),
+          body: text,
+        );
+      default:
     }
   }
 

@@ -18,12 +18,34 @@ const linkPreviewsAutoSetting = 'link_previews_auto';
 /// Most of a page read, in bytes. The tags needed are near the top.
 const _maxBytes = 256 * 1024;
 
-final _webLink = RegExp(r'https?://[^\s<>"]+', caseSensitive: false);
+/// Chinese and Japanese put no space between a link and what follows it.
+final _webLink = RegExp(
+  r'https?://[^\s<>"\u3000-\u303F\uFF01-\uFF0F\uFF1A-\uFF20\uFF3B-\uFF40\uFF5B-\uFF65]+',
+  caseSensitive: false,
+);
+
+/// [link] without the punctuation of the sentence around it. A bracket stays
+/// when it was opened in the link itself.
+String _trimmed(String link) {
+  var end = link.length;
+  int count(String c) => c.allMatches(link.substring(0, end)).length;
+  while (end > 0) {
+    final last = link[end - 1];
+    final loose = switch (last) {
+      ')' => count(')') > count('('),
+      ']' => count(']') > count('['),
+      _ => '.,;:!?'.contains(last),
+    };
+    if (!loose) break;
+    end--;
+  }
+  return link.substring(0, end);
+}
 
 /// The web links in [text], without trailing punctuation, and where they are.
 List<({int start, String link})> webLinks(String text) => [
   for (final m in _webLink.allMatches(text))
-    (start: m.start, link: m[0]!.replaceFirst(RegExp(r'[.,;:!?)\]]+$'), '')),
+    (start: m.start, link: _trimmed(m[0]!)),
 ];
 
 /// The first web link in [text].

@@ -2059,7 +2059,7 @@
   "openLinkTitle": "Öppna den här sidan i webbläsaren?",
   "openLinkFailed": "Sidan kunde inte öppnas.",
   "alertKindMentions": "Omnämnanden",
-  "alertKindMesh": "Din radio och nätet",
+  "alertKindMesh": "Din radio och meshen",
   "alertKindPlaces": "Zoner och sensorer",
   "newMessagesHere": "Nya meddelanden",
   "toNewestMessage": "Gå till det senaste meddelandet",

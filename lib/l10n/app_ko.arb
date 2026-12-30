@@ -2058,7 +2058,7 @@
   "alertSafetyDetail": "체크인할 때를 알려 주고, 여행 연락처가 조용해지면 경고합니다.",
   "openLinkTitle": "이 페이지를 브라우저에서 열까요?",
   "openLinkFailed": "이 페이지를 열 수 없습니다.",
-  "alertKindMentions": "멘션",
+  "alertKindMentions": "언급",
   "alertKindMesh": "내 무전기와 메시",
   "alertKindPlaces": "구역 및 센서",
   "newMessagesHere": "새 메시지",

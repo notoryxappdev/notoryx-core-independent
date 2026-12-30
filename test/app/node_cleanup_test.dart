@@ -681,6 +681,17 @@ void main() {
       expect((await phone.state()).waitsUntil, isNotNull);
     });
 
+    test('one time still to come hides no silence', () async {
+      final phone = await connect([
+        heard('Ahead', 1, -90),
+        heard('Ann', 2, 40),
+        heard('Bo', 3, 41),
+      ]);
+      expect(await phone.quiet(14), isEmpty, reason: 'nobody was in reach');
+      await phone.turnOn(14);
+      expect((await phone.state()).waitsUntil, isNotNull);
+    });
+
     test('someone the radio heard under a wrong clock stays', () async {
       final phone = await connect([heard('New', 1, 0), heard('Bo', 3, 29)]);
       await phone.turnOn();

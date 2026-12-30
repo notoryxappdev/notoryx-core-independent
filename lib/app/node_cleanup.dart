@@ -290,7 +290,10 @@ class NodeCleaner {
     return (
       contacts: contacts,
       signs: signs,
-      newest: _latest([...signs.values, ...heard.values]),
+      // A time still to come is from a clock that was ahead.
+      newest: _latest(
+        [...signs.values, ...heard.values].where((t) => !t.isAfter(now)),
+      ),
     );
   }
 

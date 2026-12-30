@@ -232,17 +232,32 @@ final class LocalMessageNotifier implements MessageNotifier {
         >();
     if (android == null) return;
     // One that is already there only gets its name in the current language.
+    // Everything used to be in one, 'messages'. What the person chose for it
+    // goes on for the others, apart from calls for help.
+    AndroidNotificationChannel? before;
+    try {
+      before = (await android.getNotificationChannels())
+          ?.where((c) => c.id == 'messages')
+          .firstOrNull;
+    } on Object {
+      before = null; // a phone that can't tell
+    }
     for (final kind in AlertKind.values) {
+      final old = kind == AlertKind.safety ? null : before;
       await android.createNotificationChannel(
         AndroidNotificationChannel(
           kind.id,
           kind.label(l10n),
-          importance: Importance.high,
+          importance: old?.importance ?? Importance.high,
+          playSound: old?.playSound ?? true,
+          sound: old?.sound,
+          enableVibration: old?.enableVibration ?? true,
         ),
       );
     }
-    // Everything used to be in this one.
-    await android.deleteNotificationChannel(channelId: 'messages');
+    if (before != null) {
+      await android.deleteNotificationChannel(channelId: before.id);
+    }
   }
 
   @override
@@ -285,9 +300,11 @@ final class LocalMessageNotifier implements MessageNotifier {
     String? draft,
   }) async {
     final l10n = canReply ? _l10n() : null;
-    // Apple's systems get the buttons' names beforehand, not with each
-    // notification.
-    if (l10n != null && _language != l10n.localeName) await _setUp();
+    // The systems get the names of buttons and kinds beforehand. Outside the
+    // app itself, which has no [_onOpen], the language isn't known.
+    if ((canReply || _onOpen != null) && _language != _l10n().localeName) {
+      await _setUp();
+    }
     final darwin = DarwinNotificationDetails(
       categoryIdentifier: canReply ? _withButtons : null,
     );

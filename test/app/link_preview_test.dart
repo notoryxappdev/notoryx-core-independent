@@ -8,6 +8,11 @@ void main() {
       'https://example.org/trail?id=4',
     );
     expect(firstWebLink('(http://a.b/c)'), 'http://a.b/c');
+    expect(
+      firstWebLink('(see https://a.b/Mesh_(radio))'),
+      'https://a.b/Mesh_(radio)',
+    );
+    expect(firstWebLink('看https://a.b/c。谢谢'), 'https://a.b/c');
     expect(firstWebLink('no link here, meshcore://x'), isNull);
   });
 

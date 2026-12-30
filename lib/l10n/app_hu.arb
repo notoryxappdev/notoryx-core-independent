@@ -2059,7 +2059,7 @@
   "openLinkTitle": "Megnyitod ezt az oldalt a böngészőben?",
   "openLinkFailed": "Az oldalt nem sikerült megnyitni.",
   "alertKindMentions": "Említések",
-  "alertKindMesh": "A rádiód és a háló",
+  "alertKindMesh": "A rádiód és a mesh",
   "alertKindPlaces": "Zónák és érzékelők",
   "newMessagesHere": "Új üzenetek",
   "toNewestMessage": "Ugrás a legújabb üzenetre",

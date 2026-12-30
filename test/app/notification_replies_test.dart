@@ -272,6 +272,31 @@ void main() {
       },
     );
 
+    test('a reply whose turn never comes says that it waits', () async {
+      start();
+      // Something ahead of it keeps the radio busy until it's gone.
+      final answer = link.onSend!;
+      link.onSend = (frame) =>
+          frame[0] == CommandCode.sendChannelText ? const [] : answer(frame);
+      await store.saveWaiting(key, thread: trail, body: 'first');
+      await pumpEventQueue(times: 50);
+      await press(payload(), text: 'On my way');
+      expect(notifier.shown, isEmpty);
+      (container.read(connectionProvider.notifier) as _Fixed).lose();
+      await pumpEventQueue(times: 50);
+      expect(notifier.shown.single.title, '#trail: waiting for the radio');
+    });
+
+    test('a direct reply nobody confirms says so in the end', () async {
+      start();
+      await press(fromAlice(), text: 'On my way');
+      expect(notifier.shown, isEmpty);
+      await sync.stopTrying((await written(alice)).single.id);
+      await pumpEventQueue(times: 50);
+      expect(notifier.shown.single.title, 'Alice: not sent');
+      expect(notifier.shown.single.body, 'On my way');
+    });
+
     test('a post without a name is answered without one', () async {
       start();
       await press(payload(sender: null), text: 'Who is this?');

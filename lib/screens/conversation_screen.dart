@@ -101,8 +101,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   int? _readUpTo;
 
   /// The first message that was new when the chat was opened, or when the app
-  /// came back to the front with it open.
-  int? _newFrom;
+  /// came back to the front with it open, and the last one there was then.
+  ({int first, int last})? _new;
   bool _findNew = true;
 
   final _scroll = ScrollController();
@@ -347,7 +347,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     if (_findNew) {
       _findNew = false;
       final first = await _store.firstUnread(radioKey, widget.thread);
-      if (first != null && mounted) setState(() => _newFrom = first);
+      final last = _readUpTo;
+      if (first != null && last != null && mounted) {
+        setState(() => _new = (first: first, last: last));
+      }
       if (_keepUnread) return;
     }
     await readChat(_store, notifier, radioKey, widget.thread);
@@ -381,6 +384,21 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final area = widget.isChannel && state is Connected
         ? _areaFor(state)
         : null;
+    if (state is Connected &&
+        widget.isChannel &&
+        _inArea &&
+        area == null &&
+        ref.read(areaMessagesProvider).on) {
+      // The limit was chosen before the radio went and came back. Sending
+      // again goes without it.
+      setState(() => _inArea = false);
+      showNotice(context, switch (ref.read(areaSupportProvider).value) {
+        AreaSupport.supported => l10n.areaNeedsPosition,
+        AreaSupport.unsupported => l10n.areaNotOnThisFirmware,
+        _ => l10n.areaSupportUnknown,
+      });
+      return;
+    }
     // What it costs to wait: the area limit would be lost, and nothing in
     // the chat would show that a reaction hasn't gone out.
     final canWait = area == null && parseReaction(text) == null;
@@ -1059,19 +1077,22 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final radioKey = ref.watch(radioKeyProvider);
     final chatScale = ref.watch(appearanceProvider.select((a) => a.chatScale));
     final connected = ref.watch(connectionProvider) is Connected;
+    final loaded = radioKey == null
+        ? null
+        : ref
+              .watch(
+                threadProvider((
+                  radioKey: radioKey,
+                  thread: widget.thread,
+                  newest: _shown,
+                )),
+              )
+              .value;
     final messages = radioKey == null
         ? const <Message>[]
-        : _lastMessages =
-              ref
-                  .watch(
-                    threadProvider((
-                      radioKey: radioKey,
-                      thread: widget.thread,
-                      newest: _shown,
-                    )),
-                  )
-                  .value ??
-              _lastMessages;
+        : _lastMessages = loaded ?? _lastMessages;
+    // What comes into an empty chat is seen as it comes.
+    if (loaded != null && loaded.isEmpty) _findNew = false;
     // A full page means there may be older messages still to load.
     final hasOlder = messages.length >= _shown;
     final retrying = ref.watch(retryingProvider).value ?? const <int>{};
@@ -1127,9 +1148,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final items = chatItems(shown, senderOf: senderOf);
     // Where the line above what's new goes. With older messages still to
     // load, the first new one may be among those.
-    final firstNew = switch (_newFrom) {
-      final from? => items.indexWhere(
-        (i) => !i.message.outgoing && i.message.id >= from,
+    final firstNew = switch (_new) {
+      (:final first, :final last) => items.indexWhere(
+        (i) =>
+            !i.message.outgoing &&
+            i.message.id >= first &&
+            i.message.id <= last,
       ),
       null => -1,
     };
@@ -1452,8 +1476,11 @@ class _Bubble extends StatelessWidget {
         ? null
         : author ?? (showSender ? message.senderName : null);
     final at = DateTime.fromMillisecondsSinceEpoch(message.sentAt * 1000);
+    final today = DateTime.now();
     final time = [
-      if (!DateUtils.isSameDay(at, DateTime.now()))
+      if (at.year != today.year)
+        MaterialLocalizations.of(context).formatShortDate(at)
+      else if (!DateUtils.isSameDay(at, today))
         MaterialLocalizations.of(context).formatShortMonthDay(at),
       TimeOfDay.fromDateTime(at).format(context),
     ].join(' ');

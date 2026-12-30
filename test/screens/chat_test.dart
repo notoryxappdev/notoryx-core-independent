@@ -305,7 +305,7 @@ void main() {
 
   testWidgets('older messages show their date', (tester) async {
     final app = await openChat(tester, before: posts(['Ridge: hi']));
-    expect(find.textContaining(RegExp(r'Nov 1[45] ')), findsOneWidget);
+    expect(find.textContaining(RegExp(r'Nov 1[45], 2023 ')), findsOneWidget);
     await app.close();
   });
 

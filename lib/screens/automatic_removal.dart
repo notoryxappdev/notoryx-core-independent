@@ -32,10 +32,10 @@ class AutomaticRemoval extends ConsumerWidget {
     try {
       await cleaner.refresh();
     } on RadioRequestException {
-      return say(l10n.theRadioDidnTAnswer);
-    } finally {
       messenger.hideCurrentSnackBar();
+      return say(l10n.theRadioDidnTAnswer);
     }
+    messenger.hideCurrentSnackBar();
     final quiet = await cleaner.quietFor(days);
     if (!context.mounted) return;
     final now = ref.read(safetyClockProvider)();
