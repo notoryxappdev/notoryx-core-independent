@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../widgets/backdrop.dart';
+
 import '../app/app_background.dart';
 import '../app/appearance.dart';
 import '../app/connection.dart';
 import '../l10n/l10n.dart';
+import '../theme/core_palette.dart';
 import '../app/language.dart';
 import '../app/link_preview.dart';
 import '../app/stale_nodes.dart';
@@ -19,71 +22,75 @@ class AppearanceScreen extends ConsumerWidget {
     final look = ref.watch(appearanceProvider);
     final notifier = ref.read(appearanceProvider.notifier);
     final index = chatScales.indexOf(look.chatScale);
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.appearance)),
-      body: ListView(
-        children: [
-          const _LanguageTile(),
-          SwitchListTile(
-            secondary: const Icon(Icons.link),
-            title: Text(context.l10n.linkPreviewsAuto),
-            subtitle: Text(context.l10n.linkPreviewsAutoSubtitle),
-            value: ref.watch(linkPreviewsAutoProvider).value ?? false,
-            onChanged: ref.read(linkPreviewsAutoProvider.notifier).set,
-          ),
-          const _StaleAfterTile(),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  context.l10n.chatTextSize,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                Slider(
-                  value: (index < 0 ? 1 : index).toDouble(),
-                  max: chatScales.length - 1.0,
-                  divisions: chatScales.length - 1,
-                  label: '${(look.chatScale * 100).round()}%',
-                  semanticFormatterCallback: (_) => context.l10n.percentSpoken(
-                    (look.chatScale * 100).round(),
+    return BackgroundLayer(
+      scene: BackdropScene.more,
+      themeOnly: true,
+      child: Scaffold(
+        appBar: AppBar(title: Text(context.l10n.appearance)),
+        body: ListView(
+          children: [
+            const _LanguageTile(),
+            SwitchListTile(
+              secondary: const Icon(Icons.link),
+              title: Text(context.l10n.linkPreviewsAuto),
+              subtitle: Text(context.l10n.linkPreviewsAutoSubtitle),
+              value: ref.watch(linkPreviewsAutoProvider).value ?? false,
+              onChanged: ref.read(linkPreviewsAutoProvider.notifier).set,
+            ),
+            const _StaleAfterTile(),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    context.l10n.chatTextSize,
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
-                  onChanged: (v) =>
-                      notifier.setChatScale(chatScales[v.round()]),
-                ),
-                MediaQuery(
-                  data: MediaQuery.of(context).copyWith(
-                    textScaler: TextScaler.linear(
-                      MediaQuery.textScalerOf(context).scale(1) *
-                          look.chatScale,
+                  Slider(
+                    value: (index < 0 ? 1 : index).toDouble(),
+                    max: chatScales.length - 1.0,
+                    divisions: chatScales.length - 1,
+                    label: '${(look.chatScale * 100).round()}%',
+                    semanticFormatterCallback: (_) => context.l10n
+                        .percentSpoken((look.chatScale * 100).round()),
+                    onChanged: (v) =>
+                        notifier.setChatScale(chatScales[v.round()]),
+                  ),
+                  MediaQuery(
+                    data: MediaQuery.of(context).copyWith(
+                      textScaler: TextScaler.linear(
+                        MediaQuery.textScalerOf(context).scale(1) *
+                            look.chatScale,
+                      ),
                     ),
+                    child: Text(context.l10n.summitAtNoonBringWater),
                   ),
-                  child: Text(context.l10n.summitAtNoonBringWater),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const Divider(),
-          const BackgroundSection(),
-          const Divider(),
-          RadioGroup<AppThemeChoice>(
-            groupValue: look.theme,
-            onChanged: (t) {
-              if (t != null) notifier.setTheme(t);
-            },
-            child: Column(
-              children: [
-                for (final t in AppThemeChoice.values)
-                  RadioListTile<AppThemeChoice>(
-                    value: t,
-                    title: Text(t.label(context.l10n)),
-                    subtitle: Text(t.description(context.l10n)),
-                  ),
-              ],
+            const Divider(),
+            const BackgroundSection(),
+            const Divider(),
+            RadioGroup<AppThemeChoice>(
+              groupValue: look.theme,
+              onChanged: (t) {
+                if (t != null) notifier.setTheme(t);
+              },
+              child: Column(
+                children: [
+                  for (final t in AppThemeChoice.values)
+                    RadioListTile<AppThemeChoice>(
+                      value: t,
+                      title: Text(t.label(context.l10n)),
+                      subtitle: Text(t.description(context.l10n)),
+                      secondary: ThemeSwatch(t),
+                    ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -365,6 +372,49 @@ class BackgroundSection extends ConsumerWidget {
           const SizedBox(height: 12),
         ],
       ],
+    );
+  }
+}
+
+/// Four of a theme's colours on its own page colour, so it can be judged
+/// before it's picked.
+class ThemeSwatch extends StatelessWidget {
+  const ThemeSwatch(this.choice, {super.key});
+
+  final AppThemeChoice choice;
+
+  @override
+  Widget build(BuildContext context) {
+    final p =
+        choice.palette ??
+        CorePalette.fromScheme(
+          schemeFor(choice, MediaQuery.platformBrightnessOf(context)),
+        );
+    return ExcludeSemantics(
+      child: Container(
+        width: 56,
+        height: 40,
+        decoration: BoxDecoration(
+          color: p.page,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: p.lineStrong),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: 3,
+          children: [
+            for (final colour in [p.accent, p.second, p.third, p.ink])
+              Container(
+                width: 9,
+                height: 20,
+                decoration: BoxDecoration(
+                  color: colour,
+                  borderRadius: BorderRadius.circular(5),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

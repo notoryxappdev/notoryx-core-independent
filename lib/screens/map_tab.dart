@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
@@ -20,6 +19,7 @@ import '../radio/radio.dart';
 import '../app/hop_names.dart';
 import '../app/node_look.dart';
 import '../app/path_graph.dart';
+import 'manage_actions.dart';
 import 'node_details.dart';
 import 'map_packs_screen.dart';
 import 'zone_alerts_screen.dart';
@@ -231,49 +231,6 @@ class _MapTabState extends ConsumerState<MapTab> {
         maxZoom: 15,
       ),
     );
-  }
-
-  Future<void> _advert(BuildContext context) async {
-    final l10n = context.l10n;
-    final state = ref.read(connectionProvider);
-    final messenger = ScaffoldMessenger.of(context);
-    final flood = await showModalBottomSheet<bool>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              key: const Key('map-advert-nearby'),
-              leading: const Icon(Icons.campaign_outlined),
-              title: Text(l10n.advertiseNearby),
-              onTap: () => Navigator.pop(context, false),
-            ),
-            ListTile(
-              key: const Key('map-advert-flood'),
-              leading: const Icon(Icons.public),
-              title: Text(l10n.advertiseAcrossMesh),
-              onTap: () => Navigator.pop(context, true),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (flood == null || state is! Connected) return;
-    try {
-      await state.sync.sendAdvert(flood: flood);
-      unawaited(HapticFeedback.lightImpact());
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            flood ? l10n.advertSentAcrossMesh : l10n.advertSentNearby,
-          ),
-        ),
-      );
-    } on Object catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('$e')));
-    }
   }
 
   Future<void> _search(BuildContext context, List<NodeSummary> nodes) async {
@@ -607,7 +564,7 @@ class _MapTabState extends ConsumerState<MapTab> {
                 locating: _locating,
                 trafficOn: traffic.on,
                 onLocate: _goToPhone,
-                onAdvert: () => _advert(context),
+                onAdvert: () => showAdvertChoice(context, ref),
                 onFilter: () => showTrafficFilter(context, ref),
                 onTraffic: () =>
                     ref.read(trafficProvider.notifier).setOn(!traffic.on),

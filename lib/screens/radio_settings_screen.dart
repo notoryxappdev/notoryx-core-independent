@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../widgets/backdrop.dart';
+import 'background_layer.dart';
+
 import '../app/refresh_rate.dart';
 import '../app/connection.dart';
 import '../app/radio_connector.dart';
@@ -137,516 +140,527 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
     final autoAdd = _autoAdd;
     final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(context.l10n.radioSettings),
-        bottom: _busy
-            ? const PreferredSize(
-                preferredSize: Size.fromHeight(2),
-                child: LinearProgressIndicator(minHeight: 2),
-              )
-            : null,
-      ),
-      body: AbsorbPointer(
-        absorbing: _busy,
-        child: ListView(
-          children: [
-            _Section(context.l10n.sectionThisRadio),
-            ListTile(
-              leading: const Icon(Icons.badge_outlined),
-              title: Text(context.l10n.name),
-              subtitle: Text(self.name),
-              onTap: () async {
-                final name = await _askText(
-                  context,
-                  title: context.l10n.radioName,
-                  initial: self.name,
-                  maxBytes: 31,
-                );
-                if (name != null) await _change([SetAdvertName(name)]);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.place_outlined),
-              title: Text(context.l10n.position),
-              subtitle: Text(
-                self.latitude == null
-                    ? context.l10n.notSet
-                    : '${self.latitude!.toStringAsFixed(5)}, '
-                          '${self.longitude!.toStringAsFixed(5)}',
-              ),
-              onTap: () async {
-                final position = await showDialog<(double, double)>(
-                  context: context,
-                  builder: (_) => _PositionDialog(
-                    latitude: self.latitude,
-                    longitude: self.longitude,
-                  ),
-                );
-                if (position != null) {
-                  await _change([
-                    SetAdvertPosition(
-                      latitude: position.$1,
-                      longitude: position.$2,
-                    ),
-                  ]);
-                }
-              },
-            ),
-            SwitchListTile(
-              secondary: const Icon(Icons.share_location_outlined),
-              title: Text(context.l10n.sharePositionInAdverts),
-              subtitle: Text(context.l10n.othersSeeWhereThisRadioIs),
-              value: self.advertLocationPolicy == 1,
-              onChanged: (on) =>
-                  _change([_otherParams(self, locationPolicy: on ? 1 : 0)]),
-            ),
-
-            _Section(context.l10n.sectionRadio),
-            ListTile(
-              leading: const Icon(Icons.settings_input_antenna),
-              title: Text(context.l10n.transmitPower),
-              subtitle: Text(
-                context.l10n.dbmMostThisRadioAllowsDBm(
-                  self.txPowerDbm,
-                  self.maxTxPowerDbm,
-                ),
-              ),
-              onTap: () async {
-                final dbm = await showDialog<int>(
-                  context: context,
-                  builder: (_) => _PowerDialog(
-                    current: self.txPowerDbm,
-                    max: self.maxTxPowerDbm,
-                  ),
-                );
-                if (dbm != null) await _change([SetTxPower(dbm)]);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.graphic_eq),
-              title: Text(context.l10n.loraSettings),
-              subtitle: Text(_lora(self)),
-              onTap: () async {
-                final changed = context.l10n.loraSettingsChanged;
-                final params = await showDialog<SetRadioParams>(
-                  context: context,
-                  builder: (_) => _LoraDialog(
-                    self: self,
-                    clientRepeat: device.clientRepeat,
-                  ),
-                );
-                if (params != null) {
-                  await _change([params], done: changed);
-                }
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.public),
-              title: Text(context.l10n.localMeshSettings),
-              subtitle: Text(context.l10n.useTheSettingsMostRadiosIn),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const AreaScreen()),
-              ),
-            ),
-
-            _Section(context.l10n.navContacts),
-            SwitchListTile(
-              secondary: const Icon(Icons.person_add_alt),
-              title: Text(context.l10n.addNewNodesAutomatically),
-              subtitle: Text(context.l10n.whenOffNewNodesWaitUnder),
-              value: !self.manualAddContacts,
-              onChanged: (on) => _change([_otherParams(self, manualAdd: !on)]),
-            ),
-            if (self.manualAddContacts && autoAdd != null) ...[
-              for (final (flag, label) in [
-                (AutoAddConfig.companions, context.l10n.stillAddPeople),
-                (AutoAddConfig.repeaters, context.l10n.stillAddRepeaters),
-                (AutoAddConfig.roomServers, context.l10n.stillAddRooms),
-                (AutoAddConfig.sensors, context.l10n.stillAddSensors),
-                (
-                  AutoAddConfig.replaceOldest,
-                  context.l10n.whenFullReplaceOldest,
-                ),
-              ])
-                SwitchListTile(
-                  contentPadding: const EdgeInsets.only(left: 72, right: 16),
-                  title: Text(label),
-                  value: autoAdd.has(flag),
-                  onChanged: (on) async {
-                    final next = autoAdd.withFlag(flag, on);
-                    await _change([SetAutoAddConfig(next)]);
-                    setState(() => _autoAdd = next);
-                  },
-                ),
+    return BackgroundLayer(
+      scene: BackdropScene.more,
+      themeOnly: true,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(context.l10n.radioSettings),
+          bottom: _busy
+              ? const PreferredSize(
+                  preferredSize: Size.fromHeight(2),
+                  child: LinearProgressIndicator(minHeight: 2),
+                )
+              : null,
+        ),
+        body: AbsorbPointer(
+          absorbing: _busy,
+          child: ListView(
+            children: [
+              _Section(context.l10n.sectionThisRadio),
               ListTile(
-                contentPadding: const EdgeInsets.only(left: 72, right: 16),
-                title: Text(context.l10n.onlyNodesWithin),
-                trailing: DropdownButton<int>(
-                  value: autoAdd.maxHops.clamp(0, 8),
-                  items: [
-                    DropdownMenuItem(
-                      value: 0,
-                      child: Text(context.l10n.anyDistance),
+                leading: const Icon(Icons.badge_outlined),
+                title: Text(context.l10n.name),
+                subtitle: Text(self.name),
+                onTap: () async {
+                  final name = await _askText(
+                    context,
+                    title: context.l10n.radioName,
+                    initial: self.name,
+                    maxBytes: 31,
+                  );
+                  if (name != null) await _change([SetAdvertName(name)]);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.place_outlined),
+                title: Text(context.l10n.position),
+                subtitle: Text(
+                  self.latitude == null
+                      ? context.l10n.notSet
+                      : '${self.latitude!.toStringAsFixed(5)}, '
+                            '${self.longitude!.toStringAsFixed(5)}',
+                ),
+                onTap: () async {
+                  final position = await showDialog<(double, double)>(
+                    context: context,
+                    builder: (_) => _PositionDialog(
+                      latitude: self.latitude,
+                      longitude: self.longitude,
                     ),
-                    for (var h = 1; h <= 8; h++)
-                      DropdownMenuItem(
-                        value: h,
-                        child: Text(context.l10n.hopsLimit(h - 1)),
+                  );
+                  if (position != null) {
+                    await _change([
+                      SetAdvertPosition(
+                        latitude: position.$1,
+                        longitude: position.$2,
                       ),
-                  ],
-                  onChanged: (hops) async {
-                    if (hops == null) return;
-                    final next = AutoAddConfig(
-                      flags: autoAdd.flags,
-                      maxHops: hops,
-                    );
-                    await _change([SetAutoAddConfig(next)]);
-                    setState(() => _autoAdd = next);
-                  },
+                    ]);
+                  }
+                },
+              ),
+              SwitchListTile(
+                secondary: const Icon(Icons.share_location_outlined),
+                title: Text(context.l10n.sharePositionInAdverts),
+                subtitle: Text(context.l10n.othersSeeWhereThisRadioIs),
+                value: self.advertLocationPolicy == 1,
+                onChanged: (on) =>
+                    _change([_otherParams(self, locationPolicy: on ? 1 : 0)]),
+              ),
+
+              _Section(context.l10n.sectionRadio),
+              ListTile(
+                leading: const Icon(Icons.settings_input_antenna),
+                title: Text(context.l10n.transmitPower),
+                subtitle: Text(
+                  context.l10n.dbmMostThisRadioAllowsDBm(
+                    self.txPowerDbm,
+                    self.maxTxPowerDbm,
+                  ),
+                ),
+                onTap: () async {
+                  final dbm = await showDialog<int>(
+                    context: context,
+                    builder: (_) => _PowerDialog(
+                      current: self.txPowerDbm,
+                      max: self.maxTxPowerDbm,
+                    ),
+                  );
+                  if (dbm != null) await _change([SetTxPower(dbm)]);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.graphic_eq),
+                title: Text(context.l10n.loraSettings),
+                subtitle: Text(_lora(self)),
+                onTap: () async {
+                  final changed = context.l10n.loraSettingsChanged;
+                  final params = await showDialog<SetRadioParams>(
+                    context: context,
+                    builder: (_) => _LoraDialog(
+                      self: self,
+                      clientRepeat: device.clientRepeat,
+                    ),
+                  );
+                  if (params != null) {
+                    await _change([params], done: changed);
+                  }
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.public),
+                title: Text(context.l10n.localMeshSettings),
+                subtitle: Text(context.l10n.useTheSettingsMostRadiosIn),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const AreaScreen()),
                 ),
               ),
-            ],
 
-            _Section(context.l10n.sectionAboutRadio),
-            _Info(
-              context.l10n.infoModel,
-              device.manufacturer ?? context.l10n.unknownValue,
-            ),
-            _Info(
-              context.l10n.infoFirmware,
-              context.l10n.firmwareVersionText(
-                device.firmwareVersion ?? context.l10n.unknownValue,
-                device.firmwareVersionCode,
+              _Section(context.l10n.navContacts),
+              SwitchListTile(
+                secondary: const Icon(Icons.person_add_alt),
+                title: Text(context.l10n.addNewNodesAutomatically),
+                subtitle: Text(context.l10n.whenOffNewNodesWaitUnder),
+                value: !self.manualAddContacts,
+                onChanged: (on) =>
+                    _change([_otherParams(self, manualAdd: !on)]),
               ),
-            ),
-            if (device.buildDate case final date? when date.isNotEmpty)
-              _Info(context.l10n.infoBuilt, date),
-            if (state.target case BleTarget(:final deviceId)
-                when canUpdateFirmwareOverBle) ...[
+              if (self.manualAddContacts && autoAdd != null) ...[
+                for (final (flag, label) in [
+                  (AutoAddConfig.companions, context.l10n.stillAddPeople),
+                  (AutoAddConfig.repeaters, context.l10n.stillAddRepeaters),
+                  (AutoAddConfig.roomServers, context.l10n.stillAddRooms),
+                  (AutoAddConfig.sensors, context.l10n.stillAddSensors),
+                  (
+                    AutoAddConfig.replaceOldest,
+                    context.l10n.whenFullReplaceOldest,
+                  ),
+                ])
+                  SwitchListTile(
+                    contentPadding: const EdgeInsets.only(left: 72, right: 16),
+                    title: Text(label),
+                    value: autoAdd.has(flag),
+                    onChanged: (on) async {
+                      final next = autoAdd.withFlag(flag, on);
+                      await _change([SetAutoAddConfig(next)]);
+                      setState(() => _autoAdd = next);
+                    },
+                  ),
+                ListTile(
+                  contentPadding: const EdgeInsets.only(left: 72, right: 16),
+                  title: Text(context.l10n.onlyNodesWithin),
+                  trailing: DropdownButton<int>(
+                    value: autoAdd.maxHops.clamp(0, 8),
+                    items: [
+                      DropdownMenuItem(
+                        value: 0,
+                        child: Text(context.l10n.anyDistance),
+                      ),
+                      for (var h = 1; h <= 8; h++)
+                        DropdownMenuItem(
+                          value: h,
+                          child: Text(context.l10n.hopsLimit(h - 1)),
+                        ),
+                    ],
+                    onChanged: (hops) async {
+                      if (hops == null) return;
+                      final next = AutoAddConfig(
+                        flags: autoAdd.flags,
+                        maxHops: hops,
+                      );
+                      await _change([SetAutoAddConfig(next)]);
+                      setState(() => _autoAdd = next);
+                    },
+                  ),
+                ),
+              ],
+
+              _Section(context.l10n.sectionAboutRadio),
+              _Info(
+                context.l10n.infoModel,
+                device.manufacturer ?? context.l10n.unknownValue,
+              ),
+              _Info(
+                context.l10n.infoFirmware,
+                context.l10n.firmwareVersionText(
+                  device.firmwareVersion ?? context.l10n.unknownValue,
+                  device.firmwareVersionCode,
+                ),
+              ),
+              if (device.buildDate case final date? when date.isNotEmpty)
+                _Info(context.l10n.infoBuilt, date),
+              if (state.target case BleTarget(:final deviceId)
+                  when canUpdateFirmwareOverBle) ...[
+                ListTile(
+                  key: const ValueKey('settings-ota-update'),
+                  leading: const Icon(Icons.system_update_alt),
+                  title: Text(context.l10n.otaTitle),
+                  subtitle: Text(context.l10n.otaSubtitle),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => OtaUpdateScreen(
+                        deviceId: deviceId,
+                        deviceName: state.target.label,
+                        firmwareVersionCode: device.firmwareVersionCode,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+              _Info(
+                context.l10n.infoCapacity,
+                [
+                  context.l10n.contactsOfMax(
+                    contacts.length,
+                    device.maxContacts ?? '?',
+                  ),
+                  context.l10n.channelsOfMax(
+                    channels.length,
+                    device.maxChannels ?? '?',
+                  ),
+                ].join('\n'),
+              ),
+              if (_battery case final battery?) ...[
+                _Info(
+                  context.l10n.infoBattery,
+                  '${(battery.millivolts / 1000).toStringAsFixed(2)} V',
+                ),
+                if (battery.usedKb != null && battery.totalKb != null)
+                  _Info(
+                    context.l10n.infoStorage,
+                    context.l10n.storageUsed(battery.usedKb!, battery.totalKb!),
+                  ),
+              ],
               ListTile(
-                key: const ValueKey('settings-ota-update'),
-                leading: const Icon(Icons.system_update_alt),
-                title: Text(context.l10n.otaTitle),
-                subtitle: Text(context.l10n.otaSubtitle),
+                leading: const Icon(Icons.sensors),
+                title: Text(context.l10n.batteryAndSensorHistory),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => OtaUpdateScreen(
-                      deviceId: deviceId,
-                      deviceName: state.target.label,
-                      firmwareVersionCode: device.firmwareVersionCode,
+                    builder: (_) => TelemetryScreen(
+                      nodeKey: self.publicKey.hex,
+                      name: self.name,
+                      isSelf: true,
                     ),
                   ),
                 ),
               ),
-            ],
-            _Info(
-              context.l10n.infoCapacity,
-              [
-                context.l10n.contactsOfMax(
-                  contacts.length,
-                  device.maxContacts ?? '?',
-                ),
-                context.l10n.channelsOfMax(
-                  channels.length,
-                  device.maxChannels ?? '?',
-                ),
-              ].join('\n'),
-            ),
-            if (_battery case final battery?) ...[
-              _Info(
-                context.l10n.infoBattery,
-                '${(battery.millivolts / 1000).toStringAsFixed(2)} V',
-              ),
-              if (battery.usedKb != null && battery.totalKb != null)
-                _Info(
-                  context.l10n.infoStorage,
-                  context.l10n.storageUsed(battery.usedKb!, battery.totalKb!),
-                ),
-            ],
-            ListTile(
-              leading: const Icon(Icons.sensors),
-              title: Text(context.l10n.batteryAndSensorHistory),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => TelemetryScreen(
-                    nodeKey: self.publicKey.hex,
-                    name: self.name,
-                    isSelf: true,
-                  ),
-                ),
-              ),
-            ),
-            ListTile(
-              key: const ValueKey('settings-repeater-names'),
-              leading: const Icon(Icons.alt_route),
-              title: Text(context.l10n.repeaterNames),
-              subtitle: Text(context.l10n.repeaterNamesSubtitle),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const HopNamesScreen()),
-              ),
-            ),
-            ListTile(
-              key: const ValueKey('settings-observer-reach'),
-              leading: const Icon(Icons.cell_tower),
-              title: Text(context.l10n.observerReach),
-              subtitle: Text(context.l10n.observerReachSubtitle),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => ObserverReachScreen(
-                    nodeKey: self.publicKey.hex,
-                    name: self.name,
-                  ),
-                ),
-              ),
-            ),
-            ListTile(
-              key: const ValueKey('settings-area-messages'),
-              leading: const Icon(Icons.radar),
-              title: Text(context.l10n.areaMessages),
-              subtitle: Text(context.l10n.areaMessagesSubtitle),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const AreaMessagesScreen(),
-                ),
-              ),
-            ),
-            ListTile(
-              key: const ValueKey('settings-identity-key'),
-              leading: const Icon(Icons.key),
-              title: Text(context.l10n.identityKey),
-              subtitle: Text(context.l10n.identityKeySubtitle),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const IdentityKeyScreen(),
-                ),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.backup_outlined),
-              title: Text(context.l10n.backupAndRestore),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const BackupScreen()),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.block),
-              title: Text(context.l10n.blockedSenders),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const BlockedScreen()),
-              ),
-            ),
-            const SpamFilterTile(),
-            ListTile(
-              key: const ValueKey('settings-sentinel'),
-              leading: const Icon(Icons.shield_outlined),
-              title: Text(context.l10n.sntTitle),
-              subtitle: Text(context.l10n.sntToolSubtitle),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => SentinelPage(
-                    sentinel: ref.read(sentinelProvider),
-                    selfKey: self.publicKey.hex,
-                    selfName: self.name,
-                  ),
-                ),
-              ),
-            ),
-            const NetworkStatsShareTile(),
-            ListTile(
-              leading: const Icon(Icons.info_outline),
-              title: Text(context.l10n.aboutThisApp),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const AboutScreen()),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.lock_outline),
-              title: Text(context.l10n.appLock),
-              subtitle: Text(context.l10n.fingerprintFaceOrScreenLock),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const AppLockSettingsScreen(),
-                ),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.terminal),
-              title: Text(context.l10n.commandLine),
-              subtitle: Text(context.l10n.yourRadioSConsoleAndWi),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const RadioConsoleScreen(),
-                ),
-              ),
-            ),
-            if (device.firmwareVersionCode >= cliMinVersionCode)
               ListTile(
-                key: const ValueKey('settings-fhss'),
-                leading: const Icon(Icons.shuffle),
-                title: Text(context.l10n.fhssTitle),
-                subtitle: Text(context.l10n.fhssSubtitle),
+                key: const ValueKey('settings-repeater-names'),
+                leading: const Icon(Icons.alt_route),
+                title: Text(context.l10n.repeaterNames),
+                subtitle: Text(context.l10n.repeaterNamesSubtitle),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const FhssScreen()),
+                  MaterialPageRoute<void>(
+                    builder: (_) => const HopNamesScreen(),
+                  ),
                 ),
               ),
-            ListTile(
-              leading: const Icon(Icons.hub_outlined),
-              title: Text(context.l10n.mqttBridge),
-              subtitle: Text(context.l10n.mqttBridgeSubtitle),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const MqttScreen()),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.cell_tower),
-              title: Text(context.l10n.nearbyRepeaterTest),
-              subtitle: Text(context.l10n.nearbyRepeaterTestSubtitle),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const RepeaterTestScreen(),
-                ),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.account_tree_outlined),
-              title: Text(context.l10n.pathGraph),
-              subtitle: Text(context.l10n.pathGraphSubtitle),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const PathGraphScreen(),
-                ),
-              ),
-            ),
-            ListTile(
-              key: const ValueKey('settings-who-repeats-me'),
-              leading: const Icon(Icons.cell_tower),
-              title: Text(context.l10n.whoRepeatsMeTitle),
-              subtitle: Text(context.l10n.whoRepeatsMeSubtitle),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const WhoRepeatsMeScreen(),
-                ),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.menu_book_outlined),
-              title: Text(context.l10n.nodeJournal),
-              subtitle: Text(context.l10n.nodeJournalSubtitle),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const NodeJournalScreen(),
-                ),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.view_timeline_outlined),
-              title: Text(context.l10n.timeline),
-              subtitle: Text(context.l10n.timelineSubtitle),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const TimelineScreen()),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.dialpad),
-              title: Text(context.l10n.sarneg_title),
-              subtitle: Text(context.l10n.sarneg_toolSubtitle),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const SarnegScreen()),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.pin_outlined),
-              title: Text(context.l10n.repeaterIDs),
-              subtitle: Text(context.l10n.whoUsesAnIDAndWhich),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const RepeaterIdsScreen(),
-                ),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.smart_toy_outlined),
-              title: Text(context.l10n.autoReplies),
-              subtitle: Text(context.l10n.botsAndAwayMessages),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const BotsScreen()),
-              ),
-            ),
-            const ChannelCleanupTile(),
-            const RegionTagTile(),
-            const RefreshRateTile(),
-            ListTile(
-              leading: const Icon(Icons.palette_outlined),
-              title: Text(context.l10n.appearance),
-              subtitle: Text(context.l10n.themeAndChatTextSize),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const AppearanceScreen(),
-                ),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.graphic_eq),
-              title: Text(context.l10n.noiseFloorHistory),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const RadioNoiseScreen(),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-              child: OutlinedButton.icon(
-                icon: Icon(Icons.restart_alt, color: theme.colorScheme.error),
-                label: Text(context.l10n.rebootRadio),
-                onPressed: () async {
-                  final sure = await showDialog<bool>(
-                    context: context,
-                    builder: (context) => AlertDialog(
-                      title: Text(context.l10n.rebootTheRadio),
-                      content: Text(context.l10n.theRadioRestartsAndTheApp),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(context, false),
-                          child: Text(context.l10n.cancel),
-                        ),
-                        FilledButton(
-                          onPressed: () => Navigator.pop(context, true),
-                          child: Text(context.l10n.reboot),
-                        ),
-                      ],
+              ListTile(
+                key: const ValueKey('settings-observer-reach'),
+                leading: const Icon(Icons.cell_tower),
+                title: Text(context.l10n.observerReach),
+                subtitle: Text(context.l10n.observerReachSubtitle),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ObserverReachScreen(
+                      nodeKey: self.publicKey.hex,
+                      name: self.name,
                     ),
-                  );
-                  if (sure == true) await state.sync.reboot();
-                },
+                  ),
+                ),
               ),
-            ),
-          ],
+              ListTile(
+                key: const ValueKey('settings-area-messages'),
+                leading: const Icon(Icons.radar),
+                title: Text(context.l10n.areaMessages),
+                subtitle: Text(context.l10n.areaMessagesSubtitle),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AreaMessagesScreen(),
+                  ),
+                ),
+              ),
+              ListTile(
+                key: const ValueKey('settings-identity-key'),
+                leading: const Icon(Icons.key),
+                title: Text(context.l10n.identityKey),
+                subtitle: Text(context.l10n.identityKeySubtitle),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const IdentityKeyScreen(),
+                  ),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.backup_outlined),
+                title: Text(context.l10n.backupAndRestore),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const BackupScreen()),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.block),
+                title: Text(context.l10n.blockedSenders),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const BlockedScreen(),
+                  ),
+                ),
+              ),
+              const SpamFilterTile(),
+              ListTile(
+                key: const ValueKey('settings-sentinel'),
+                leading: const Icon(Icons.shield_outlined),
+                title: Text(context.l10n.sntTitle),
+                subtitle: Text(context.l10n.sntToolSubtitle),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => SentinelPage(
+                      sentinel: ref.read(sentinelProvider),
+                      selfKey: self.publicKey.hex,
+                      selfName: self.name,
+                    ),
+                  ),
+                ),
+              ),
+              const NetworkStatsShareTile(),
+              ListTile(
+                leading: const Icon(Icons.info_outline),
+                title: Text(context.l10n.aboutThisApp),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const AboutScreen()),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.lock_outline),
+                title: Text(context.l10n.appLock),
+                subtitle: Text(context.l10n.fingerprintFaceOrScreenLock),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AppLockSettingsScreen(),
+                  ),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.terminal),
+                title: Text(context.l10n.commandLine),
+                subtitle: Text(context.l10n.yourRadioSConsoleAndWi),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const RadioConsoleScreen(),
+                  ),
+                ),
+              ),
+              if (device.firmwareVersionCode >= cliMinVersionCode)
+                ListTile(
+                  key: const ValueKey('settings-fhss'),
+                  leading: const Icon(Icons.shuffle),
+                  title: Text(context.l10n.fhssTitle),
+                  subtitle: Text(context.l10n.fhssSubtitle),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const FhssScreen()),
+                  ),
+                ),
+              ListTile(
+                leading: const Icon(Icons.hub_outlined),
+                title: Text(context.l10n.mqttBridge),
+                subtitle: Text(context.l10n.mqttBridgeSubtitle),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const MqttScreen()),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.cell_tower),
+                title: Text(context.l10n.nearbyRepeaterTest),
+                subtitle: Text(context.l10n.nearbyRepeaterTestSubtitle),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const RepeaterTestScreen(),
+                  ),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.account_tree_outlined),
+                title: Text(context.l10n.pathGraph),
+                subtitle: Text(context.l10n.pathGraphSubtitle),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const PathGraphScreen(),
+                  ),
+                ),
+              ),
+              ListTile(
+                key: const ValueKey('settings-who-repeats-me'),
+                leading: const Icon(Icons.cell_tower),
+                title: Text(context.l10n.whoRepeatsMeTitle),
+                subtitle: Text(context.l10n.whoRepeatsMeSubtitle),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const WhoRepeatsMeScreen(),
+                  ),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.menu_book_outlined),
+                title: Text(context.l10n.nodeJournal),
+                subtitle: Text(context.l10n.nodeJournalSubtitle),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const NodeJournalScreen(),
+                  ),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.view_timeline_outlined),
+                title: Text(context.l10n.timeline),
+                subtitle: Text(context.l10n.timelineSubtitle),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const TimelineScreen(),
+                  ),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.dialpad),
+                title: Text(context.l10n.sarneg_title),
+                subtitle: Text(context.l10n.sarneg_toolSubtitle),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const SarnegScreen()),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.pin_outlined),
+                title: Text(context.l10n.repeaterIDs),
+                subtitle: Text(context.l10n.whoUsesAnIDAndWhich),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const RepeaterIdsScreen(),
+                  ),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.smart_toy_outlined),
+                title: Text(context.l10n.autoReplies),
+                subtitle: Text(context.l10n.botsAndAwayMessages),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const BotsScreen()),
+                ),
+              ),
+              const ChannelCleanupTile(),
+              const RegionTagTile(),
+              const RefreshRateTile(),
+              ListTile(
+                leading: const Icon(Icons.palette_outlined),
+                title: Text(context.l10n.appearance),
+                subtitle: Text(context.l10n.themeAndChatTextSize),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AppearanceScreen(),
+                  ),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.graphic_eq),
+                title: Text(context.l10n.noiseFloorHistory),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const RadioNoiseScreen(),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                child: OutlinedButton.icon(
+                  icon: Icon(Icons.restart_alt, color: theme.colorScheme.error),
+                  label: Text(context.l10n.rebootRadio),
+                  onPressed: () async {
+                    final sure = await showDialog<bool>(
+                      context: context,
+                      builder: (context) => AlertDialog(
+                        title: Text(context.l10n.rebootTheRadio),
+                        content: Text(context.l10n.theRadioRestartsAndTheApp),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(context, false),
+                            child: Text(context.l10n.cancel),
+                          ),
+                          FilledButton(
+                            onPressed: () => Navigator.pop(context, true),
+                            child: Text(context.l10n.reboot),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (sure == true) await state.sync.reboot();
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

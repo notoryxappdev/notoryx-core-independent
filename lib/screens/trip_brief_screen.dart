@@ -89,11 +89,7 @@ class _TripBriefScreenState extends ConsumerState<TripBriefScreen> {
     child: TextField(
       controller: c,
       onChanged: (_) => setState(() {}),
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        border: const OutlineInputBorder(),
-      ),
+      decoration: InputDecoration(labelText: label, hintText: hint),
     ),
   );
 

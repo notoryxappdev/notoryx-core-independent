@@ -9,6 +9,7 @@ import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/screens/appearance_screen.dart';
 import 'package:notoryx_core/screens/background_layer.dart';
+import 'package:notoryx_core/widgets/backdrop.dart';
 
 class _Fixed extends AppBackgroundNotifier {
   _Fixed(this.value);
@@ -55,9 +56,10 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('the theme background changes nothing', (tester) async {
+  testWidgets('the theme background is drawn, without glass', (tester) async {
     await show(tester, const AppBackground());
     expect(find.byType(BackgroundPaint), findsNothing);
+    expect(find.byType(ThemeBackdrop), findsOneWidget);
     expect(find.byType(BackdropFilter), findsNothing);
     expect(find.text('Alice'), findsOneWidget);
   });

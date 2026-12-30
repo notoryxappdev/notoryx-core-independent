@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notoryx_core/widgets/core_nav_bar.dart';
 import 'package:notoryx_core/app/zone_alerts.dart';
 import 'package:notoryx_core/screens/zone_alerts_screen.dart';
 
@@ -30,6 +31,7 @@ import 'package:notoryx_core/app/area_messages.dart' show areaMessagesSetting;
 import '../support/fake_radio_link.dart';
 import '../support/radio_frames.dart';
 import '../support/scripted_radio.dart';
+import '../support/tabs.dart';
 
 class _FakeConnector implements RadioConnector {
   _FakeConnector(this.newLink);
@@ -177,11 +179,13 @@ void main() {
     await settle(tester);
   }
 
-  Future<void> connect(WidgetTester tester) async {
+  /// Connects, then opens the tab called [then].
+  Future<void> connect(WidgetTester tester, {String then = 'Chats'}) async {
     await pumpApp(tester);
     await openConnect(tester);
     await tester.tap(find.text('MeshCore-Base'));
     await settle(tester);
+    await goTo(tester, then, settle);
   }
 
   // Unmounting tears the connection down; let that finish on both clocks
@@ -211,6 +215,7 @@ void main() {
       findsOneWidget,
       reason: 'radio name in the app bar',
     );
+    await goTo(tester, 'Chats', settle);
     expect(find.text('Public'), findsOneWidget);
     expect(find.text('#trail'), findsOneWidget);
 
@@ -310,7 +315,7 @@ void main() {
     tester,
   ) async {
     await connect(tester);
-    await tester.tap(find.text('Contacts'));
+    await tester.tap(tab('Nodes'));
     await settle(tester);
     expect(find.text('Alice'), findsOneWidget);
     expect(find.text('Person · no route yet'), findsOneWidget);
@@ -324,7 +329,7 @@ void main() {
 
   testWidgets('a zone is added from the map around the phone', (tester) async {
     await connect(tester);
-    await tester.tap(find.text('Map'));
+    await tester.tap(tab('Map'));
     await settle(tester);
     await tester.tap(find.byKey(const Key('map-options')));
     await settle(tester);
@@ -353,7 +358,7 @@ void main() {
     tester,
   ) async {
     await connect(tester);
-    await tester.tap(find.text('Contacts'));
+    await tester.tap(tab('Nodes'));
     await settle(tester);
     expect(find.text('Alice'), findsOneWidget);
     await tester.tap(find.byKey(const Key('favourites-only')));
@@ -368,7 +373,7 @@ void main() {
 
   testWidgets('a refused direct message can be sent again', (tester) async {
     await connect(tester);
-    await tester.tap(find.text('Contacts'));
+    await tester.tap(tab('Nodes'));
     await settle(tester);
     await tester.tap(find.text('Alice'));
     await settle(tester);
@@ -462,16 +467,13 @@ void main() {
     link.emit([PushCode.messagesWaiting]);
     await settle(tester);
 
-    final trail = find.ancestor(
-      of: find.text('#trail'),
-      matching: find.byType(ListTile),
-    );
+    final trail = find.byKey(ValueKey('chat-${Threads.channel(1)}'));
     expect(
       find.descendant(of: trail, matching: find.text('2')),
       findsOneWidget,
     );
     expect(
-      find.descendant(of: find.byType(NavigationBar), matching: find.text('2')),
+      find.descendant(of: find.byType(CoreNavBar), matching: find.text('2')),
       findsOneWidget,
       reason: 'total on the Chats tab',
     );
@@ -547,25 +549,29 @@ void main() {
 
     testWidgets('main screens label every control', (tester) async {
       await connect(tester);
+      await goTo(tester, 'Home', settle);
+      await check(tester, 'home');
+      await tester.tap(tab('Chats'));
+      await settle(tester);
       await check(tester, 'chats');
-      await tester.tap(find.text('Contacts'));
+      await tester.tap(tab('Nodes'));
       await settle(tester);
       await check(tester, 'contacts');
-      await tester.tap(find.text('Map'));
+      await tester.tap(tab('Map'));
       await settle(tester);
       await check(tester, 'map');
-      await tester.tap(find.text('Chats'));
+      await tester.tap(tab('Chats'));
       await settle(tester);
       await tester.tap(find.text('#trail'));
       await settle(tester);
       await check(tester, 'conversation');
       await tester.pageBack();
       await settle(tester);
-      await tester.tap(find.byTooltip('Safety: SOS and check-ins'));
-      await settle(tester);
+      await openSafetyScreen(tester, settle);
       await check(tester, 'safety');
       await tester.pageBack();
       await settle(tester);
+      await goTo(tester, 'Home', settle);
       await tester.tap(find.byTooltip('Radio settings'));
       await settle(tester);
       await check(tester, 'radio settings');
@@ -576,6 +582,7 @@ void main() {
       tester,
     ) async {
       await connect(tester);
+      await goTo(tester, 'Home', settle);
       await tester.tap(find.byTooltip('Radio settings'));
       await settle(tester);
       // In the order they appear, top to bottom.
@@ -648,17 +655,22 @@ void main() {
           handle.dispose();
         }
 
+        await goTo(tester, 'Home', settle);
+        await contrast('home');
+        await tester.tap(tab('Chats'));
+        await settle(tester);
         await contrast('chats');
-        await tester.tap(find.text('Contacts'));
+        await tester.tap(tab('Nodes'));
         await settle(tester);
         await contrast('contacts');
-        await tester.tap(find.text('Chats'));
+        await tester.tap(tab('Chats'));
         await settle(tester);
         await tester.tap(find.text('#trail'));
         await settle(tester);
         await contrast('conversation');
         await tester.pageBack();
         await settle(tester);
+        await goTo(tester, 'Home', settle);
         await tester.tap(find.byTooltip('Radio settings'));
         await settle(tester);
         await contrast('radio settings');
@@ -671,20 +683,20 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await connect(tester);
-      await tester.tap(find.text('Contacts'));
+      await tester.tap(tab('Nodes'));
       await settle(tester);
-      await tester.tap(find.text('Map'));
+      await tester.tap(tab('Map'));
       await settle(tester);
-      await tester.tap(find.text('Chats'));
+      await tester.tap(tab('Chats'));
       await settle(tester);
       await tester.tap(find.text('#trail'));
       await settle(tester);
       await tester.pageBack();
       await settle(tester);
-      await tester.tap(find.byTooltip('Safety: SOS and check-ins'));
-      await settle(tester);
+      await openSafetyScreen(tester, settle);
       await tester.pageBack();
       await settle(tester);
+      await goTo(tester, 'Home', settle);
       await tester.tap(find.byTooltip('Radio settings'));
       await settle(tester);
       await cleanUp(tester);
@@ -706,8 +718,8 @@ void main() {
       () => MeshStore(db).saveSetting(languageSetting, 'es'),
     );
     await pumpApp(tester);
-    expect(find.text('Contactos'), findsOneWidget);
-    expect(find.text('Contacts'), findsNothing);
+    expect(tab('Nodos'), findsOneWidget);
+    expect(tab('Nodes'), findsNothing);
     expect(sosText(null), startsWith('SOS - I need help.'));
     await cleanUp(tester);
   });
@@ -884,10 +896,7 @@ void main() {
     expect(notifier.shown, hasLength(1));
     expect(
       find.descendant(
-        of: find.ancestor(
-          of: find.text('#trail'),
-          matching: find.byType(ListTile),
-        ),
+        of: find.byKey(ValueKey('chat-${Threads.channel(1)}')),
         matching: find.byIcon(Icons.notifications_off_outlined),
       ),
       findsOneWidget,
@@ -940,6 +949,8 @@ void main() {
     await connect(tester);
     await tester.longPress(find.text('#trail'));
     await settle(tester);
+    await tester.tap(find.text('Channel options'));
+    await settle(tester);
     await tester.tap(find.text('Leave channel'));
     await settle(tester);
     await tester.tap(find.text('Leave'));
@@ -951,7 +962,7 @@ void main() {
 
   testWidgets('add a contact from a pasted link', (tester) async {
     await connect(tester);
-    await tester.tap(find.text('Contacts'));
+    await tester.tap(tab('Nodes'));
     await settle(tester);
     await tester.tap(find.byTooltip('Add or share contacts'));
     await settle(tester);
@@ -962,7 +973,7 @@ void main() {
       publicKey: PublicKey(List.filled(32, 4)),
       type: NodeType.chat,
     );
-    await tester.enterText(find.byType(TextField), link.url);
+    await tester.enterText(find.byType(TextField).last, link.url);
     await tester.tap(find.text('Add'));
     await settle(tester);
     expect(find.text('Dana'), findsOneWidget);
@@ -973,7 +984,7 @@ void main() {
     await connect(tester);
     link.emit(contactFrame('Eve', keyByte: 5)..[0] = PushCode.newAdvert);
     await settle(tester);
-    await tester.tap(find.text('Contacts'));
+    await tester.tap(tab('Nodes'));
     await settle(tester);
     expect(find.text('Heard nearby, not added'), findsOneWidget);
 
@@ -993,7 +1004,7 @@ void main() {
         contactFrame('Tom', keyByte: 9, lastModified: 11, lastAdvert: 5),
       );
     await connect(tester);
-    await tester.tap(find.text('Contacts'));
+    await tester.tap(tab('Nodes'));
     await settle(tester);
     expect(find.text('2 of 2 contacts'), findsOneWidget);
     expect(
@@ -1002,6 +1013,9 @@ void main() {
     );
 
     link.emit(contactFrame('Eve', keyByte: 5)..[0] = PushCode.newAdvert);
+    await settle(tester);
+    // Scroll it out from under the floating bar and + button.
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, -300));
     await settle(tester);
     await tester.tap(find.widgetWithText(TextButton, 'Add'));
     await settle(tester);
@@ -1037,7 +1051,7 @@ void main() {
     radioSetup = (r) =>
         r.contacts.add(contactFrame('Zed', keyByte: 9, lastModified: 11));
     await connect(tester);
-    await tester.tap(find.text('Contacts'));
+    await tester.tap(tab('Nodes'));
     await settle(tester);
     await tester.longPress(find.text('Zed'));
     await settle(tester);
@@ -1065,7 +1079,7 @@ void main() {
       },
     );
     await connect(tester);
-    await tester.tap(find.text('Contacts'));
+    await tester.tap(tab('Nodes'));
     await settle(tester);
     await tester.tap(find.byTooltip('Add or share contacts'));
     await settle(tester);
@@ -1093,7 +1107,7 @@ void main() {
         ),
       );
     await connect(tester);
-    await tester.tap(find.text('Contacts'));
+    await tester.tap(tab('Nodes'));
     await settle(tester);
     await tester.tap(find.text('Hill RPT'));
     await settle(tester);
@@ -1142,6 +1156,7 @@ void main() {
     tester,
   ) async {
     await connect(tester);
+    await goTo(tester, 'Home', settle);
     await tester.tap(find.byTooltip('Radio settings'));
     await settle(tester);
     await tester.scrollUntilVisible(find.text('Command line'), 200);
@@ -1281,6 +1296,7 @@ void main() {
     tester,
   ) async {
     await connect(tester);
+    await goTo(tester, 'Home', settle);
     await tester.tap(find.byTooltip('Disconnect'));
     await settle(tester);
     expect(find.textContaining('No radio connected'), findsOneWidget);
@@ -1305,8 +1321,8 @@ void main() {
   ) async {
     await pumpApp(tester);
     expect(find.textContaining('No radio yet'), findsOneWidget);
-    expect(find.text('Chats'), findsOneWidget);
-    expect(find.text('Map'), findsOneWidget);
+    expect(tab('Chats'), findsOneWidget);
+    expect(tab('Map'), findsOneWidget);
     expect(find.byTooltip('Radio settings'), findsOneWidget);
     await cleanUp(tester);
   });
@@ -1315,13 +1331,14 @@ void main() {
     tester,
   ) async {
     await connect(tester);
+    await goTo(tester, 'Home', settle);
     await tester.tap(find.byTooltip('Disconnect'));
     await settle(tester);
     final opens = connector.opened.length;
 
     expect(find.textContaining('No radio connected'), findsOneWidget);
     expect(find.byTooltip('Disconnect'), findsNothing);
-    expect(find.text('Chats'), findsOneWidget);
+    expect(tab('Chats'), findsOneWidget);
     expect(connector.opened.length, opens, reason: 'nothing connects');
 
     await tester.tap(find.text('Connect'));
@@ -1337,6 +1354,7 @@ void main() {
     expect(keepAlive.calls, hasLength(1));
     expect(keepAlive.calls.single, startsWith('Connected to '));
 
+    await goTo(tester, 'Home', settle);
     await tester.tap(find.byTooltip('Disconnect'));
     await settle(tester);
     expect(keepAlive.calls.last, 'stop');
@@ -1467,6 +1485,7 @@ void main() {
       0x9c, 1, 2,
     ]);
     await settle(tester);
+    await goTo(tester, 'Home', settle);
     await tester.tap(find.byTooltip('Connection log'));
     await settle(tester);
     await tester.tap(find.byTooltip('Packets heard'));

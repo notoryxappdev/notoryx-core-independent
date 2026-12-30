@@ -94,7 +94,6 @@ class _FieldReportScreenState extends ConsumerState<FieldReportScreen> {
                 decoration: InputDecoration(
                   labelText: template.shownLabel(context.l10n, i),
                   hintText: template.shownHint(context.l10n, i),
-                  border: const OutlineInputBorder(),
                   suffixIcon: i == template.locationField
                       ? IconButton(
                           tooltip: context.l10n.useMyLocation,

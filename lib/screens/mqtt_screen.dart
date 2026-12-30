@@ -75,11 +75,7 @@ class _MqttScreenState extends ConsumerState<MqttScreen> {
       controller: c,
       obscureText: secret,
       keyboardType: type,
-      decoration: InputDecoration(
-        labelText: label,
-        helperText: help,
-        border: const OutlineInputBorder(),
-      ),
+      decoration: InputDecoration(labelText: label, helperText: help),
     ),
   );
 

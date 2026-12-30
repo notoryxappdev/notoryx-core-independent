@@ -44,7 +44,7 @@ bool _needsRadio(StartStep step) =>
     step == StartStep.profile ||
     step == StartStep.channel;
 
-/// A short checklist on the Chats tab for someone new: connect, use the
+/// A short checklist on Home for someone new: connect, use the
 /// area's settings, name the radio, find a channel, set up safety and look
 /// through the tools. Folded to one line until opened; gone once every step
 /// is done or the person hides it.
@@ -78,7 +78,7 @@ class _GettingStartedCardState extends ConsumerState<GettingStartedCard> {
     final theme = Theme.of(context);
     return Card(
       key: const ValueKey('getting-started'),
-      margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

@@ -126,7 +126,6 @@ class _RegionSetupScreenState extends State<RegionSetupScreen> {
             decoration: InputDecoration(
               labelText: context.l10n.otherRegions,
               hintText: context.l10n.hudsonNyc,
-              border: OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 12),

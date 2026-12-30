@@ -23,6 +23,7 @@ import '../support/fake_notifier.dart';
 import '../support/fake_radio_link.dart';
 import '../support/radio_frames.dart';
 import '../support/scripted_radio.dart';
+import '../support/tabs.dart';
 
 class _Connector implements RadioConnector {
   _Connector(this.newLink);
@@ -102,7 +103,7 @@ void main() {
     await openConnect(tester);
     await tester.tap(find.text('MeshCore-Base'));
     await settle(tester);
-    await tester.tap(find.text('Map'));
+    await tester.tap(tab('Map'));
     await settle(tester);
   }
 
@@ -270,7 +271,7 @@ void main() {
     // Never heard is never stale.
     expect(find.bySemanticsLabel('Ridge RPT'), findsOneWidget);
     // The Contacts list says so in words, with an icon.
-    await tester.tap(find.text('Contacts'));
+    await tester.tap(tab('Nodes'));
     await settle(tester);
     expect(find.text('stale · 3 days ago'), findsOneWidget);
     expect(find.byIcon(Icons.history_toggle_off), findsOneWidget);

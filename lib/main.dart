@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app/appearance.dart';
@@ -25,14 +27,26 @@ import 'app/notifications.dart';
 import 'l10n/l10n.dart';
 import 'screens/app_lock_screen.dart';
 import 'screens/conversation_screen.dart';
-import 'screens/background_layer.dart';
 import 'screens/home_screen.dart';
 import 'screens/safety_screen.dart';
 import 'app/telemetry_alerts.dart';
 import 'app/db_encryption_control.dart';
 
 void main() {
+  LicenseRegistry.addLicense(_fontLicenses);
   runApp(const ProviderScope(child: NotoryxApp()));
+}
+
+/// The licences of the bundled fonts, for the licence page.
+Stream<LicenseEntry> _fontLicenses() async* {
+  for (final (font, file) in [
+    ('Inter', 'Inter-OFL.txt'),
+    ('JetBrains Mono', 'JetBrainsMono-OFL.txt'),
+  ]) {
+    yield LicenseEntryWithLineBreaks([
+      font,
+    ], await rootBundle.loadString('assets/fonts/$file'));
+  }
 }
 
 /// Lets a notification tap open a chat from outside the widget tree.
@@ -186,9 +200,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
       _ => _shown,
     };
     return switch (_shown) {
-      (:final key, :final name) => BackgroundLayer(
-        child: HomeScreen(radioKey: key, radioName: name),
-      ),
+      (:final key, :final name) => HomeScreen(radioKey: key, radioName: name),
       null => const Scaffold(body: Center(child: CircularProgressIndicator())),
     };
   }

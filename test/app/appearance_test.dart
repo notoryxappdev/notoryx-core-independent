@@ -37,7 +37,7 @@ void main() {
     first.read(appearanceProvider);
     await first
         .read(appearanceProvider.notifier)
-        .setTheme(AppThemeChoice.trail);
+        .setTheme(AppThemeChoice.tactical);
     await first.read(appearanceProvider.notifier).setChatScale(1.3);
 
     final second = open();
@@ -45,8 +45,15 @@ void main() {
     second.read(appearanceProvider);
     await pumpEventQueue();
     await Future<void>.delayed(const Duration(milliseconds: 50));
-    expect(second.read(appearanceProvider).theme, AppThemeChoice.trail);
+    expect(second.read(appearanceProvider).theme, AppThemeChoice.tactical);
     expect(second.read(appearanceProvider).chatScale, 1.3);
+  });
+
+  test('a theme saved under its old name still opens', () {
+    expect(AppThemeChoice.fromName('trail'), AppThemeChoice.tactical);
+    expect(AppThemeChoice.fromName('colourSafe'), AppThemeChoice.okabeIto);
+    expect(AppThemeChoice.fromName('lake'), AppThemeChoice.blackout);
+    expect(AppThemeChoice.fromName(null), AppThemeChoice.blackout);
   });
 
   test('BLACKOUT secondary text is readable on cards', () {

@@ -136,7 +136,6 @@ class _TrustedConsoleScreenState extends ConsumerState<TrustedConsoleScreen> {
                         labelText: connected
                             ? context.l10n.command
                             : context.l10n.connectRadioToSendCommands,
-                        border: const OutlineInputBorder(),
                       ),
                     ),
                   ),

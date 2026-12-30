@@ -5,6 +5,7 @@ import '../app/connection.dart';
 import '../app/telemetry.dart';
 import 'telemetry_screen.dart';
 import '../l10n/l10n.dart';
+import '../widgets/core_widgets.dart';
 
 /// The connected radio's own battery and sensors, on the home screen. Tap
 /// for the history. Reading them goes over the link, so it costs no airtime.
@@ -57,38 +58,40 @@ class _OwnStatusStripState extends ConsumerState<OwnStatusStrip> {
       DateTime.now(),
       context.l10n,
     );
-    return Material(
-      color: theme.colorScheme.surfaceContainerHighest,
-      child: Row(
-        children: [
-          Expanded(
-            child: InkWell(
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => TelemetryScreen(
-                    nodeKey: widget.radioKey,
-                    name: widget.radioName,
-                    isSelf: true,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: CoreTile(
+        child: Row(
+          children: [
+            Expanded(
+              child: InkWell(
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => TelemetryScreen(
+                      nodeKey: widget.radioKey,
+                      name: widget.radioName,
+                      isSelf: true,
+                    ),
                   ),
                 ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-                child: Text(
-                  context.l10n.read(text, age),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurface,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                  child: Text(
+                    context.l10n.read(text, age),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurface,
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-          IconButton(
-            tooltip: context.l10n.readBatteryAndSensorsNow,
-            onPressed: _reading ? null : _read,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
+            IconButton(
+              tooltip: context.l10n.readBatteryAndSensorsNow,
+              onPressed: _reading ? null : _read,
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+        ),
       ),
     );
   }

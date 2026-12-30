@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../widgets/backdrop.dart';
+import 'background_layer.dart';
 
 import 'field_log_screen.dart';
 import '../app/field_report.dart';
@@ -10,6 +14,7 @@ import '../app/safety.dart';
 import '../data/data.dart';
 import '../radio/radio.dart';
 import '../l10n/l10n.dart';
+import '../theme/core_palette.dart';
 import '../app/sos_relay.dart';
 import '../app/post_signing.dart';
 
@@ -142,292 +147,300 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
     final canSend = connected && recipients.isNotEmpty && !_busy;
     final notifier = ref.read(safetyProvider.notifier);
 
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.safety)),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          DropdownButtonFormField<String?>(
-            initialValue: target,
-            isExpanded: true,
-            decoration: InputDecoration(
-              labelText: context.l10n.mainChat,
-              helperText: context.l10n.aChannelYourGroupWatchesOr,
-              border: OutlineInputBorder(),
-            ),
-            items: [
-              DropdownMenuItem(value: null, child: Text(context.l10n.none)),
-              for (final MapEntry(:key, :value) in targets.entries)
-                DropdownMenuItem(
-                  value: key,
-                  child: Row(
-                    children: [
-                      Icon(
-                        key.startsWith('c:') ? Icons.tag : Icons.person,
-                        size: 18,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text(value)),
-                    ],
-                  ),
-                ),
-            ],
-            onChanged: notifier.setTarget,
-          ),
-          const SizedBox(height: 16),
-          Text(context.l10n.tripContacts, style: theme.textTheme.titleSmall),
-          Text(
-            context.l10n.upToPeopleWhoAlsoGet(maxTripContacts),
-            style: theme.textTheme.bodySmall,
-          ),
-          const SizedBox(height: 4),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              for (final key in trip)
-                InputChip(
-                  avatar: const Icon(Icons.person, size: 18),
-                  label: Text(nameOf(Threads.direct(key))),
-                  deleteButtonTooltipMessage: context.l10n.removeHop(
-                    nameOf(Threads.direct(key)),
-                  ),
-                  onDeleted: () => notifier.removeTripContact(key),
-                ),
-              if (trip.length < maxTripContacts)
-                ActionChip(
-                  avatar: const Icon(Icons.person_add_alt, size: 18),
-                  label: Text(context.l10n.addTripContact),
-                  onPressed: () => _pickTripContact(
-                    contacts.where((c) => !trip.contains(c.publicKey)).toList(),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          if (safety.sosActive)
-            _SosActiveCard(
-              safety: safety,
-              repeat: ref.watch(sosRepeatProvider),
-              time: _time,
-              busy: _busy,
-              canSend: canSend,
-              onSendAgain: () =>
-                  _run(notifier.sendSos, context.l10n.sosSentAgain),
-              onSafe: () => _endSos(allClear: true),
-              onStop: () => _endSos(allClear: false),
-            )
-          else
-            HoldToSendButton(
-              label: context.l10n.holdForSos,
-              enabled: canSend,
-              onSend: () => _startSos(who),
-            ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 56,
-            child: FilledButton.tonalIcon(
-              onPressed: canSend
-                  ? () =>
-                        _run(notifier.checkIn, context.l10n.checkInSentOk(who))
-                  : null,
-              icon: const Icon(Icons.check_circle_outline),
-              label: Text(CheckInKind.ok.shown(context.l10n)),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              for (final (i, kind) in CheckInKind.values.skip(1).indexed) ...[
-                if (i > 0) const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: canSend
-                        ? () => _run(
-                            () => notifier.checkIn(kind),
-                            context.l10n.checkInSent(
-                              who,
-                              kind.shown(context.l10n),
-                            ),
-                          )
-                        : null,
-                    child: Text(
-                      kind.shown(context.l10n),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            !connected
-                ? context.l10n.connectRadioToSend
-                : recipients.isEmpty
-                ? context.l10n.chooseMainChatFirst
-                : context.l10n.safetyExplainer(
-                    who,
-                    ref.watch(sosRepeatProvider).inMinutes,
-                  ),
-            style: theme.textTheme.bodySmall,
-          ),
-          if (safety.lastRecord case final record?)
-            _CheckInReport(
-              record: record,
-              nameOf: nameOf,
-              time: _time,
-              canResend: canSend,
-              onResend: (missed) => _run(
-                () => notifier.resendCheckIn(missed),
-                context.l10n.sentAgainTo(missed.length),
-              ),
-            )
-          else if (safety.lastCheckIn case final last?)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                context.l10n.lastCheckIn(_time(last)),
-                style: theme.textTheme.bodySmall,
-              ),
-            ),
-          if (trip.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            DropdownButtonFormField<Duration?>(
-              initialValue: safety.quietLimit,
+    return BackgroundLayer(
+      scene: BackdropScene.home,
+      themeOnly: true,
+      child: Scaffold(
+        appBar: AppBar(title: Text(context.l10n.safety)),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            DropdownButtonFormField<String?>(
+              initialValue: target,
+              isExpanded: true,
               decoration: InputDecoration(
-                labelText: context.l10n.warnMeIfATripContact,
-                helperText: context.l10n.nothingFromThemACheckIn,
-                border: OutlineInputBorder(),
+                labelText: context.l10n.mainChat,
+                helperText: context.l10n.aChannelYourGroupWatchesOr,
               ),
               items: [
-                DropdownMenuItem(value: null, child: Text(context.l10n.never)),
-                for (final d in quietChoices)
+                DropdownMenuItem(value: null, child: Text(context.l10n.none)),
+                for (final MapEntry(:key, :value) in targets.entries)
+                  DropdownMenuItem(
+                    value: key,
+                    child: Row(
+                      children: [
+                        Icon(
+                          key.startsWith('c:') ? Icons.tag : Icons.person,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(value)),
+                      ],
+                    ),
+                  ),
+              ],
+              onChanged: notifier.setTarget,
+            ),
+            const SizedBox(height: 16),
+            Text(context.l10n.tripContacts, style: theme.textTheme.titleSmall),
+            Text(
+              context.l10n.upToPeopleWhoAlsoGet(maxTripContacts),
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final key in trip)
+                  InputChip(
+                    avatar: const Icon(Icons.person, size: 18),
+                    label: Text(nameOf(Threads.direct(key))),
+                    deleteButtonTooltipMessage: context.l10n.removeHop(
+                      nameOf(Threads.direct(key)),
+                    ),
+                    onDeleted: () => notifier.removeTripContact(key),
+                  ),
+                if (trip.length < maxTripContacts)
+                  ActionChip(
+                    avatar: const Icon(Icons.person_add_alt, size: 18),
+                    label: Text(context.l10n.addTripContact),
+                    onPressed: () => _pickTripContact(
+                      contacts
+                          .where((c) => !trip.contains(c.publicKey))
+                          .toList(),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            if (safety.sosActive)
+              _SosActiveCard(
+                safety: safety,
+                repeat: ref.watch(sosRepeatProvider),
+                time: _time,
+                busy: _busy,
+                canSend: canSend,
+                onSendAgain: () =>
+                    _run(notifier.sendSos, context.l10n.sosSentAgain),
+                onSafe: () => _endSos(allClear: true),
+                onStop: () => _endSos(allClear: false),
+              )
+            else
+              HoldToSendButton(
+                label: context.l10n.holdForSos,
+                enabled: canSend,
+                onSend: () => _startSos(who),
+              ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 56,
+              child: FilledButton.tonalIcon(
+                onPressed: canSend
+                    ? () => _run(
+                        notifier.checkIn,
+                        context.l10n.checkInSentOk(who),
+                      )
+                    : null,
+                icon: const Icon(Icons.check_circle_outline),
+                label: Text(CheckInKind.ok.shown(context.l10n)),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                for (final (i, kind) in CheckInKind.values.skip(1).indexed) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: canSend
+                          ? () => _run(
+                              () => notifier.checkIn(kind),
+                              context.l10n.checkInSent(
+                                who,
+                                kind.shown(context.l10n),
+                              ),
+                            )
+                          : null,
+                      child: Text(
+                        kind.shown(context.l10n),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              !connected
+                  ? context.l10n.connectRadioToSend
+                  : recipients.isEmpty
+                  ? context.l10n.chooseMainChatFirst
+                  : context.l10n.safetyExplainer(
+                      who,
+                      ref.watch(sosRepeatProvider).inMinutes,
+                    ),
+              style: theme.textTheme.bodySmall,
+            ),
+            if (safety.lastRecord case final record?)
+              _CheckInReport(
+                record: record,
+                nameOf: nameOf,
+                time: _time,
+                canResend: canSend,
+                onResend: (missed) => _run(
+                  () => notifier.resendCheckIn(missed),
+                  context.l10n.sentAgainTo(missed.length),
+                ),
+              )
+            else if (safety.lastCheckIn case final last?)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  context.l10n.lastCheckIn(_time(last)),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+            if (trip.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              DropdownButtonFormField<Duration?>(
+                initialValue: safety.quietLimit,
+                decoration: InputDecoration(
+                  labelText: context.l10n.warnMeIfATripContact,
+                  helperText: context.l10n.nothingFromThemACheckIn,
+                ),
+                items: [
+                  DropdownMenuItem(
+                    value: null,
+                    child: Text(context.l10n.never),
+                  ),
+                  for (final d in quietChoices)
+                    DropdownMenuItem(
+                      value: d,
+                      child: Text(_every(context.l10n, d)),
+                    ),
+                ],
+                onChanged: notifier.setQuietLimit,
+              ),
+            ],
+            const Divider(height: 40),
+            for (final report in const [saluteReport, nineLineReport])
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.assignment_outlined),
+                title: Text(report.shownTitle(context.l10n)),
+                subtitle: Text(context.l10n.fillInAReportAndSend),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => FieldReportScreen(template: report),
+                  ),
+                ),
+              ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.map_outlined),
+              title: Text(context.l10n.tripBrief),
+              subtitle: Text(context.l10n.tellYourPeopleWhereYouRe),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const TripBriefScreen(),
+                ),
+              ),
+            ),
+            if (ref.watch(radioKeyProvider) case final radioKey?)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.article_outlined),
+                title: Text(context.l10n.fieldLog),
+                subtitle: Text(context.l10n.everythingSentAndReceived),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => FieldLogScreen(radioKey: radioKey),
+                  ),
+                ),
+              ),
+            const SizedBox(height: 16),
+            Text(context.l10n.checkInTimer, style: theme.textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(
+              context.l10n.goingSomewhereAloneSetHowOften,
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<Duration?>(
+              initialValue: safety.timerOn ? safety.every : null,
+              decoration: InputDecoration(labelText: context.l10n.checkInEvery),
+              items: [
+                DropdownMenuItem(value: null, child: Text(context.l10n.off)),
+                for (final d in checkInChoices)
                   DropdownMenuItem(
                     value: d,
                     child: Text(_every(context.l10n, d)),
                   ),
               ],
-              onChanged: notifier.setQuietLimit,
+              onChanged: recipients.isEmpty
+                  ? null
+                  : (d) {
+                      final safety = ref.read(safetyProvider.notifier);
+                      if (d == null) {
+                        safety.stopTimer();
+                      } else {
+                        safety.startTimer(d);
+                      }
+                    },
+            ),
+            if (safety.due case final due? when safety.timerOn)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  context.l10n.nextCheckInDue(_time(due)),
+                  style: theme.textTheme.titleSmall,
+                ),
+              ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(context.l10n.signSafetyTitle),
+              subtitle: Text(context.l10n.signSafetySubtitle),
+              value: ref.watch(postSigningProvider).value?.safety ?? true,
+              onChanged: (on) =>
+                  ref.read(postSigningProvider.notifier).set(safety: on),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(context.l10n.signAllTitle),
+              subtitle: Text(context.l10n.signAllSubtitle),
+              value: ref.watch(postSigningProvider).value?.all ?? false,
+              onChanged: (on) =>
+                  ref.read(postSigningProvider.notifier).set(all: on),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(context.l10n.relaySosTitle),
+              subtitle: Text(context.l10n.relaySosSubtitle),
+              value: ref.watch(sosRelaySwitchProvider).value ?? false,
+              onChanged: ref.read(sosRelaySwitchProvider.notifier).set,
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                context.l10n.tellIfIMiss(
+                  recipients.isEmpty ? context.l10n.theChat : who,
+                ),
+              ),
+              subtitle: Text(
+                context.l10n.minutesAfterTheReminderNeedsThe(
+                  ref.watch(checkInGraceProvider).inMinutes,
+                ),
+              ),
+              value: safety.alertOnMiss,
+              onChanged: (v) =>
+                  ref.read(safetyProvider.notifier).setAlertOnMiss(v),
             ),
           ],
-          const Divider(height: 40),
-          for (final report in const [saluteReport, nineLineReport])
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.assignment_outlined),
-              title: Text(report.shownTitle(context.l10n)),
-              subtitle: Text(context.l10n.fillInAReportAndSend),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => FieldReportScreen(template: report),
-                ),
-              ),
-            ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.map_outlined),
-            title: Text(context.l10n.tripBrief),
-            subtitle: Text(context.l10n.tellYourPeopleWhereYouRe),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const TripBriefScreen()),
-            ),
-          ),
-          if (ref.watch(radioKeyProvider) case final radioKey?)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.article_outlined),
-              title: Text(context.l10n.fieldLog),
-              subtitle: Text(context.l10n.everythingSentAndReceived),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => FieldLogScreen(radioKey: radioKey),
-                ),
-              ),
-            ),
-          const SizedBox(height: 16),
-          Text(context.l10n.checkInTimer, style: theme.textTheme.titleMedium),
-          const SizedBox(height: 4),
-          Text(
-            context.l10n.goingSomewhereAloneSetHowOften,
-            style: theme.textTheme.bodySmall,
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<Duration?>(
-            initialValue: safety.timerOn ? safety.every : null,
-            decoration: InputDecoration(
-              labelText: context.l10n.checkInEvery,
-              border: OutlineInputBorder(),
-            ),
-            items: [
-              DropdownMenuItem(value: null, child: Text(context.l10n.off)),
-              for (final d in checkInChoices)
-                DropdownMenuItem(
-                  value: d,
-                  child: Text(_every(context.l10n, d)),
-                ),
-            ],
-            onChanged: recipients.isEmpty
-                ? null
-                : (d) {
-                    final safety = ref.read(safetyProvider.notifier);
-                    if (d == null) {
-                      safety.stopTimer();
-                    } else {
-                      safety.startTimer(d);
-                    }
-                  },
-          ),
-          if (safety.due case final due? when safety.timerOn)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                context.l10n.nextCheckInDue(_time(due)),
-                style: theme.textTheme.titleSmall,
-              ),
-            ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(context.l10n.signSafetyTitle),
-            subtitle: Text(context.l10n.signSafetySubtitle),
-            value: ref.watch(postSigningProvider).value?.safety ?? true,
-            onChanged: (on) =>
-                ref.read(postSigningProvider.notifier).set(safety: on),
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(context.l10n.signAllTitle),
-            subtitle: Text(context.l10n.signAllSubtitle),
-            value: ref.watch(postSigningProvider).value?.all ?? false,
-            onChanged: (on) =>
-                ref.read(postSigningProvider.notifier).set(all: on),
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(context.l10n.relaySosTitle),
-            subtitle: Text(context.l10n.relaySosSubtitle),
-            value: ref.watch(sosRelaySwitchProvider).value ?? false,
-            onChanged: ref.read(sosRelaySwitchProvider.notifier).set,
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(
-              context.l10n.tellIfIMiss(
-                recipients.isEmpty ? context.l10n.theChat : who,
-              ),
-            ),
-            subtitle: Text(
-              context.l10n.minutesAfterTheReminderNeedsThe(
-                ref.watch(checkInGraceProvider).inMinutes,
-              ),
-            ),
-            value: safety.alertOnMiss,
-            onChanged: (v) =>
-                ref.read(safetyProvider.notifier).setAlertOnMiss(v),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -468,6 +481,8 @@ class _HoldToSendButtonState extends State<HoldToSendButton>
   void _done(AnimationStatus status) {
     if (status == AnimationStatus.completed) {
       _progress.reset();
+      // A firm buzz says it went, for someone not looking at the screen.
+      HapticFeedback.heavyImpact();
       widget.onSend();
     }
   }
@@ -488,14 +503,10 @@ class _HoldToSendButtonState extends State<HoldToSendButton>
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final p = CorePalette.of(context);
     final enabled = widget.enabled;
-    final background = enabled
-        ? scheme.error
-        : scheme.onSurface.withValues(alpha: 0.12);
-    final foreground = enabled
-        ? scheme.onError
-        : scheme.onSurface.withValues(alpha: 0.38);
+    final background = enabled ? p.alert : p.surface;
+    final foreground = enabled ? readableOn(p.alert) : p.muted;
     return Semantics(
       button: true,
       enabled: enabled,
@@ -518,10 +529,19 @@ class _HoldToSendButtonState extends State<HoldToSendButton>
         child: AnimatedBuilder(
           animation: _progress,
           builder: (context, _) => Container(
-            height: 72,
+            constraints: const BoxConstraints(minHeight: 56),
             decoration: BoxDecoration(
               color: background,
-              borderRadius: BorderRadius.circular(36),
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: enabled
+                  ? [
+                      BoxShadow(
+                        color: p.alert.withValues(alpha: 0.35),
+                        blurRadius: 18,
+                        offset: const Offset(0, 6),
+                      ),
+                    ]
+                  : null,
             ),
             clipBehavior: Clip.antiAlias,
             child: Stack(
@@ -532,23 +552,36 @@ class _HoldToSendButtonState extends State<HoldToSendButton>
                     alignment: AlignmentDirectional.centerStart,
                     widthFactor: _progress.value,
                     child: ColoredBox(
-                      color: scheme.onError.withValues(alpha: 0.25),
+                      color: foreground.withValues(alpha: 0.25),
                     ),
                   ),
                 ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.sos, size: 32, color: foreground),
-                    const SizedBox(width: 8),
-                    Text(
-                      _progress.value > 0
-                          ? context.l10n.keepHolding
-                          : widget.label,
-                      style: Theme.of(context).textTheme.titleLarge
-                          ?.copyWith(color: foreground),
-                    ),
-                  ],
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 14,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    spacing: 8,
+                    children: [
+                      Icon(Icons.sos_rounded, size: 24, color: foreground),
+                      Flexible(
+                        child: Text(
+                          _progress.value > 0
+                              ? context.l10n.keepHolding
+                              : widget.label,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: foreground,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
