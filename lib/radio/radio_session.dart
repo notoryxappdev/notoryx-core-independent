@@ -92,6 +92,7 @@ class RadioSession {
   final _pushes = StreamController<PushFrame>.broadcast();
   final _messages = StreamController<ReplyFrame>.broadcast();
   final _unhandled = StreamController<RadioFrame>.broadcast();
+  final _received = StreamController<void>.broadcast();
 
   /// Notifications the radio sends without being asked.
   Stream<PushFrame> get pushes => _pushes.stream;
@@ -102,6 +103,10 @@ class RadioSession {
 
   /// Frames that couldn't be decoded, or replies nobody was waiting for.
   Stream<RadioFrame> get unhandled => _unhandled.stream;
+
+  /// Emits whenever a frame arrives, whatever it says: a sign that the radio
+  /// is still there.
+  Stream<void> get received => _received.stream;
 
   bool get isClosed => _closed;
 
@@ -219,6 +224,7 @@ class RadioSession {
   }
 
   void _onFrame(List<int> bytes) {
+    _received.add(null);
     final frame = decodeFrame(bytes);
     switch (frame) {
       case PushFrame():
@@ -226,7 +232,11 @@ class RadioSession {
         if (frame is MessagesWaiting && autoSyncMessages) _autoSync();
       case ReplyFrame():
         final request = _current;
-        if (request == null) {
+        // Replies don't say what they answer, so a clock reading that comes
+        // too late mustn't pass for the answer to the next command.
+        final overdue =
+            frame is CurrentTime && request?.command is! GetDeviceTime;
+        if (request == null || overdue) {
           _unhandled.add(frame);
         } else if (frame is ErrorReply) {
           _finish(error: RadioRejected(frame.code));
@@ -302,6 +312,7 @@ class RadioSession {
     unawaited(_pushes.close());
     unawaited(_messages.close());
     unawaited(_unhandled.close());
+    unawaited(_received.close());
   }
 }
 

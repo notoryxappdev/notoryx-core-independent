@@ -21,6 +21,7 @@ import 'app/mqtt_bridge.dart';
 import 'app/network_stats_sharing.dart';
 import 'app/network_scan.dart';
 import 'app/zone_alerts.dart';
+import 'app/mesh_alerts.dart';
 import 'app/node_journal.dart';
 import 'app/path_graph.dart';
 import 'app/message_filters.dart';
@@ -154,6 +155,8 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(journalRecorderProvider, (_, _) {});
     ref.listen(zoneWatcherProvider, (_, _) {});
     ref.listen(telemetryAlertWatcherProvider, (_, _) {});
+    ref.listen(meshAlertWatcherProvider, (_, _) {});
+    ref.listen(silentLinkProvider, (_, _) {});
     ref.listen(dbEncryptionDefaultProvider, (_, _) {});
     ref.listen(mqttBridgeProvider, (_, _) {});
     ref.listen(homeWidgetSyncProvider, (_, _) {});

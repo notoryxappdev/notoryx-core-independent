@@ -24,6 +24,7 @@ import 'map_tab.dart';
 import 'nodes_tab.dart';
 import 'safety_screen.dart';
 import 'search_screen.dart';
+import 'silent_link_banner.dart';
 import 'tools_screen.dart';
 
 /// The main tabs, in the order of the bar along the bottom.
@@ -204,6 +205,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               // Home says the same in its own connect row.
               if (connection is ViewingSaved && !onHome)
                 const _ViewingSavedBanner(),
+              const SilentLinkBanner(),
               const BatteryBanner(),
               const ContactsFullBanner(),
               const AreaBanner(),

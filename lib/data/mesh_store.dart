@@ -170,6 +170,11 @@ class MeshStore {
         ..where((c) => c.radioKey.equals(radioKey))
         ..orderBy([(c) => OrderingTerm.asc(c.name)]);
 
+  /// [radioKey]'s saved contacts, in no order, read once.
+  Future<List<Contact>> contacts(String radioKey) => (_db.select(
+    _db.contacts,
+  )..where((c) => c.radioKey.equals(radioKey))).get();
+
   /// The contact whose key starts with [prefix], if exactly one does.
   Future<Contact?> contactByPrefix(String radioKey, List<int> prefix) async {
     final matches =
@@ -245,6 +250,19 @@ class MeshStore {
                 c.radioKey.equals(radioKey) & c.publicKey.equals(publicKeyHex),
           ))
           .getSingleOrNull();
+
+  /// Whether a node is a contact, or was heard without being added.
+  Future<bool> knowsNode(String radioKey, String publicKeyHex) async {
+    final rows = await Future.wait([
+      contact(radioKey, publicKeyHex),
+      (_db.select(_db.discovered)..where(
+            (d) =>
+                d.radioKey.equals(radioKey) & d.publicKey.equals(publicKeyHex),
+          ))
+          .getSingleOrNull(),
+    ]);
+    return rows.any((row) => row != null);
+  }
 
   // Channels
 
