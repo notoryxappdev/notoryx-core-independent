@@ -9,6 +9,7 @@ import '../widgets/backdrop.dart';
 import '../widgets/core_nav_bar.dart';
 import '../widgets/core_widgets.dart';
 import 'about_screen.dart';
+import 'advert_reach_screen.dart';
 import 'app_lock_screen.dart';
 import 'appearance_screen.dart';
 import 'area_messages_screen.dart';
@@ -207,6 +208,15 @@ final List<ToolEntry> allTools = [
     title: (l) => l.whoRepeatsMeTitle,
     subtitle: (l) => l.whoRepeatsMeSubtitle,
     page: () => const WhoRepeatsMeScreen(),
+    needsRadio: true,
+  ),
+  ToolEntry(
+    id: 'advert-reach',
+    section: ToolSection.network,
+    icon: Icons.campaign_outlined,
+    title: (l) => l.reachAdvertTitle,
+    subtitle: (l) => l.reachAdvertSubtitle,
+    page: () => const AdvertReachScreen(),
     needsRadio: true,
   ),
   ToolEntry(

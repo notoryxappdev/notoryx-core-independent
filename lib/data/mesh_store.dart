@@ -435,6 +435,10 @@ class MeshStore {
   Future<void> removeBookmark(int id) =>
       (_db.delete(_db.bookmarks)..where((b) => b.id.equals(id))).go();
 
+  /// Puts [b] back as it was before it was removed.
+  Future<void> restoreBookmark(Bookmark b) =>
+      _db.into(_db.bookmarks).insert(b, mode: InsertMode.insertOrIgnore);
+
   /// Every bookmark made with this radio, the newest first.
   Stream<List<Bookmark>> watchBookmarks(String radioKey) =>
       (_db.select(_db.bookmarks)

@@ -11,6 +11,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../radio/radio.dart' show NodeType;
 import 'connection.dart';
 
 const hopNamesSetting = 'hop_names';
@@ -427,4 +428,30 @@ void afterNamingHops(WidgetRef ref, Set<String> unknown, HopHints hints) {
     }
     if (unknown.isNotEmpty) notifier.want(unknown, near: hints.you);
   });
+}
+
+/// What to call each hop in the paths on a screen showing [radioKey]'s,
+/// from every repeater that radio knows. Call it while building.
+String Function(String hash) hopNamer(
+  WidgetRef ref,
+  String radioKey, {
+  String Function(String name)? onlineLabel,
+}) {
+  final contacts = ref.watch(contactsProvider(radioKey)).value ?? const [];
+  final discovered = ref.watch(discoveredProvider(radioKey)).value ?? const [];
+  final repeater = NodeType.repeater.value;
+  final known = [
+    for (final c in contacts)
+      if (c.type == repeater) (name: c.name, publicKey: c.publicKey),
+    for (final d in discovered)
+      if (d.type == repeater) (name: d.name, publicKey: d.publicKey),
+  ];
+  final hints = hopHints(ref, radioKey, onlineLabel: onlineLabel);
+  final unknown = <String>{};
+  afterNamingHops(ref, unknown, hints);
+  return (hash) {
+    final name = hopName(hash, known, hints: hints);
+    if (name == hash.toUpperCase()) unknown.add(hash);
+    return name;
+  };
 }
