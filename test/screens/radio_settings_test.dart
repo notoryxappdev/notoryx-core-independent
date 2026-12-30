@@ -174,11 +174,15 @@ void main() {
     const tile = ValueKey('settings-fhss');
     await openSettings(tester);
     await tester.scrollUntilVisible(find.text('Command line'), 200);
+    // Laid out where the scroll left it, so the row after it would show.
+    await tester.pump();
     expect(find.byKey(tile), findsNothing);
     await cleanUp(tester);
 
     await openSettings(tester, versionCode: 14);
     await tester.scrollUntilVisible(find.byKey(tile), 200);
+    // Laid out again where the scroll left it.
+    await tester.pump();
     await tester.tap(find.byKey(tile));
     await settle(tester);
     // The scripted radio's command line doesn't know `get fhss`.
@@ -265,6 +269,7 @@ void main() {
       find.text('Add new nodes automatically'),
       200,
     );
+    await tester.pump();
     await tester.tap(find.text('Add new nodes automatically'));
     await settle(tester);
     expect(radio.manualAdd, isTrue);
@@ -274,6 +279,7 @@ void main() {
       find.text('Still add repeaters automatically'),
       200,
     );
+    await tester.pump();
     await tester.tap(find.text('Still add repeaters automatically'));
     await settle(tester);
     expect(radio.autoAddFlags & AutoAddConfig.repeaters, isNonZero);

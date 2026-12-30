@@ -1,8 +1,10 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nordic_dfu/nordic_dfu.dart';
 
+import '../app/mesh_alerts.dart' show updatingFirmwareProvider;
 import '../l10n/l10n.dart';
 import 'key_loss_guard.dart';
 
@@ -23,7 +25,7 @@ bool get canUpdateFirmwareOverBle =>
 /// platform where [canUpdateFirmwareOverBle]. Firmware that reports a
 /// version code below [_minDfuVersionCode] gets a warning instead of the
 /// update buttons.
-class OtaUpdateScreen extends StatefulWidget {
+class OtaUpdateScreen extends ConsumerStatefulWidget {
   const OtaUpdateScreen({
     super.key,
     required this.deviceId,
@@ -36,12 +38,12 @@ class OtaUpdateScreen extends StatefulWidget {
   final int firmwareVersionCode;
 
   @override
-  State<OtaUpdateScreen> createState() => _OtaUpdateScreenState();
+  ConsumerState<OtaUpdateScreen> createState() => _OtaUpdateScreenState();
 }
 
 enum _OtaState { idle, inProgress, done, error }
 
-class _OtaUpdateScreenState extends State<OtaUpdateScreen> {
+class _OtaUpdateScreenState extends ConsumerState<OtaUpdateScreen> {
   _OtaState _state = _OtaState.idle;
   String? _filePath;
   String? _fileName;
@@ -80,6 +82,7 @@ class _OtaUpdateScreenState extends State<OtaUpdateScreen> {
       _errorMessage = null;
     });
 
+    final updating = ref.read(updatingFirmwareProvider.notifier)..set(true);
     try {
       await NordicDfu().startDfu(
         widget.deviceId,
@@ -110,6 +113,8 @@ class _OtaUpdateScreenState extends State<OtaUpdateScreen> {
           _errorMessage = e.toString();
         });
       }
+    } finally {
+      updating.set(false);
     }
   }
 

@@ -18,15 +18,38 @@ const linkPreviewsAutoSetting = 'link_previews_auto';
 /// Most of a page read, in bytes. The tags needed are near the top.
 const _maxBytes = 256 * 1024;
 
-/// The first web link in [text], without trailing punctuation.
-String? firstWebLink(String text) {
-  final m = RegExp(
-    r'https?://[^\s<>"]+',
-    caseSensitive: false,
-  ).firstMatch(text);
-  if (m == null) return null;
-  return m[0]!.replaceFirst(RegExp(r'[.,;:!?)\]]+$'), '');
+/// Chinese and Japanese put no space between a link and what follows it.
+final _webLink = RegExp(
+  r'https?://[^\s<>"\u3000-\u303F\uFF01-\uFF0F\uFF1A-\uFF20\uFF3B-\uFF40\uFF5B-\uFF65]+',
+  caseSensitive: false,
+);
+
+/// [link] without the punctuation of the sentence around it. A bracket stays
+/// when it was opened in the link itself.
+String _trimmed(String link) {
+  var end = link.length;
+  int count(String c) => c.allMatches(link.substring(0, end)).length;
+  while (end > 0) {
+    final last = link[end - 1];
+    final loose = switch (last) {
+      ')' => count(')') > count('('),
+      ']' => count(']') > count('['),
+      _ => '.,;:!?'.contains(last),
+    };
+    if (!loose) break;
+    end--;
+  }
+  return link.substring(0, end);
 }
+
+/// The web links in [text], without trailing punctuation, and where they are.
+List<({int start, String link})> webLinks(String text) => [
+  for (final m in _webLink.allMatches(text))
+    (start: m.start, link: _trimmed(m[0]!)),
+];
+
+/// The first web link in [text].
+String? firstWebLink(String text) => webLinks(text).firstOrNull?.link;
 
 typedef LinkPreview = ({String title, String? description, String site});
 
@@ -155,16 +178,22 @@ bool isImageLink(String url) {
 }
 
 /// The picture at [url], or null if it isn't one, is too big, or fails.
-Future<Uint8List?> fetchLinkImage(Uri url) async {
+/// The website is told [clientName], and may send the request on to another
+/// address up to [maxRedirects] times.
+Future<Uint8List?> fetchLinkImage(
+  Uri url, {
+  String clientName = 'NOTORYX-Independent link preview',
+  int maxRedirects = 3,
+}) async {
   if (url.scheme != 'https' && url.scheme != 'http') return null;
   final client = HttpClient()
     ..connectionTimeout = const Duration(seconds: 5)
-    ..userAgent = 'NOTORYX-Independent link preview';
+    ..userAgent = clientName;
   try {
     final request = await client
         .getUrl(url)
         .timeout(const Duration(seconds: 5));
-    request.maxRedirects = 3;
+    request.maxRedirects = maxRedirects;
     final response = await request.close().timeout(const Duration(seconds: 10));
     final type = response.headers.contentType;
     if (response.statusCode != 200 ||

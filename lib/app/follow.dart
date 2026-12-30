@@ -154,6 +154,7 @@ class FollowController extends Notifier<FollowSession?> {
     } on Object {
       return;
     }
+    if (!ref.mounted) return;
     final now = state;
     if (now == null || now.nodeKey != s.nodeKey) return;
     state = (

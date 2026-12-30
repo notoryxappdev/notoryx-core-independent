@@ -310,8 +310,11 @@ void main() {
     await addAlice(tester);
     expect(find.widgetWithText(InputChip, 'Alice'), findsOneWidget);
 
-    // Alice's radio refuses the first one: shown as missed.
-    radio.refuseText = true;
+    // The direct message to Alice is refused the first time: shown as
+    // missed. The post to the channel goes out.
+    radio
+      ..refuseText = true
+      ..refusePosts = false;
     await tester.tap(find.text('At camp'));
     await settle(tester);
     // The refused one is stored too, as failed.
@@ -362,6 +365,7 @@ void main() {
       find.text('Warn me if a trip contact is quiet for'),
       200,
     );
+    await tester.pump();
     await tester.tap(find.text('Warn me if a trip contact is quiet for'));
     await settle(tester);
     await tester.tap(find.text('1 hour').last);
@@ -392,6 +396,7 @@ void main() {
   testWidgets('a missed check-in reminds, then tells the chat', (tester) async {
     await openSafety(tester);
     await tester.scrollUntilVisible(find.text('Check in every'), 200);
+    await tester.pump();
     await tester.tap(find.text('Check in every'));
     await settle(tester);
     await tester.tap(find.text('30 minutes').last);

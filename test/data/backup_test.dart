@@ -118,6 +118,27 @@ void main() {
       await target.close();
     });
 
+    test('a restored waiting message asks before it goes', () async {
+      final source = MeshDatabase.inMemory();
+      final old = await seed(source, 'x');
+      final key = self.publicKey.hex;
+      final id = await old.saveWaiting(key, thread: 'c:1', body: 'on my way');
+      final payload = await backupPayload(
+        source,
+        temp: temp,
+        appVersion: '0.1.0-test.59',
+      );
+      await source.close();
+
+      final target = MeshDatabase.inMemory();
+      final read = readPayload(payload, currentSchema: target.schemaVersion);
+      await restoreDatabase(target, read.sqlite, temp: temp);
+      final store = MeshStore(target);
+      expect((await store.message(id))!.status, MessageStatus.held);
+      expect(await store.waitingMessages(key), isEmpty);
+      await target.close();
+    });
+
     test('a backup from an older schema is upgraded on restore', () async {
       final file = File('${temp.path}/old.sqlite');
       final old = MeshDatabase(NativeDatabase(file));

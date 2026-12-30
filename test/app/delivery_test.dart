@@ -50,8 +50,79 @@ void main() {
       contact: _contact(2),
     );
     expect(r.headline, 'No confirmation after 8 tries');
-    expect(r.details.join('\n'), contains('added you as a contact'));
-    expect(r.details.last, 'Known route to Ann: 2 hops.');
+    expect(r.details, ['Known route to Ann: 2 hops.']);
+  });
+
+  group('what to try', () {
+    final now = DateTime.utc(2026, 12, 30);
+    List<DeliveryAction?> tries(
+      Message m, {
+      bool wroteBack = true,
+      Duration? quiet = const Duration(hours: 1),
+      Contact? contact,
+    }) => [
+      for (final tip in deliveryTips(
+        m,
+        l10n: en,
+        wroteBack: wroteBack,
+        now: now,
+        contact: contact,
+        lastHeard: quiet == null ? null : now.subtract(quiet),
+      ))
+        tip.action,
+    ];
+
+    test('nothing for a message that got through or still waits', () {
+      expect(tries(_message(status: MessageStatus.delivered)), isEmpty);
+      expect(tries(_message(status: MessageStatus.waiting)), isEmpty);
+    });
+
+    test('just again when the radio refused it, or for a channel', () {
+      const again = [DeliveryAction.sendAgain];
+      expect(tries(_message(attempts: 0)), again);
+      expect(tries(_message(kind: MessageKind.channel)), again);
+    });
+
+    test('an advert first for someone who never wrote back', () {
+      expect(tries(_message(), wroteBack: false, contact: _contact(2)), [
+        DeliveryAction.advertise,
+        DeliveryAction.sendAgain,
+        DeliveryAction.chooseRoute,
+      ]);
+      expect(tries(_message(), contact: _contact(2)), [
+        DeliveryAction.sendAgain,
+        DeliveryAction.chooseRoute,
+      ]);
+    });
+
+    test('says when they were last heard, if that is long ago', () {
+      String all(Duration? quiet) => deliveryTips(
+        _message(),
+        l10n: en,
+        wroteBack: true,
+        now: now,
+        contact: _contact(2),
+        lastHeard: quiet == null ? null : now.subtract(quiet),
+      ).map((t) => t.text).join(' ');
+      expect(all(const Duration(days: 3)), contains('3 days ago'));
+      expect(all(null), contains('never heard Ann'));
+      expect(all(const Duration(hours: 1)), isNot(contains('last heard')));
+    });
+  });
+
+  test('a waiting or held message says what happens next', () {
+    for (final (status, headline) in [
+      (MessageStatus.waiting, 'Waiting for the radio'),
+      (MessageStatus.held, 'Not sent yet'),
+    ]) {
+      final r = deliveryReport(
+        l10n: en,
+        _message(status: status, attempts: 0),
+        retrying: false,
+      );
+      expect(r.headline, headline);
+      expect(r.details, hasLength(1));
+    }
   });
 
   test('a message the radio refused says so', () {

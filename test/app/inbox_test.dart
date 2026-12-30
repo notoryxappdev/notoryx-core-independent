@@ -25,14 +25,14 @@ InboxEntry _chat(
   int? at,
   bool pinned = false,
   bool channel = false,
-  bool muted = false,
+  ChatAlerts alerts = ChatAlerts.all,
   int unread = 0,
 }) => InboxEntry(
   thread: name,
   title: name,
   latest: at == null ? null : _said(at),
   pinned: pinned,
-  muted: muted,
+  alerts: alerts,
   unread: unread,
   channel: channel
       ? Channel(radioKey: 'r', slot: 1, name: name, secret: Uint8List(16))
@@ -75,7 +75,13 @@ void main() {
   test('the filters and the search narrow the list', () {
     final list = [
       _chat('#trail', at: 4, channel: true, unread: 2),
-      _chat('#busy', at: 3, channel: true, unread: 9, muted: true),
+      _chat(
+        '#busy',
+        at: 3,
+        channel: true,
+        unread: 9,
+        alerts: ChatAlerts.mentions,
+      ),
       _chat('Maya', at: 2, unread: 1),
       _chat('Sam', at: 1),
     ];

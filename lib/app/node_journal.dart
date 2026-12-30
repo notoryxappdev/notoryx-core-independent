@@ -109,6 +109,17 @@ Future<void> recordSighting(
   });
 }
 
+/// The advert in a packet the radio heard, or null when it's something else.
+({PacketHeader header, AdvertData advert})? advertIn(RxLog heard) {
+  final packet = heard.packet;
+  final header = PacketHeader.parse(packet);
+  if (header == null || header.payload != PayloadKind.advert) return null;
+  final advert = parseAdvertPayload(
+    Uint8List.sublistView(packet, packet.length - header.payloadLength),
+  );
+  return advert == null ? null : (header: header, advert: advert);
+}
+
 /// Logs nodes from the adverts this radio hears while connected.
 final journalRecorderProvider = Provider<void>((ref) {
   final state = ref.watch(connectionProvider);
@@ -116,14 +127,9 @@ final journalRecorderProvider = Provider<void>((ref) {
   final db = ref.read(databaseProvider);
   final radioKey = state.radio.key;
   final sub = state.sync.heard.listen((rx) async {
-    final header = PacketHeader.parse(rx.packet);
-    if (header == null || header.payload != PayloadKind.advert) return;
-    final payload = Uint8List.sublistView(
-      rx.packet,
-      rx.packet.length - header.payloadLength,
-    );
-    final advert = parseAdvertPayload(payload);
-    if (advert == null || advert.publicKey == radioKey) return;
+    final heard = advertIn(rx);
+    if (heard == null || heard.advert.publicKey == radioKey) return;
+    final (:header, :advert) = heard;
     final direct =
         header.route == RouteKind.direct ||
         header.route == RouteKind.transportDirect;
@@ -147,6 +153,12 @@ final journalRecorderProvider = Provider<void>((ref) {
   ref.onDispose(sub.cancel);
 });
 
+/// Every node logged for [radioKey] up to now.
+Future<List<JournalNode>> loggedNodes(MeshDatabase db, String radioKey) =>
+    (db.select(
+      db.journalNodes,
+    )..where((n) => n.radioKey.equals(radioKey))).get();
+
 final journalNodesProvider = StreamProvider.family<List<JournalNode>, String>((
   ref,
   radioKey,
@@ -157,6 +169,22 @@ final journalNodesProvider = StreamProvider.family<List<JournalNode>, String>((
         ..orderBy([(n) => OrderingTerm.desc(n.lastHeard)]))
       .watch();
 });
+
+/// When the radio last heard [nodeKey], by this phone's clock, or null.
+Future<DateTime?> journalLastHeard(
+  MeshDatabase db,
+  String radioKey,
+  String nodeKey,
+) async {
+  final node =
+      await (db.select(db.journalNodes)..where(
+            (n) => n.radioKey.equals(radioKey) & n.nodeKey.equals(nodeKey),
+          ))
+          .getSingleOrNull();
+  return node == null
+      ? null
+      : DateTime.fromMillisecondsSinceEpoch(node.lastHeard);
+}
 
 /// Sightings of one node, oldest first.
 final journalSightingsProvider =

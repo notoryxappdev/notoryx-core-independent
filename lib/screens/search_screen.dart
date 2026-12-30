@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/gifs.dart';
 import '../data/data.dart';
 import 'conversation_screen.dart';
 import '../l10n/l10n.dart';
@@ -102,7 +103,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   subtitle: _Highlighted(
                     text: [
                       if (m.outgoing) context.l10n.youLabel else ?m.senderName,
-                      m.body,
+                      previewText(m.body),
                     ].join(': '),
                     query: _searched,
                   ),

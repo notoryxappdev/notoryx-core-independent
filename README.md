@@ -73,10 +73,17 @@ and stays the one to use every day. The two install side by side:
   radios.
 
 **Messages**
-- Channel and direct messages with retries, flood fallback and resend,
-  delivery details and the route each message took.
-- Unread counts, notifications, muting, search, quick messages, drafts,
-  reactions, replies, forwarding and scheduled messages.
+- Channel and direct messages with retries, flood fallback and resend, the
+  route each message took, and what to try when one didn't arrive.
+- **Write while the radio is away**: the message waits in its chat and goes out
+  when the radio is back.
+- Unread counts, search, quick messages, drafts, reactions, replies,
+  forwarding, scheduled messages, bookmarks, and names to tap after an @.
+- Notifications you can **reply to without opening the app**, alert levels for
+  each chat, and one summary for a busy channel.
+- **Message filters**: your own rules, hiding posts like the ones you mark as
+  spam, and a list of everything hidden and why.
+- **GIFs** sent as a short code, off until you turn them on.
 - Auto-replies, bot commands, read aloud, on-device translation, link
   previews and images from links (tap to load), and tiny photos over the
   mesh.
@@ -95,8 +102,9 @@ and stays the one to use every day. The two install side by side:
   encryption**.
 
 **Nodes and the map**
-- Contacts with QR sharing, favourites, a contact meter, and ways to make
-  room when the radio is full.
+- Contacts with QR sharing, favourites, your own groups, sorting, a contact
+  meter, and ways to make room when the radio is full, by itself if you like.
+- A warning when a contact's name could be taken for a favourite's.
 - A photo or colour for any node, shown wherever it appears (on this phone
   only).
 - Map that keeps the places you've viewed for use with no signal (up to
@@ -113,7 +121,8 @@ and stays the one to use every day. The two install side by side:
   route view and picker, path graph, observer reach, packet log, and a
   nearby repeater test.
 - **Reachability label** on each contact (can this node be reached right now).
-- **Who Relays Me** screen (which repeaters carry your traffic).
+- **Who Relays Me** screen (which repeaters carry your traffic), and **who
+  passed on my advert** (send one and watch which repeaters pick it up).
 - **Ask the mesh for a path** to a contact, see the way there and back, and
   use it as the route.
 - **Deep-link sharing**: open a contact or position from a link, QR code or
@@ -133,6 +142,8 @@ and stays the one to use every day. The two install side by side:
 **Safety and field work**
 - SOS that repeats until answered, SOS relay, check-ins to up to six trip
   contacts, trip brief, field log, SALUTE and 9-Line reports, field guide.
+- Alerts when a favourite is back in range, your radio hears nothing or stops
+  answering, or a new node appears.
 
 **Look and privacy**
 - **BLACKOUT** theme by default (black and steel grey, with red and amber

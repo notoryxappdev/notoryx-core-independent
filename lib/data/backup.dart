@@ -162,6 +162,17 @@ Future<RestoreSummary> restoreDatabase(
             updateKind: UpdateKind.insert,
           );
         }
+        // What was waiting when the backup was made may have gone out since,
+        // so the person decides about it.
+        await live.customUpdate(
+          'UPDATE main.messages SET status = ? WHERE status = ?',
+          variables: [
+            Variable.withInt(MessageStatus.held.index),
+            Variable.withInt(MessageStatus.waiting.index),
+          ],
+          updates: {live.messages},
+          updateKind: UpdateKind.update,
+        );
       });
     } finally {
       await live.customStatement('DETACH DATABASE restore');

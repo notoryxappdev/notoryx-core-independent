@@ -8,6 +8,7 @@ import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
 import 'connection_log.dart';
+import 'message_filters.dart';
 import 'radio_connector.dart';
 import 'channel_conflicts.dart';
 
@@ -65,7 +66,7 @@ final class Reconnecting extends RadioConnectionState {
 }
 
 /// Looking through a radio's saved chats, contacts and map with no radio
-/// attached. Nothing can be sent, and no connection is being attempted.
+/// attached. Nothing goes out, and no connection is being attempted.
 final class ViewingSaved extends RadioConnectionState {
   const ViewingSaved({
     required this.radioKey,
@@ -222,6 +223,15 @@ class ConnectionController extends Notifier<RadioConnectionState> {
     _tryReconnect(current, _generation);
   }
 
+  /// Closes the link to a connected radio that no longer answers, and
+  /// connects to it again.
+  Future<void> reconnect() async {
+    final current = state;
+    if (current is! Connected) return;
+    _log.add('reconnect tapped');
+    await _startOver(current);
+  }
+
   /// The connected radio's identity private key, for a backup. Throws when
   /// there is no radio or its firmware has key export turned off.
   Future<Uint8List> exportIdentityKey() {
@@ -292,9 +302,13 @@ class ConnectionController extends Notifier<RadioConnectionState> {
     _log.add('opening ${target.label}');
     final link = _link = await ref.read(radioConnectorProvider).open(target);
     // Watch for the drop straight away, so one during setup isn't missed.
-    unawaited(link.done.then((_) => _onLinkDropped(link, target)));
+    unawaited(link.done.then((_) => _onLinkDropped(link)));
     final session = _session = RadioSession(link);
-    final sync = _sync = MeshSync(session, ref.read(storeProvider));
+    final sync = _sync = MeshSync(
+      session,
+      ref.read(storeProvider),
+      judge: ref.read(messageFiltersProvider).judge,
+    );
     final radio = await sync.start();
     if (!ref.mounted || generation != _generation) {
       _log.add('connected, but no longer wanted; closing');
@@ -311,17 +325,22 @@ class ConnectionController extends Notifier<RadioConnectionState> {
     }
   }
 
-  Future<void> _onLinkDropped(RadioLink link, RadioTarget target) async {
+  Future<void> _onLinkDropped(RadioLink link) async {
     if (!ref.mounted || link != _link) return; // already replaced or closed
     final current = state;
     _log.add('link dropped while ${_describeState(current)}');
     if (current is! Connected) return; // setup fails and retries on its own
+    await _startOver(current, error: _radioDisconnected);
+  }
+
+  /// Lets go of the link to [from] and starts trying to get the radio back.
+  Future<void> _startOver(Connected from, {String? error}) async {
     // Show it straight away; closing the old link can take a while.
     final reconnecting = Reconnecting(
-      target: target,
-      radioKey: current.radio.key,
-      radioName: current.radio.self.name,
-      error: _radioDisconnected,
+      target: from.target,
+      radioKey: from.radio.key,
+      radioName: from.radio.self.name,
+      error: error,
     );
     state = reconnecting;
     final generation = _generation;
@@ -462,6 +481,16 @@ final radioKeyProvider = Provider<String?>(
   },
 );
 
+/// The name of that radio.
+final radioNameProvider = Provider<String?>(
+  (ref) => switch (ref.watch(connectionProvider)) {
+    Connected(:final radio) => radio.self.name,
+    Reconnecting(:final radioName) => radioName,
+    ViewingSaved(:final radioName) => radioName,
+    _ => null,
+  },
+);
+
 /// Every radio this phone has been connected to, most recent first.
 final savedRadiosProvider = StreamProvider<List<Radio>>(
   (ref) => ref.watch(storeProvider).watchRadios(),
@@ -522,9 +551,11 @@ final unreadCountsProvider = StreamProvider.family<Map<String, int>, String>(
 );
 
 /// Threads that don't notify or count toward the Chats total.
-final mutedThreadsProvider = StreamProvider.family<Set<String>, String>(
-  (ref, radioKey) => ref.watch(storeProvider).watchMuted(radioKey),
-);
+/// Which messages notify, for each chat where not all of them do.
+final chatAlertsProvider =
+    StreamProvider.family<Map<String, ChatAlerts>, String>(
+      (ref, radioKey) => ref.watch(storeProvider).watchAlerts(radioKey),
+    );
 
 /// The conversation on screen right now, if any. New messages there are
 /// read as they arrive and don't notify.
@@ -533,14 +564,22 @@ final openThreadProvider = NotifierProvider<OpenThread, String?>(
 );
 
 class OpenThread extends Notifier<String?> {
+  /// Every chat with a screen, the one in front last. One opened again from
+  /// a notification is in here twice until its old screen has closed.
+  final _open = <String>[];
+
   @override
   String? build() => null;
 
-  void open(String thread) => state = thread;
+  void open(String thread) {
+    _open.add(thread);
+    state = thread;
+  }
 
-  /// Clears [thread] if it is still the open one.
+  /// Takes away one screen of [thread]. The chat under it is in front then.
   void close(String thread) {
-    if (ref.mounted && state == thread) state = null;
+    _open.remove(thread);
+    if (ref.mounted) state = _open.lastOrNull;
   }
 }
 

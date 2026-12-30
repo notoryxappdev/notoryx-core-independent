@@ -34,6 +34,7 @@ import 'package:notoryx_core/screens/map_tab.dart';
 import 'package:notoryx_core/screens/sarneg/sarneg.dart';
 import 'package:notoryx_core/screens/sarneg/sarneg_ui.dart';
 
+import '../../test/support/fake_notifier.dart';
 import '../../test/support/fake_radio_link.dart';
 import '../../test/support/radio_frames.dart';
 import '../../test/support/scripted_radio.dart';
@@ -67,18 +68,6 @@ class _Keeper implements BackgroundKeeper {
   Future<bool> batteryUnrestricted() async => true;
   @override
   Future<void> requestBatteryUnrestricted() async {}
-}
-
-class _Notifier implements MessageNotifier {
-  @override
-  Future<ChatLink?> init(void Function(ChatLink chat) onOpen) async => null;
-  @override
-  Future<void> show({
-    required int id,
-    required String title,
-    required String body,
-    required ChatLink chat,
-  }) async {}
 }
 
 class _Compass implements CompassSource {
@@ -261,7 +250,7 @@ void main() {
         overrides: [
           databaseProvider.overrideWithValue(db),
           radioConnectorProvider.overrideWithValue(connector),
-          messageNotifierProvider.overrideWithValue(_Notifier()),
+          messageNotifierProvider.overrideWithValue(FakeNotifier()),
           keepAliveProvider.overrideWithValue(_Keeper()),
           deepLinkProvider.overrideWith((ref) => const Stream.empty()),
           areaPresetsFetchProvider.overrideWithValue(() async => null),

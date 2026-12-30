@@ -6,7 +6,7 @@ import '../app/hop_names.dart';
 import '../app/path_graph.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
-import '../radio/radio.dart';
+import 'advert_reach_screen.dart';
 
 /// Shows which repeaters are part of this radio's relay chain, inferred from
 /// the flooded-packet paths the radio hears while connected. The direct
@@ -20,34 +20,8 @@ class WhoRepeatsMeScreen extends ConsumerWidget {
     final radioKey = ref.watch(radioKeyProvider) ?? '';
     final paths = ref.watch(heardPathsProvider(radioKey)).value ?? const [];
     final direct = directRepeaters(paths);
-
-    final repeaterType = NodeType.repeater.value;
-    final known = <({String name, String publicKey})>[
-      for (final c
-          in ref.watch(contactsProvider(radioKey)).value ?? const <Contact>[])
-        if (c.type == repeaterType) (name: c.name, publicKey: c.publicKey),
-      for (final d
-          in ref.watch(discoveredProvider(radioKey)).value ??
-              const <DiscoveredData>[])
-        if (d.type == repeaterType) (name: d.name, publicKey: d.publicKey),
-    ];
-
-    final hints = hopHints(
-      ref,
-      radioKey,
-      onlineLabel: context.l10n.foundOnline,
-    );
-    final unknown = <String>{};
-
-    String resolvedName(String hash) {
-      final n = hopName(hash, known, hints: hints);
-      if (n == hash.toUpperCase()) unknown.add(hash);
-      return n;
-    }
-
-    afterNamingHops(ref, unknown, hints);
-
     final l10n = context.l10n;
+    final resolvedName = hopNamer(ref, radioKey, onlineLabel: l10n.foundOnline);
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.whoRepeatsMeTitle)),
@@ -56,6 +30,17 @@ class WhoRepeatsMeScreen extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Text(l10n.whoRepeatsMeIntro),
+          ),
+          ListTile(
+            leading: const Icon(Icons.campaign_outlined),
+            title: Text(l10n.reachAdvertTitle),
+            subtitle: Text(l10n.reachAdvertSubtitle),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const AdvertReachScreen(),
+              ),
+            ),
           ),
           if (direct.isEmpty)
             ListTile(title: Text(l10n.noPathsYet))

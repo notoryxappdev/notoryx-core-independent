@@ -8,6 +8,7 @@ void main() {
     String body, {
     String? sender = 'Bob',
     int minute = 0,
+    int sentMinute = 0,
     bool outgoing = false,
     MessageKind kind = MessageKind.channel,
   }) => Message(
@@ -18,7 +19,7 @@ void main() {
     outgoing: outgoing,
     body: body,
     senderName: sender,
-    sentAt: 0,
+    sentAt: sentMinute * 60,
     storedAt: minute * 60000,
     status: MessageStatus.values.first,
     attempts: 0,
@@ -48,6 +49,21 @@ void main() {
     );
   });
 
+  test('copies sent far apart stay, even when they arrive together', () {
+    // What a radio kept while the phone was away.
+    expect(
+      spamRepeats([
+        for (var day = 0; day < 4; day++)
+          post('Net at 7', sentMinute: day * 24 * 60),
+      ]),
+      isEmpty,
+    );
+    expect(
+      spamRepeats([for (var i = 0; i < 4; i++) post('Buy now', sentMinute: i)]),
+      hasLength(2),
+    );
+  });
+
   test('different senders are counted apart', () {
     expect(
       spamRepeats([
@@ -66,6 +82,47 @@ void main() {
       ]),
       isEmpty,
     );
+  });
+
+  test('a call for help is known however it’s written', () {
+    for (final text in [
+      'SOS',
+      'sos!!',
+      'SOS (2) - I need help. Position unknown.',
+      "I'm safe now - SOS over. Position unknown.",
+      'S.O.S.',
+      's o s at the bridge',
+      'S-O-S',
+      'SOSSOS',
+      'SOSOSOS',
+      'SOS_SOS',
+      'ＳＯＳ',
+      '𝗦𝗢𝗦',
+      'SÓS',
+      'S\u200BO\u200BS',
+      'СОС, нужна помощь', // Cyrillic
+      'SOS求救',
+      '🆘 north gate',
+      'SOS911',
+      'Missed check-in (due 14:30). No reply from me. Position unknown.',
+    ]) {
+      expect(mentionsSos(text), isTrue, reason: text);
+    }
+    for (final text in [
+      '',
+      'so so',
+      'sostenuto',
+      'cosine',
+      'SO SORRY',
+      'is o.s. x ready',
+      'OS OS OS',
+      'albatrossos',
+      'соседи дома', // "neighbours are home"
+      "Check-in: I'm OK. Position unknown.",
+      '5 0 5',
+    ]) {
+      expect(mentionsSos(text), isFalse, reason: text);
+    }
   });
 
   test('a mention of you is never hidden', () {

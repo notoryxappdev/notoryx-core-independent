@@ -1,5 +1,9 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 
+import '../radio/protocol/mesh_photo.dart';
 import '../radio/radio.dart';
 import 'core_import.dart';
 import 'database.dart';
@@ -14,6 +18,18 @@ abstract final class Threads {
   static String direct(String keyOrPrefixHex) => 'd:$keyOrPrefixHex';
 
   static String channel(int slot) => 'c:$slot';
+}
+
+/// Says why to hide a message that just arrived, or null to show it.
+typedef MessageJudge = Future<String?> Function(Message message);
+
+/// Which new messages in a chat notify.
+enum ChatAlerts {
+  all,
+
+  /// Only ones that mention you.
+  mentions,
+  none,
 }
 
 /// Reads and writes what the app keeps about each radio. Every method takes
@@ -67,6 +83,16 @@ class MeshStore {
 
   Future<void> removeSetting(String key) =>
       (_db.delete(_db.settings)..where((s) => s.key.equals(key))).go();
+
+  /// Changes a setting from what it holds now, in one step, so that two
+  /// changes made at the same moment both count. Null removes it.
+  Future<void> changeSetting(
+    String key,
+    String? Function(String? now) change,
+  ) => _db.transaction(() async {
+    final next = change(await setting(key));
+    await (next == null ? removeSetting(key) : saveSetting(key, next));
+  });
 
   /// Settings whose key starts with [prefix], keyed by the rest of the key.
   Stream<Map<String, String>> watchSettingsWithPrefix(String prefix) =>
@@ -143,10 +169,77 @@ class MeshStore {
           .go();
 
   Stream<List<Contact>> watchContacts(String radioKey) =>
-      (_db.select(_db.contacts)
-            ..where((c) => c.radioKey.equals(radioKey))
-            ..orderBy([(c) => OrderingTerm.asc(c.name)]))
-          .watch();
+      _contactsOf(radioKey).watch();
+
+  /// [watchContacts] as it is now.
+  Future<List<Contact>> contacts(String radioKey) =>
+      _contactsOf(radioKey).get();
+
+  SimpleSelectStatement<$ContactsTable, Contact> _contactsOf(String radioKey) =>
+      _db.select(_db.contacts)
+        ..where((c) => c.radioKey.equals(radioKey))
+        ..orderBy([(c) => OrderingTerm.asc(c.name)]);
+
+  /// Those of the contacts [keys] that the person has something to do with:
+  /// a direct chat, a saved message, their own notes in the journal, readings
+  /// they asked for, a radio of their own, or a setting that names them, such
+  /// as a group or a trip contact. Which radio that was with makes no
+  /// difference. Settings that start with one of [except] don't count.
+  Future<Set<String>> inUse(
+    Iterable<String> keys, {
+    List<String> except = const [],
+  }) async {
+    if (keys.isEmpty) return const {};
+    // Compares six bytes: all a radio tells about a sender it doesn't know.
+    final rows = await _db
+        .customSelect(
+          '''
+WITH asked(k, short) AS (
+  SELECT column1, substr(column1, 1, 12)
+  FROM (VALUES ${List.filled(keys.length, '(?)').join(', ')})
+)
+SELECT k FROM asked WHERE short IN (
+  SELECT substr(thread, 3, 12) FROM messages WHERE thread LIKE 'd:%'
+  UNION
+  SELECT substr(thread, 3, 12) FROM thread_states WHERE thread LIKE 'd:%'
+  UNION
+  SELECT substr(thread, 3, 12) FROM bookmarks WHERE thread LIKE 'd:%'
+  UNION
+  SELECT substr(node_key, 1, 12) FROM journal_nodes
+  WHERE tags != '' OR note != ''
+  UNION
+  SELECT substr(node_key, 1, 12) FROM telemetry_samples
+  UNION
+  SELECT substr(public_key, 1, 12) FROM radios
+) OR EXISTS (
+  SELECT 1 FROM settings
+  WHERE ${except.map((_) => 'instr("key", ?) != 1 AND ').join()}
+    (instr("key", short) > 0 OR instr(value, short) > 0)
+)''',
+          variables: [
+            for (final text in [...keys, ...except]) Variable.withString(text),
+          ],
+        )
+        .get();
+    return {for (final row in rows) row.read<String>('k')};
+  }
+
+  /// When each node was last heard through [radioKey], by key and by this
+  /// phone's clock.
+  Stream<Map<String, DateTime>> watchHeardTimes(String radioKey) {
+    final nodes = _db.journalNodes;
+    final query = _db.selectOnly(nodes)
+      ..addColumns([nodes.nodeKey, nodes.lastHeard])
+      ..where(nodes.radioKey.equals(radioKey));
+    return query.watch().map(
+      (rows) => {
+        for (final row in rows)
+          row.read(nodes.nodeKey)!: DateTime.fromMillisecondsSinceEpoch(
+            row.read(nodes.lastHeard)!,
+          ),
+      },
+    );
+  }
 
   /// The contact whose key starts with [prefix], if exactly one does.
   Future<Contact?> contactByPrefix(String radioKey, List<int> prefix) async {
@@ -224,6 +317,19 @@ class MeshStore {
           ))
           .getSingleOrNull();
 
+  /// Whether a node is a contact, or was heard without being added.
+  Future<bool> knowsNode(String radioKey, String publicKeyHex) async {
+    final rows = await Future.wait([
+      contact(radioKey, publicKeyHex),
+      (_db.select(_db.discovered)..where(
+            (d) =>
+                d.radioKey.equals(radioKey) & d.publicKey.equals(publicKeyHex),
+          ))
+          .getSingleOrNull(),
+    ]);
+    return rows.any((row) => row != null);
+  }
+
   // Channels
 
   /// Replaces the stored slots with what the radio reported. Empty slots are
@@ -265,19 +371,26 @@ class MeshStore {
   // Messages
 
   /// Stores a message from the radio. Returns the new row, or null when the
-  /// same message was already stored (radios can deliver one twice).
+  /// same message was already stored, since radios can deliver one twice, or
+  /// was deleted here. [judge] decides whether it's hidden before anything
+  /// shows it.
   Future<Message?> saveIncoming(
     String radioKey,
     ReplyFrame frame, {
     String? region,
+    MessageJudge? judge,
   }) async {
     final MessagesCompanion row;
+    // What tells this message from every other one this radio delivers.
+    final String identity;
     switch (frame) {
       case ContactMessage():
         final contact = await contactByPrefix(radioKey, frame.senderPrefix);
         final prefix = toHex(frame.senderPrefix);
         final signer = frame.signerPrefix;
         final author = signer == null ? null : toHex(signer);
+        // Room posts from different members can share a time and text.
+        identity = 'd:$prefix:${author ?? ''}:${frame.timestamp}:${frame.text}';
         row = _incoming(
           radioKey,
           kind: MessageKind.direct,
@@ -288,12 +401,11 @@ class MeshStore {
           snr: frame.snr,
           textType: frame.type.value,
           authorPrefix: author,
-          // Room posts from different members can share a time and text.
-          dedupeKey:
-              'd:$prefix:${author ?? ''}:${frame.timestamp}:${frame.text}',
+          dedupeKey: _dedupeKey(radioKey, identity),
         );
       case ChannelMessage():
         final parts = frame.senderAndBody;
+        identity = 'c:${frame.channel}:${frame.timestamp}:${frame.text}';
         row = _incoming(
           radioKey,
           kind: MessageKind.channel,
@@ -303,16 +415,216 @@ class MeshStore {
           sentAt: frame.timestamp,
           pathLength: frame.pathLength,
           snr: frame.snr,
-          dedupeKey: 'c:${frame.channel}:${frame.timestamp}:${frame.text}',
+          dedupeKey: _dedupeKey(radioKey, identity),
           region: region,
         );
       default:
         return null;
     }
-    return _db
-        .into(_db.messages)
-        .insertReturningOrNull(row, mode: InsertMode.insertOrIgnore);
+    return _db.transaction(() async {
+      if (await _alreadyHad(radioKey, identity)) return null;
+      final stored = await _db
+          .into(_db.messages)
+          .insertReturningOrNull(row, mode: InsertMode.insertOrIgnore);
+      final reason = stored == null ? null : await judge?.call(stored);
+      if (stored == null || reason == null) return stored;
+      await setHiddenBy({stored.id: reason});
+      return stored.copyWith(hiddenBy: Value(reason));
+    });
   }
+
+  /// Names the radio too: two radios can both hand over the same post, and
+  /// each keeps its own chats.
+  static String _dedupeKey(String radioKey, String identity) =>
+      'r:${radioKey.substring(0, 12)}:$identity';
+
+  /// Whether this radio's message was stored before the keys named their
+  /// radio, or was deleted here.
+  Future<bool> _alreadyHad(String radioKey, String identity) async {
+    final stored =
+        await (_db.select(_db.messages)..where(
+              (m) => m.radioKey.equals(radioKey) & m.dedupeKey.equals(identity),
+            ))
+            .getSingleOrNull();
+    return stored != null || await _wasRemoved(radioKey, identity);
+  }
+
+  /// Whether the message with this key was deleted here.
+  Future<bool> _wasRemoved(String radioKey, String key) async =>
+      await (_db.select(_db.removedMessages)
+            ..where((r) => r.fingerprint.equals(_removedMark(radioKey, key))))
+          .getSingleOrNull() !=
+      null;
+
+  /// What is kept of a deleted message: enough to know it again, and
+  /// nothing of what it said.
+  static String _removedMark(String radioKey, String key) => sha256
+      .convert(
+        utf8.encode(key.startsWith('r:') ? key : _dedupeKey(radioKey, key)),
+      )
+      .toString()
+      .substring(0, 32);
+
+  /// How many deleted messages are remembered.
+  static const _removedKept = 2000;
+
+  /// Deletes messages from this phone for good. Nobody else's copy goes.
+  Future<void> deleteMessages(Iterable<int> ids) => _db.transaction(() async {
+    final rows = await (_db.select(
+      _db.messages,
+    )..where((m) => m.id.isIn(ids))).get();
+    for (final m in rows) {
+      if (m.dedupeKey case final key?) {
+        await _db
+            .into(_db.removedMessages)
+            .insertOnConflictUpdate(
+              RemovedMessagesCompanion.insert(
+                fingerprint: _removedMark(m.radioKey, key),
+                at: _clock().millisecondsSinceEpoch,
+              ),
+            );
+      }
+      if (photoIdIn(m.body) case final photo?) {
+        await (_db.delete(_db.photoChunks)..where(
+              (c) => c.radioKey.equals(m.radioKey) & c.photoId.equals(photo),
+            ))
+            .go();
+      }
+    }
+    await (_db.delete(_db.messages)..where((m) => m.id.isIn(ids))).go();
+    await _db.customStatement(
+      'DELETE FROM removed_messages WHERE fingerprint NOT IN (SELECT '
+      'fingerprint FROM removed_messages ORDER BY at DESC, rowid DESC LIMIT ?)',
+      [_removedKept],
+    );
+  });
+
+  // Bookmarks
+
+  /// Keeps a copy of [m], which [author] wrote in the chat called [title].
+  /// Without an author it's your own.
+  Future<void> saveBookmark(
+    Message m, {
+    required String title,
+    String? author,
+  }) => _db
+      .into(_db.bookmarks)
+      .insert(
+        BookmarksCompanion.insert(
+          radioKey: m.radioKey,
+          thread: m.thread,
+          title: title,
+          author: Value(author),
+          body: m.body,
+          sentAt: m.sentAt,
+          savedAt: _clock().millisecondsSinceEpoch,
+        ),
+        mode: InsertMode.insertOrIgnore,
+      );
+
+  Future<void> removeBookmark(int id) =>
+      (_db.delete(_db.bookmarks)..where((b) => b.id.equals(id))).go();
+
+  /// Puts [b] back as it was before it was removed.
+  Future<void> restoreBookmark(Bookmark b) =>
+      _db.into(_db.bookmarks).insert(b, mode: InsertMode.insertOrIgnore);
+
+  /// Every bookmark made with this radio, the newest first.
+  Stream<List<Bookmark>> watchBookmarks(String radioKey) =>
+      (_db.select(_db.bookmarks)
+            ..where((b) => b.radioKey.equals(radioKey))
+            ..orderBy([(b) => OrderingTerm.desc(b.id)]))
+          .watch();
+
+  // Filters
+
+  /// Saves why each message is hidden, by id. Null shows one again, and an
+  /// empty reason shows it whatever the filters say. A message whose reason
+  /// now is one of [keep] stays as it is.
+  Future<void> setHiddenBy(
+    Map<int, String?> reasons, {
+    Set<String> keep = const {},
+  }) => _db.batch((batch) {
+    for (final MapEntry(key: id, value: reason) in reasons.entries) {
+      batch.update(
+        _db.messages,
+        MessagesCompanion(hiddenBy: Value(reason)),
+        where: (m) =>
+            m.id.equals(id) & (m.hiddenBy.isNull() | m.hiddenBy.isNotIn(keep)),
+      );
+    }
+  });
+
+  /// Drops [reason] from every message hidden for it.
+  Future<void> clearHiddenBy(String reason) =>
+      (_db.update(_db.messages)..where((m) => m.hiddenBy.equals(reason))).write(
+        const MessagesCompanion(hiddenBy: Value(null)),
+      );
+
+  /// Channel posts from other people, oldest first: everything, or only in
+  /// [thread], from [since] on, or stored [after] the message with that id.
+  Future<List<Message>> channelPosts({
+    required String radioKey,
+    String? thread,
+    DateTime? since,
+    int? after,
+    int? limit,
+  }) {
+    final posts = _db.select(_db.messages)
+      ..where(
+        (m) =>
+            m.radioKey.equals(radioKey) &
+            m.kind.equalsValue(MessageKind.channel) &
+            m.outgoing.equals(false) &
+            (thread == null ? const Constant(true) : m.thread.equals(thread)) &
+            m.storedAt.isBiggerOrEqualValue(
+              since?.millisecondsSinceEpoch ?? 0,
+            ) &
+            m.id.isBiggerThanValue(after ?? 0),
+      )
+      ..orderBy([(m) => OrderingTerm.asc(m.id)]);
+    if (limit != null) posts.limit(limit);
+    return posts.get();
+  }
+
+  /// The newest channel posts on any radio from other people who aren't
+  /// blocked, newest first.
+  Future<List<Message>> newestChannelPosts(int limit) =>
+      (_db.select(_db.messages)
+            ..where(
+              (m) =>
+                  m.kind.equalsValue(MessageKind.channel) &
+                  m.outgoing.equals(false) &
+                  CustomExpression<bool>(notBlockedSql('')),
+            )
+            ..orderBy([(m) => OrderingTerm.desc(m.id)])
+            ..limit(limit))
+          .get();
+
+  /// What the filters hid, newest first: everything, or only in [thread].
+  /// Leaves out people who are blocked, whose posts can't be shown anyway.
+  Stream<List<Message>> watchHidden(
+    String radioKey, {
+    String? thread,
+    int limit = 500,
+  }) =>
+      (_db.select(_db.messages)
+            ..where(
+              (m) =>
+                  m.radioKey.equals(radioKey) &
+                  (thread == null
+                      ? const Constant(true)
+                      : m.thread.equals(thread)) &
+                  m.hiddenBy.isNotNull() &
+                  m.hiddenBy.equals('').not() &
+                  CustomExpression<bool>(
+                    notBlockedSql(''),
+                    watchedTables: [_db.settings],
+                  ),
+            )
+            ..orderBy([(m) => OrderingTerm.desc(m.id)])
+            ..limit(limit))
+          .watch();
 
   /// Adds [messages] from a NOTORYX Core backup, skipping ones already
   /// here and ones for radios this app hasn't connected to yet. Returns how
@@ -332,6 +644,7 @@ class MeshStore {
           skipped.add(m.radioKey);
           continue;
         }
+        if (await _wasRemoved(m.radioKey, m.dedupeKey)) continue;
         final id = await _db
             .into(_db.messages)
             .insertReturningOrNull(
@@ -397,6 +710,7 @@ class MeshStore {
     required String body,
     required int sentAt,
     int textType = 0,
+    MessageStatus status = MessageStatus.pending,
   }) => _db
       .into(_db.messages)
       .insert(
@@ -411,8 +725,100 @@ class MeshStore {
           body: body,
           sentAt: sentAt,
           storedAt: _clock().millisecondsSinceEpoch,
-          status: MessageStatus.pending,
+          status: status,
         ),
+      );
+
+  // Written while the radio is away
+
+  /// Stores [body] to go out from [radioKey] once that radio is back.
+  Future<int> saveWaiting(
+    String radioKey, {
+    required String thread,
+    required String body,
+  }) => saveOutgoing(
+    radioKey,
+    thread: thread,
+    body: body,
+    sentAt: _clock().millisecondsSinceEpoch ~/ 1000,
+    status: MessageStatus.waiting,
+  );
+
+  /// What's waiting to go out from [radioKey], oldest first.
+  Stream<List<Message>> watchWaiting(String radioKey) =>
+      _withStatus(radioKey, MessageStatus.waiting).watch();
+
+  /// [watchWaiting] as it is now.
+  Future<List<Message>> waitingMessages(String radioKey) =>
+      _withStatus(radioKey, MessageStatus.waiting).get();
+
+  /// What was held back for the person to decide about, oldest first.
+  Stream<List<Message>> watchHeld(String radioKey) =>
+      _withStatus(radioKey, MessageStatus.held).watch();
+
+  SimpleSelectStatement<$MessagesTable, Message> _withStatus(
+    String radioKey,
+    MessageStatus status,
+  ) => _db.select(_db.messages)
+    ..where((m) => m.radioKey.equals(radioKey) & m.status.equalsValue(status))
+    ..orderBy([(m) => OrderingTerm.asc(m.id)]);
+
+  /// Takes a waiting or held message of [radioKey] to send it now, or null
+  /// when it's no longer one. It goes out with the time it is taken, unless
+  /// it was once before: the same time lets everyone who got that copy drop
+  /// this one.
+  Future<Message?> takeWaiting(String radioKey, int id) => _db.transaction(
+    () async {
+      final m = await message(id);
+      if (m == null || m.radioKey != radioKey) return null;
+      if (m.status != MessageStatus.waiting && m.status != MessageStatus.held) {
+        return null;
+      }
+      final untouched = m.attempts == 0 && m.sentAt == m.storedAt ~/ 1000;
+      await (_db.update(_db.messages)..where((r) => r.id.equals(id))).write(
+        MessagesCompanion(
+          status: const Value(MessageStatus.pending),
+          sentAt: untouched
+              ? Value(_clock().millisecondsSinceEpoch ~/ 1000)
+              : const Value.absent(),
+        ),
+      );
+      return message(id);
+    },
+  );
+
+  /// Puts a message back to waiting, when the radio went while it was being
+  /// sent. It may have gone out, so it counts as one try, which keeps its
+  /// time the same from then on.
+  Future<void> keepWaiting(int id) =>
+      (_db.update(_db.messages)..where((m) => m.id.equals(id))).write(
+        RawValuesInsertable({
+          'status': Constant(MessageStatus.waiting.index),
+          'attempts': const CustomExpression<int>('MAX(attempts, 1)'),
+        }),
+      );
+
+  /// Stops a waiting message from going out by itself.
+  Future<void> hold(int id) => _setStatus(id, MessageStatus.held);
+
+  /// Lets a held message wait again, as if written now. One that may have
+  /// gone out before keeps its time, so nobody gets it twice.
+  Future<void> waitAgain(int id) {
+    final now = _clock().millisecondsSinceEpoch;
+    return (_db.update(_db.messages)..where((m) => m.id.equals(id))).write(
+      RawValuesInsertable({
+        'status': Constant(MessageStatus.waiting.index),
+        'sent_at': CustomExpression<int>(
+          'CASE WHEN attempts = 0 THEN ${now ~/ 1000} ELSE sent_at END',
+        ),
+        'stored_at': Constant(now),
+      }),
+    );
+  }
+
+  Future<void> _setStatus(int id, MessageStatus status) =>
+      (_db.update(_db.messages)..where((m) => m.id.equals(id))).write(
+        MessagesCompanion(status: Value(status)),
       );
 
   /// The messages with these [ids], as they change (for delivery status).
@@ -535,6 +941,9 @@ class MeshStore {
                   MessageStatus.pending.index,
                   MessageStatus.sent.index,
                   MessageStatus.failed.index,
+                  // Put back to wait when the link went as they confirmed it.
+                  MessageStatus.waiting.index,
+                  MessageStatus.held.index,
                 ]),
           ))
           .write(
@@ -542,10 +951,7 @@ class MeshStore {
           );
 
   /// Puts a failed message back to pending for a resend.
-  Future<void> markPending(int id) =>
-      (_db.update(_db.messages)..where((m) => m.id.equals(id))).write(
-        const MessagesCompanion(status: Value(MessageStatus.pending)),
-      );
+  Future<void> markPending(int id) => _setStatus(id, MessageStatus.pending);
 
   Future<Message?> message(int id) => (_db.select(
     _db.messages,
@@ -578,10 +984,7 @@ class MeshStore {
     return changed > 0;
   }
 
-  Future<void> markFailed(int id) =>
-      (_db.update(_db.messages)..where((m) => m.id.equals(id))).write(
-        const MessagesCompanion(status: Value(MessageStatus.failed)),
-      );
+  Future<void> markFailed(int id) => _setStatus(id, MessageStatus.failed);
 
   /// The newest message in each conversation, newest conversation first.
   Stream<List<Message>> watchConversations(String radioKey) {
@@ -591,7 +994,7 @@ class MeshStore {
       ..where(
         _db.messages.radioKey.equals(radioKey) &
             _db.messages.textType.equals(TextType.cliData.value).not() &
-            CustomExpression<bool>(notBlockedSql('')),
+            CustomExpression<bool>(shownSql('')),
       )
       ..groupBy([_db.messages.thread]);
     return (_db.select(_db.messages)
@@ -618,6 +1021,11 @@ class MeshStore {
       '(SELECT value FROM json_each(COALESCE((SELECT value FROM settings '
       "WHERE key = '$blockedKeysSetting'), '[]'))))))";
 
+  /// SQL that is true for a message chats show: not from a blocked sender,
+  /// and not hidden by a filter.
+  static String shownSql(String p) =>
+      "(${notBlockedSql(p)} AND COALESCE(${p}hidden_by, '') = '')";
+
   // Unread and muting
 
   /// Unread incoming messages per thread; threads with none are left out.
@@ -628,7 +1036,7 @@ class MeshStore {
         'ON t.radio_key = m.radio_key AND t.thread = m.thread '
         'WHERE m.radio_key = ? AND m.outgoing = 0 AND m.text_type != 1 '
         'AND m.id > COALESCE(t.last_read_id, 0) '
-        'AND ${notBlockedSql('m.')} '
+        'AND ${shownSql('m.')} '
         'GROUP BY m.thread',
         variables: [Variable.withString(radioKey)],
         readsFrom: {_db.messages, _db.threadStates, _db.settings},
@@ -640,6 +1048,24 @@ class MeshStore {
             row.read<String>('thread'): row.read<int>('unread'),
         },
       );
+
+  /// The messages among [ids] that chats still show as unread, oldest first.
+  Future<List<Message>> stillUnread(Iterable<int> ids) => _db
+      .customSelect(
+        'SELECT m.* FROM messages m '
+        'LEFT JOIN thread_states t '
+        'ON t.radio_key = m.radio_key AND t.thread = m.thread '
+        'WHERE m.id IN (SELECT value FROM json_each(?)) '
+        'AND m.id > COALESCE(t.last_read_id, 0) '
+        'AND ${shownSql('m.')} '
+        'ORDER BY m.id',
+        variables: [
+          Variable.withString(jsonEncode([...ids])),
+        ],
+        readsFrom: {_db.messages, _db.threadStates, _db.settings},
+      )
+      .asyncMap(_db.messages.mapFromRow)
+      .get();
 
   /// Marks everything in [thread] up to now as read.
   Future<void> markRead(String radioKey, String thread) async {
@@ -669,33 +1095,134 @@ class MeshStore {
         );
   }
 
-  Future<void> setMuted(String radioKey, String thread, bool muted) => _db
-      .into(_db.threadStates)
-      .insert(
-        ThreadStatesCompanion.insert(
-          radioKey: radioKey,
-          thread: thread,
-          muted: Value(muted),
-        ),
-        onConflict: DoUpdate(
-          (old) => ThreadStatesCompanion(muted: Value(muted)),
-        ),
-      );
+  /// The oldest unread message in [thread], or null when all are read.
+  Future<int?> firstUnread(String radioKey, String thread) async {
+    final row = await _db
+        .customSelect(
+          'SELECT MIN(m.id) AS first FROM messages m '
+          'LEFT JOIN thread_states t '
+          'ON t.radio_key = m.radio_key AND t.thread = m.thread '
+          'WHERE m.radio_key = ? AND m.thread = ? '
+          'AND m.outgoing = 0 AND m.text_type != 1 '
+          'AND m.id > COALESCE(t.last_read_id, 0) '
+          'AND ${shownSql('m.')}',
+          variables: [
+            Variable.withString(radioKey),
+            Variable.withString(thread),
+          ],
+          readsFrom: {_db.messages, _db.threadStates, _db.settings},
+        )
+        .getSingle();
+    return row.read<int?>('first');
+  }
 
-  /// Threads whose new messages shouldn't notify.
-  Stream<Set<String>> watchMuted(String radioKey) =>
+  /// Which of [ids] are messages in [thread].
+  Future<Set<int>> messagesIn(
+    String radioKey,
+    String thread,
+    Iterable<int> ids,
+  ) async {
+    final id = _db.messages.id;
+    final rows =
+        await (_db.selectOnly(_db.messages)
+              ..addColumns([id])
+              ..where(
+                _db.messages.radioKey.equals(radioKey) &
+                    _db.messages.thread.equals(thread) &
+                    id.isIn(ids),
+              ))
+            .get();
+    return {for (final row in rows) row.read(id)!};
+  }
+
+  /// Deletes every message in [thread] from this phone. Bookmarks stay.
+  Future<void> clearThread(String radioKey, String thread) async {
+    final id = _db.messages.id;
+    final rows =
+        await (_db.selectOnly(_db.messages)
+              ..addColumns([id])
+              ..where(
+                _db.messages.radioKey.equals(radioKey) &
+                    _db.messages.thread.equals(thread),
+              ))
+            .get();
+    final ids = [for (final row in rows) row.read(id)!];
+    // The database takes only so many values at a time.
+    for (var i = 0; i < ids.length; i += 500) {
+      await deleteMessages(ids.skip(i).take(500));
+    }
+  }
+
+  /// Makes [from] and everything after it in [thread] unread. Without one,
+  /// the newest message from someone else. Does nothing when there is none.
+  Future<void> markUnread(String radioKey, String thread, {int? from}) async {
+    final first =
+        from ??
+        (await (_db.select(_db.messages)
+                  ..where(
+                    (m) =>
+                        m.radioKey.equals(radioKey) &
+                        m.thread.equals(thread) &
+                        m.outgoing.equals(false) &
+                        m.textType.equals(TextType.cliData.value).not() &
+                        CustomExpression<bool>(shownSql('')),
+                  )
+                  ..orderBy([(m) => OrderingTerm.desc(m.id)])
+                  ..limit(1))
+                .getSingleOrNull())
+            ?.id;
+    if (first == null) return;
+    await _db
+        .into(_db.threadStates)
+        .insert(
+          ThreadStatesCompanion.insert(
+            radioKey: radioKey,
+            thread: thread,
+            lastReadId: Value(first - 1),
+          ),
+          onConflict: DoUpdate(
+            (_) => ThreadStatesCompanion(lastReadId: Value(first - 1)),
+          ),
+        );
+  }
+
+  Future<void> setAlerts(String radioKey, String thread, ChatAlerts alerts) {
+    final muted = Value(alerts != ChatAlerts.all);
+    final silent = Value(alerts == ChatAlerts.none);
+    return _db
+        .into(_db.threadStates)
+        .insert(
+          ThreadStatesCompanion.insert(
+            radioKey: radioKey,
+            thread: thread,
+            muted: muted,
+            silent: silent,
+          ),
+          onConflict: DoUpdate(
+            (_) => ThreadStatesCompanion(muted: muted, silent: silent),
+          ),
+        );
+  }
+
+  static ChatAlerts _alerts(ThreadState? s) => s == null || !s.muted
+      ? ChatAlerts.all
+      : s.silent
+      ? ChatAlerts.none
+      : ChatAlerts.mentions;
+
+  /// Which messages in [thread] notify.
+  Future<ChatAlerts> alertsFor(String radioKey, String thread) async => _alerts(
+    await (_db.select(_db.threadStates)
+          ..where((t) => t.radioKey.equals(radioKey) & t.thread.equals(thread)))
+        .getSingleOrNull(),
+  );
+
+  /// Every chat's [ChatAlerts] that isn't [ChatAlerts.all].
+  Stream<Map<String, ChatAlerts>> watchAlerts(String radioKey) =>
       (_db.select(_db.threadStates)
             ..where((t) => t.radioKey.equals(radioKey) & t.muted.equals(true)))
           .watch()
-          .map((rows) => {for (final r in rows) r.thread});
-
-  Future<bool> isMuted(String radioKey, String thread) async =>
-      (await (_db.select(_db.threadStates)..where(
-                (t) => t.radioKey.equals(radioKey) & t.thread.equals(thread),
-              ))
-              .getSingleOrNull())
-          ?.muted ??
-      false;
+          .map((rows) => {for (final r in rows) r.thread: _alerts(r)});
 
   /// Chat messages containing [query] (case-insensitive), newest first.
   /// Console text is left out.
@@ -714,6 +1241,7 @@ class MeshStore {
             (m) =>
                 m.radioKey.equals(radioKey) &
                 m.textType.equals(TextType.cliData.value).not() &
+                CustomExpression<bool>(shownSql('')) &
                 (m.body.like(pattern, escapeChar: r'\') |
                     m.senderName.like(pattern, escapeChar: r'\')),
           )
@@ -722,7 +1250,6 @@ class MeshStore {
         .get();
   }
 
-  /// A conversation as it is now, oldest first.
   /// Every chat message since [since], newest first, leaving out blocked
   /// senders and command-line traffic. Capped at [limit].
   Future<List<Message>> fieldLog(
@@ -737,13 +1264,14 @@ class MeshStore {
                 m.radioKey.equals(radioKey) &
                 m.storedAt.isBiggerOrEqualValue(from) &
                 m.textType.equals(TextType.cliData.value).not() &
-                CustomExpression<bool>(notBlockedSql('')),
+                CustomExpression<bool>(shownSql('')),
           )
           ..orderBy([(m) => OrderingTerm.desc(m.storedAt)])
           ..limit(limit))
         .get();
   }
 
+  /// A conversation as it is now, oldest first.
   Future<List<Message>> threadSnapshot(
     String radioKey,
     String thread, {

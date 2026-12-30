@@ -26,6 +26,10 @@ class ScriptedRadio {
     1: ('#trail', List.filled(16, 0x11)),
   };
   final adverts = <bool>[];
+  bool refuseAdvert = false;
+
+  /// What the radio's clock reads, in Unix seconds.
+  int deviceTime = 1767000000;
 
   /// The radio's advertised position, if any.
   double? latitude;
@@ -37,6 +41,10 @@ class ScriptedRadio {
   int spreadingFactor = 7;
   int codingRate = 5;
   int radioParamChanges = 0;
+
+  /// Takes the next LoRa change but loses the answer, as when the
+  /// connection drops at that moment.
+  bool loseLoraAnswer = false;
 
   /// Whether the radio also repeats, and the kHz it may do that on.
   bool clientRepeat = false;
@@ -59,6 +67,10 @@ class ScriptedRadio {
     spreadingFactor = frame[9];
     codingRate = frame[10];
     radioParamChanges++;
+    if (loseLoraAnswer) {
+      loseLoraAnswer = false;
+      return [];
+    }
     return [okFrame()];
   }
 
@@ -68,6 +80,9 @@ class ScriptedRadio {
   /// is talking to the same radio.
   bool wrongStartReply = false;
   bool refuseText = false;
+
+  /// Whether channel posts are refused too; follows [refuseText] unless set.
+  bool? refusePosts;
 
   /// Firmware version code returned by DeviceQuery. Default 13 keeps the
   /// auto-telemetry-seed in MeshSync.start() from firing in most tests.
@@ -86,6 +101,9 @@ class ScriptedRadio {
 
   /// The attempt byte of every direct message sent, in order.
   final textAttempts = <int>[];
+
+  /// What every direct message and channel post said, in order.
+  final sentTexts = <String>[];
 
   List<List<int>> _answer(List<int> frame) => switch (frame[0]) {
     // Signing: ready for 8 KB, then a dummy signature.
@@ -127,6 +145,9 @@ class ScriptedRadio {
       ),
     ],
     CommandCode.setDeviceTime => [okFrame()],
+    CommandCode.getDeviceTime => [
+      [ResponseCode.currentTime, ...u32(deviceTime)],
+    ],
     CommandCode.getContacts => _contacts(frame),
     CommandCode.getChannel => [_channel(frame[1])],
     CommandCode.setChannel => _setChannel(frame),
@@ -138,7 +159,8 @@ class ScriptedRadio {
     ],
     CommandCode.sendTextMessage => _text(frame),
     CommandCode.resetPath => _resetPath(),
-    CommandCode.sendChannelText => [okFrame()],
+    CommandCode.sendChannelText => _post(frame),
+    CommandCode.setFloodScope => [okFrame()],
     CommandCode.sendChannelTextInArea ||
     CommandCode.getAreaRegion ||
     CommandCode.setAreaRegion ||
@@ -538,6 +560,7 @@ class ScriptedRadio {
   }
 
   List<List<int>> _advert(List<int> frame) {
+    if (refuseAdvert) return [errorFrame(RadioErrorCode.tableFull)];
     adverts.add(frame.length > 1 && frame[1] == 1);
     return [okFrame()];
   }
@@ -571,9 +594,18 @@ class ScriptedRadio {
     }
     final attempt = frame[2];
     textAttempts.add(attempt);
+    sentTexts.add(utf8.decode(frame.sublist(13)));
     return [
       [ResponseCode.sent, routed ? 0 : 1, ...u32(ack + attempt), ...u32(5000)],
     ];
+  }
+
+  List<List<int>> _post(List<int> frame) {
+    if (refusePosts ?? refuseText) {
+      return [errorFrame(RadioErrorCode.tableFull)];
+    }
+    sentTexts.add(utf8.decode(frame.sublist(7)));
+    return [okFrame()];
   }
 
   List<List<int>> _resetPath() {

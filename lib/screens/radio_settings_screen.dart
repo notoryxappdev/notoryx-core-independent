@@ -28,7 +28,7 @@ import 'area_messages_screen.dart';
 import 'hop_names_screen.dart';
 import 'observer_reach_screen.dart';
 import 'identity_key_screen.dart';
-import 'blocked_screen.dart';
+import 'filters_screen.dart';
 import '../app/sentinel.dart';
 import 'sentinel_screen.dart';
 import '../l10n/l10n.dart';
@@ -474,16 +474,17 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
                 ),
               ),
               ListTile(
-                leading: const Icon(Icons.block),
-                title: Text(context.l10n.blockedSenders),
+                key: const ValueKey('settings-filters'),
+                leading: const Icon(Icons.filter_alt_outlined),
+                title: Text(context.l10n.filterTitle),
+                subtitle: Text(context.l10n.filterSubtitle),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => const BlockedScreen(),
+                    builder: (_) => const FiltersScreen(),
                   ),
                 ),
               ),
-              const SpamFilterTile(),
               ListTile(
                 key: const ValueKey('settings-sentinel'),
                 leading: const Icon(Icons.shield_outlined),
@@ -773,11 +774,11 @@ class _OfflineSettings extends StatelessWidget {
                 () => const BackupScreen(),
               ),
               open(
-                'blocked',
-                Icons.block,
-                l10n.blockedSenders,
-                null,
-                () => const BlockedScreen(),
+                'filters',
+                Icons.filter_alt_outlined,
+                l10n.filterTitle,
+                l10n.filterSubtitle,
+                () => const FiltersScreen(),
               ),
               open(
                 'auto-replies',

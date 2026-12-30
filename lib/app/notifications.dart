@@ -3,58 +3,180 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart'
+    hide Message;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/data.dart';
+import '../l10n/l10n.dart';
+import '../radio/radio.dart';
 import 'app_lock.dart';
 import 'blocking.dart';
-import 'spam_filter.dart';
+import 'busy_channels.dart';
 import 'connection.dart';
+import 'gifs.dart';
 import 'language.dart';
+import 'message_filters.dart';
+import 'notification_replies.dart';
+import 'safety.dart';
+import 'spam_filter.dart';
 
 /// A chat to open, carried by a notification.
 typedef ChatLink = ({String thread, String title, bool isChannel});
+
+/// Whether messages can be written in [chat]: someone known only by the
+/// start of their key can't be answered.
+bool canAnswer(ChatLink chat) => chat.isChannel || chat.thread.length == 2 + 64;
+
+/// What a notification carries along: its chat, and what tapping it or
+/// replying to it needs.
+final class NotificationPayload {
+  const NotificationPayload({
+    required this.chat,
+    this.id,
+    this.radioKey,
+    this.sender,
+    this.unsentTitle,
+    this.unsentHint,
+    this.draft,
+  });
+
+  final ChatLink chat;
+
+  /// The notification's id.
+  final int? id;
+
+  /// The radio the chat is on. Notifications from older versions don't say.
+  final String? radioKey;
+
+  /// Who a reply in a channel is addressed to.
+  final String? sender;
+
+  /// How to say that a reply isn't sent yet, for when the app isn't running
+  /// and its texts can't be looked up.
+  final String? unsentTitle, unsentHint;
+
+  /// A reply that wasn't sent, as it was typed.
+  final String? draft;
+
+  String encode() => jsonEncode({
+    'thread': chat.thread,
+    'title': chat.title,
+    'isChannel': chat.isChannel,
+    'id': ?id,
+    'radio': ?radioKey,
+    'sender': ?sender,
+    'unsentTitle': ?unsentTitle,
+    'unsentHint': ?unsentHint,
+    'draft': ?draft,
+  });
+
+  /// Null when [encoded] can't be read.
+  static NotificationPayload? decode(String? encoded) {
+    if (encoded == null) return null;
+    try {
+      final json = jsonDecode(encoded) as Map<String, Object?>;
+      return NotificationPayload(
+        chat: (
+          thread: json['thread']! as String,
+          title: json['title']! as String,
+          isChannel: json['isChannel'] == true,
+        ),
+        id: json['id'] as int?,
+        radioKey: json['radio'] as String?,
+        sender: json['sender'] as String?,
+        unsentTitle: json['unsentTitle'] as String?,
+        unsentHint: json['unsentHint'] as String?,
+        draft: json['draft'] as String?,
+      );
+    } on Object {
+      return null;
+    }
+  }
+}
+
+/// What a notification is about. On Android each has its own entry in the
+/// phone's settings, with its own sound and its own switch.
+enum AlertKind {
+  /// SOS, check-ins and trip contacts gone quiet.
+  safety('safety'),
+  mention('mentions'),
+  direct('direct'),
+  channel('channels'),
+
+  /// The radio itself, and who is on the mesh.
+  mesh('mesh'),
+
+  /// Zones, trails and sensor limits.
+  places('places');
+
+  const AlertKind(this.id);
+
+  /// What Android knows it by. Never change one: the person's choices for it
+  /// would be lost.
+  final String id;
+
+  String label(AppLocalizations l10n) => switch (this) {
+    safety => l10n.sosAndCheckIns,
+    mention => l10n.alertKindMentions,
+    direct => l10n.directMessages,
+    channel => l10n.filterChannels,
+    mesh => l10n.alertKindMesh,
+    places => l10n.alertKindPlaces,
+  };
+
+  /// What a message or a notice in [chat] is, when nothing makes it special.
+  static AlertKind of(ChatLink chat) => chat.isChannel ? channel : direct;
+}
 
 /// Shows message notifications. The app uses [LocalMessageNotifier]; tests
 /// swap in a fake.
 abstract interface class MessageNotifier {
   /// Prepares notifications and asks for permission. [onOpen] runs when the
-  /// person taps one. Returns the chat if a notification launched the app.
-  Future<ChatLink?> init(void Function(ChatLink chat) onOpen);
+  /// person taps one, also when that is what started the app.
+  Future<void> init(void Function(NotificationPayload tapped) onOpen);
 
+  /// Shows a notification about [chat] on the radio [radioKey]. With
+  /// [canReply] it has buttons to answer, addressed to [sender] in a
+  /// channel, and to mark the chat read. [draft] is a reply that wasn't
+  /// sent: tapping the notification puts it in the chat's message box.
   Future<void> show({
     required int id,
     required String title,
     required String body,
     required ChatLink chat,
+    required AlertKind kind,
+    String? radioKey,
+    bool canReply = false,
+    String? sender,
+    String? draft,
   });
+
+  /// The ids of this app's notifications that can be seen now.
+  Future<Set<int>> showing();
+
+  /// Takes notifications away.
+  Future<void> cancel(Iterable<int> ids);
 }
 
 final class LocalMessageNotifier implements MessageNotifier {
-  final _plugin = FlutterLocalNotificationsPlugin();
+  LocalMessageNotifier(this._l10n);
 
-  static const _channelId = 'messages';
+  /// The app's texts in its current language.
+  final AppLocalizations Function() _l10n;
+  final _plugin = FlutterLocalNotificationsPlugin();
+  void Function(NotificationPayload tapped)? _onOpen;
+
+  /// The language the plugin was last set up in.
+  String? _language;
+
+  /// What Apple's systems know a message's buttons by.
+  static const _withButtons = 'message';
 
   @override
-  Future<ChatLink?> init(void Function(ChatLink chat) onOpen) async {
-    const darwin = DarwinInitializationSettings();
-    await _plugin.initialize(
-      settings: const InitializationSettings(
-        android: AndroidInitializationSettings('ic_notification'),
-        iOS: darwin,
-        macOS: darwin,
-        windows: WindowsInitializationSettings(
-          appName: 'NOTORYX Independent',
-          appUserModelId: 'BastionMesh.NotoryxIndependent',
-          guid: '0277b9dd-2b81-4f49-939b-30acccb4dab8',
-        ),
-      ),
-      onDidReceiveNotificationResponse: (response) {
-        final chat = _decode(response.payload);
-        if (chat != null) onOpen(chat);
-      },
-    );
+  Future<void> init(void Function(NotificationPayload tapped) onOpen) async {
+    _onOpen = onOpen;
+    await _setUp();
     if (Platform.isAndroid) {
       await _plugin
           .resolvePlatformSpecificImplementation<
@@ -63,9 +185,106 @@ final class LocalMessageNotifier implements MessageNotifier {
           ?.requestNotificationsPermission();
     }
     final launch = await _plugin.getNotificationAppLaunchDetails();
-    return launch?.didNotificationLaunchApp == true
-        ? _decode(launch!.notificationResponse?.payload)
-        : null;
+    final response = launch?.notificationResponse;
+    if (launch?.didNotificationLaunchApp == true && response != null) {
+      _onResponse(response);
+    }
+  }
+
+  Future<void> _setUp() async {
+    final l10n = _l10n();
+    _language = l10n.localeName;
+    final darwin = DarwinInitializationSettings(
+      notificationCategories: [
+        DarwinNotificationCategory(
+          _withButtons,
+          actions: [
+            DarwinNotificationAction.text(
+              replyAction,
+              l10n.reply,
+              buttonTitle: l10n.send,
+              placeholder: l10n.message,
+              // Android asks to unlock the phone for this by itself.
+              options: {DarwinNotificationActionOption.authenticationRequired},
+            ),
+            DarwinNotificationAction.plain(markReadAction, l10n.markAsRead),
+          ],
+        ),
+      ],
+    );
+    await _plugin.initialize(
+      settings: InitializationSettings(
+        android: const AndroidInitializationSettings('ic_notification'),
+        iOS: darwin,
+        macOS: darwin,
+        windows: const WindowsInitializationSettings(
+          appName: 'NOTORYX Independent',
+          appUserModelId: 'BastionMesh.NotoryxIndependent',
+          guid: '0277b9dd-2b81-4f49-939b-30acccb4dab8',
+        ),
+      ),
+      onDidReceiveNotificationResponse: _onResponse,
+      onDidReceiveBackgroundNotificationResponse: onNotificationAction,
+    );
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (android == null) return;
+    // One that is already there only gets its name in the current language.
+    // Everything used to be in one, 'messages'. What the person chose for it
+    // goes on for the others, apart from calls for help.
+    AndroidNotificationChannel? before;
+    try {
+      before = (await android.getNotificationChannels())
+          ?.where((c) => c.id == 'messages')
+          .firstOrNull;
+    } on Object {
+      before = null; // a phone that can't tell
+    }
+    for (final kind in AlertKind.values) {
+      final old = kind == AlertKind.safety ? null : before;
+      await android.createNotificationChannel(
+        AndroidNotificationChannel(
+          kind.id,
+          kind.label(l10n),
+          importance: old?.importance ?? Importance.high,
+          playSound: old?.playSound ?? true,
+          sound: old?.sound,
+          enableVibration: old?.enableVibration ?? true,
+        ),
+      );
+    }
+    if (before != null) {
+      await android.deleteNotificationChannel(channelId: before.id);
+    }
+  }
+
+  @override
+  Future<Set<int>> showing() async {
+    try {
+      return {for (final n in await _plugin.getActiveNotifications()) ?n.id};
+    } on Object {
+      return const {}; // not every system can tell
+    }
+  }
+
+  @override
+  Future<void> cancel(Iterable<int> ids) async {
+    for (final id in ids) {
+      await _plugin.cancel(id: id);
+    }
+  }
+
+  /// A notification was tapped or, on a Mac, one of its buttons was used.
+  void _onResponse(NotificationResponse response) {
+    // Windows fills in an action for a plain tap too.
+    if (response.actionId case replyAction || markReadAction) {
+      unawaited(handOver(response, this));
+      return;
+    }
+    final tapped = NotificationPayload.decode(response.payload);
+    if (tapped != null) _onOpen?.call(tapped);
   }
 
   @override
@@ -74,47 +293,98 @@ final class LocalMessageNotifier implements MessageNotifier {
     required String title,
     required String body,
     required ChatLink chat,
-  }) => _plugin.show(
-    id: id,
-    title: title,
-    body: body,
-    notificationDetails: const NotificationDetails(
-      android: AndroidNotificationDetails(
-        _channelId,
-        'Messages',
-        channelDescription: 'New channel and direct messages',
-        importance: Importance.high,
-        priority: Priority.high,
-        category: AndroidNotificationCategory.message,
-      ),
-      iOS: DarwinNotificationDetails(),
-      macOS: DarwinNotificationDetails(),
-    ),
-    payload: jsonEncode({
-      'thread': chat.thread,
-      'title': chat.title,
-      'isChannel': chat.isChannel,
-    }),
-  );
-
-  static ChatLink? _decode(String? payload) {
-    if (payload == null) return null;
-    try {
-      final json = jsonDecode(payload) as Map<String, Object?>;
-      return (
-        thread: json['thread']! as String,
-        title: json['title']! as String,
-        isChannel: json['isChannel'] == true,
-      );
-    } on Object {
-      return null;
+    required AlertKind kind,
+    String? radioKey,
+    bool canReply = false,
+    String? sender,
+    String? draft,
+  }) async {
+    final l10n = canReply ? _l10n() : null;
+    // The systems get the names of buttons and kinds beforehand. Outside the
+    // app itself, which has no [_onOpen], the language isn't known.
+    if ((canReply || _onOpen != null) && _language != _l10n().localeName) {
+      await _setUp();
     }
+    final darwin = DarwinNotificationDetails(
+      categoryIdentifier: canReply ? _withButtons : null,
+    );
+    await _plugin.show(
+      id: id,
+      title: title,
+      body: body,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          // Only names one that isn't there yet; see _setUp.
+          kind.id,
+          kind.label(_l10n()),
+          importance: Importance.high,
+          priority: Priority.high,
+          category: AndroidNotificationCategory.message,
+          styleInformation: BigTextStyleInformation(body),
+          actions: [
+            if (l10n != null) ...[
+              AndroidNotificationAction(
+                replyAction,
+                l10n.reply,
+                semanticAction: SemanticAction.reply,
+                inputs: [AndroidNotificationActionInput(label: l10n.message)],
+              ),
+              AndroidNotificationAction(
+                markReadAction,
+                l10n.markAsRead,
+                semanticAction: SemanticAction.markAsRead,
+              ),
+            ],
+          ],
+        ),
+        iOS: darwin,
+        macOS: darwin,
+      ),
+      payload: NotificationPayload(
+        chat: chat,
+        id: id,
+        radioKey: radioKey,
+        sender: sender,
+        unsentTitle: l10n?.notifyNotSentYet(chat.title),
+        unsentHint: l10n?.notifyTapToSend,
+        draft: draft,
+      ).encode(),
+    );
   }
 }
 
 final messageNotifierProvider = Provider<MessageNotifier>(
-  (ref) => LocalMessageNotifier(),
+  (ref) => LocalMessageNotifier(() => ref.read(appL10nProvider)),
 );
+
+/// Whether the phone lets this app notify. Only looks, never asks, and says
+/// yes where the phone doesn't tell.
+final notificationsAllowedProvider = FutureProvider.autoDispose<bool>((
+  ref,
+) async {
+  final plugin = FlutterLocalNotificationsPlugin();
+  try {
+    final android = plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (android != null) return await android.areNotificationsEnabled() ?? true;
+    final options =
+        await plugin
+            .resolvePlatformSpecificImplementation<
+              IOSFlutterLocalNotificationsPlugin
+            >()
+            ?.checkPermissions() ??
+        await plugin
+            .resolvePlatformSpecificImplementation<
+              MacOSFlutterLocalNotificationsPlugin
+            >()
+            ?.checkPermissions();
+    return options?.isEnabled ?? true;
+  } on Object {
+    return true;
+  }
+});
 
 /// Whether the app is in front, for deciding when to notify.
 typedef ForegroundCheck = bool Function();
@@ -124,50 +394,166 @@ final foregroundCheckProvider = Provider<ForegroundCheck>(
       () => WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed,
 );
 
-/// Notifies about new messages while a radio is connected. Skips muted
-/// chats, and the chat already open on screen while the app is in front.
+/// Notifies about new messages while a radio is connected.
 final messageAlertsProvider = Provider<void>((ref) {
   final state = ref.watch(connectionProvider);
   if (state is! Connected) return;
-  final key = state.radio.key;
-  final store = ref.read(storeProvider);
-  final notifier = ref.read(messageNotifierProvider);
-  final inFront = ref.read(foregroundCheckProvider);
-  final sub = state.sync.incoming.listen((message) async {
-    final open = ref.read(openThreadProvider);
-    if (inFront() && open == message.thread) return;
-    final blocked = await readBlockList(store);
-    if (blocked.blocks(message)) return;
-    if (await store.setting(spamFilterSetting) == '1' &&
-        spamRepeats(
-          await store.threadSnapshot(key, message.thread),
-          myName: state.radio.self.name,
-        ).contains(message.id)) {
-      return;
-    }
-    // A mention gets through even in a muted chat.
-    final mentioned = mentions(message.body, state.radio.self.name);
-    if (!mentioned && await store.isMuted(key, message.thread)) return;
-    final chat = await chatLinkFor(store, key, message.thread);
-    final body =
-        message.kind == MessageKind.channel && message.senderName != null
-        ? '${message.senderName}: ${message.body}'
-        : message.body;
-    // A locked app shouldn't show its messages on the lock screen.
-    final hide = parseAppLock(await store.setting(appLockSetting)).enabled;
-    await notifier.show(
-      id: message.id,
-      title: hide
-          ? 'NOTORYX Core'
-          : mentioned
-          ? ref.read(appL10nProvider).mentionedYou(chat.title)
-          : chat.title,
-      body: hide ? ref.read(appL10nProvider).newMessageHidden : body,
-      chat: chat,
-    );
-  });
+  final alerts = ref.read(_alertsProvider);
+  final sub = state.sync.incoming.listen(
+    (message) => alerts.onMessage(message, myName: state.radio.self.name),
+  );
   ref.onDispose(sub.cancel);
 });
+
+/// Apart from the connection, so what a busy channel has counted is still
+/// summed up after the radio is gone.
+final _alertsProvider = Provider<_MessageAlerts>((ref) {
+  final alerts = _MessageAlerts(ref);
+  ref.onDispose(alerts.close);
+  return alerts;
+});
+
+/// Decides which messages notify, and what the notification says.
+class _MessageAlerts {
+  _MessageAlerts(this._ref)
+    : _busy = BusyChannels(_ref.read(safetyClockProvider));
+
+  final Ref _ref;
+  final BusyChannels _busy;
+  Timer? _timer;
+
+  /// How often to look at the clock while posts wait to be summed up. One
+  /// timer for the whole wait would stand still while the phone sleeps.
+  static const _look = Duration(minutes: 1);
+
+  MeshStore get _store => _ref.read(storeProvider);
+
+  void close() => _timer?.cancel();
+
+  Future<void> onMessage(Message message, {required String myName}) async {
+    await _alert(message, myName);
+    await _sumUpDue();
+  }
+
+  Future<void> _alert(Message message, String myName) async {
+    final chat = (radioKey: message.radioKey, thread: message.thread);
+    if (_onScreen(chat) || hiddenReason(message) != null) return;
+    if ((await readBlockList(_store)).blocks(message)) return;
+    final mentioned = mentions(message.body, myName);
+    final urgent = mentioned || mentionsSos(message.body);
+    final wanted = await _store.alertsFor(chat.radioKey, chat.thread);
+    if (wanted == ChatAlerts.none) return;
+    if (wanted == ChatAlerts.mentions && !urgent) return;
+    final canWait =
+        message.kind == MessageKind.channel &&
+        !urgent &&
+        await _store.setting(busyChannelsSetting) != '0';
+    if (canWait && !_busy.alertsAlone(chat, message.id)) return;
+    await _show(message, mentioned: mentioned);
+  }
+
+  /// Sums up the busy channels whose time has come, and looks again while
+  /// others wait.
+  Future<void> _sumUpDue() async {
+    for (final MapEntry(key: channel, value: ids) in _busy.takeDue().entries) {
+      try {
+        await _sumUp(channel, ids);
+      } on Object catch (e) {
+        _ref.read(connectionLogProvider).add('busy channel: $e');
+      }
+    }
+    _timer?.cancel();
+    final wait = _busy.untilDue;
+    if (wait == null || !_ref.mounted) return;
+    _timer = Timer(wait < _look ? wait : _look, _sumUpDue);
+  }
+
+  Future<void> _sumUp(RadioChat channel, Set<int> ids) async {
+    final wanted = await _store.alertsFor(channel.radioKey, channel.thread);
+    if (wanted != ChatAlerts.all || _onScreen(channel)) return;
+    final unread = await _store.stillUnread(ids);
+    if (unread.isEmpty) return;
+    _busy.told(channel, unread.map((m) => m.id));
+    await _show(unread.last, count: unread.length);
+  }
+
+  /// Whether [chat] is on screen now, where its messages are read as they
+  /// come.
+  bool _onScreen(RadioChat chat) =>
+      _ref.read(foregroundCheckProvider)() &&
+      _ref.read(openThreadProvider) == chat.thread &&
+      _ref.read(radioKeyProvider) == chat.radioKey;
+
+  /// Shows [message] or, given a [count], that many posts of which it's the
+  /// newest.
+  Future<void> _show(
+    Message message, {
+    bool mentioned = false,
+    int? count,
+  }) async {
+    final chat = await chatLinkFor(_store, message.radioKey, message.thread);
+    // A locked app shouldn't show its messages on the lock screen.
+    final locked = parseAppLock(await _store.setting(appLockSetting)).enabled;
+    final l10n = _ref.read(appL10nProvider);
+    final text = previewText(message.body);
+    final says =
+        message.kind == MessageKind.channel && message.senderName != null
+        ? '${message.senderName}: $text'
+        : text;
+    await _ref
+        .read(messageNotifierProvider)
+        .show(
+          id: count == null
+              ? message.id
+              : summaryId(message.radioKey, message.thread),
+          title: locked
+              ? 'NOTORYX Core'
+              : mentioned
+              ? l10n.mentionedYou(chat.title)
+              : chat.title,
+          body: [
+            if (count != null) l10n.notifyNewPosts(count),
+            if (!locked) says else if (count == null) l10n.newMessageHidden,
+          ].join('\n'),
+          chat: chat,
+          kind: mentionsSos(message.body)
+              ? AlertKind.safety
+              : mentioned
+              ? AlertKind.mention
+              : AlertKind.of(chat),
+          radioKey: message.radioKey,
+          canReply:
+              !locked &&
+              canAnswer(chat) &&
+              message.textType != TextType.cliData.value,
+          sender: message.senderName,
+        );
+  }
+}
+
+/// The same for every summary of a channel, so a new one takes the place of
+/// the last. It's above any message's id, and below 2^28 because the plugin
+/// numbers a notification's buttons from 16 times its id.
+int summaryId(String radioKey, String thread) =>
+    0x8000000 | ('$radioKey|$thread'.hashCode & 0x7ffffff);
+
+/// Marks everything in [thread] read, and takes away the notifications about
+/// its messages.
+Future<void> readChat(
+  MeshStore store,
+  MessageNotifier notifier,
+  String radioKey,
+  String thread,
+) async {
+  await store.markRead(radioKey, thread);
+  final showing = await notifier.showing();
+  if (showing.isEmpty) return;
+  final summary = summaryId(radioKey, thread);
+  await notifier.cancel({
+    if (showing.contains(summary)) summary,
+    ...await store.messagesIn(radioKey, thread, showing),
+  });
+}
 
 /// The name to show for [thread]: the channel or contact name, or a key
 /// prefix for someone not yet a contact.

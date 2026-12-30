@@ -14,6 +14,7 @@ import '../widgets/core_nav_bar.dart';
 import 'area_screen.dart';
 import 'background_layer.dart';
 import 'battery_banner.dart';
+import 'bookmarks_screen.dart';
 import 'chats_tab.dart';
 import 'connect_screen.dart';
 import 'contacts_full_banner.dart';
@@ -23,6 +24,7 @@ import 'map_tab.dart';
 import 'nodes_tab.dart';
 import 'safety_screen.dart';
 import 'search_screen.dart';
+import 'silent_link_banner.dart';
 import 'tools_screen.dart';
 
 /// The main tabs, in the order of the bar along the bottom.
@@ -97,14 +99,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         });
   }
 
-  /// Unread messages outside muted threads.
+  /// Unread messages outside the quieter chats.
   int _unreadTotal() {
     final unread =
         ref.watch(unreadCountsProvider(widget.radioKey)).value ?? const {};
-    final muted =
-        ref.watch(mutedThreadsProvider(widget.radioKey)).value ?? const {};
+    final quieter =
+        ref.watch(chatAlertsProvider(widget.radioKey)).value ?? const {};
     return unread.entries
-        .where((e) => !muted.contains(e.key))
+        .where((e) => !quieter.containsKey(e.key))
         .fold(0, (sum, e) => sum + e.value);
   }
 
@@ -127,7 +129,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return AppBar(
       title: Text(title),
       actions: [
-        if (_tab == HomeSection.chats)
+        if (_tab == HomeSection.chats) ...[
+          IconButton(
+            tooltip: l10n.bookmarksTitle,
+            icon: const Icon(Icons.bookmarks_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => BookmarksScreen(radioKey: widget.radioKey),
+              ),
+            ),
+          ),
           IconButton(
             tooltip: l10n.searchMessages,
             icon: const Icon(Icons.search),
@@ -137,6 +148,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
           ),
+        ],
       ],
     );
   }
@@ -193,6 +205,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               // Home says the same in its own connect row.
               if (connection is ViewingSaved && !onHome)
                 const _ViewingSavedBanner(),
+              const SilentLinkBanner(),
               const BatteryBanner(),
               const ContactsFullBanner(),
               const AreaBanner(),

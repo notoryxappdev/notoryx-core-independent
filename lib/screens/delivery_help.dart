@@ -1,0 +1,190 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../app/connection.dart';
+import '../app/delivery.dart';
+import '../app/node_journal.dart';
+import '../app/safety.dart';
+import '../app/stale_nodes.dart';
+import '../data/data.dart';
+import '../l10n/l10n.dart';
+import '../radio/radio.dart';
+import '../theme/core_palette.dart';
+import 'route_screen.dart';
+
+enum _Choice { send, advertise, route, resetRoute }
+
+/// Shows how far [message] got and, if it didn't get through, what to try.
+/// [onSend] sends it once more.
+Future<void> showDeliveryHelp(
+  BuildContext context,
+  WidgetRef ref,
+  Message message, {
+  required bool retrying,
+  required VoidCallback onSend,
+  Contact? contact,
+}) async {
+  final l10n = context.l10n;
+  final messenger = ScaffoldMessenger.of(context);
+  final now = ref.read(safetyClockProvider)();
+  final wrote = await ref
+      .read(storeProvider)
+      .lastIncomingAt(message.radioKey, message.thread);
+  final heard = contact == null
+      ? null
+      : await journalLastHeard(
+          ref.read(databaseProvider),
+          message.radioKey,
+          contact.publicKey,
+        );
+  if (!context.mounted) return;
+  final tips = deliveryTips(
+    message,
+    l10n: l10n,
+    wroteBack: wrote != null,
+    now: now,
+    contact: contact,
+    lastHeard: [
+      ?wrote,
+      ?heard,
+      ?plausibleHeard(advertTime(contact?.lastAdvert ?? 0), now),
+    ].fold(null, (a, b) => a == null || b.isAfter(a) ? b : a),
+  );
+  final choice = await showDialog<_Choice>(
+    context: context,
+    builder: (_) => _DeliveryDialog(
+      message: message,
+      report: deliveryReport(
+        message,
+        l10n: l10n,
+        retrying: retrying,
+        contact: contact,
+      ),
+      tips: tips,
+      contact: contact,
+      connected: ref.read(connectionProvider) is Connected,
+    ),
+  );
+  if (choice == null || !context.mounted) return;
+  if (choice == _Choice.send) return onSend();
+  if (choice == _Choice.route) {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RouteScreen(contact: contact!, message: message),
+      ),
+    );
+    return;
+  }
+  final state = ref.read(connectionProvider);
+  if (state is! Connected) return;
+  final reset = choice == _Choice.resetRoute;
+  String said;
+  try {
+    if (reset) {
+      await state.sync.resetRoute(PublicKey.fromHex(contact!.publicKey));
+    } else {
+      await state.sync.sendAdvert(flood: true);
+    }
+    said = reset
+        ? l10n.routeResetTheNextMessageFloods
+        : l10n.advertSentAcrossMesh;
+  } on RadioRequestException {
+    said = reset ? l10n.theRadioCouldNotResetThe : l10n.theRadioCouldNotSendIt;
+  }
+  messenger.showSnackBar(SnackBar(content: Text(said)));
+}
+
+class _DeliveryDialog extends StatelessWidget {
+  const _DeliveryDialog({
+    required this.message,
+    required this.report,
+    required this.tips,
+    required this.contact,
+    required this.connected,
+  });
+
+  final Message message;
+  final DeliveryReport report;
+  final List<DeliveryTip> tips;
+  final Contact? contact;
+  final bool connected;
+
+  static _Choice _choice(DeliveryAction action) => switch (action) {
+    DeliveryAction.sendAgain => _Choice.send,
+    DeliveryAction.advertise => _Choice.advertise,
+    DeliveryAction.chooseRoute => _Choice.route,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final text = Theme.of(context).textTheme;
+    final sent = DateTime.fromMillisecondsSinceEpoch(message.sentAt * 1000);
+    final picksRoute = tips.any((t) => t.action == DeliveryAction.chooseRoute);
+    Widget button(_Choice choice, String label) => TextButton(
+      onPressed: () => Navigator.pop(context, choice),
+      child: Text(label),
+    );
+    return AlertDialog(
+      title: Text(report.headline),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (!neverSent(message))
+              Text(
+                l10n.sent(
+                  MaterialLocalizations.of(context).formatShortDate(sent),
+                  TimeOfDay.fromDateTime(sent).format(context),
+                ),
+                style: text.bodySmall,
+              ),
+            for (final line in report.details)
+              Padding(
+                padding: const EdgeInsets.only(top: Gap.sm),
+                child: Text(line),
+              ),
+            if (tips.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: Gap.lg),
+                child: Semantics(
+                  header: true,
+                  child: Text(l10n.deliveryWhatToTry, style: text.titleSmall),
+                ),
+              ),
+            for (final tip in tips) ...[
+              Padding(
+                padding: const EdgeInsets.only(top: Gap.md),
+                child: Text(tip.text),
+              ),
+              if (tip.action case final action? when connected)
+                OutlinedButton(
+                  onPressed: () => Navigator.pop(context, _choice(action)),
+                  child: Text(switch (action) {
+                    DeliveryAction.sendAgain => l10n.sendAgain,
+                    DeliveryAction.advertise => l10n.deliverySendAdvert,
+                    DeliveryAction.chooseRoute => l10n.deliveryPickRoute,
+                  }),
+                ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        if (message.status == MessageStatus.held)
+          button(_Choice.send, l10n.sendNow),
+        if (contact != null && !(picksRoute && connected))
+          button(_Choice.route, l10n.routeButton),
+        if (connected &&
+            contact != null &&
+            contact!.outPathLength != pathUnknown)
+          button(_Choice.resetRoute, l10n.resetRoute),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.close),
+        ),
+      ],
+    );
+  }
+}

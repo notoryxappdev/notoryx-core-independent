@@ -434,6 +434,8 @@ final zoneWatcherProvider = Provider<void>((ref) {
             title: a.name,
             isChannel: false,
           ),
+          kind: AlertKind.places,
+          radioKey: state.radio.key,
         ),
       );
     }

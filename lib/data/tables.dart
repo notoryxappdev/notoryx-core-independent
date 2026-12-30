@@ -53,7 +53,21 @@ class Channels extends Table {
 enum MessageKind { direct, channel }
 
 /// Where an outgoing message has got to. Incoming ones are [received].
-enum MessageStatus { pending, sent, delivered, failed, received }
+/// Stored by position, so new ones only ever go at the end.
+enum MessageStatus {
+  pending,
+  sent,
+  delivered,
+  failed,
+  received,
+
+  /// Written with no radio connected. Goes out when that radio is back.
+  waiting,
+
+  /// Was [waiting], but not sent by itself: it had waited too long, or its
+  /// chat is no longer on the radio. The person decides.
+  held,
+}
 
 /// Inferred reachability for a direct-message contact based on local history.
 enum ContactReachability {
@@ -120,6 +134,47 @@ class Messages extends Table {
 
   /// Incoming only: identifies a message so a repeat delivery is dropped.
   TextColumn get dedupeKey => text().nullable().unique()();
+
+  /// Incoming channel posts: why the filters hid it. Null when they didn't,
+  /// empty when the person said to show it all the same.
+  TextColumn get hiddenBy => text().nullable()();
+}
+
+/// Messages the person deleted. Only a fingerprint is kept, so the radio
+/// handing one over again doesn't bring it back.
+class RemovedMessages extends Table {
+  TextColumn get fingerprint => text()();
+
+  /// Unix milliseconds.
+  IntColumn get at => integer()();
+
+  @override
+  Set<Column> get primaryKey => {fingerprint};
+}
+
+/// Messages the person saved. Each is a copy, so it outlives its chat.
+class Bookmarks extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get radioKey => text()();
+  TextColumn get thread => text()();
+
+  /// The chat's name when it was saved.
+  TextColumn get title => text()();
+
+  /// Who wrote it, or null for your own.
+  TextColumn get author => text().nullable()();
+  TextColumn get body => text()();
+
+  /// Sender's clock, Unix seconds.
+  IntColumn get sentAt => integer()();
+
+  /// Unix milliseconds.
+  IntColumn get savedAt => integer()();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+    {radioKey, thread, sentAt, body},
+  ];
 }
 
 /// Small app settings, one value per key, such as the last radio used.
@@ -140,7 +195,11 @@ class ThreadStates extends Table {
   /// Newest message id seen; incoming messages above it are unread.
   IntColumn get lastReadId => integer().withDefault(const Constant(0))();
 
+  /// Only messages that mention you notify.
   BoolColumn get muted => boolean().withDefault(const Constant(false))();
+
+  /// With [muted]: not even those do.
+  BoolColumn get silent => boolean().withDefault(const Constant(false))();
 
   @override
   Set<Column> get primaryKey => {radioKey, thread};

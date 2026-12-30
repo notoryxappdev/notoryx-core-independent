@@ -12,9 +12,11 @@ Future<DateTime?> pickSendTime(BuildContext context, DateTime now) async {
   final tomorrow = DateTime(now.year, now.month, now.day + 1, 8);
   final choice = await showModalBottomSheet<Object>(
     context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
     builder: (context) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      child: ListView(
+        shrinkWrap: true,
         children: [
           for (final (label, at) in [
             (context.l10n.inMinutes(15), now.add(const Duration(minutes: 15))),

@@ -4,9 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app/connection.dart';
 import '../app/hop_names.dart';
 import '../app/path_graph.dart';
-import '../data/data.dart';
 import '../l10n/l10n.dart';
-import '../radio/radio.dart';
 import 'network_diagram.dart';
 
 /// Every path heard, grouped by the repeater it reached you through, or
@@ -25,29 +23,7 @@ class _PathGraphScreenState extends ConsumerState<PathGraphScreen> {
   Widget build(BuildContext context) {
     final radioKey = ref.watch(radioKeyProvider) ?? '';
     final paths = ref.watch(heardPathsProvider(radioKey)).value ?? const [];
-    final repeater = NodeType.repeater.value;
-    final known = <({String name, String publicKey})>[
-      for (final c
-          in ref.watch(contactsProvider(radioKey)).value ?? const <Contact>[])
-        if (c.type == repeater) (name: c.name, publicKey: c.publicKey),
-      for (final d
-          in ref.watch(discoveredProvider(radioKey)).value ??
-              const <DiscoveredData>[])
-        if (d.type == repeater) (name: d.name, publicKey: d.publicKey),
-    ];
-    final hints = hopHints(
-      ref,
-      radioKey,
-      onlineLabel: context.l10n.foundOnline,
-    );
-    final unknown = <String>{};
-    String name(String hash) {
-      final named = hopName(hash, known, hints: hints);
-      if (named == hash.toUpperCase()) unknown.add(hash);
-      return named;
-    }
-
-    afterNamingHops(ref, unknown, hints);
+    final name = hopNamer(ref, radioKey, onlineLabel: context.l10n.foundOnline);
     final direct = directRepeaters(paths);
     return Scaffold(
       appBar: AppBar(

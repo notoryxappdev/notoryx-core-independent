@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/data.dart';
 import 'blocking.dart';
 import 'connection.dart';
+import 'text_folding.dart';
 
 const spamFilterSetting = 'spam_filter';
 
@@ -20,7 +21,22 @@ const spamWindow = Duration(minutes: 30);
 /// How many copies of a post stay visible within [spamWindow].
 const spamCopiesShown = 2;
 
-final _sosWord = RegExp(r'\bsos\b', caseSensitive: false);
+/// SOS as a word of its own, also with dots or spaces between the letters or
+/// said several times in a row.
+final _sos = RegExp(
+  r'(?<![a-z])(?:s+[^\p{L}\p{N}]{0,3}o+[^\p{L}\p{N}]{0,3})+s+(?![a-z])',
+  unicode: true,
+);
+
+/// The Cyrillic letter SOS starts and ends with there. It looks like a C.
+final _cyrillicS = RegExp('[сС]');
+
+/// Whether [body] could be a call for help, which no filter may hide: an
+/// SOS however it's written, or word that someone missed their check-in.
+bool mentionsSos(String body) =>
+    body.contains('🆘') ||
+    body.startsWith('Missed check-in') ||
+    _sos.hasMatch(foldText(body.replaceAll(_cyrillicS, 's')));
 
 /// Whether the filter is on.
 final spamFilterProvider = StreamProvider<bool>(
@@ -35,22 +51,43 @@ Future<void> setSpamFilter(MeshStore store, {required bool on}) => on
     ? store.saveSetting(spamFilterSetting, '1')
     : store.removeSetting(spamFilterSetting);
 
-/// The ids of the posts in [oldestFirst] to hide as repeats. Posts with no
-/// sender name can't be told apart, so they are never hidden.
+/// The ids of the posts in [oldestFirst] to hide as repeats.
 Set<int> spamRepeats(Iterable<Message> oldestFirst, {String? myName}) {
-  final seen = <String, List<int>>{};
-  final hidden = <int>{};
-  for (final m in oldestFirst) {
+  final repeats = RepeatFinder(myName: myName);
+  return {
+    for (final m in oldestFirst)
+      if (repeats.isRepeat(m)) m.id,
+  };
+}
+
+/// Notices when someone keeps posting the same thing. Give it every post in
+/// the order they arrived.
+class RepeatFinder {
+  RepeatFinder({this.myName});
+
+  final String? myName;
+
+  /// When each text was stored and sent, by chat, sender and text.
+  final _seen = <String, List<({int storedAt, int sentAt})>>{};
+
+  /// Whether enough copies of [m] came just before it. Posts with no sender
+  /// name can't be told apart, so they never count.
+  bool isRepeat(Message m) {
     final sender = m.senderName;
     if (m.outgoing || m.kind != MessageKind.channel || sender == null) {
-      continue;
+      return false;
     }
-    if (_sosWord.hasMatch(m.body) || mentions(m.body, myName)) continue;
+    if (mentionsSos(m.body) || mentions(m.body, myName)) return false;
     final text = m.body.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
-    final times = seen.putIfAbsent('${m.thread}|$sender|$text', () => [])
-      ..removeWhere((t) => m.storedAt - t > spamWindow.inMilliseconds);
-    if (times.length >= spamCopiesShown) hidden.add(m.id);
-    times.add(m.storedAt);
+    final before = _seen.putIfAbsent('${m.thread}|$sender|$text', () => [])
+      ..removeWhere((o) => m.storedAt - o.storedAt > spamWindow.inMilliseconds);
+    // A radio hands over everything it kept at once, so when they were sent
+    // counts too.
+    final copies = before.where(
+      (o) => (m.sentAt - o.sentAt).abs() <= spamWindow.inSeconds,
+    );
+    final repeat = copies.length >= spamCopiesShown;
+    before.add((storedAt: m.storedAt, sentAt: m.sentAt));
+    return repeat;
   }
-  return hidden;
 }
