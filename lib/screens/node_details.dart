@@ -3,11 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../app/connection.dart';
+import '../app/contact_groups.dart';
 import '../app/time_ago.dart';
 import '../data/data.dart';
 import '../presets/area_presets_provider.dart';
 import '../radio/radio.dart';
+import 'contact_groups_screen.dart';
 import 'conversation_screen.dart';
+import 'lookalike_note.dart';
 import 'manage_actions.dart';
 import 'server_screen.dart';
 import 'telemetry_screen.dart';
@@ -106,6 +109,7 @@ Future<void> showNodeDetails(
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
+  useSafeArea: true,
   builder: (sheet) {
     final position = node.latitude == null
         ? null
@@ -134,10 +138,17 @@ Future<void> showNodeDetails(
                   )
                   .value
             : null;
+        final groups = [
+          if (node.isContact && radioKey != null)
+            for (final g
+                in sheetRef.watch(contactGroupsProvider(radioKey)).value ??
+                    const <ContactGroup>[])
+              if (g.members.contains(node.publicKey)) g.name,
+        ];
 
         final l10n = context.l10n;
         return SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -160,6 +171,8 @@ Future<void> showNodeDetails(
                       ? Icon(Icons.star, semanticLabel: l10n.favourite2)
                       : null,
                 ),
+                if (node.isContact && radioKey != null)
+                  LookalikeNote(radioKey: radioKey, publicKey: node.publicKey),
                 _Row(
                   l10n.lastAdvertLabel,
                   timeAgo(node.lastAdvert, DateTime.now(), l10n),
@@ -180,18 +193,35 @@ Future<void> showNodeDetails(
                       ? context.l10n.notShared
                       : '${position.latitude.toStringAsFixed(5)}, '
                             '${position.longitude.toStringAsFixed(5)}',
+                  icon: Icons.navigation_outlined,
+                  iconLabel: l10n.compassButton,
                   onTap: position == null ? null : openCompass,
                 ),
                 if (position != null && from != null)
                   _Row(
                     context.l10n.distanceFromYourRadio,
                     distanceText(from, position),
+                    icon: Icons.navigation_outlined,
+                    iconLabel: l10n.compassButton,
                     onTap: openCompass,
                   ),
                 _Row(
                   context.l10n.keyLabel,
                   '${node.publicKey.substring(0, 16)}…',
                 ),
+                if (node.isContact && radioKey != null)
+                  _Row(
+                    l10n.groupTitle,
+                    groups.isEmpty ? l10n.groupNone : groups.join(', '),
+                    icon: Icons.edit_outlined,
+                    iconLabel: l10n.sarneg_change,
+                    onTap: () => showGroupsFor(
+                      ctx,
+                      radioKey: radioKey,
+                      publicKey: node.publicKey,
+                      name: node.name,
+                    ),
+                  ),
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 8,
@@ -428,10 +458,14 @@ Future<void> showNodeDetails(
 );
 
 class _Row extends StatelessWidget {
-  const _Row(this.label, this.value, {this.onTap});
+  const _Row(this.label, this.value, {this.icon, this.iconLabel, this.onTap});
 
   final String label;
   final String value;
+
+  /// What [onTap] does. Not shown without one.
+  final IconData? icon;
+  final String? iconLabel;
 
   /// Opens something about this row, such as the compass for a position.
   final VoidCallback? onTap;
@@ -448,12 +482,7 @@ class _Row extends StatelessWidget {
             child: Text(label, style: Theme.of(context).textTheme.bodySmall),
           ),
           Expanded(child: Text(value)),
-          if (onTap != null)
-            Icon(
-              Icons.navigation_outlined,
-              size: 18,
-              semanticLabel: context.l10n.compassButton,
-            ),
+          if (onTap != null) Icon(icon, size: 18, semanticLabel: iconLabel),
         ],
       ),
     );

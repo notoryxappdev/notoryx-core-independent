@@ -22,6 +22,7 @@ import 'app/network_stats_sharing.dart';
 import 'app/network_scan.dart';
 import 'app/zone_alerts.dart';
 import 'app/mesh_alerts.dart';
+import 'app/node_cleanup.dart';
 import 'app/node_journal.dart';
 import 'app/path_graph.dart';
 import 'app/message_filters.dart';
@@ -166,6 +167,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(filterKeeperProvider, (_, _) {});
     ref.listen(botRunnerProvider, (_, _) {});
     ref.listen(channelCleanerProvider, (_, _) {});
+    ref.listen(nodeCleanerProvider, (_, _) {});
     ref.listen(coverageSharingProvider, (_, _) {});
     ref.listen(networkStatsRunnerProvider, (_, _) {});
     // Connecting closes the connect screen, and disconnecting closes any

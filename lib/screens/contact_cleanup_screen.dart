@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
 import '../app/contact_room.dart';
+import '../app/safety.dart';
 import '../data/data.dart';
 import '../radio/radio.dart';
 import '../l10n/l10n.dart';
+import 'automatic_removal.dart';
 
-/// Pick contacts to remove so the radio has room for new ones. Favourites
-/// are never listed; the ones heard longest ago come first.
+/// Making room for new contacts: by itself, or by picking who to remove.
+/// Favourites are never listed; the ones heard longest ago come first.
 class ContactCleanupScreen extends ConsumerStatefulWidget {
   const ContactCleanupScreen({required this.radioKey, super.key});
 
@@ -89,65 +91,73 @@ class _ContactCleanupScreenState extends ConsumerState<ContactCleanupScreen> {
     final picked = candidates
         .where((c) => _picked.contains(c.publicKey))
         .toList();
-    final now = DateTime.now();
+    final now = ref.watch(safetyClockProvider)();
     final theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(title: Text(context.l10n.makeRoomForContacts)),
       body: Column(
         children: [
-          if (max != null)
-            ContactMeterBar(
-              meter: ContactMeter(contacts.length - picked.length, max),
-              prefix: picked.isEmpty ? null : context.l10n.afterRemoving,
-            ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Row(
+          Expanded(
+            child: ListView(
               children: [
-                Expanded(
+                if (max != null)
+                  ContactMeterBar(
+                    meter: ContactMeter(contacts.length - picked.length, max),
+                    prefix: picked.isEmpty ? null : context.l10n.afterRemoving,
+                  ),
+                AutomaticRemoval(radioKey: widget.radioKey),
+                const Divider(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                   child: Text(
                     context.l10n.heardLongestAgoFirstFavouritesAren,
                     style: theme.textTheme.bodySmall,
                   ),
                 ),
-                TextButton(
-                  onPressed: candidates.isEmpty || _removing
-                      ? null
-                      : () => setState(() {
-                          _picked
-                            ..clear()
-                            ..addAll(
-                              candidates.take(10).map((c) => c.publicKey),
-                            );
-                        }),
-                  child: Text(context.l10n.pickOldest10),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: TextButton(
+                      onPressed: candidates.isEmpty || _removing
+                          ? null
+                          : () => setState(() {
+                              _picked
+                                ..clear()
+                                ..addAll(
+                                  candidates.take(10).map((c) => c.publicKey),
+                                );
+                            }),
+                      child: Text(context.l10n.pickOldest10),
+                    ),
+                  ),
                 ),
+                if (candidates.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      context.l10n.nothingToRemove,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                for (final c in candidates)
+                  CheckboxListTile(
+                    value: _picked.contains(c.publicKey),
+                    onChanged: _removing
+                        ? null
+                        : (on) => setState(
+                            () => on == true
+                                ? _picked.add(c.publicKey)
+                                : _picked.remove(c.publicKey),
+                          ),
+                    title: Text(c.name),
+                    subtitle: Text(
+                      '${_kind(context.l10n, c.type)} · ${lastHeard(c.lastAdvert, now, context.l10n)}',
+                    ),
+                  ),
               ],
             ),
-          ),
-          Expanded(
-            child: candidates.isEmpty
-                ? Center(child: Text(context.l10n.nothingToRemove))
-                : ListView(
-                    children: [
-                      for (final c in candidates)
-                        CheckboxListTile(
-                          value: _picked.contains(c.publicKey),
-                          onChanged: _removing
-                              ? null
-                              : (on) => setState(
-                                  () => on == true
-                                      ? _picked.add(c.publicKey)
-                                      : _picked.remove(c.publicKey),
-                                ),
-                          title: Text(c.name),
-                          subtitle: Text(
-                            '${_kind(context.l10n, c.type)} · ${lastHeard(c.lastAdvert, now, context.l10n)}',
-                          ),
-                        ),
-                    ],
-                  ),
           ),
           SafeArea(
             top: false,

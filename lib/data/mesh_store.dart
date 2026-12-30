@@ -84,6 +84,16 @@ class MeshStore {
   Future<void> removeSetting(String key) =>
       (_db.delete(_db.settings)..where((s) => s.key.equals(key))).go();
 
+  /// Changes a setting from what it holds now, in one step, so that two
+  /// changes made at the same moment both count. Null removes it.
+  Future<void> changeSetting(
+    String key,
+    String? Function(String? now) change,
+  ) => _db.transaction(() async {
+    final next = change(await setting(key));
+    await (next == null ? removeSetting(key) : saveSetting(key, next));
+  });
+
   /// Settings whose key starts with [prefix], keyed by the rest of the key.
   Stream<Map<String, String>> watchSettingsWithPrefix(String prefix) =>
       (_db.select(_db.settings)
@@ -174,6 +184,67 @@ class MeshStore {
   Future<List<Contact>> contacts(String radioKey) => (_db.select(
     _db.contacts,
   )..where((c) => c.radioKey.equals(radioKey))).get();
+
+  /// Those of the contacts [keys] that the person has something to do with:
+  /// a direct chat, a saved message, their own notes in the journal, readings
+  /// they asked for, a radio of their own, or a setting that names them, such
+  /// as a group or a trip contact. Which radio that was with makes no
+  /// difference. Settings that start with one of [except] don't count.
+  Future<Set<String>> inUse(
+    Iterable<String> keys, {
+    List<String> except = const [],
+  }) async {
+    if (keys.isEmpty) return const {};
+    // Compares six bytes: all a radio tells about a sender it doesn't know.
+    final rows = await _db
+        .customSelect(
+          '''
+WITH asked(k, short) AS (
+  SELECT column1, substr(column1, 1, 12)
+  FROM (VALUES ${List.filled(keys.length, '(?)').join(', ')})
+)
+SELECT k FROM asked WHERE short IN (
+  SELECT substr(thread, 3, 12) FROM messages WHERE thread LIKE 'd:%'
+  UNION
+  SELECT substr(thread, 3, 12) FROM thread_states WHERE thread LIKE 'd:%'
+  UNION
+  SELECT substr(thread, 3, 12) FROM bookmarks WHERE thread LIKE 'd:%'
+  UNION
+  SELECT substr(node_key, 1, 12) FROM journal_nodes
+  WHERE tags != '' OR note != ''
+  UNION
+  SELECT substr(node_key, 1, 12) FROM telemetry_samples
+  UNION
+  SELECT substr(public_key, 1, 12) FROM radios
+) OR EXISTS (
+  SELECT 1 FROM settings
+  WHERE ${except.map((_) => 'instr("key", ?) != 1 AND ').join()}
+    (instr("key", short) > 0 OR instr(value, short) > 0)
+)''',
+          variables: [
+            for (final text in [...keys, ...except]) Variable.withString(text),
+          ],
+        )
+        .get();
+    return {for (final row in rows) row.read<String>('k')};
+  }
+
+  /// When each node was last heard through [radioKey], by key and by this
+  /// phone's clock.
+  Stream<Map<String, DateTime>> watchHeardTimes(String radioKey) {
+    final nodes = _db.journalNodes;
+    final query = _db.selectOnly(nodes)
+      ..addColumns([nodes.nodeKey, nodes.lastHeard])
+      ..where(nodes.radioKey.equals(radioKey));
+    return query.watch().map(
+      (rows) => {
+        for (final row in rows)
+          row.read(nodes.nodeKey)!: DateTime.fromMillisecondsSinceEpoch(
+            row.read(nodes.lastHeard)!,
+          ),
+      },
+    );
+  }
 
   /// The contact whose key starts with [prefix], if exactly one does.
   Future<Contact?> contactByPrefix(String radioKey, List<int> prefix) async {

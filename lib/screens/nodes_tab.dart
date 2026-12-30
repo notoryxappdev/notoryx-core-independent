@@ -2,16 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/contact_groups.dart';
 import '../app/contact_room.dart';
 import '../app/favourites_view.dart';
+import '../app/lookalike.dart';
+import '../app/node_sort.dart';
+import '../app/safety.dart';
 import '../app/stale_nodes.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
+import '../theme/core_palette.dart';
 import '../widgets/core_nav_bar.dart';
 import 'background_layer.dart';
 import 'chats_tab.dart';
 import 'contact_cleanup_screen.dart';
+import 'contact_groups_screen.dart';
 import 'manage_actions.dart';
 import 'node_avatar.dart';
 import 'node_details.dart';
@@ -67,6 +73,9 @@ class _NodesTabState extends ConsumerState<NodesTab> {
   final _search = TextEditingController();
   NodeFilter _filter = NodeFilter.all;
 
+  /// The id of the group shown instead of a kind of node.
+  String? _group;
+
   @override
   void dispose() {
     _search.dispose();
@@ -77,6 +86,14 @@ class _NodesTabState extends ConsumerState<NodesTab> {
       _filter.passes(type) &&
       name.toLowerCase().contains(_search.text.trim().toLowerCase());
 
+  void _show(NodeFilter filter, {String? group}) => setState(() {
+    _filter = filter;
+    _group = group;
+  });
+
+  void _push(Widget page) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+
   @override
   Widget build(BuildContext context) {
     final radioKey = widget.radioKey;
@@ -84,43 +101,93 @@ class _NodesTabState extends ConsumerState<NodesTab> {
     final contacts = ref.watch(contactsProvider(radioKey)).value ?? const [];
     final favouritesOnly = ref.watch(favouritesOnlyProvider).value ?? false;
     final allHeard = ref.watch(discoveredProvider(radioKey)).value ?? const [];
+    final groups =
+        ref.watch(contactGroupsProvider(radioKey)).value ??
+        const <ContactGroup>[];
+    final sort = ref.watch(nodeSortProvider).value ?? NodeSort.name;
+    final heardTimes =
+        ref.watch(heardTimesProvider(radioKey)).value ?? const {};
+    final lookalikes = ref.watch(lookalikesProvider(radioKey));
     if (contacts.isEmpty && allHeard.isEmpty) {
       return CentredNote(l10n.noContactsOnRadio);
     }
+    final now = ref.watch(safetyClockProvider)();
+    final group = groups.where((g) => g.id == _group).firstOrNull;
     final heard = [
-      if (!favouritesOnly)
+      if (!favouritesOnly && group == null)
         for (final d in allHeard)
           if (_shows(d.name, d.type)) d,
     ];
-    // Favourites first, each group by name (the store already sorts by name).
-    final listed = contacts.where((c) => _shows(c.name, c.type));
-    final sorted = [
-      ...listed.where(isFavourite),
-      if (!favouritesOnly) ...listed.where((c) => !isFavourite(c)),
-    ];
+    final inGroup = group == null
+        ? contacts
+        : contacts.where((c) => group.members.contains(c.publicKey)).toList();
+    DateTime? heardAt(Contact c) =>
+        contactHeard(c, heardTimes[c.publicKey], now);
+    final sorted = sortContacts(
+      inGroup.where(
+        (c) => _shows(c.name, c.type) && (!favouritesOnly || isFavourite(c)),
+      ),
+      sort,
+      heard: heardAt,
+    );
     final state = ref.watch(connectionProvider);
     final max = state is Connected ? state.radio.device.maxContacts : null;
     final staleAfter =
         (ref.watch(staleAfterProvider).value ?? StaleAfter.fallback).after;
-    final now = DateTime.now();
-    Widget subtitle(String text, int lastAdvert) =>
-        isStale(advertTime(lastAdvert), now, staleAfter)
-        ? _StaleSubtitle(text: text, lastAdvert: lastAdvert, now: now)
-        : Text(text);
+    Widget subtitle(String text, DateTime? heard, {bool always = false}) {
+      final stale = isStale(heard, now, staleAfter);
+      if (heard == null || !(stale || always)) return Text(text);
+      final ago = timeAgo(heard.millisecondsSinceEpoch ~/ 1000, now, l10n);
+      return _HeardSubtitle(
+        text: text,
+        icon: stale ? Icons.history_toggle_off : Icons.schedule,
+        heard: stale ? l10n.staleBadge(ago) : l10n.journalLastHeard(ago),
+      );
+    }
+
     return ListView(
       padding: EdgeInsets.only(bottom: roomUnderList(context, button: true)),
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: TextField(
-            key: const ValueKey('nodes-search'),
-            controller: _search,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              prefixIcon: const Icon(Icons.search),
-              hintText: l10n.searchNodes,
-              isDense: true,
-            ),
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 4, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  key: const ValueKey('nodes-search'),
+                  controller: _search,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.search),
+                    hintText: l10n.searchNodes,
+                    isDense: true,
+                  ),
+                ),
+              ),
+              PopupMenuButton<void>(
+                key: const ValueKey('nodes-menu'),
+                tooltip: l10n.more,
+                itemBuilder: (_) => [
+                  PopupMenuItem(enabled: false, child: Text(l10n.sortByTitle)),
+                  for (final choice in NodeSort.values)
+                    CheckedPopupMenuItem(
+                      checked: choice == sort,
+                      onTap: () => setNodeSort(ref.read(storeProvider), choice),
+                      child: Text(choice.label(l10n)),
+                    ),
+                  const PopupMenuDivider(),
+                  PopupMenuItem(
+                    onTap: () => _push(ContactGroupsScreen(radioKey: radioKey)),
+                    child: Text(l10n.groupTitle),
+                  ),
+                  PopupMenuItem(
+                    onTap: () =>
+                        _push(ContactCleanupScreen(radioKey: radioKey)),
+                    child: Text(l10n.makeRoomForContacts),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
         ChipBar(
@@ -138,33 +205,37 @@ class _NodesTabState extends ConsumerState<NodesTab> {
               ChoiceChip(
                 key: ValueKey('nodes-filter-${f.name}'),
                 label: Text(f.label(l10n)),
-                selected: f == _filter,
+                selected: group == null && f == _filter,
                 showCheckmark: false,
-                onSelected: (_) => setState(() => _filter = f),
+                onSelected: (_) => _show(f),
+              ),
+            for (final g in groups)
+              ChoiceChip(
+                key: ValueKey('nodes-group-${g.id}'),
+                avatar: const Icon(Icons.group_outlined),
+                label: Text(g.name),
+                selected: g.id == group?.id,
+                showCheckmark: false,
+                onSelected: (_) => _show(NodeFilter.all, group: g.id),
               ),
           ],
         ),
-        if (favouritesOnly && sorted.isEmpty)
-          Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              context.l10n.noFavouritesYet,
-              textAlign: TextAlign.center,
+        if (group != null && inGroup.isEmpty) ...[
+          _Note(l10n.groupNobody),
+          Center(
+            child: TextButton(
+              onPressed: () => openGroup(context, radioKey, group.id),
+              child: Text(l10n.groupChoose),
             ),
           ),
-        if (!favouritesOnly && sorted.isEmpty && heard.isEmpty)
-          Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(l10n.mapNoNodesMatch, textAlign: TextAlign.center),
-          ),
+        ] else if (favouritesOnly && !contacts.any(isFavourite))
+          _Note(l10n.noFavouritesYet)
+        else if (sorted.isEmpty && heard.isEmpty)
+          _Note(l10n.mapNoNodesMatch),
         if (max != null && max > 0)
           ContactMeterBar(
             meter: ContactMeter(contacts.length, max),
-            onMakeRoom: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => ContactCleanupScreen(radioKey: radioKey),
-              ),
-            ),
+            onMakeRoom: () => _push(ContactCleanupScreen(radioKey: radioKey)),
           ),
         for (final contact in sorted)
           GlassCard(
@@ -178,13 +249,27 @@ class _NodesTabState extends ConsumerState<NodesTab> {
               title: Text(contact.name),
               subtitle: subtitle(
                 _describe(context.l10n, contact),
-                contact.lastAdvert,
+                heardAt(contact),
+                always: sort == NodeSort.heard,
               ),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (contact.flags & 1 == 1)
+                  if (isFavourite(contact))
                     Icon(Icons.star, semanticLabel: context.l10n.favourite),
+                  if (lookalikes.containsKey(contact.publicKey))
+                    IconButton(
+                      tooltip: l10n.lookalikeTitle,
+                      icon: Icon(
+                        Icons.people_alt_outlined,
+                        color: CorePalette.of(context).warn,
+                      ),
+                      onPressed: () => showNodeDetails(
+                        context,
+                        ref,
+                        nodeFromContact(contact),
+                      ),
+                    ),
                   IconButton(
                     tooltip: context.l10n.detailsFor(contact.name),
                     icon: const Icon(Icons.info_outline),
@@ -240,7 +325,7 @@ class _NodesTabState extends ConsumerState<NodesTab> {
                 title: Text(node.name),
                 subtitle: subtitle(
                   _kind(context.l10n, node.type),
-                  node.lastAdvert,
+                  advertTime(node.lastAdvert),
                 ),
                 trailing: TextButton(
                   onPressed: () => addDiscovered(context, ref, node),
@@ -275,18 +360,32 @@ class _NodesTabState extends ConsumerState<NodesTab> {
   }
 }
 
-/// A list row's subtitle with "stale · 3 days ago" under it, marked with an
-/// icon as well as words so it doesn't rely on colour.
-class _StaleSubtitle extends StatelessWidget {
-  const _StaleSubtitle({
+/// Said where the list would be when it's empty.
+class _Note extends StatelessWidget {
+  const _Note(this.message);
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(24),
+    child: Text(message, textAlign: TextAlign.center),
+  );
+}
+
+/// A list row's subtitle with when the node was last heard under it, such as
+/// "stale · 3 days ago". Marked with an icon as well as words, so it doesn't
+/// rely on colour.
+class _HeardSubtitle extends StatelessWidget {
+  const _HeardSubtitle({
     required this.text,
-    required this.lastAdvert,
-    required this.now,
+    required this.icon,
+    required this.heard,
   });
 
   final String text;
-  final int lastAdvert;
-  final DateTime now;
+  final IconData icon;
+  final String heard;
 
   @override
   Widget build(BuildContext context) {
@@ -297,14 +396,9 @@ class _StaleSubtitle extends StatelessWidget {
         Text(text),
         Row(
           children: [
-            Icon(Icons.history_toggle_off, size: 16, color: style?.color),
+            Icon(icon, size: 16, color: style?.color),
             const SizedBox(width: 4),
-            Flexible(
-              child: Text(
-                context.l10n.staleBadge(timeAgo(lastAdvert, now, context.l10n)),
-                style: style,
-              ),
-            ),
+            Flexible(child: Text(heard, style: style)),
           ],
         ),
       ],
