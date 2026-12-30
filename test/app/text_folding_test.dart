@@ -39,6 +39,12 @@ void main() {
     expect(foldText('Ⓕⓡⓔⓔ'), 'free');
   });
 
+  test('plain text only loses its capitals and spare spaces', () {
+    final ascii = String.fromCharCodes([for (var c = 33; c < 127; c++) c]);
+    expect(foldText(ascii), ascii.toLowerCase());
+    expect(foldText('a\tb\n\n c'), 'a b c');
+  });
+
   test('other scripts stay readable', () {
     expect(foldText('山の天気'), '山の天気');
     expect(foldedWords('Привет, мир!'), hasLength(2));

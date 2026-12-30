@@ -445,50 +445,88 @@ class MeshStore {
   // Filters
 
   /// Saves why each message is hidden, by id. Null shows one again, and an
-  /// empty reason shows it whatever the filters say.
-  Future<void> setHiddenBy(Map<int, String?> reasons) => _db.batch((batch) {
+  /// empty reason shows it whatever the filters say. A message whose reason
+  /// now is one of [keep] stays as it is.
+  Future<void> setHiddenBy(
+    Map<int, String?> reasons, {
+    Set<String> keep = const {},
+  }) => _db.batch((batch) {
     for (final MapEntry(key: id, value: reason) in reasons.entries) {
       batch.update(
         _db.messages,
         MessagesCompanion(hiddenBy: Value(reason)),
-        where: (m) => m.id.equals(id),
+        where: (m) =>
+            m.id.equals(id) & (m.hiddenBy.isNull() | m.hiddenBy.isNotIn(keep)),
       );
     }
   });
 
+  /// Drops [reason] from every message hidden for it.
+  Future<void> clearHiddenBy(String reason) =>
+      (_db.update(_db.messages)..where((m) => m.hiddenBy.equals(reason))).write(
+        const MessagesCompanion(hiddenBy: Value(null)),
+      );
+
   /// Channel posts from other people, oldest first: everything, or only in
-  /// [thread], and from [since] on when given.
+  /// [thread], from [since] on, or stored [after] the message with that id.
   Future<List<Message>> channelPosts({
-    String? radioKey,
+    required String radioKey,
     String? thread,
     DateTime? since,
-  }) =>
+    int? after,
+    int? limit,
+  }) {
+    final posts = _db.select(_db.messages)
+      ..where(
+        (m) =>
+            m.radioKey.equals(radioKey) &
+            m.kind.equalsValue(MessageKind.channel) &
+            m.outgoing.equals(false) &
+            (thread == null ? const Constant(true) : m.thread.equals(thread)) &
+            m.storedAt.isBiggerOrEqualValue(
+              since?.millisecondsSinceEpoch ?? 0,
+            ) &
+            m.id.isBiggerThanValue(after ?? 0),
+      )
+      ..orderBy([(m) => OrderingTerm.asc(m.id)]);
+    if (limit != null) posts.limit(limit);
+    return posts.get();
+  }
+
+  /// The newest channel posts on any radio from other people who aren't
+  /// blocked, newest first.
+  Future<List<Message>> newestChannelPosts(int limit) =>
       (_db.select(_db.messages)
             ..where(
               (m) =>
                   m.kind.equalsValue(MessageKind.channel) &
                   m.outgoing.equals(false) &
-                  (radioKey == null
-                      ? const Constant(true)
-                      : m.radioKey.equals(radioKey)) &
-                  (thread == null
-                      ? const Constant(true)
-                      : m.thread.equals(thread)) &
-                  m.storedAt.isBiggerOrEqualValue(
-                    since?.millisecondsSinceEpoch ?? 0,
-                  ),
+                  CustomExpression<bool>(notBlockedSql('')),
             )
-            ..orderBy([(m) => OrderingTerm.asc(m.id)]))
+            ..orderBy([(m) => OrderingTerm.desc(m.id)])
+            ..limit(limit))
           .get();
 
-  /// What the filters hid, newest first.
-  Stream<List<Message>> watchHidden(String radioKey, {int limit = 500}) =>
+  /// What the filters hid, newest first: everything, or only in [thread].
+  /// Leaves out people who are blocked, whose posts can't be shown anyway.
+  Stream<List<Message>> watchHidden(
+    String radioKey, {
+    String? thread,
+    int limit = 500,
+  }) =>
       (_db.select(_db.messages)
             ..where(
               (m) =>
                   m.radioKey.equals(radioKey) &
+                  (thread == null
+                      ? const Constant(true)
+                      : m.thread.equals(thread)) &
                   m.hiddenBy.isNotNull() &
-                  m.hiddenBy.equals('').not(),
+                  m.hiddenBy.equals('').not() &
+                  CustomExpression<bool>(
+                    notBlockedSql(''),
+                    watchedTables: [_db.settings],
+                  ),
             )
             ..orderBy([(m) => OrderingTerm.desc(m.id)])
             ..limit(limit))

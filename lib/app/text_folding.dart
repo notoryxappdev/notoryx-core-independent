@@ -76,6 +76,11 @@ bool _invisible(int rune) =>
 String foldText(String text) {
   final out = StringBuffer();
   for (final rune in text.runes) {
+    // Most text is plain letters, which need no looking up.
+    if (rune < 0x80) {
+      out.writeCharCode(rune >= 0x41 && rune <= 0x5A ? rune + 0x20 : rune);
+      continue;
+    }
     if (_invisible(rune)) continue;
     if (_plain[rune] case final plain?) {
       out.write(plain);

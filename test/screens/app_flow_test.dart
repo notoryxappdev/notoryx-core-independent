@@ -595,7 +595,7 @@ void main() {
         'Area-limited messages (experimental)',
         'Identity key',
         'Backup and restore',
-        'Blocked senders',
+        'Message filters',
         'About this app',
         'App lock',
         'Command line',

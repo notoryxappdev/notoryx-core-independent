@@ -3,7 +3,11 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notoryx_core/app/backup_service.dart';
+import 'package:notoryx_core/app/connection.dart';
+import 'package:notoryx_core/app/message_filters.dart';
 import 'package:notoryx_core/data/core_import.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/radio/radio.dart';
@@ -236,5 +240,28 @@ void main() {
         expect(channel.single.senderName, 'Maya');
       },
     );
+
+    test('what comes in goes through the message filters too', () async {
+      final container = ProviderContainer(
+        overrides: [databaseProvider.overrideWithValue(db)],
+      );
+      addTearDown(container.dispose);
+      final filters = container.read(messageFiltersProvider);
+      await filters.saveRule(
+        FilterRule(id: 1, words: 'Maya', field: RuleField.sender),
+      );
+      await filters.reapply();
+      container.listen(filterKeeperProvider, (_, _) {});
+
+      final result = await container
+          .read(backupServiceProvider)
+          .importFromCore(coreBackup(history(), 'secret'), 'secret');
+      expect(result.added, 3);
+      final hidden = await store
+          .watchHidden(radioHex)
+          .firstWhere((posts) => posts.isNotEmpty)
+          .timeout(const Duration(seconds: 5));
+      expect(hidden.single.senderName, 'Maya');
+    });
   });
 }
