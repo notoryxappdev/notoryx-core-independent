@@ -17,7 +17,7 @@ class InboxEntry {
     this.channel,
     this.latest,
     this.unread = 0,
-    this.muted = false,
+    this.alerts = ChatAlerts.all,
     this.pinned = false,
     this.draft,
   });
@@ -29,7 +29,9 @@ class InboxEntry {
   final Channel? channel;
   final Message? latest;
   final int unread;
-  final bool muted;
+
+  /// Which of its messages notify.
+  final ChatAlerts alerts;
   final bool pinned;
 
   /// Unsent text left in the chat.
@@ -37,8 +39,8 @@ class InboxEntry {
 
   bool get isChannel => channel != null;
 
-  /// Whether it asks for attention: a muted chat never does.
-  bool get wantsReading => unread > 0 && !muted;
+  /// Whether it asks for attention: a quieter chat never does.
+  bool get wantsReading => unread > 0 && alerts == ChatAlerts.all;
 
   bool passes(InboxFilter filter) => switch (filter) {
     InboxFilter.all => true,

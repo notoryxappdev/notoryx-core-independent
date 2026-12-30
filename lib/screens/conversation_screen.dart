@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:math' as math;
 
 import '../widgets/backdrop.dart';
 import 'background_layer.dart';
@@ -9,7 +7,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart' show NumberFormat;
 import 'package:latlong2/latlong.dart';
 
 import '../app/bookmarks.dart';
@@ -39,7 +36,6 @@ import '../app/reactions.dart';
 import '../app/translate.dart';
 import '../app/shared_items.dart';
 import '../data/data.dart';
-import '../radio/protocol/airtime.dart';
 import '../radio/protocol/mesh_photo.dart';
 import '../radio/radio.dart';
 import '../theme/core_palette.dart';
@@ -52,6 +48,7 @@ import 'hidden_posts_screen.dart';
 import 'lookalike_note.dart';
 import 'mention_strip.dart';
 import 'message_actions.dart';
+import 'message_box.dart';
 import 'message_status_icon.dart';
 import 'sentinel_screen.dart';
 import 'manage_actions.dart';
@@ -612,80 +609,6 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       said = l10n.theRadioCouldNotSendIt;
     }
     messenger.showSnackBar(SnackBar(content: Text(said)));
-  }
-
-  /// The message box. Under it: how long sending takes, and a byte counter
-  /// once the text gets near what one message can carry.
-  Widget _composerField(
-    BuildContext context,
-    String text, {
-    required bool canWrite,
-    required bool squeezed,
-  }) {
-    final l10n = context.l10n;
-    final state = ref.watch(connectionProvider);
-    final radioKey = ref.watch(radioKeyProvider) ?? '';
-    final outgoing = _outgoing(text.trim());
-    final wire = utf8.encode(squeezed ? smazWrap(outgoing) : outgoing).length;
-    final (used, max) = widget.isChannel
-        ? (wire, MeshSync.channelTextRoom(ref.watch(radioNameProvider) ?? ''))
-        : (utf8.encode(outgoing).length, maxDirectTextBytes);
-    return TextField(
-      controller: _text,
-      enabled: canWrite,
-      textCapitalization: TextCapitalization.sentences,
-      minLines: 1,
-      maxLines: 4,
-      decoration: InputDecoration(
-        hintText: canWrite && state is! Connected
-            ? l10n.goesOutWhenBack
-            : canWrite && _inArea
-            ? l10n.areaMessageHint(
-                areaKmLabel(ref.watch(areaMessagesProvider).radiusKm),
-              )
-            : canWrite
-            ? l10n.message
-            : radioKey.isEmpty
-            ? l10n.mqttNotConnected
-            : l10n.addSenderToReply,
-        hintMaxLines: 2,
-        helperText: outgoing.isEmpty || state is! Connected
-            ? null
-            : _sendingTime(state.radio.self, wire),
-        helperMaxLines: 2,
-        counterText: used > max * 3 ~/ 4 ? '$used/$max' : null,
-        counterStyle: used > max
-            ? TextStyle(color: Theme.of(context).colorScheme.error)
-            : null,
-      ),
-      onSubmitted: (_) => _send(),
-    );
-  }
-
-  /// How long the radio needs to send [bytes] of text, in words.
-  String? _sendingTime(SelfInfo radio, int bytes) {
-    final route =
-        _contact(
-          ref.watch(contactsProvider(radio.publicKey.hex)).value ?? const [],
-        )?.outPathLength ??
-        pathUnknown;
-    final time = loraAirtime(
-      widget.isChannel
-          ? channelPacketBytes(bytes, utf8.encode(radio.name).length)
-          : directPacketBytes(
-              bytes,
-              routeBytes: route == pathUnknown
-                  ? 0
-                  : (route & 0x3F) * ((route >> 6) + 1),
-            ),
-      radio,
-    );
-    if (time == Duration.zero) return null;
-    final seconds = NumberFormat.decimalPatternDigits(
-      locale: context.l10n.localeName,
-      decimalDigits: 1,
-    ).format(math.max(0.1, time.inMilliseconds / 1000));
-    return context.l10n.sendingTakes(seconds);
   }
 
   /// Takes what's in the box and sets it to go out later.
@@ -1325,14 +1248,15 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                     ),
                     SarnegComposeButton(controller: _text, enabled: canWrite),
                     Expanded(
-                      child: ValueListenableBuilder<TextEditingValue>(
-                        valueListenable: _text,
-                        builder: (context, value, _) => _composerField(
-                          context,
-                          value.text,
-                          canWrite: canWrite,
-                          squeezed: squeezed,
-                        ),
+                      child: MessageBox(
+                        controller: _text,
+                        outgoing: _outgoing,
+                        onSend: _send,
+                        enabled: canWrite,
+                        isChannel: widget.isChannel,
+                        squeezed: squeezed,
+                        inArea: _inArea,
+                        contact: _contact(contacts),
                       ),
                     ),
                     const SizedBox(width: 8),

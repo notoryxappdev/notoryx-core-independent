@@ -73,17 +73,18 @@ void main() {
     expect(await store.watchUnreadCounts(radio).first, isEmpty);
   });
 
-  test('muting is per thread and can be undone', () async {
-    await store.setMuted(radio, Threads.channel(0), true);
-    expect(await store.isMuted(radio, Threads.channel(0)), isTrue);
-    expect(await store.isMuted(radio, Threads.channel(1)), isFalse);
-    expect(await store.watchMuted(radio).first, {Threads.channel(0)});
+  test('a quieter chat still counts, and it only goes for that one', () async {
+    await store.setAlerts(radio, Threads.channel(0), ChatAlerts.mentions);
+    expect(await store.alertsFor(radio, Threads.channel(1)), ChatAlerts.all);
+    expect(await store.watchAlerts(radio).first, {
+      Threads.channel(0): ChatAlerts.mentions,
+    });
 
     await store.saveIncoming(radio, _channel('A: still counted', 1));
     expect((await store.watchUnreadCounts(radio).first)[Threads.channel(0)], 1);
 
-    await store.setMuted(radio, Threads.channel(0), false);
-    expect(await store.watchMuted(radio).first, isEmpty);
+    await store.setAlerts(radio, Threads.channel(0), ChatAlerts.all);
+    expect(await store.watchAlerts(radio).first, isEmpty);
   });
 
   test('upgrading to version 4 counts existing messages as read', () async {

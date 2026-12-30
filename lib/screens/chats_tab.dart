@@ -82,7 +82,7 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
     final latest = ref.watch(conversationsProvider(key)).value ?? const [];
     final contacts = ref.watch(contactsProvider(key)).value ?? const [];
     final unread = ref.watch(unreadCountsProvider(key)).value ?? const {};
-    final muted = ref.watch(mutedThreadsProvider(key)).value ?? const {};
+    final alerts = ref.watch(chatAlertsProvider(key)).value ?? const {};
     final drafts = ref.watch(draftsProvider(key)).value ?? const {};
     final pinned = ref.watch(pinnedThreadsProvider(key)).value ?? const {};
     final names = {for (final c in contacts) c.publicKey: c.name};
@@ -94,7 +94,7 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
           channel: channel,
           latest: newest[thread],
           unread: unread[thread] ?? 0,
-          muted: muted.contains(thread),
+          alerts: alerts[thread] ?? ChatAlerts.all,
           pinned: pinned.contains(thread),
           draft: drafts[thread],
         );
@@ -378,6 +378,7 @@ class _ChatRow extends StatelessWidget {
     final l10n = context.l10n;
     final e = entry;
     final bold = e.wantsReading;
+    final quieter = e.alerts != ChatAlerts.all;
     final message = e.latest;
     final said = message == null
         ? null
@@ -506,18 +507,18 @@ class _ChatRow extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   spacing: 6,
                   children: [
-                    if (e.muted)
+                    if (quieter)
                       Icon(
-                        Icons.notifications_off_outlined,
+                        chatAlertsIcon(e.alerts),
                         size: 16,
                         color: p.muted,
-                        semanticLabel: l10n.muted,
+                        semanticLabel: chatAlertsLabel(l10n, e.alerts),
                       ),
                     if (e.unread > 0)
                       Badge(
                         label: Text(e.unread > 99 ? '99+' : '${e.unread}'),
-                        backgroundColor: e.muted ? p.high : null,
-                        textColor: e.muted ? p.ink : null,
+                        backgroundColor: quieter ? p.high : null,
+                        textColor: quieter ? p.ink : null,
                       ),
                   ],
                 ),

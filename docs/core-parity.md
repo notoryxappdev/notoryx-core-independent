@@ -39,21 +39,25 @@ Tested against a scripted radio, not yet on a real one.
 
 ## Batch 3: everyday chat and alerts
 
-| Feature | Now | Size |
-|---|---|---|
-| Offline outbox, sent on reconnect | missing | M |
-| Reply from a notification | missing | S-M |
-| Copy text, delete a message, mark unread, @ suggestions | missing | S each |
-| Message bookmarks | missing | S |
-| Message filters: own rules, spam or not spam, list of what was hidden | partial | M |
-| Delivery help: why it failed and what to try | partial | S |
-| Airtime cost while typing | missing | S |
-| Per-channel alerts, busy channel digest | partial | S |
-| Alerts: favourite back in range, quiet radio, silent link, new node | missing | S each |
-| Lookalike name warning | missing | S |
-| Who passed on my advert | missing | S |
-| GIFs | missing | S-M |
-| Contact groups, sorting, removing old nodes by itself | partial | S-M |
+Tested against a scripted radio, not yet on a real one. The notification
+buttons haven't been tried on a phone yet either.
+
+- [x] Writing while the radio is away: it waits in the chat and goes out when
+      the radio is back, for up to 24 hours
+- [x] Replying from a notification, and marking as read there
+- [x] Copying text, deleting a message, marking unread, names to tap after an @
+- [x] Bookmarks
+- [x] Message filters: your own rules, spam or not spam, and a list of what was
+      hidden and why
+- [x] Delivery help: why a message didn't arrive and what to try
+- [x] How long a message takes to send, shown while typing
+- [x] Alerts for each chat, and one summary for a busy channel
+- [x] Alerts: a favourite is back, your radio hears nothing, it stopped
+      answering, a new node
+- [x] A warning when a name looks like a favourite's
+- [x] Who passed on my advert
+- [x] GIFs, loaded only once you turn them on
+- [x] Contact groups, sorting, and removing old contacts by itself
 
 ## Batch 4: safety, trips and teams
 

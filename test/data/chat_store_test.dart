@@ -184,12 +184,10 @@ void main() {
     for (final level in [ChatAlerts.none, ChatAlerts.mentions]) {
       await store.setAlerts(radio, chat, level);
       expect(await store.alertsFor(radio, chat), level);
-      expect(await store.isMuted(radio, chat), isTrue);
       expect(await store.watchAlerts(radio).first, {chat: level});
     }
     await store.setAlerts(radio, chat, ChatAlerts.all);
     expect(await store.watchAlerts(radio).first, isEmpty);
-    expect(await store.isMuted(radio, chat), isFalse);
   });
 
   group('hidden posts', () {
@@ -281,7 +279,7 @@ void main() {
     var upgraded = MeshStore(old);
     await upgraded.rememberRadio(decodeFrame(selfInfoFrame()) as SelfInfo);
     await upgraded.saveIncoming(radio, channelPost('Ann: hi', 1));
-    await upgraded.setMuted(radio, Threads.channel(0), true);
+    await upgraded.setAlerts(radio, Threads.channel(0), ChatAlerts.mentions);
     await rollBackTo(old, 15);
     await old.close();
 

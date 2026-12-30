@@ -98,14 +98,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         });
   }
 
-  /// Unread messages outside muted threads.
+  /// Unread messages outside the quieter chats.
   int _unreadTotal() {
     final unread =
         ref.watch(unreadCountsProvider(widget.radioKey)).value ?? const {};
-    final muted =
-        ref.watch(mutedThreadsProvider(widget.radioKey)).value ?? const {};
+    final quieter =
+        ref.watch(chatAlertsProvider(widget.radioKey)).value ?? const {};
     return unread.entries
-        .where((e) => !muted.contains(e.key))
+        .where((e) => !quieter.containsKey(e.key))
         .fold(0, (sum, e) => sum + e.value);
   }
 

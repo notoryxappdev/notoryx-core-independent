@@ -901,7 +901,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(ValueKey('chat-${Threads.channel(1)}')),
-        matching: find.byIcon(Icons.notifications_off_outlined),
+        matching: find.byIcon(Icons.notifications_paused_outlined),
       ),
       findsOneWidget,
     );

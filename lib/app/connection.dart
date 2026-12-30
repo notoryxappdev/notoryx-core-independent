@@ -543,10 +543,6 @@ final chatAlertsProvider =
       (ref, radioKey) => ref.watch(storeProvider).watchAlerts(radioKey),
     );
 
-final mutedThreadsProvider = StreamProvider.family<Set<String>, String>(
-  (ref, radioKey) => ref.watch(storeProvider).watchMuted(radioKey),
-);
-
 /// The conversation on screen right now, if any. New messages there are
 /// read as they arrive and don't notify.
 final openThreadProvider = NotifierProvider<OpenThread, String?>(

@@ -91,7 +91,7 @@ final outboxSenderProvider = Provider<void>((ref) {
       try {
         await sendStoredMessage(sync, store, next.id);
       } on RadioDisconnected {
-        return; // still waiting, for the next time the radio is back
+        closed = true; // it waits for the next time the radio is back
       } on RadioRequestException catch (e) {
         log.add('waiting message: $e'); // shown as failed in its chat
       } on Object catch (e) {
@@ -103,7 +103,7 @@ final outboxSenderProvider = Provider<void>((ref) {
 
   // Also catches one written in the moment the radio came back.
   final sub = store.watchWaiting(radioKey).listen((waiting) async {
-    if (running || waiting.isEmpty) return;
+    if (running || closed || waiting.isEmpty) return;
     running = true;
     try {
       await run();
