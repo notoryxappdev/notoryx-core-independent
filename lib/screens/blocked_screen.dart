@@ -3,23 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/blocking.dart';
 import '../app/connection.dart';
-import '../app/spam_filter.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
-
-/// Turns the channel repeat filter on or off.
-class SpamFilterTile extends ConsumerWidget {
-  const SpamFilterTile({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => SwitchListTile(
-    secondary: const Icon(Icons.filter_alt_outlined),
-    title: Text(context.l10n.hideRepeatedChannelPosts),
-    subtitle: Text(context.l10n.afterSomeonePostsTheSameThing),
-    value: ref.watch(spamFilterProvider).value ?? false,
-    onChanged: (on) => setSpamFilter(ref.read(storeProvider), on: on),
-  );
-}
 
 /// Everyone blocked, with a way to unblock them.
 class BlockedScreen extends ConsumerWidget {

@@ -15,7 +15,6 @@ import 'area_messages_screen.dart';
 import 'area_screen.dart';
 import 'background_layer.dart';
 import 'backup_screen.dart';
-import 'blocked_screen.dart';
 import 'bots_screen.dart';
 import 'channel_directory_screen.dart';
 import 'community_presets_screen.dart';
@@ -23,6 +22,7 @@ import 'connection_log_screen.dart';
 import 'coverage_screen.dart';
 import 'fhss_screen.dart';
 import 'field_guide_screen.dart';
+import 'filters_screen.dart';
 import 'hop_names_screen.dart';
 import 'identity_key_screen.dart';
 import 'map_packs_screen.dart';
@@ -136,11 +136,12 @@ final List<ToolEntry> allTools = [
     page: () => const AreaMessagesScreen(),
   ),
   ToolEntry(
-    id: 'blocked',
+    id: 'filters',
     section: ToolSection.messages,
-    icon: Icons.block,
-    title: (l) => l.blockedSenders,
-    page: () => const BlockedScreen(),
+    icon: Icons.filter_alt_outlined,
+    title: (l) => l.filterTitle,
+    subtitle: (l) => l.filterSubtitle,
+    page: () => const FiltersScreen(),
   ),
   // Map and field
   ToolEntry(

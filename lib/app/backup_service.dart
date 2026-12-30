@@ -13,6 +13,7 @@ import 'about.dart';
 import 'connection.dart';
 import 'language.dart';
 import 'db_encryption_control.dart';
+import 'message_filters.dart';
 import 'quick_messages.dart';
 import 'safety.dart';
 
@@ -120,7 +121,9 @@ class BackupService {
     final messages = await Isolate.run(
       () => coreHistory(openCoreBackup(file, password)),
     );
-    return _ref.read(storeProvider).importCoreMessages(messages);
+    final result = await _ref.read(storeProvider).importCoreMessages(messages);
+    if (result.added > 0) await _ref.read(messageFiltersProvider).judgeAgain();
+    return result;
   }
 
   /// Replaces everything on this device with [backup]. Only while no radio
