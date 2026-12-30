@@ -12,6 +12,7 @@ import '../app/language.dart';
 import '../app/link_preview.dart';
 import '../app/stale_nodes.dart';
 import 'background_layer.dart';
+import 'gif_view.dart';
 
 /// Pick a theme and the size of chat text.
 class AppearanceScreen extends ConsumerWidget {
@@ -37,6 +38,7 @@ class AppearanceScreen extends ConsumerWidget {
               value: ref.watch(linkPreviewsAutoProvider).value ?? false,
               onChanged: ref.read(linkPreviewsAutoProvider.notifier).set,
             ),
+            const GifTile(),
             const _StaleAfterTile(),
             Padding(
               padding: const EdgeInsets.all(16),
