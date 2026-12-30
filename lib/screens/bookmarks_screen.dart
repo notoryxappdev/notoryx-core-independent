@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +11,7 @@ import '../l10n/l10n.dart';
 import '../theme/core_palette.dart';
 import '../widgets/backdrop.dart';
 import '../widgets/core_nav_bar.dart';
+import '../widgets/notice.dart';
 import 'background_layer.dart';
 import 'chats_tab.dart';
 
@@ -35,33 +38,19 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
     super.dispose();
   }
 
-  void _say(String text, {SnackBarAction? undo}) =>
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(text),
-            action: undo,
-            // Someone using a screen reader needs time to get to the button.
-            persist: undo != null && MediaQuery.accessibleNavigationOf(context),
-          ),
-        );
-
   Future<void> _copy(String text, {required String done}) async {
     await Clipboard.setData(ClipboardData(text: text));
-    if (mounted) _say(done);
+    if (mounted) showNotice(context, done);
   }
 
   Future<void> _remove(Bookmark b) async {
     final store = ref.read(storeProvider);
     await store.removeBookmark(b.id);
     if (!mounted) return;
-    _say(
+    showNotice(
+      context,
       context.l10n.bookmarksRemoved,
-      undo: SnackBarAction(
-        label: context.l10n.undo,
-        onPressed: () => store.restoreBookmark(b),
-      ),
+      undo: () => unawaited(store.restoreBookmark(b)),
     );
   }
 
@@ -69,7 +58,7 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
     final chat = await chatOfBookmark(ref.read(storeProvider), b);
     if (!mounted) return;
     if (chat == null) {
-      _say(context.l10n.bookmarksChatGone(b.title));
+      showNotice(context, context.l10n.bookmarksChatGone(b.title));
       return;
     }
     openThread(

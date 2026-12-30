@@ -14,6 +14,7 @@ import 'app_lock.dart';
 import 'blocking.dart';
 import 'busy_channels.dart';
 import 'connection.dart';
+import 'gifs.dart';
 import 'language.dart';
 import 'message_filters.dart';
 import 'notification_replies.dart';
@@ -404,10 +405,11 @@ class _MessageAlerts {
     // A locked app shouldn't show its messages on the lock screen.
     final locked = parseAppLock(await _store.setting(appLockSetting)).enabled;
     final l10n = _ref.read(appL10nProvider);
+    final text = previewText(message.body);
     final says =
         message.kind == MessageKind.channel && message.senderName != null
-        ? '${message.senderName}: ${message.body}'
-        : message.body;
+        ? '${message.senderName}: $text'
+        : text;
     await _ref
         .read(messageNotifierProvider)
         .show(

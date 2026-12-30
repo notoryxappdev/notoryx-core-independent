@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/gifs.dart';
 import '../app/message_filters.dart';
 import '../app/sentinel.dart';
 import '../data/data.dart';
@@ -11,6 +12,7 @@ import '../l10n/l10n.dart';
 import '../theme/core_palette.dart';
 import '../widgets/backdrop.dart';
 import '../widgets/core_nav_bar.dart';
+import '../widgets/notice.dart';
 import 'background_layer.dart';
 import 'chats_tab.dart';
 
@@ -51,21 +53,6 @@ HiddenPosts? watchHiddenPosts(
     mayBeMore: posts.length == hiddenPostsListed,
   );
 }
-
-/// Says what was [done], with a way to take it back for a few seconds.
-void offerUndo(BuildContext context, String done, VoidCallback undo) =>
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(done),
-          duration: const Duration(seconds: 6),
-          // Or it would still cover the message box in the next chat opened.
-          // With a screen reader it takes longer to get to.
-          persist: MediaQuery.accessibleNavigationOf(context),
-          action: SnackBarAction(label: context.l10n.undo, onPressed: undo),
-        ),
-      );
 
 /// The posts the filters hid, why, and a way to show them again.
 class HiddenPostsScreen extends ConsumerWidget {
@@ -166,7 +153,7 @@ class _HiddenPost extends ConsumerWidget {
               post.senderName ?? l10n.someone,
               style: TextStyle(color: p.ink, fontWeight: FontWeight.w600),
             ),
-            Text(post.body, style: TextStyle(color: p.ink)),
+            Text(previewText(post.body), style: TextStyle(color: p.ink)),
             Text(hiddenReasonText(l10n, reason), style: quiet),
             Align(
               alignment: AlignmentDirectional.centerEnd,
@@ -174,10 +161,10 @@ class _HiddenPost extends ConsumerWidget {
                 onPressed: () {
                   final filters = ref.read(messageFiltersProvider);
                   unawaited(filters.show(post));
-                  offerUndo(
+                  showNotice(
                     context,
                     asSpam ? l10n.filterShownAlike : l10n.filterShown,
-                    () => unawaited(filters.hideAgain(post)),
+                    undo: () => unawaited(filters.hideAgain(post)),
                   );
                 },
                 child: Text(asSpam ? l10n.filterNotSpam : l10n.filterShow),

@@ -119,7 +119,7 @@ void main() {
     await hear(app, [0xC4], older: 40);
     await wait(tester, app, 31);
     expect(
-      find.text('No repeater in reach passed it on where you could hear it'),
+      find.text('Your radio didn’t hear a repeater pass it on'),
       findsOneWidget,
     );
     expect(

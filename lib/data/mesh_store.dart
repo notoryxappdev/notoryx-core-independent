@@ -180,11 +180,6 @@ class MeshStore {
         ..where((c) => c.radioKey.equals(radioKey))
         ..orderBy([(c) => OrderingTerm.asc(c.name)]);
 
-  /// [radioKey]'s saved contacts, in no order, read once.
-  Future<List<Contact>> contacts(String radioKey) => (_db.select(
-    _db.contacts,
-  )..where((c) => c.radioKey.equals(radioKey))).get();
-
   /// Those of the contacts [keys] that the person has something to do with:
   /// a direct chat, a saved message, their own notes in the journal, readings
   /// they asked for, a radio of their own, or a setting that names them, such
@@ -1127,9 +1122,6 @@ SELECT k FROM asked WHERE short IN (
         );
   }
 
-  Future<void> setMuted(String radioKey, String thread, bool muted) =>
-      setAlerts(radioKey, thread, muted ? ChatAlerts.mentions : ChatAlerts.all);
-
   Future<void> setAlerts(String radioKey, String thread, ChatAlerts alerts) {
     final muted = Value(alerts != ChatAlerts.all);
     final silent = Value(alerts == ChatAlerts.none);
@@ -1167,16 +1159,6 @@ SELECT k FROM asked WHERE short IN (
             ..where((t) => t.radioKey.equals(radioKey) & t.muted.equals(true)))
           .watch()
           .map((rows) => {for (final r in rows) r.thread: _alerts(r)});
-
-  /// Threads whose new messages shouldn't notify.
-  Stream<Set<String>> watchMuted(String radioKey) =>
-      (_db.select(_db.threadStates)
-            ..where((t) => t.radioKey.equals(radioKey) & t.muted.equals(true)))
-          .watch()
-          .map((rows) => {for (final r in rows) r.thread});
-
-  Future<bool> isMuted(String radioKey, String thread) async =>
-      await alertsFor(radioKey, thread) != ChatAlerts.all;
 
   /// Chat messages containing [query] (case-insensitive), newest first.
   /// Console text is left out.

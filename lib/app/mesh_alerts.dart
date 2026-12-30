@@ -275,6 +275,7 @@ String alertTime(AppLocalizations l10n, Duration time) => time.inHours < 1
 
 void _notify(
   Ref ref, {
+  required String radioKey,
   required String id,
   required String title,
   required String body,
@@ -282,7 +283,13 @@ void _notify(
 }) => unawaited(
   ref
       .read(messageNotifierProvider)
-      .show(id: id.hashCode & 0x7fffffff, title: title, body: body, chat: chat),
+      .show(
+        id: id.hashCode & 0x7fffffff,
+        title: title,
+        body: body,
+        chat: chat,
+        radioKey: radioKey,
+      ),
 );
 
 /// The connected radio, or null. Stays the same when only its settings
@@ -364,6 +371,7 @@ class RadioWatch extends Notifier<bool> {
       final l10n = ref.read(appL10nProvider);
       _notify(
         ref,
+        radioKey: connected.radioKey,
         id: 'silent|${connected.radioKey}',
         title: l10n.alertSilent,
         body: l10n.alertSilentBody,
@@ -375,6 +383,7 @@ class RadioWatch extends Notifier<bool> {
       final l10n = ref.read(appL10nProvider);
       _notify(
         ref,
+        radioKey: connected.radioKey,
         id: 'quiet|${connected.radioKey}',
         title: l10n.alertQuiet,
         body: l10n.alertQuietBody(alertTime(l10n, silence)),
@@ -461,6 +470,7 @@ final meshAlertWatcherProvider = Provider<void>((ref) {
     final isPerson = NodeType.fromByte(contact.type) == NodeType.chat;
     _notify(
       ref,
+      radioKey: radioKey,
       id: 'back|$key',
       title: l10n.alertBackTitle(contact.name),
       body: l10n.alertBackBody(alertTime(l10n, silence)),
@@ -496,7 +506,13 @@ final meshAlertWatcherProvider = Provider<void>((ref) {
     final nodes = newNodes.take(clock());
     if (nodes.isEmpty) return;
     final (:title, :body) = newNodesText(ref.read(appL10nProvider), nodes);
-    _notify(ref, id: 'new|${nodes.first.key}', title: title, body: body);
+    _notify(
+      ref,
+      radioKey: radioKey,
+      id: 'new|${nodes.first.key}',
+      title: title,
+      body: body,
+    );
   }
 
   final subscriptions = [

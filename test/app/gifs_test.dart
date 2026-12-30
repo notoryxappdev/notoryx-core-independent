@@ -396,4 +396,9 @@ void main() {
       expect(giphy.asked, isEmpty);
     });
   });
+
+  test('a list says GIF instead of its id', () {
+    expect(previewText('g:3o7aD2saalBwwftBIY'), 'GIF');
+    expect(previewText('g:me too'), 'g:me too');
+  });
 }

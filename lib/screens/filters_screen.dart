@@ -11,6 +11,7 @@ import '../theme/core_palette.dart';
 import '../widgets/backdrop.dart';
 import '../widgets/core_nav_bar.dart';
 import '../widgets/core_widgets.dart';
+import '../widgets/notice.dart';
 import 'background_layer.dart';
 import 'blocked_screen.dart';
 import 'filter_rule_screen.dart';
@@ -166,10 +167,10 @@ class _RuleCard extends ConsumerWidget {
           icon: const Icon(Icons.delete_outline),
           onPressed: () {
             unawaited(filters.removeRule(rule.id));
-            offerUndo(
+            showNotice(
               context,
               l10n.filterRuleDeleted,
-              () => unawaited(filters.saveRule(rule)),
+              undo: () => unawaited(filters.saveRule(rule)),
             );
           },
         ),

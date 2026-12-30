@@ -267,7 +267,7 @@ void main() {
             ),
           ),
       'someone whose chat you muted': (phone, key) =>
-          store.setMuted(phone.key, Threads.direct(key), true),
+          store.setAlerts(phone.key, Threads.direct(key), ChatAlerts.none),
       'someone you have a draft for': (phone, key) =>
           store.saveDraft(phone.key, Threads.direct(key), 'are you'),
       'who gets your SOS': (phone, key) => phone.container

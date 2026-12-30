@@ -6,6 +6,7 @@ import 'package:notoryx_core/app/scheduled_messages.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/screens/chats_tab.dart';
 import 'package:notoryx_core/screens/conversation_screen.dart';
+import 'package:notoryx_core/screens/gif_view.dart';
 
 import '../support/connected_app.dart';
 import '../support/radio_frames.dart';
@@ -202,6 +203,24 @@ void main() {
     await pick(tester, app, 'Copy text');
     expect(copied, 'at the hut');
     expect(find.text('Text copied'), findsOneWidget);
+    await app.close();
+  });
+
+  testWidgets('a GIF is forwarded as it is, and has no text to copy', (
+    tester,
+  ) async {
+    const gif = 'g:3o7aD2saalBwwftBIY';
+    final app = await openChat(tester, before: posts(['Ridge: $gif']));
+    expect(find.text(gif), findsNothing);
+    await tester.longPress(find.byType(GifView));
+    await app.settle();
+    expect(find.text('Copy text'), findsNothing);
+    await pick(tester, app, 'Forward');
+    await app.tap(find.widgetWithText(ListTile, 'Public'));
+    final sent = await app.run(
+      () => app.store.threadSnapshot(app.radioKey, 'c:0'),
+    );
+    expect(sent.single.body, gif);
     await app.close();
   });
 

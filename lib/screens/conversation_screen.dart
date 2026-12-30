@@ -57,6 +57,7 @@ import 'position_map_screen.dart';
 import 'quick_messages_screen.dart';
 import 'scheduled_screen.dart';
 import '../l10n/l10n.dart';
+import '../widgets/notice.dart';
 import 'link_preview_card.dart';
 import 'mesh_photo_view.dart';
 import 'sarneg/sarneg.dart';
@@ -761,14 +762,14 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         await _stopTrying(message);
       case MessageAction.copy:
         await Clipboard.setData(ClipboardData(text: message.body));
-        if (mounted) _say(context.l10n.textCopied);
+        if (mounted) showNotice(context, context.l10n.textCopied);
       case MessageAction.bookmark:
         await _store.saveBookmark(
           message,
           title: widget.title,
           author: message.outgoing ? null : sender,
         );
-        if (mounted) _say(context.l10n.bookmarkSaved);
+        if (mounted) showNotice(context, context.l10n.bookmarkSaved);
       case MessageAction.removeBookmark:
         await _store.removeBookmark(bookmark!.id);
       case MessageAction.forward:
@@ -815,18 +816,6 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
 
   /// Shows [text], with a way to [undo] what was done. It covers the message
   /// box, so it goes by itself, except where a screen reader needs the time.
-  void _say(String text, {VoidCallback? undo}) =>
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(text),
-          duration: Duration(seconds: undo == null ? 4 : 8),
-          persist: undo != null && MediaQuery.accessibleNavigationOf(context),
-          action: undo == null
-              ? null
-              : SnackBarAction(label: context.l10n.undo, onPressed: undo),
-        ),
-      );
-
   /// Sends a failed message again, or one that was held back.
   Future<void> _sendAgain(Message message) async {
     final state = ref.read(connectionProvider);
@@ -873,14 +862,19 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         : (blocking.blockKey, blocking.unblockKey, message.thread.substring(2));
     await block(who);
     if (!mounted) return;
-    _say(context.l10n.blocked2(sender), undo: () => unawaited(unblock(who)));
+    showNotice(
+      context,
+      context.l10n.blocked2(sender),
+      undo: () => unawaited(unblock(who)),
+    );
   }
 
   Future<void> _hideAsSpam(Message message) async {
     final filters = ref.read(messageFiltersProvider);
     await filters.markSpam(message);
     if (!mounted) return;
-    _say(
+    showNotice(
+      context,
       context.l10n.hiddenAsSpam,
       undo: () async {
         final hidden = await _store.message(message.id);
@@ -1431,7 +1425,10 @@ class _Bubble extends StatelessWidget {
                             ),
                           ),
                         if (replyTo case final quoted?)
-                          _Quote(name: quoted.name, body: quoted.body),
+                          _Quote(
+                            name: quoted.name,
+                            body: previewText(quoted.body),
+                          ),
                         if (photoIdIn(body) case final id?)
                           MeshPhotoView(id: id)
                         else if (gifIdIn(body) case final id?)

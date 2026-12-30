@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/gifs.dart';
 import '../app/inbox.dart';
 import '../app/notifications.dart';
 import '../app/quick_messages.dart';
@@ -384,7 +385,7 @@ class _ChatRow extends StatelessWidget {
         ? null
         : [
             if (message.outgoing) l10n.youLabel else ?message.senderName,
-            message.body,
+            previewText(message.body),
           ].join(': ');
     final stamp = message == null
         ? null

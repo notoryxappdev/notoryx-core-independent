@@ -8,7 +8,6 @@
 library;
 
 import 'dart:async';
-import 'dart:convert';
 import 'dart:isolate';
 import 'dart:ui';
 
@@ -17,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/data.dart';
 import '../l10n/l10n.dart';
+import 'chat_send.dart';
 import 'connection.dart';
 import 'language.dart';
 import 'notifications.dart';
@@ -186,10 +186,12 @@ class NotificationReplies {
     if (!await _sameChat(radioKey, chat)) return _tellChanged(chat, text);
     final body = _asSent(payload, text);
     final radioName = (await _store.radio(radioKey))?.name ?? '';
-    final room = chat.isChannel
-        ? MeshSync.channelTextRoom(radioName)
-        : maxDirectTextBytes;
-    if (utf8.encode(body).length > room) {
+    if (!await fitsOneMessage(
+      _store,
+      chat.thread,
+      body,
+      radioName: radioName,
+    )) {
       await _ref.read(chatDraftsProvider).add(radioKey, chat.thread, body);
       return _notice(
         chat,

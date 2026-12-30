@@ -35,6 +35,9 @@ String gifText(String id) => 'g:$id';
 String? gifIdIn(String body) =>
     RegExp(r'^g:([A-Za-z0-9]{6,40})$').firstMatch(body)?[1];
 
+/// [body] as one line of a list shows it: a GIF says so instead of its id.
+String previewText(String body) => gifIdIn(body) == null ? body : 'GIF';
+
 /// The id of the GIF in what someone pasted: a link to it on GIPHY, the id on
 /// its own, or a message that is one. Null when the text doesn't say, which
 /// goes for GIPHY's short gph.is links too: their code isn't the id.

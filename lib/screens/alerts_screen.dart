@@ -11,6 +11,7 @@ import '../widgets/choice_tile.dart';
 import '../widgets/core_nav_bar.dart';
 import '../widgets/core_widgets.dart';
 import 'background_layer.dart';
+import 'busy_channel_tile.dart';
 import 'safety_screen.dart';
 import 'telemetry_screen.dart';
 import 'zone_alerts_screen.dart';
@@ -54,15 +55,8 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
     final settings = ref.watch(meshAlertSettingsProvider).value;
     final save = ref.read(meshAlertSettingsProvider.notifier).save;
     final allowed = ref.watch(notificationsAllowedProvider).value ?? true;
-    final radio = switch (ref.watch(connectionProvider)) {
-      Connected(:final radio) => (key: radio.key, name: radio.self.name),
-      Reconnecting(:final radioKey, :final radioName) ||
-      ViewingSaved(
-        :final radioKey,
-        :final radioName,
-      ) => (key: radioKey, name: radioName),
-      _ => null,
-    };
+    final radioKey = ref.watch(radioKeyProvider);
+    final radioName = ref.watch(radioNameProvider);
     return BackgroundLayer(
       scene: BackdropScene.more,
       child: Scaffold(
@@ -88,6 +82,8 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: Gap.lg),
                   child: Text(l10n.onlyWhileTheAppIsRunning, style: small),
                 ),
+                SectionLabel(l10n.toolsSectionMessages),
+                const GlassCard(margin: _cardMargin, child: BusyChannelTile()),
                 SectionLabel(l10n.alertsMesh),
                 if (settings != null) ...[
                   _AlertCard(
@@ -137,15 +133,15 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                   ),
                 ),
                 SectionLabel(l10n.alertMore),
-                if (radio != null)
+                if (radioKey != null)
                   ActionRow(
                     title: l10n.alertSensors,
                     note: l10n.alertSensorsDetail,
                     icon: Icons.sensors,
                     onTap: () => _open(
                       TelemetryScreen(
-                        nodeKey: radio.key,
-                        name: radio.name,
+                        nodeKey: radioKey,
+                        name: radioName ?? '',
                         isSelf: true,
                       ),
                     ),
