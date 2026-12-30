@@ -604,6 +604,7 @@ final checkInWatchdogProvider = Provider<void>((ref) {
                     .checkInDueOrTold(chat.title, grace.inMinutes)
               : ref.read(appL10nProvider).checkInDueBody,
           chat: chat,
+          radioKey: radioKey,
         );
       }
     }
@@ -765,6 +766,7 @@ final tripQuietWatchdogProvider = Provider<void>((ref) {
                 ? l10n.nothingFromFor(chat.title, _hours(l10n, hours))
                 : l10n.lastHeardFromAgo(chat.title, _hours(l10n, hours)),
             chat: chat,
+            radioKey: radioKey,
           );
     }
   }

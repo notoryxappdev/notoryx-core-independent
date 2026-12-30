@@ -550,14 +550,22 @@ final openThreadProvider = NotifierProvider<OpenThread, String?>(
 );
 
 class OpenThread extends Notifier<String?> {
+  /// Every chat with a screen, the one in front last. One opened again from
+  /// a notification is in here twice until its old screen has closed.
+  final _open = <String>[];
+
   @override
   String? build() => null;
 
-  void open(String thread) => state = thread;
+  void open(String thread) {
+    _open.add(thread);
+    state = thread;
+  }
 
-  /// Clears [thread] if it is still the open one.
+  /// Takes away one screen of [thread]. The chat under it is in front then.
   void close(String thread) {
-    if (ref.mounted && state == thread) state = null;
+    _open.remove(thread);
+    if (ref.mounted) state = _open.lastOrNull;
   }
 }
 

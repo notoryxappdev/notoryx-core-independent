@@ -27,6 +27,7 @@ import '../app/spam_filter.dart';
 import '../app/appearance.dart';
 import '../app/connection.dart';
 import '../app/delivery.dart';
+import '../app/notification_replies.dart';
 import '../app/notifications.dart';
 import '../app/link_preview.dart';
 import '../app/mesh_links.dart';
@@ -92,6 +93,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   /// The radio the draft in the box belongs to, once it has been loaded.
   String? _draftRadio;
   Timer? _draftSave;
+  late final StreamSubscription<DraftAddition> _draftAdded;
 
   /// Newest message id already marked read.
   int? _readUpTo;
@@ -117,6 +119,11 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     _store = ref.read(storeProvider);
     _text.addListener(_draftChanged);
     unawaited(_loadDraft());
+    _draftAdded = ref.read(chatDraftsProvider).added.listen((draft) {
+      if (draft.radioKey == _draftRadio && draft.thread == widget.thread) {
+        _insert(draft.text);
+      }
+    });
     // After this frame: providers can't change while the tree builds.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _openThread.open(widget.thread);
@@ -129,6 +136,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     // Providers can't change while the tree is being torn down.
     final openThread = _openThread, thread = widget.thread;
     Future(() => openThread.close(thread));
+    unawaited(_draftAdded.cancel());
     _flushDraft();
     _text.dispose();
     super.dispose();
@@ -138,7 +146,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Messages that arrived while the app was in the background are read
     // once it's back in front with this chat open.
-    if (state == AppLifecycleState.resumed) _markRead();
+    if (state == AppLifecycleState.resumed) {
+      _markRead();
+    } else if (_draftSave != null) {
+      // A notification can open this chat again before the timer runs.
+      _flushDraft();
+    }
   }
 
   Future<void> _loadDraft() async {

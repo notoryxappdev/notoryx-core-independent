@@ -160,6 +160,7 @@ final telemetryAlertWatcherProvider = Provider<void>((ref) {
                 title: name,
                 isChannel: false,
               ),
+              radioKey: sample.radioKey,
             ),
       );
     }

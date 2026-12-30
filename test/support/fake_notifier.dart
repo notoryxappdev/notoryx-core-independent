@@ -1,15 +1,24 @@
 import 'package:notoryx_core/app/notifications.dart';
 
+typedef ShownNotification = ({
+  int id,
+  String title,
+  String body,
+  ChatLink chat,
+  String? radioKey,
+  bool canReply,
+  String? sender,
+  String? draft,
+});
+
 /// Records notifications instead of showing them.
 class FakeNotifier implements MessageNotifier {
-  final shown = <({String title, String body, ChatLink chat})>[];
-  void Function(ChatLink chat)? onOpen;
+  final shown = <ShownNotification>[];
+  void Function(NotificationPayload tapped)? onOpen;
 
   @override
-  Future<ChatLink?> init(void Function(ChatLink chat) onOpen) async {
-    this.onOpen = onOpen;
-    return null;
-  }
+  Future<void> init(void Function(NotificationPayload tapped) onOpen) async =>
+      this.onOpen = onOpen;
 
   @override
   Future<void> show({
@@ -17,5 +26,18 @@ class FakeNotifier implements MessageNotifier {
     required String title,
     required String body,
     required ChatLink chat,
-  }) async => shown.add((title: title, body: body, chat: chat));
+    String? radioKey,
+    bool canReply = false,
+    String? sender,
+    String? draft,
+  }) async => shown.add((
+    id: id,
+    title: title,
+    body: body,
+    chat: chat,
+    radioKey: radioKey,
+    canReply: canReply,
+    sender: sender,
+    draft: draft,
+  ));
 }
