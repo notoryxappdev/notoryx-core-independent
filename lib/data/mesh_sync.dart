@@ -762,9 +762,15 @@ class MeshSync {
     await _syncContacts();
   }
 
+  /// Takes a contact off the radio. Chats with them stay on this phone.
   Future<void> removeContact(PublicKey publicKey) async {
     final key = _requireKey();
-    await _session.run(RemoveContact(publicKey));
+    try {
+      await _session.run(RemoveContact(publicKey));
+    } on RadioRejected catch (e) {
+      // Another app already took them off, which leaves only our copy.
+      if (e.code != RadioErrorCode.notFound) rethrow;
+    }
     _setContactsFull(false);
     await _store.removeContact(key, publicKey);
   }
