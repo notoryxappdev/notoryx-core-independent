@@ -365,6 +365,7 @@ void main() {
       find.text('Warn me if a trip contact is quiet for'),
       200,
     );
+    await tester.pump();
     await tester.tap(find.text('Warn me if a trip contact is quiet for'));
     await settle(tester);
     await tester.tap(find.text('1 hour').last);
@@ -395,6 +396,7 @@ void main() {
   testWidgets('a missed check-in reminds, then tells the chat', (tester) async {
     await openSafety(tester);
     await tester.scrollUntilVisible(find.text('Check in every'), 200);
+    await tester.pump();
     await tester.tap(find.text('Check in every'));
     await settle(tester);
     await tester.tap(find.text('30 minutes').last);

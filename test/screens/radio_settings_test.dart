@@ -174,6 +174,8 @@ void main() {
     const tile = ValueKey('settings-fhss');
     await openSettings(tester);
     await tester.scrollUntilVisible(find.text('Command line'), 200);
+    // Laid out where the scroll left it, so the row after it would show.
+    await tester.pump();
     expect(find.byKey(tile), findsNothing);
     await cleanUp(tester);
 
@@ -267,6 +269,7 @@ void main() {
       find.text('Add new nodes automatically'),
       200,
     );
+    await tester.pump();
     await tester.tap(find.text('Add new nodes automatically'));
     await settle(tester);
     expect(radio.manualAdd, isTrue);
@@ -276,6 +279,7 @@ void main() {
       find.text('Still add repeaters automatically'),
       200,
     );
+    await tester.pump();
     await tester.tap(find.text('Still add repeaters automatically'));
     await settle(tester);
     expect(radio.autoAddFlags & AutoAddConfig.repeaters, isNonZero);

@@ -601,6 +601,7 @@ void main() {
           200,
           scrollable: find.byType(Scrollable).first,
         );
+        await tester.pump();
         await tester.tap(tile);
         await settle(tester);
         final handle = tester.ensureSemantics();
@@ -1236,6 +1237,7 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.pump();
     await tester.tap(find.text('Neighbors'));
     await settle(tester);
     expect(find.text('> neighbors'), findsOneWidget);
@@ -1246,6 +1248,7 @@ void main() {
       -200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.pump();
     await tester.tap(find.text('Ping'));
     await settle(tester);
     expect(find.textContaining('It heard you at'), findsOneWidget);

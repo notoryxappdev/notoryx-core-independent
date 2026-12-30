@@ -1019,6 +1019,17 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       ? null
       : _member(prefix, contacts)?.name ?? l10n.memberPrefix(prefix);
 
+  /// Whether the limit to an area shows as on: chosen, and either usable or
+  /// the radio is away, when nothing goes out and it stays chosen.
+  bool _areaShownOn(RadioConnectionState connection) {
+    if (!_inArea) return false;
+    final settings = ref.watch(areaMessagesProvider);
+    if (!settings.on) return false;
+    if (connection is! Connected) return true;
+    return ref.watch(areaSupportProvider).value == AreaSupport.supported &&
+        areaAround(connection.radio.self, settings.radiusCode) != null;
+  }
+
   /// The "limit to area" toggle beside the box, when the experimental
   /// option is on. Disabled, with the reason as its tooltip, when the
   /// firmware can't or the radio has no position.
@@ -1032,8 +1043,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         : null;
     final km = areaKmLabel(settings.radiusKm);
     final usable = support == AreaSupport.supported && circle != null;
-    // Stays chosen while the radio is away, when nothing goes out.
-    final on = _inArea && (usable || connection is! Connected);
+    final on = _areaShownOn(connection);
     final tooltip = switch (support) {
       _ when on => l.areaLimitOn(km),
       AreaSupport.unsupported => l.areaNotOnThisFirmware,
@@ -1392,7 +1402,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                         enabled: canWrite,
                         isChannel: widget.isChannel,
                         squeezed: squeezed,
-                        inArea: _inArea,
+                        inArea: _areaShownOn(connection),
                         contact: _contact(contacts),
                       ),
                     ),

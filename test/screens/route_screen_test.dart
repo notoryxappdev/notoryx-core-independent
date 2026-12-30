@@ -104,9 +104,11 @@ void main() {
     expect(find.text('Flood the mesh'), findsOneWidget);
 
     await tester.scrollUntilVisible(find.text('Build your own route'), 200);
+    await tester.pump();
     await tester.tap(find.text('Build your own route'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Add hop'), 200);
+    await tester.pump();
     await tester.tap(find.text('Add hop'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Mast').last);

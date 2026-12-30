@@ -39,7 +39,9 @@ class MessageBox extends ConsumerWidget {
   /// Whether this chat's messages are compressed.
   final bool squeezed;
 
-  /// Whether the message only goes to the area around the radio.
+  /// Whether the limit to the area around the radio shows as on. With the
+  /// radio away that message isn't kept to go out later, so the box doesn't
+  /// say it is.
   final bool inArea;
 
   /// Who a direct message goes to, when the radio knows them.
@@ -55,12 +57,12 @@ class MessageBox extends ConsumerWidget {
         ? (ref.watch(radioKeyProvider) ?? '').isEmpty
               ? l10n.mqttNotConnected
               : l10n.addSenderToReply
-        : radio == null
-        ? l10n.goesOutWhenBack
         : inArea
         ? l10n.areaMessageHint(
             areaKmLabel(ref.watch(areaMessagesProvider).radiusKm),
           )
+        : radio == null
+        ? l10n.goesOutWhenBack
         : l10n.message;
     final max = isChannel
         ? MeshSync.channelTextRoom(ref.watch(radioNameProvider) ?? '')

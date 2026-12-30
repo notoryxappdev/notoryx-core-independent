@@ -182,6 +182,7 @@ void main() {
           setUp: (r) => r.pathHashMode = mode,
         );
         await tester.scrollUntilVisible(find.text('Build your own route'), 200);
+        await tester.pump();
         await tester.tap(find.text('Build your own route'));
         await tester.pumpAndSettle();
         expect(find.text('0 of $room repeaters'), findsOneWidget);
