@@ -138,6 +138,9 @@ class ScriptedRadio {
       ),
     ],
     CommandCode.setDeviceTime => [okFrame()],
+    CommandCode.getDeviceTime => [
+      [ResponseCode.currentTime, ...u32(1700000000)],
+    ],
     CommandCode.getContacts => _contacts(frame),
     CommandCode.getChannel => [_channel(frame[1])],
     CommandCode.setChannel => _setChannel(frame),

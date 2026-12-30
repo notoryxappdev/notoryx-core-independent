@@ -270,6 +270,34 @@ void main() {
     expect(pushes.single, isA<AdvertHeard>());
   });
 
+  test('says when anything arrives, even what nobody asked for', () async {
+    var received = 0;
+    session.received.listen((_) => received++);
+    link.emit([PushCode.advert, ...testKey]);
+    link.emit(okFrame());
+    link.emit([0x7E]);
+    await pumpEventQueue();
+    expect(received, 3);
+  });
+
+  test('a clock reading that comes too late answers nothing else', () {
+    fakeAsync((async) {
+      final link = FakeRadioLink();
+      final session = RadioSession(link);
+      session.request<CurrentTime>(const GetDeviceTime()).ignore();
+      var done = false;
+      session.run(const SendSelfAdvert()).then((_) => done = true);
+      async.elapse(const Duration(seconds: 6));
+      link.emit([ResponseCode.currentTime, ...u32(42)]);
+      async.flushMicrotasks();
+      expect(done, isFalse);
+      link.emit(okFrame());
+      async.flushMicrotasks();
+      expect(done, isTrue);
+      session.close();
+    });
+  });
+
   test('unknown frames and stray replies go to unhandled', () async {
     final unhandled = <RadioFrame>[];
     session.unhandled.listen(unhandled.add);

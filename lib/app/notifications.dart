@@ -116,6 +116,35 @@ final messageNotifierProvider = Provider<MessageNotifier>(
   (ref) => LocalMessageNotifier(),
 );
 
+/// Whether the phone lets this app notify. Only looks, never asks, and says
+/// yes where the phone doesn't tell.
+final notificationsAllowedProvider = FutureProvider.autoDispose<bool>((
+  ref,
+) async {
+  final plugin = FlutterLocalNotificationsPlugin();
+  try {
+    final android = plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (android != null) return await android.areNotificationsEnabled() ?? true;
+    final options =
+        await plugin
+            .resolvePlatformSpecificImplementation<
+              IOSFlutterLocalNotificationsPlugin
+            >()
+            ?.checkPermissions() ??
+        await plugin
+            .resolvePlatformSpecificImplementation<
+              MacOSFlutterLocalNotificationsPlugin
+            >()
+            ?.checkPermissions();
+    return options?.isEnabled ?? true;
+  } on Object {
+    return true;
+  }
+});
+
 /// Whether the app is in front, for deciding when to notify.
 typedef ForegroundCheck = bool Function();
 

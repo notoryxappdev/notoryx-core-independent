@@ -9,6 +9,7 @@ import '../widgets/backdrop.dart';
 import '../widgets/core_nav_bar.dart';
 import '../widgets/core_widgets.dart';
 import 'about_screen.dart';
+import 'alerts_screen.dart';
 import 'app_lock_screen.dart';
 import 'appearance_screen.dart';
 import 'area_messages_screen.dart';
@@ -316,6 +317,14 @@ final List<ToolEntry> allTools = [
     title: (l) => l.safety,
     subtitle: (l) => l.safetyTooltip,
     page: () => const SafetyScreen(),
+  ),
+  ToolEntry(
+    id: 'alerts',
+    section: ToolSection.safety,
+    icon: Icons.notifications_active_outlined,
+    title: (l) => l.alertsTitle,
+    subtitle: (l) => l.alertsSubtitle,
+    page: () => const AlertsScreen(),
   ),
   ToolEntry(
     id: 'trip-brief',

@@ -223,6 +223,15 @@ class ConnectionController extends Notifier<RadioConnectionState> {
     _tryReconnect(current, _generation);
   }
 
+  /// Closes the link to a connected radio that no longer answers, and
+  /// connects to it again.
+  Future<void> reconnect() async {
+    final current = state;
+    if (current is! Connected) return;
+    _log.add('reconnect tapped');
+    await _startOver(current);
+  }
+
   /// The connected radio's identity private key, for a backup. Throws when
   /// there is no radio or its firmware has key export turned off.
   Future<Uint8List> exportIdentityKey() {
@@ -293,7 +302,7 @@ class ConnectionController extends Notifier<RadioConnectionState> {
     _log.add('opening ${target.label}');
     final link = _link = await ref.read(radioConnectorProvider).open(target);
     // Watch for the drop straight away, so one during setup isn't missed.
-    unawaited(link.done.then((_) => _onLinkDropped(link, target)));
+    unawaited(link.done.then((_) => _onLinkDropped(link)));
     final session = _session = RadioSession(link);
     final sync = _sync = MeshSync(
       session,
@@ -316,17 +325,22 @@ class ConnectionController extends Notifier<RadioConnectionState> {
     }
   }
 
-  Future<void> _onLinkDropped(RadioLink link, RadioTarget target) async {
+  Future<void> _onLinkDropped(RadioLink link) async {
     if (!ref.mounted || link != _link) return; // already replaced or closed
     final current = state;
     _log.add('link dropped while ${_describeState(current)}');
     if (current is! Connected) return; // setup fails and retries on its own
+    await _startOver(current, error: _radioDisconnected);
+  }
+
+  /// Lets go of the link to [from] and starts trying to get the radio back.
+  Future<void> _startOver(Connected from, {String? error}) async {
     // Show it straight away; closing the old link can take a while.
     final reconnecting = Reconnecting(
-      target: target,
-      radioKey: current.radio.key,
-      radioName: current.radio.self.name,
-      error: _radioDisconnected,
+      target: from.target,
+      radioKey: from.radio.key,
+      radioName: from.radio.self.name,
+      error: error,
     );
     state = reconnecting;
     final generation = _generation;
