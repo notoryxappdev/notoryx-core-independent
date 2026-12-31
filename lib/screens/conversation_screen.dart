@@ -36,6 +36,7 @@ import '../app/read_aloud.dart';
 import '../app/reactions.dart';
 import '../app/translate.dart';
 import '../app/shared_items.dart';
+import '../app/team_tracking.dart' show parseTeamPost;
 import '../data/data.dart';
 import '../radio/protocol/mesh_photo.dart';
 import '../radio/radio.dart';
@@ -52,6 +53,7 @@ import 'message_actions.dart';
 import 'message_box.dart';
 import 'message_status_icon.dart';
 import 'sentinel_screen.dart';
+import 'team_tracking_screen.dart' show TeamPositionLine;
 import 'manage_actions.dart';
 import 'position_map_screen.dart';
 import 'quick_messages_screen.dart';
@@ -1579,6 +1581,8 @@ class _Bubble extends StatelessWidget {
                           MeshPhotoView(id: id)
                         else if (gifIdIn(body) case final id?)
                           GifView(id: id)
+                        else if (parseTeamPost(body) != null)
+                          TeamPositionLine(body: body)
                         else
                           LinkedText(body),
                         if (isSarnegMessage(body))

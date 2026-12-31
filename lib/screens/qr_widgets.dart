@@ -77,10 +77,35 @@ bool get canScanQr => Platform.isAndroid || Platform.isIOS || Platform.isMacOS;
 Future<MeshLink?> scanMeshLink(BuildContext context) => Navigator.of(context)
     .push<MeshLink>(MaterialPageRoute(builder: (_) => const QrScanScreen()));
 
+/// Opens the camera and returns the first code whose text [accepts] says
+/// yes to, or null if the person backs out. Other codes show [refusedHint].
+Future<String?> scanQrText(
+  BuildContext context, {
+  required bool Function(String text) accepts,
+  required String refusedHint,
+}) => Navigator.of(context).push<String>(
+  MaterialPageRoute(
+    builder: (_) => QrScanScreen(accepts: accepts, refusedHint: refusedHint),
+  ),
+);
+
 /// Full-screen camera that looks for a MeshCore link. Other QR codes are
 /// ignored with a hint.
 class QrScanScreen extends StatefulWidget {
-  const QrScanScreen({super.key, this.scanner, this.photoReader});
+  const QrScanScreen({
+    super.key,
+    this.scanner,
+    this.photoReader,
+    this.accepts,
+    this.refusedHint,
+  });
+
+  /// When given, the screen looks for any text this says yes to instead of
+  /// a MeshCore link, and closes with that text.
+  final bool Function(String text)? accepts;
+
+  /// What to say about a code [accepts] says no to.
+  final String? refusedHint;
 
   /// Replaces picking a photo and reading its QR codes, for tests. Null
   /// means no photo was picked.
@@ -135,6 +160,17 @@ class _QrScanScreenState extends State<QrScanScreen> {
 
   void _onText(String text) {
     if (_done || !mounted) return;
+    if (widget.accepts case final accepts?) {
+      if (!accepts(text)) {
+        setState(
+          () => _hint = widget.refusedHint ?? context.l10n.qrNotMeshcore,
+        );
+        return;
+      }
+      _done = true;
+      Navigator.of(context).pop(text);
+      return;
+    }
     final link = MeshLink.parse(text);
     if (link == null) {
       setState(() => _hint = context.l10n.qrNotMeshcore);

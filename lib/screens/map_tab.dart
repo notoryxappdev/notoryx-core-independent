@@ -33,6 +33,8 @@ import 'range_rings_layer.dart';
 import '../l10n/l10n.dart';
 import '../app/wardrive.dart';
 import 'wardrive_screen.dart';
+import '../app/team_tracking.dart' show setTeamLayer, teamLayerProvider;
+import 'team_tracking_screen.dart' show TeamLayer;
 
 export '../app/position.dart' show phonePositionProvider;
 
@@ -253,6 +255,7 @@ class _MapTabState extends ConsumerState<MapTab> {
     required LatLng? me,
   }) {
     final l10n = context.l10n;
+    final teamShown = ref.watch(teamLayerProvider).value ?? true;
     void push(Widget screen) =>
         Navigator.of(context)
             .push(MaterialPageRoute<void>(builder: (_) => screen));
@@ -269,6 +272,12 @@ class _MapTabState extends ConsumerState<MapTab> {
         rings ? Icons.track_changes : Icons.adjust,
         rings ? l10n.rangeRingsHide : l10n.rangeRingsShow,
         () => _toggleRings(on: !rings, centre: me),
+      ),
+      _MapOption(
+        'map-team',
+        teamShown ? Icons.groups_2 : Icons.groups_2_outlined,
+        teamShown ? l10n.teamLayerHide : l10n.teamLayerShow,
+        () => setTeamLayer(ref.read(storeProvider), !teamShown),
       ),
       _MapOption(
         'map-packs',
@@ -443,6 +452,7 @@ class _MapTabState extends ConsumerState<MapTab> {
                 ),
               ),
             const TrafficLayer(),
+            TeamLayer(radioKey: widget.radioKey),
             MarkerLayer(
               markers: [
                 for (final cluster in clusters)
