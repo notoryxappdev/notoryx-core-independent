@@ -35,7 +35,7 @@ Stream<T> uncovered<T>(Ref ref, T empty, Stream<T> Function() real) =>
 const coverHiddenTools = {
   'scheduled',
   'zone-alerts',
-  'trip-brief',
+  'trip',
   'app-lock',
   'backup',
   'identity-key',

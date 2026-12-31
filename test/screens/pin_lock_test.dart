@@ -806,7 +806,7 @@ void main() {
         'app-lock': 'App lock',
         'backup': 'Backup and restore',
         'scheduled': 'Scheduled messages',
-        'trip-brief': 'Trip brief',
+        'trip': 'Trip plan',
         'zone-alerts': 'Zone',
         'identity-key': 'Identity key',
       };

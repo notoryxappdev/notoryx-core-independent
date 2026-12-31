@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import 'connection.dart';
+import 'cover_mode.dart';
 import 'safety.dart' show safetyClockProvider;
 
 /// The most lists kept.
@@ -208,22 +209,30 @@ List<Checklist> _decodeLists(String? raw) {
 
 /// The lists, in the order they were added.
 final checklistsProvider = StreamProvider<List<Checklist>>(
-  (ref) => ref
-      .watch(storeProvider)
-      .watchSettingsWithPrefix(_listsKey)
-      .map((settings) => _decodeLists(settings[''])),
+  (ref) => uncovered(
+    ref,
+    const [],
+    () => ref
+        .watch(storeProvider)
+        .watchSettingsWithPrefix(_listsKey)
+        .map((settings) => _decodeLists(settings[''])),
+  ),
 );
 
 /// Every run, open and finished, the newest first.
 final checklistRunsProvider = StreamProvider<List<ChecklistRun>>(
-  (ref) => ref
-      .watch(storeProvider)
-      .watchSettingsWithPrefix(_runPrefix)
-      .map(
-        (settings) =>
-            [for (final raw in settings.values) ?ChecklistRun._decode(raw)]
-              ..sort((a, b) => b.startedAt.compareTo(a.startedAt)),
-      ),
+  (ref) => uncovered(
+    ref,
+    const [],
+    () => ref
+        .watch(storeProvider)
+        .watchSettingsWithPrefix(_runPrefix)
+        .map(
+          (settings) =>
+              [for (final raw in settings.values) ?ChecklistRun._decode(raw)]
+                ..sort((a, b) => b.startedAt.compareTo(a.startedAt)),
+        ),
+  ),
 );
 
 /// Changes the lists and runs.

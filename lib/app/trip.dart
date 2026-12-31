@@ -17,6 +17,7 @@ import '../l10n/l10n.dart';
 import '../radio/radio.dart';
 import 'battery_level.dart';
 import 'connection.dart';
+import 'cover_mode.dart';
 import 'notifications.dart';
 import 'position.dart';
 import 'safety.dart';
@@ -564,7 +565,7 @@ final tripLogProvider = StreamProvider.family<List<TripLogEntry>, String>(
 /// chats are showing, for the map. Empty without a radio.
 final tripDeadZonesProvider = Provider<List<TripDeadZone>>((ref) {
   final radioKey = ref.watch(radioKeyProvider);
-  if (radioKey == null) return const [];
+  if (radioKey == null || ref.watch(coverModeProvider)) return const [];
   return deadZonesIn(ref.watch(tripLogProvider(radioKey)).value ?? const []);
 });
 

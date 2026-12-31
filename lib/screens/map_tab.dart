@@ -29,6 +29,7 @@ import 'tak_layer.dart';
 import 'traffic_layer.dart';
 import 'packet_log_screen.dart';
 import 'places_layer.dart';
+import 'dead_zones_layer.dart';
 import '../app/position.dart';
 import '../app/range_rings.dart';
 import '../app/stale_nodes.dart';
@@ -434,6 +435,7 @@ class _MapTabState extends ConsumerState<MapTab> {
               ),
             if (pathLines.isNotEmpty) PolylineLayer(polylines: pathLines),
             const PlacesLayer(),
+            const DeadZonesLayer(),
             if (rings && me != null)
               RangeRingsLayer(
                 centre: me,

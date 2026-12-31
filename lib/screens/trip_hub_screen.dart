@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/cover_mode.dart';
 import '../app/safety.dart';
 import '../app/trip.dart';
 import '../app/trip_ruok.dart';
@@ -12,6 +13,7 @@ import '../widgets/core_widgets.dart';
 import '../widgets/notice.dart';
 import 'background_layer.dart';
 import 'chats_tab.dart' show CentredNote;
+import 'pin_pad.dart' show CoverGate;
 import 'trip_brief_screen.dart';
 import 'trip_log_view.dart';
 import 'trip_plan_screen.dart';
@@ -29,6 +31,9 @@ class TripHubScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // The plan, the roster and the log would give the cover away, so this
+    // page asks for the real PIN.
+    if (ref.watch(coverModeProvider)) return const CoverGate();
     final radioKey = ref.watch(radioKeyProvider);
     if (radioKey == null) {
       return BackgroundLayer(

@@ -10,6 +10,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../data/data.dart';
 import 'connection.dart';
+import 'cover_mode.dart';
 import 'range_rings.dart' show metresBetween;
 
 /// The most waypoints kept.
@@ -275,15 +276,19 @@ List<T> _decode<T>(String? raw, T? Function(Object? json) read) {
 
 /// The waypoints and routes on this phone.
 final placesProvider = StreamProvider<Places>(
-  (ref) => ref
-      .watch(storeProvider)
-      .watchSettingsWithPrefix('places:')
-      .map(
-        (settings) => Places(
-          waypoints: _decode(settings['waypoints'], Waypoint._fromJson),
-          routes: _decode(settings['routes'], PlaceRoute._fromJson),
+  (ref) => uncovered(
+    ref,
+    const Places(),
+    () => ref
+        .watch(storeProvider)
+        .watchSettingsWithPrefix('places:')
+        .map(
+          (settings) => Places(
+            waypoints: _decode(settings['waypoints'], Waypoint._fromJson),
+            routes: _decode(settings['routes'], PlaceRoute._fromJson),
+          ),
         ),
-      ),
+  ),
 );
 
 /// Whether the map draws waypoints and routes. On until turned off; saved
