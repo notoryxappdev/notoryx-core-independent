@@ -813,6 +813,7 @@ void main() {
         'team-tracking': 'Team tracking',
         'day-replay': 'Replay a day',
         'communities': 'Communities',
+        'tak': 'Share with TAK',
       };
       expect(hidden.keys.toSet(), coverHiddenTools);
       for (final MapEntry(:key, :value) in hidden.entries) {

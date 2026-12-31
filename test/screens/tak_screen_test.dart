@@ -7,6 +7,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:notoryx_core/app/cover_mode.dart';
 import 'package:notoryx_core/app/tak_feed.dart';
 import 'package:notoryx_core/l10n/l10n.dart';
 import 'package:notoryx_core/screens/tak_layer.dart';
@@ -278,6 +279,21 @@ void main() {
 
     void take(ProviderContainer container, String xml) =>
         container.read(takHeardProvider.notifier).take(utf8.encode(xml), now);
+
+    testWidgets('draws nothing under the cover', (tester) async {
+      final container = await pumpMap(tester);
+      take(container, cot('UNIT-1', 'Kim'));
+      await tester.pump();
+      expect(find.text('Kim'), findsOneWidget);
+      container.read(coverModeProvider.notifier).raise();
+      await tester.pump();
+      expect(find.byType(TakMarker), findsNothing);
+      expect(find.text('Kim'), findsNothing);
+      // Nothing was forgotten: it is back with the real PIN.
+      container.read(coverModeProvider.notifier).drop();
+      await tester.pump();
+      expect(find.text('Kim'), findsOneWidget);
+    });
 
     testWidgets('draws nothing until a position comes', (tester) async {
       await pumpMap(tester);

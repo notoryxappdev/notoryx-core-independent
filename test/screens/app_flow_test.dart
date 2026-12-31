@@ -15,6 +15,7 @@ import 'package:notoryx_core/app/read_aloud.dart';
 import 'package:notoryx_core/app/channel_directory.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:notoryx_core/app/connection.dart';
+import 'package:notoryx_core/app/cover_mode.dart';
 import 'package:notoryx_core/app/keep_alive.dart';
 import 'package:notoryx_core/app/deep_link_handler.dart';
 import 'package:notoryx_core/app/mesh_links.dart';
@@ -937,6 +938,34 @@ void main() {
     );
     await settle(tester);
     expect(find.widgetWithText(AppBar, '#trail'), findsOneWidget);
+    await cleanUp(tester);
+  });
+
+  testWidgets('under the cover a notification opens no chat and leaves no '
+      'draft', (tester) async {
+    await connect(tester);
+    final key = (await tester.runAsync(
+      () => MeshStore(db).watchRadios().first,
+    ))!.single.publicKey;
+    ProviderScope.containerOf(tester.element(find.byType(MaterialApp)))
+        .read(coverModeProvider.notifier)
+        .raise();
+    await settle(tester);
+    notifier.onOpen!(
+      NotificationPayload(
+        chat: (thread: Threads.channel(1), title: '#trail', isChannel: true),
+        id: 77,
+        radioKey: key,
+        sender: 'Ridge',
+        draft: 'On my way',
+      ),
+    );
+    await settle(tester);
+    expect(find.widgetWithText(AppBar, '#trail'), findsNothing);
+    expect(
+      await tester.runAsync(() => MeshStore(db).draft(key, Threads.channel(1))),
+      isNull,
+    );
     await cleanUp(tester);
   });
 
