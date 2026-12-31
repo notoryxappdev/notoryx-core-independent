@@ -192,13 +192,16 @@ class _TelemetryScreenState extends ConsumerState<TelemetryScreen> {
             Padding(padding: const EdgeInsets.only(top: 8), child: Text(note)),
           const SizedBox(height: 8),
           if (!widget.isSelf)
+            // Keyed, as the note above comes and goes and moves them.
             AutoRefreshCard(
+              key: const ValueKey('auto-refresh-card'),
               radioKey: radioKey,
               nodeKey: widget.nodeKey,
               onAsk: _ask,
             ),
           if (widget.type == NodeType.sensor && !widget.isSelf)
             LiveSensorCard(
+              key: const ValueKey('live-sensor-card'),
               nodeKey: widget.nodeKey,
               name: widget.name,
               readings: liveChoices(samples),

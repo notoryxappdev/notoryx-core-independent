@@ -2897,5 +2897,11 @@
   "liveEnded": "Aktualizacje na żywo skończyły się, bo upłynął czas.",
   "liveStopUnconfirmed": "Zatrzymano na tym telefonie. Czujnik nie potwierdził, więc wysyła dalej, aż upłynie jego czas.",
   "liveEndsSoonTitle": "Aktualizacje na żywo wkrótce się skończą",
-  "liveEndsSoonBody": "Aktualizacje na żywo z {name} skończą się za kilka minut. Otwórz odczyty czujnika, aby je przedłużyć."
+  "liveEndsSoonBody": "Aktualizacje na żywo z {name} skończą się za kilka minut. Otwórz odczyty czujnika, aby je przedłużyć.",
+  "fleetRadioBusy": "Radio odpytuje teraz inny przekaźnik. Spróbuj ponownie za minutę.",
+  "fleetWhyNoRadio": "radio nie było połączone",
+  "fleetBulkUnsure": "Brak odpowiedzi i nie udało się ponownie odczytać wartości. Mogła się zmienić.",
+  "fleetBulkLeaveTitle": "Zatrzymać i wyjść?",
+  "fleetBulkLeaveBody": "Najpierw zakończy się praca z przekaźnikiem odpytywanym teraz. Pozostałe zostaną pominięte, a wyniki i możliwość cofnięcia przepadną.",
+  "fleetBulkLeave": "Zatrzymaj i wyjdź"
 }

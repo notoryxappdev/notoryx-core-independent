@@ -7,6 +7,7 @@ import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/fleet.dart';
 import 'package:notoryx_core/app/fleet_poll.dart';
 import 'package:notoryx_core/app/fleet_radio.dart';
+import 'package:notoryx_core/app/remote_busy.dart';
 import 'package:notoryx_core/app/safety.dart';
 import 'package:notoryx_core/data/data.dart';
 
@@ -319,8 +320,9 @@ void main() {
 
     test('no poll starts while many repeaters are being changed', () async {
       timers.instant = true;
-      final busy = container.read(fleetRadioBusyProvider.notifier)
-        ..set(busy: true);
+      final busy = container.read(remoteBusyProvider.notifier);
+      final other = Object();
+      expect(busy.take(other), isTrue);
       expect(await polling().pollAll(), isFalse);
       await container.read(fleetScheduleProvider.future);
       container.listen(fleetSchedulerProvider, (_, _) {});
@@ -330,7 +332,7 @@ void main() {
       ticks.last();
       await turn();
       expect(radio.log, isEmpty);
-      busy.set(busy: false);
+      busy.release(other);
       ticks.last();
       await turn();
       await turn();
@@ -383,6 +385,87 @@ void main() {
       now = now.add(const Duration(hours: 5));
       await turn();
       expect(radio.log, isEmpty);
+    });
+
+    test('holds the radio for the whole run and gives it back', () async {
+      bool taken() => container.read(remoteBusyProvider);
+      final run = polling().pollAll();
+      await turn();
+      expect(taken(), isTrue);
+      // Only the job that has it can give it back.
+      container.read(remoteBusyProvider.notifier).release(Object());
+      expect(taken(), isTrue);
+      polling().stop();
+      await run;
+      expect(taken(), isFalse);
+
+      // Also with nothing to poll.
+      expect(await polling().pollAll(only: '09' * 32), isFalse);
+      expect(taken(), isFalse);
+    });
+
+    test('goes on through the new connection after a short drop', () async {
+      final run = polling().pollAll();
+      await turn();
+      final next = connected = FakeFleetRadio()
+        ..known.addAll(radio.known)
+        ..statuses.addAll(radio.statuses);
+      container.invalidate(fleetRadioProvider);
+      timers.instant = true;
+      timers.fire();
+      await run;
+      expect(statusOrder(), ['status 01']);
+      expect(next.log.where((l) => l.startsWith('status')), hasLength(2));
+    });
+
+    test('ends when the radio is gone, blaming no repeater', () async {
+      final run = polling().pollAll();
+      await turn();
+      connected = null;
+      container.invalidate(fleetRadioProvider);
+      timers.instant = true;
+      timers.fire();
+      expect(await run, isTrue);
+      expect(state().running, isFalse);
+      expect(state().done, 1);
+      expect(timers.asked, hasLength(1));
+      final list = await store.load();
+      expect(list.first.health.answeredAt, isNotNull);
+      for (final r in list.skip(1)) {
+        expect(r.health.polledAt, isNull);
+        expect(r.health.failure, isNull);
+      }
+      expect(container.read(remoteBusyProvider), isFalse);
+    });
+
+    test('a clock that was ahead does not hold up the schedule', () async {
+      timers.instant = true;
+      await container.read(fleetScheduleProvider.future);
+      container.listen(fleetSchedulerProvider, (_, _) {});
+      now = now.add(const Duration(days: 30));
+      await container.read(fleetScheduleProvider.notifier).set(6);
+      await turn();
+      now = now.subtract(const Duration(days: 30));
+      ticks.last();
+      await turn();
+      await turn();
+      expect(statusOrder(), hasLength(3));
+      // From here it counts as usual.
+      radio.log.clear();
+      now = now.add(const Duration(hours: 5));
+      ticks.last();
+      await turn();
+      expect(radio.log, isEmpty);
+    });
+
+    test('firmware read with a wrong clock is asked for again', () async {
+      radio.firmware[ridge] = 'v1.18.0';
+      now = now.add(const Duration(days: 30));
+      await polling().pollAll(only: ridge);
+      now = now.subtract(const Duration(days: 30));
+      radio.log.clear();
+      await polling().pollAll(only: ridge);
+      expect(radio.log, contains('cmd 01 ver'));
     });
   });
 }

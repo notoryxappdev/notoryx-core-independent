@@ -5000,5 +5000,11 @@
   "liveStopUnconfirmed": "Stopped on this phone. The sensor did not confirm, so it keeps sending until its time runs out.",
   "liveEndsSoonTitle": "Live updates end soon",
   "liveEndsSoonBody": "Live updates from {name} end in a few minutes. Open its sensor readings to extend them.",
-  "@liveEndsSoonBody": {"placeholders": {"name": {"type": "Object"}}}
+  "@liveEndsSoonBody": {"placeholders": {"name": {"type": "Object"}}},
+  "fleetRadioBusy": "The radio is busy asking another repeater. Try again in a minute.",
+  "fleetWhyNoRadio": "the radio was not connected",
+  "fleetBulkUnsure": "No answer, and it could not be read back. It may have changed.",
+  "fleetBulkLeaveTitle": "Stop and leave?",
+  "fleetBulkLeaveBody": "The repeater being asked now is finished first. The others are left out, and the results and Undo are lost.",
+  "fleetBulkLeave": "Stop and leave"
 }

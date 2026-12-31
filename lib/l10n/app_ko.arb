@@ -2897,5 +2897,11 @@
   "liveEnded": "시간이 다 되어 실시간 업데이트가 끝났습니다.",
   "liveStopUnconfirmed": "이 휴대폰에서는 중지했습니다. 센서가 확인하지 않아, 시간이 다 될 때까지 계속 보냅니다.",
   "liveEndsSoonTitle": "실시간 업데이트가 곧 끝납니다",
-  "liveEndsSoonBody": "{name}의 실시간 업데이트가 몇 분 뒤에 끝납니다. 연장하려면 센서 측정값을 여세요."
+  "liveEndsSoonBody": "{name}의 실시간 업데이트가 몇 분 뒤에 끝납니다. 연장하려면 센서 측정값을 여세요.",
+  "fleetRadioBusy": "무전기가 다른 리피터에 조회하는 중입니다. 1분 뒤에 다시 시도하세요.",
+  "fleetWhyNoRadio": "무전기가 연결되어 있지 않았습니다",
+  "fleetBulkUnsure": "응답이 없고 다시 읽을 수도 없었습니다. 값이 바뀌었을 수 있습니다.",
+  "fleetBulkLeaveTitle": "중지하고 나갈까요?",
+  "fleetBulkLeaveBody": "지금 조회 중인 리피터는 먼저 마칩니다. 나머지는 제외되고, 결과와 실행 취소는 사라집니다.",
+  "fleetBulkLeave": "중지하고 나가기"
 }

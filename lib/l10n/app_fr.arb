@@ -2897,5 +2897,11 @@
   "liveEnded": "Les mises à jour en direct sont terminées car le temps est écoulé.",
   "liveStopUnconfirmed": "Arrêté sur ce téléphone. Le capteur n’a pas confirmé, il continue donc d’envoyer jusqu’à la fin de son temps.",
   "liveEndsSoonTitle": "Fin prochaine des mises à jour en direct",
-  "liveEndsSoonBody": "Les mises à jour en direct de {name} se terminent dans quelques minutes. Ouvrez ses relevés pour les prolonger."
+  "liveEndsSoonBody": "Les mises à jour en direct de {name} se terminent dans quelques minutes. Ouvrez ses relevés pour les prolonger.",
+  "fleetRadioBusy": "La radio interroge déjà un autre répéteur. Réessayez dans une minute.",
+  "fleetWhyNoRadio": "la radio n’était pas connectée",
+  "fleetBulkUnsure": "Pas de réponse, et la relecture n’a pas abouti. La valeur a peut-être changé.",
+  "fleetBulkLeaveTitle": "Arrêter et quitter ?",
+  "fleetBulkLeaveBody": "Le répéteur en cours d’interrogation est d’abord terminé. Les autres sont laissés de côté, et les résultats ainsi que l’annulation sont perdus.",
+  "fleetBulkLeave": "Arrêter et quitter"
 }

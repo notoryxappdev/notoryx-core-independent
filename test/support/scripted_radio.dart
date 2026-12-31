@@ -513,6 +513,9 @@ class ScriptedRadio {
   final nodeTelemetry = <int, List<int>>{};
   final telemetryRequests = <List<int>>[];
 
+  /// Whether the radio itself turns telemetry requests to nodes down.
+  bool refuseTelemetry = false;
+
   List<List<int>> _telemetry(List<int> frame) {
     telemetryRequests.add(frame);
     if (frame.length == 4) {
@@ -525,6 +528,7 @@ class ScriptedRadio {
         ],
       ];
     }
+    if (refuseTelemetry) return [errorFrame(RadioErrorCode.tableFull)];
     final data = nodeTelemetry[frame[4]];
     return [
       [ResponseCode.sent, 0, ...u32(0xC0), ...u32(1000)],

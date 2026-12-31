@@ -18,6 +18,7 @@ import '../radio/radio.dart';
 import 'connection.dart';
 import 'language.dart';
 import 'notifications.dart';
+import 'remote_busy.dart';
 import 'safety.dart' show safetyClockProvider;
 import 'server_history.dart';
 import 'telemetry.dart';
@@ -60,9 +61,13 @@ const batteryMaxRepeaters = 128;
 /// Volts that can be a real battery reading.
 bool batteryVoltsOk(double volts) => volts.isFinite && volts > 0 && volts <= 20;
 
+/// How far ahead of the clock a reading may be before it counts as one
+/// saved while the clock was wrong.
+const batteryAheadOk = Duration(minutes: 10);
+
 /// The battery readings in [samples] (telemetry replies) and [checks]
 /// (status replies), oldest first: the last [batteryKeep] before [now],
-/// nothing at or before [clearedAt], at most [batteryMaxReadings].
+/// none from the future, nothing at or before [clearedAt], at most [batteryMaxReadings].
 List<BatteryReading> batteryReadings({
   required List<TelemetrySample> samples,
   required List<ServerCheck> checks,
@@ -70,9 +75,11 @@ List<BatteryReading> batteryReadings({
   DateTime? clearedAt,
 }) {
   final cutoff = now.subtract(batteryKeep);
+  final latest = now.add(batteryAheadOk);
   bool wanted(DateTime at, double volts) =>
       batteryVoltsOk(volts) &&
       !at.isBefore(cutoff) &&
+      !at.isAfter(latest) &&
       (clearedAt == null || at.isAfter(clearedAt));
 
   final all = <BatteryReading>[];
@@ -344,7 +351,10 @@ String? pickBatteryCheck({
   DateTime? bestAt;
   for (final key in lastChecks.keys.toList()..sort()) {
     final last = lastChecks[key];
-    if (last != null && now.difference(last) < interval) continue;
+    // A check that is still to come was noted while the clock was wrong.
+    if (last != null && !last.isAfter(now) && now.difference(last) < interval) {
+      continue;
+    }
     if (best == null) {
       best = key;
       bestAt = last;
@@ -547,6 +557,38 @@ final class BatteryWatchStore {
 
   Future<void> saveSettings(BatteryWatchSettings s) =>
       _store.saveSetting(BatteryWatchSettings.key, s.encode());
+
+  static const _recentKey = 'battery_watch_recent_v1';
+
+  /// When automatic checks were made in the hour before [now], on any
+  /// radio. Saved, so the limits hold when the app starts again.
+  Future<List<DateTime>> recentChecks(DateTime now) async {
+    Object? stored;
+    try {
+      stored = jsonDecode(await _store.setting(_recentKey) ?? '[]');
+    } on FormatException {
+      return const [];
+    }
+    final all = [
+      if (stored is List)
+        for (final ms in stored)
+          if (ms is int) DateTime.fromMillisecondsSinceEpoch(ms),
+    ];
+    return [
+      for (final t in all)
+        if (!t.isAfter(now) && now.difference(t) <= const Duration(hours: 1)) t,
+    ];
+  }
+
+  Future<void> saveRecentChecks(List<DateTime> checks) => _store.saveSetting(
+    _recentKey,
+    jsonEncode([for (final t in checks) t.millisecondsSinceEpoch]),
+  );
+
+  /// The keys of [radioKey]'s contacts.
+  Future<Set<String>> contactKeys(String radioKey) async => {
+    for (final c in await _store.contacts(radioKey)) c.publicKey,
+  };
 
   /// Every repeater with saved choices on [radioKey], by its key.
   Future<Map<String, BatteryEntry>> entries(String radioKey) async => {
@@ -769,7 +811,6 @@ final class BatteryWatchRunner {
   BatteryWatchRunner(this._ref);
 
   final Ref _ref;
-  final _recent = <DateTime>[];
   bool _busy = false;
   Future<void>? _queue;
 
@@ -788,31 +829,43 @@ final class BatteryWatchRunner {
       final watch = _watch;
       final entries = await watch.entries(radioKey);
       final settings = await watch.settings();
+      final contacts = await watch.contactKeys(radioKey);
+      final recent = await watch.recentChecks(_now());
       // The app may have closed while the database answered.
       if (!_ref.mounted) return null;
       final now = _now();
-      _recent.removeWhere((t) => now.difference(t) > const Duration(hours: 1));
       final nodeKey = pickBatteryCheck(
         now: now,
         lastChecks: {
           for (final MapEntry(:key, :value) in entries.entries)
-            if (value.watched) key: value.lastCheck,
+            // The radio can't ask one that is no longer a contact.
+            if (value.watched && contacts.contains(key)) key: value.lastCheck,
         },
         interval: settings.interval,
-        recent: _recent,
+        recent: recent,
       );
       if (nodeKey == null) return null;
-      _recent.add(now);
-      await watch.change(radioKey, nodeKey, (e) => e.copyWith(lastCheck: now));
-      var answered = false;
+      final remote = _ref.read(remoteBusyProvider.notifier);
+      if (!remote.take(this)) return null; // still due at the next look
+      final bool answered;
       try {
+        await watch.saveRecentChecks([...recent, now]);
+        await watch.change(
+          radioKey,
+          nodeKey,
+          (e) => e.copyWith(lastCheck: now),
+        );
         answered =
             await state.sync.requestTelemetry(PublicKey.fromHex(nodeKey)) !=
             null;
       } on RadioRequestException catch (e) {
+        // It was never asked, so its silence says nothing.
         if (_ref.mounted) {
           _ref.read(connectionLogProvider).add('battery watch: $e');
         }
+        return nodeKey;
+      } finally {
+        remote.release(this);
       }
       if (!_ref.mounted) return nodeKey;
       await noteResult(radioKey, nodeKey, answered: answered);

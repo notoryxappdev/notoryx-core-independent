@@ -2897,5 +2897,11 @@
   "liveEnded": "De live updates zijn gestopt omdat de tijd om is.",
   "liveStopUnconfirmed": "Gestopt op deze telefoon. De sensor bevestigde niet en blijft dus sturen tot zijn tijd om is.",
   "liveEndsSoonTitle": "Live updates stoppen binnenkort",
-  "liveEndsSoonBody": "De live updates van {name} stoppen over een paar minuten. Open de sensormetingen om ze te verlengen."
+  "liveEndsSoonBody": "De live updates van {name} stoppen over een paar minuten. Open de sensormetingen om ze te verlengen.",
+  "fleetRadioBusy": "De radio bevraagt nu een andere repeater. Probeer het over een minuut opnieuw.",
+  "fleetWhyNoRadio": "de radio was niet verbonden",
+  "fleetBulkUnsure": "Geen antwoord, en teruglezen lukte niet. De waarde is misschien veranderd.",
+  "fleetBulkLeaveTitle": "Stoppen en weggaan?",
+  "fleetBulkLeaveBody": "De repeater die nu bevraagd wordt, wordt eerst afgemaakt. De andere worden overgeslagen, en de resultaten en het ongedaan maken gaan verloren.",
+  "fleetBulkLeave": "Stoppen en weggaan"
 }

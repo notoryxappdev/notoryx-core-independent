@@ -2897,5 +2897,11 @@
   "liveEnded": "Aktualizácie naživo sa skončili, lebo vypršal čas.",
   "liveStopUnconfirmed": "Na tomto telefóne zastavené. Senzor nepotvrdil, takže bude posielať, kým mu nevyprší čas.",
   "liveEndsSoonTitle": "Aktualizácie naživo sa čoskoro skončia",
-  "liveEndsSoonBody": "Aktualizácie naživo z {name} sa skončia o pár minút. Otvorte údaje senzora a predĺžte ich."
+  "liveEndsSoonBody": "Aktualizácie naživo z {name} sa skončia o pár minút. Otvorte údaje senzora a predĺžte ich.",
+  "fleetRadioBusy": "Rádio sa práve pýta iného opakovača. Skúste to znova o minútu.",
+  "fleetWhyNoRadio": "rádio nebolo pripojené",
+  "fleetBulkUnsure": "Žiadna odpoveď a hodnotu sa nepodarilo znova načítať. Možno sa zmenila.",
+  "fleetBulkLeaveTitle": "Zastaviť a odísť?",
+  "fleetBulkLeaveBody": "Opakovač, ktorého sa rádio práve pýta, sa najprv dokončí. Ostatné sa vynechajú a výsledky aj možnosť vrátiť zmeny sa stratia.",
+  "fleetBulkLeave": "Zastaviť a odísť"
 }

@@ -50,6 +50,7 @@ String fleetProblemReason(FleetBulkProblem problem, AppLocalizations l10n) =>
       FleetBulkProblem.notAdmin => l10n.fleetWhyNotAdmin,
       FleetBulkProblem.noAnswer => l10n.fleetWhyNoAnswer,
       FleetBulkProblem.refused => l10n.fleetWhyRefused,
+      FleetBulkProblem.noRadio => l10n.fleetWhyNoRadio,
       FleetBulkProblem.other => l10n.fleetWhyOther,
     };
 

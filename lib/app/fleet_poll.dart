@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'connection.dart';
 import 'fleet.dart';
 import 'fleet_radio.dart';
+import 'remote_busy.dart';
 import 'safety.dart';
 
 /// The pause between two repeaters.
@@ -149,7 +150,8 @@ final class FleetPoller {
     if (status == null) return failed(FleetFailure.noAnswer);
     final now = _clock();
     bool stale(DateTime? at, Duration fresh) =>
-        at == null || now.difference(at) > fresh;
+        // A time still to come was written while the clock was wrong.
+        at == null || at.isAfter(now) || now.difference(at) > fresh;
 
     var firmware = was.firmware;
     var firmwareAt = was.firmwareAt;
@@ -231,36 +233,49 @@ class FleetPolling extends Notifier<FleetPollState> {
   @override
   FleetPollState build() => const FleetPollState();
 
-  FleetPoller? _poller() {
-    final radio = ref.read(fleetRadioProvider);
-    if (radio == null) return null;
-    return FleetPoller(
-      radio: radio,
-      store: ref.read(fleetStoreProvider),
-      secrets: ref.read(fleetSecretsProvider),
-      clock: ref.read(safetyClockProvider),
-    );
+  /// Polls every repeater on the list, or only [only]. False when a run is
+  /// already going, something else is asking through the radio, or no radio
+  /// is connected. Ends early when the radio goes away: the repeaters after
+  /// that weren't asked, so nothing is held against them.
+  Future<bool> pollAll({String? only}) async {
+    final radioKey = ref.read(fleetRadioProvider)?.radioKey;
+    if (state.running || radioKey == null) return false;
+    final busy = ref.read(remoteBusyProvider.notifier);
+    final hold = Object();
+    if (!busy.take(hold)) return false;
+    try {
+      return await _run(radioKey, only);
+    } finally {
+      busy.release(hold);
+    }
   }
 
-  /// Polls every repeater on the list, or only [only]. False when a run is
-  /// already going, a change on many repeaters is, or no radio is connected.
-  Future<bool> pollAll({String? only}) async {
-    if (state.running || ref.read(fleetRadioBusyProvider)) return false;
-    final poller = _poller();
-    if (poller == null) return false;
+  Future<bool> _run(String radioKey, String? only) async {
     final store = ref.read(fleetStoreProvider);
     final all = await store.load();
     final targets = [
       for (final r in all)
         if (only == null || r.key == only) r,
     ];
-    if (targets.isEmpty || state.running) return false;
+    if (targets.isEmpty || !ref.mounted) return false;
     final pacer = _pacer = FleetPacer(ref.read(fleetTimerProvider));
     state = FleetPollState(running: true, total: targets.length);
     var done = 0;
     try {
       await runPaced(targets, pacer, ref.read(fleetGapProvider), (r) async {
         if (!ref.mounted) return;
+        // Looked up each time: after a short drop there is a new one.
+        final radio = ref.read(fleetRadioProvider);
+        if (radio == null || radio.radioKey != radioKey) {
+          pacer.stop();
+          return;
+        }
+        final poller = FleetPoller(
+          radio: radio,
+          store: store,
+          secrets: ref.read(fleetSecretsProvider),
+          clock: ref.read(safetyClockProvider),
+        );
         state = FleetPollState(
           running: true,
           done: done,
@@ -349,19 +364,6 @@ final fleetTickerProvider = Provider<FleetTicker>(
       (tick) => Timer.periodic(const Duration(minutes: 1), (_) => tick()),
 );
 
-/// Whether a change on many repeaters is using the radio. Polls don't
-/// start meanwhile; a scheduled one looks again a minute later.
-final fleetRadioBusyProvider = NotifierProvider<FleetRadioBusy, bool>(
-  FleetRadioBusy.new,
-);
-
-class FleetRadioBusy extends Notifier<bool> {
-  @override
-  bool build() => false;
-
-  void set({required bool busy}) => state = busy;
-}
-
 /// Polls the list on the chosen schedule while the app is running and a
 /// radio is connected.
 final fleetSchedulerProvider = Provider<void>((ref) {
@@ -371,20 +373,25 @@ final fleetSchedulerProvider = Provider<void>((ref) {
   var busy = false;
   Future<void> check() async {
     if (busy || ref.read(fleetPollProvider).running) return;
-    if (ref.read(fleetRadioBusyProvider)) return;
+    // Something else is asking: look again at the next tick.
+    if (ref.read(remoteBusyProvider)) return;
     busy = true;
     try {
       final store = ref.read(storeProvider);
       final now = ref.read(safetyClockProvider)();
       final last = int.tryParse(await store.setting(_lastRunSetting) ?? '');
-      if (last != null &&
-          now.millisecondsSinceEpoch - last <
-              Duration(hours: hours).inMilliseconds) {
-        return;
-      }
+      // A last run that is still to come was noted while the clock was
+      // wrong, and must not hold up the next one.
+      final since = last == null ? -1 : now.millisecondsSinceEpoch - last;
+      if (since >= 0 && since < Duration(hours: hours).inMilliseconds) return;
       await store.saveSetting(_lastRunSetting, '${now.millisecondsSinceEpoch}');
       if (!ref.mounted) return;
-      await ref.read(fleetPollProvider.notifier).pollAll();
+      final started = await ref.read(fleetPollProvider.notifier).pollAll();
+      if (started) return;
+      // Something else got in first. It is still due.
+      await (last == null
+          ? store.removeSetting(_lastRunSetting)
+          : store.saveSetting(_lastRunSetting, '$last'));
     } on Object catch (e) {
       if (ref.mounted) ref.read(connectionLogProvider).add('fleet poll: $e');
     } finally {

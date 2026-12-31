@@ -52,7 +52,9 @@ class _FleetRepeaterScreenState extends ConsumerState<FleetRepeaterScreen> {
         context,
         ref.read(fleetRadioProvider) == null
             ? l10n.connectToTheRadioFirst
-            : l10n.fleetBusy,
+            : ref.read(fleetPollProvider).running
+            ? l10n.fleetBusy
+            : l10n.fleetRadioBusy,
       );
     }
   }

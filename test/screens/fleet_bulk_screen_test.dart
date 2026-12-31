@@ -1,4 +1,6 @@
 // One change on many repeaters, on screen, against a made up mesh.
+import 'dart:async';
+
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -315,6 +317,66 @@ void main() {
     expect(sets(), ['03 set advert.interval 90']);
     expect(inRow(barn, 'Changed and checked'), findsOneWidget);
     expect(inRow(creek, '120 \u2192 90'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('leaving during a run asks first, and the next run waits', (
+    tester,
+  ) async {
+    await open(tester, home: const FleetScreen());
+    await tap(tester, key('fleet-bulk'));
+    await type(tester, '90');
+    final gate = radio.hold = Completer<void>();
+    await tap(tester, key('fleet-bulk-read'));
+
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(find.text('Stop and leave?'), findsOneWidget);
+    await tap(tester, find.text('Cancel'));
+    expect(find.byType(FleetBulkScreen), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    await tap(tester, key('fleet-bulk-leave'));
+    expect(find.byType(FleetBulkScreen), findsNothing);
+
+    // The one being asked isn't done: a poll or a new change has to wait.
+    await tap(tester, key('fleet-poll-all'));
+    expect(find.textContaining('The radio is busy asking'), findsOneWidget);
+    expect(radio.log, ['login 03']);
+    await tap(tester, key('fleet-bulk'));
+    await type(tester, '90');
+    expect(find.textContaining('The radio is busy asking'), findsWidgets);
+    expect(enabled(tester, 'fleet-bulk-read'), isFalse);
+
+    radio.hold = null;
+    gate.complete();
+    await settle(tester);
+    expect(enabled(tester, 'fleet-bulk-read'), isTrue);
+    // Nobody else was asked, and with no run going there is no question.
+    expect(radio.log.where((l) => l.startsWith('login')), hasLength(1));
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(find.byType(FleetBulkScreen), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('one that may have changed says so and is in Undo', (
+    tester,
+  ) async {
+    await open(tester);
+    await type(tester, '90');
+    await tap(tester, key('fleet-bulk-read'));
+    radio.onCommand = (repeater, command) =>
+        repeater == creek ? null : FakeFleetRadio.usual;
+    await tap(tester, key('fleet-bulk-send'));
+    await tap(tester, key('fleet-bulk-confirm'));
+    expect(inRow(creek, 'It may have changed.'), findsOneWidget);
+    expect(key('fleet-bulk-retry'), findsOneWidget);
+    radio.onCommand = null;
+    radio.log.clear();
+    await tap(tester, key('fleet-bulk-undo'));
+    expect(sets(), contains('02 set advert.interval 120'));
     await close(tester);
   });
 

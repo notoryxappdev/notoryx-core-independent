@@ -137,6 +137,7 @@ void main() {
 
   group('the runner', () {
     late FakeFleetRadio radio;
+    FakeFleetRadio? connected;
     late FakeTimers timers;
     late FleetBulkRunner runner;
     late FleetPacer pacer;
@@ -150,10 +151,11 @@ void main() {
       for (final r in fleet) {
         radio.settings[r.key] = {'advert.interval': '120'};
       }
+      connected = radio;
       timers = FakeTimers()..instant = true;
       pacer = FleetPacer(timers.start);
       runner = FleetBulkRunner(
-        radio: radio,
+        connected: () => connected,
         password: (key) async => 'pw-${key.substring(0, 2)}',
         pacer: pacer,
         gap: gap,
@@ -388,5 +390,133 @@ void main() {
       await reading;
       unawaited(Future<void>.value());
     });
+
+    /// The same radio after a dropped connection, with the same repeaters.
+    FakeFleetRadio again({String radioKey = 'radio'}) =>
+        FakeFleetRadio(radioKey: radioKey)
+          ..known.addAll(radio.known)
+          ..settings.addAll(radio.settings);
+
+    test('goes on through the new connection after a short drop', () async {
+      await runner.read(setting, fleet);
+      timers.instant = false;
+      final sending = runner.send('90');
+      await turn();
+      expect(row(ridge).outcome, FleetBulkOutcome.confirmed);
+      radio.log.clear();
+      final next = connected = again();
+      timers.instant = true;
+      timers.fire();
+      await sending;
+      expect(radio.log, isEmpty);
+      expect(next.log.where((l) => l.contains(' set ')), hasLength(2));
+      expect([
+        for (final r in runner.rows) r.outcome,
+      ], everyElement(FleetBulkOutcome.confirmed));
+
+      // Undo uses it too, and late answers are heard through it.
+      final last = connected = again();
+      next.log.clear();
+      last.onCommand = (key, command) => null;
+      await runner.undo();
+      expect(next.log, isEmpty);
+      expect(last.log.where((l) => l.contains(' set ')), hasLength(3));
+    });
+
+    test('late answers are heard through the new connection', () async {
+      await runner.read(setting, fleet);
+      final next = connected = again();
+      next.onCommand = (key, command) =>
+          command.startsWith('set') ? null : FakeFleetRadio.usual;
+      await runner.send('90');
+      expect(row(ridge).problem, FleetBulkProblem.noAnswer);
+      next.lateReplies.add((
+        key: ridge,
+        command: 'set advert.interval 90',
+        reply: 'OK',
+      ));
+      await turn();
+      expect(row(ridge).outcome, FleetBulkOutcome.unconfirmed);
+    });
+
+    test('ends when the radio is gone, and the rest can be tried', () async {
+      await runner.read(setting, fleet);
+      timers.instant = false;
+      final sending = runner.send('90');
+      await turn();
+      connected = null;
+      timers.instant = true;
+      timers.fire();
+      timers.asked.clear();
+      await sending;
+      expect(timers.asked, isEmpty, reason: 'no waiting for nothing');
+      expect(row(ridge).outcome, FleetBulkOutcome.confirmed);
+      for (final key in [creek, barn]) {
+        expect(row(key).outcome, FleetBulkOutcome.failed);
+        expect(row(key).problem, FleetBulkProblem.noRadio);
+      }
+      connected = again();
+      await runner.retryFailed();
+      expect([
+        for (final r in runner.rows) r.outcome,
+      ], everyElement(FleetBulkOutcome.confirmed));
+      await runner.undo();
+      expect([
+        for (final r in runner.rows) r.outcome,
+      ], everyElement(FleetBulkOutcome.undone));
+    });
+
+    test('ends when another radio takes over during the run', () async {
+      await runner.read(setting, fleet);
+      timers.instant = false;
+      final sending = runner.send('90');
+      await turn();
+      final other = connected = again(radioKey: 'other');
+      timers.instant = true;
+      timers.fire();
+      await sending;
+      expect(other.log, isEmpty);
+      expect(row(creek).problem, FleetBulkProblem.noRadio);
+    });
+
+    test('a lost answer is settled by reading back', () async {
+      await runner.read(setting, fleet);
+      radio.onCommand = (key, command) {
+        if (!command.startsWith('set')) {
+          return key == creek ? null : FakeFleetRadio.usual;
+        }
+        // Ridge and Creek take it, Barn never hears it.
+        if (key != barn) radio.settings[key]!['advert.interval'] = '90';
+        return null;
+      };
+      radio.log.clear();
+      await runner.send('90');
+      // Read back once each, no more.
+      expect(commands().where((c) => c.contains('get')), hasLength(3));
+      expect(row(ridge).outcome, FleetBulkOutcome.confirmed);
+      expect(row(creek).outcome, FleetBulkOutcome.unsure);
+      expect(row(creek).canUndo, isTrue);
+      expect(row(creek).canRetry, isTrue);
+      expect(row(barn).outcome, FleetBulkOutcome.failed);
+      expect(row(barn).canUndo, isFalse);
+
+      radio.onCommand = null;
+      await runner.undo();
+      expect(radio.settings[creek]!['advert.interval'], '120');
+      expect(row(creek).outcome, FleetBulkOutcome.undone);
+    });
+
+    test(
+      'one that may have changed has no Undo without its old value',
+      () async {
+        radio.settings[creek]!.clear();
+        await runner.read(setting, fleet);
+        radio.onCommand = (key, command) => null;
+        await runner.send('90');
+        expect(row(creek).outcome, FleetBulkOutcome.unsure);
+        expect(row(creek).canUndo, isFalse);
+        expect(row(ridge).canUndo, isTrue);
+      },
+    );
   });
 }

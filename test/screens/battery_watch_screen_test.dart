@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/battery_watch.dart';
 import 'package:notoryx_core/app/notifications.dart';
+import 'package:notoryx_core/app/remote_busy.dart';
 import 'package:notoryx_core/app/server_history.dart';
 import 'package:notoryx_core/radio/radio.dart';
 import 'package:notoryx_core/screens/battery_watch_screen.dart';
@@ -293,6 +294,93 @@ void main() {
     unawaited(runner.noteResult(app.radioKey, ridge.hex, answered: true));
     await app.settle();
     expect(notifier.shown, hasLength(1));
+    await app.close();
+  });
+
+  Future<void> watchBoth(ConnectedApp app) async {
+    final watch = BatteryWatchStore(app.store);
+    for (final node in [ridge, creek]) {
+      await watch.change(
+        app.radioKey,
+        node.hex,
+        (e) => e.copyWith(watched: true),
+      );
+    }
+  }
+
+  testWidgets('starting the app again does not reset the limits', (
+    tester,
+  ) async {
+    var now = DateTime.now();
+    final app = await open(tester, clock: () => now, before: watchBoth);
+    final scope = container(tester);
+    expect(await tick(app, scope.read(batteryWatchRunnerProvider)), ridge.hex);
+    // A new runner is what a restart leaves.
+    now = now.add(const Duration(seconds: 90));
+    expect(await tick(app, scope.refresh(batteryWatchRunnerProvider)), isNull);
+    now = now.add(const Duration(seconds: 30));
+    expect(
+      await tick(app, scope.refresh(batteryWatchRunnerProvider)),
+      creek.hex,
+    );
+    await app.close();
+  });
+
+  testWidgets('waits while something else is asking through the radio', (
+    tester,
+  ) async {
+    final app = await open(tester, before: watchBoth);
+    final scope = container(tester);
+    final runner = scope.read(batteryWatchRunnerProvider);
+    final busy = scope.read(remoteBusyProvider.notifier);
+    expect(busy.take(app), isTrue);
+    expect(await tick(app, runner), isNull);
+    expect(app.radio.telemetryRequests, isEmpty);
+    final entries = await app.run(
+      () => BatteryWatchStore(app.store).entries(app.radioKey),
+    );
+    expect(entries[ridge.hex]!.lastCheck, isNull, reason: 'still due');
+    expect(entries[ridge.hex]!.misses, 0);
+    busy.release(app);
+
+    // Holds it while it asks, and gives it back.
+    final seen = <bool>[];
+    scope.listen(remoteBusyProvider, (_, on) => seen.add(on));
+    expect(await tick(app, runner), ridge.hex);
+    expect(seen, [true, false]);
+    await app.close();
+  });
+
+  testWidgets('one that is no longer a contact is not asked', (tester) async {
+    final app = await open(
+      tester,
+      before: (app) async {
+        await watchBoth(app);
+        await app.store.removeContact(app.radioKey, ridge);
+      },
+    );
+    final runner = container(tester).read(batteryWatchRunnerProvider);
+    expect(await tick(app, runner), creek.hex);
+    await app.close();
+  });
+
+  testWidgets('a check the radio could not send is not silence', (
+    tester,
+  ) async {
+    final app = await open(
+      tester,
+      prepare: (radio) => radio.refuseTelemetry = true,
+      before: watchBoth,
+    );
+    final scope = container(tester);
+    final runner = scope.read(batteryWatchRunnerProvider);
+    expect(await tick(app, runner), ridge.hex);
+    final entry = (await app.run(
+      () => BatteryWatchStore(app.store).entries(app.radioKey),
+    ))[ridge.hex]!;
+    expect(entry.lastCheck, isNotNull);
+    expect(entry.misses, 0);
+    expect(scope.read(remoteBusyProvider), isFalse);
     await app.close();
   });
 

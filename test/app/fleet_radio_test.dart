@@ -2,8 +2,11 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/fleet_radio.dart';
+import 'package:notoryx_core/app/radio_connector.dart';
 import 'package:notoryx_core/app/server_history.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/radio/radio.dart';
@@ -12,6 +15,17 @@ import '../support/fake_fleet_radio.dart';
 import '../support/fake_radio_link.dart';
 import '../support/radio_frames.dart';
 import '../support/scripted_radio.dart';
+
+class _Shown extends ConnectionController {
+  _Shown(this._first);
+
+  final RadioConnectionState _first;
+
+  @override
+  RadioConnectionState build() => _first;
+
+  void show(RadioConnectionState next) => state = next;
+}
 
 /// Always zero, so the first tag is 00.
 class _Zero implements Random {
@@ -228,6 +242,31 @@ void main() {
       expect(late.single, (key: ridge, command: 'set af 1', reply: 'OK'));
       timers.fire();
       expect(await second, isNull);
+    });
+
+    test('stays the same when only the settings of the radio change', () async {
+      // A new object each time, as after saving the radio's settings.
+      Connected connected() => Connected(
+        radio: sync.radio!,
+        sync: sync,
+        target: const BleTarget(deviceId: 'aa', label: 'Test', rssi: -60),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          connectionProvider.overrideWith(() => _Shown(connected())),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(fleetRadioProvider, (_, _) {});
+      final before = container.read(fleetRadioProvider)!;
+      final shown = container.read(connectionProvider.notifier) as _Shown;
+      shown.show(connected());
+      expect(container.read(fleetRadioProvider), same(before));
+      radio.consoleReply = 'v1.18.0';
+      expect(await before.command(ridge, 'ver'), 'v1.18.0');
+      shown.show(const Disconnected());
+      expect(container.read(fleetRadioProvider), isNull);
     });
 
     test('counts neighbours without asking for the list', () async {
