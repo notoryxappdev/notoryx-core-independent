@@ -16,9 +16,11 @@ import 'bot_commands.dart';
 import 'area_messages.dart';
 import 'chat_send.dart';
 import 'connection.dart';
+import 'cover_mode.dart';
 import 'message_filters.dart';
 import 'notifications.dart';
 import 'safety.dart';
+import 'trip_ruok.dart' show ruokQuestion;
 
 const botSetting = 'bot_settings';
 
@@ -135,9 +137,11 @@ final class BotSettings {
   });
 }
 
-/// Whether [text] is SOS or check-in traffic. A bot must never answer it:
-/// any reply tells the sender's app that a person has answered their SOS.
+/// Whether [text] is SOS or check-in traffic, or asks whether someone is OK.
+/// A bot must never answer it: any reply tells the sender's app that a
+/// person has answered.
 bool isSafetyTraffic(String text) =>
+    text.toLowerCase().contains(ruokQuestion.toLowerCase()) ||
     RegExp(r'\bsos\b', caseSensitive: false).hasMatch(text) ||
     text.startsWith('Check-in:') ||
     text.startsWith('Missed check-in');
@@ -206,9 +210,7 @@ final class BotEngine {
       final last = _lastSent[key];
       if (last != null && now.difference(last) < wait) continue;
       final text = _fill(rule.reply, senderName, now);
-      if (text.isEmpty || utf8.encode(text).length > maxDirectTextBytes) {
-        continue;
-      }
+      if (text.isEmpty) continue;
       _lastSent[key] = now;
       _budget.note(now);
       return text;
@@ -299,7 +301,8 @@ final botRunnerProvider = Provider<void>((ref) {
 
   Future<void> handle(Connected state, Message m) async {
     final settings = await ref.read(botsProvider.future);
-    if (!settings.enabled) return;
+    // Under the cover the app sends nothing by itself.
+    if (!settings.enabled || ref.read(coverModeProvider)) return;
     if (await autoSendHold(ref) == AutoSendHold.sos) return;
     // An answer can't keep to the limit the person chose for this chat.
     if (ref.read(chatLimitedProvider(m.thread))) return;
@@ -308,6 +311,7 @@ final botRunnerProvider = Provider<void>((ref) {
     final name = m.kind == MessageKind.channel
         ? m.senderName ?? 'there'
         : (await chatLinkFor(store, state.radio.key, m.thread)).title;
+    await ref.read(autoSendBudgetProvider).loaded;
     final reply = engine.decide(
       settings,
       m,
@@ -329,17 +333,19 @@ final botRunnerProvider = Provider<void>((ref) {
     try {
       // A late answer is no use, so it waits only this long for a scan.
       if (!await state.sync.session.untilHome(botAnswerWait)) return;
-      if (await autoSendHold(ref) != null) return;
-      if (ref.read(chatLimitedProvider(m.thread))) return;
-      // Marked as automatic, unless that would make it too long to send.
-      final marked = taggedAutomatic(reply);
-      final fits = await fitsOneMessage(
+      // Always marked as automatic, or it would be taken for a person's.
+      final marked = await shortenedToFit(
         store,
         m.thread,
-        marked,
+        reply,
+        taggedAutomatic,
         radioName: state.radio.self.name,
       );
-      await sendToThread(state, store, m.thread, fits ? marked : reply);
+      if (marked == null) return;
+      if (await autoSendHold(ref) != null) return;
+      if (ref.read(coverModeProvider)) return;
+      if (ref.read(chatLimitedProvider(m.thread))) return;
+      await sendToThread(state, store, m.thread, marked);
     } on Object catch (e) {
       ref.read(connectionLogProvider).add('auto-reply: $e');
     }

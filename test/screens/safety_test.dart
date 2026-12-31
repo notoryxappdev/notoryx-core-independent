@@ -393,6 +393,28 @@ void main() {
     await cleanUp(tester);
   });
 
+  testWidgets('automatic messages do not hide that someone is quiet', (
+    tester,
+  ) async {
+    await openSafety(tester);
+    await addAlice(tester);
+    await tester.scrollUntilVisible(
+      find.text('Warn me if a trip contact is quiet for'),
+      200,
+    );
+    await tester.pump();
+    await tester.tap(find.text('Warn me if a trip contact is quiet for'));
+    await settle(tester);
+    await tester.tap(find.text('1 hour').last);
+    await settle(tester);
+    await wait(tester, const Duration(minutes: 40));
+    await hearAlice(tester, '[auto] Battery 80%');
+    notifier.shown.clear();
+    await wait(tester, const Duration(minutes: 25));
+    expect(notifier.shown.single.title, 'Alice has gone quiet');
+    await cleanUp(tester);
+  });
+
   testWidgets('a missed check-in reminds, then tells the chat', (tester) async {
     await openSafety(tester);
     await tester.scrollUntilVisible(find.text('Check in every'), 200);

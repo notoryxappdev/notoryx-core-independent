@@ -15,6 +15,7 @@ import 'package:latlong2/latlong.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
+import 'automated_text.dart';
 import 'battery_level.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
@@ -579,13 +580,17 @@ final tripNowProvider = StreamProvider.autoDispose<DateTime>((ref) async* {
   yield* Stream.periodic(const Duration(seconds: 30), (_) => clock());
 });
 
-/// The newest message that came from one person, or null.
+/// The newest message that one person wrote themself, or null.
 final tripLastMessageProvider = StreamProvider.autoDispose
     .family<Message?, ({String radioKey, String key})>(
       (ref, who) => ref
           .watch(storeProvider)
           .watchThread(who.radioKey, Threads.direct(who.key), newest: 30)
-          .map((thread) => thread.where((m) => !m.outgoing).lastOrNull),
+          .map(
+            (thread) => thread
+                .where((m) => !m.outgoing && !isAutomated(m.body))
+                .lastOrNull,
+          ),
     );
 
 final _heardTimesProvider = StreamProvider.autoDispose

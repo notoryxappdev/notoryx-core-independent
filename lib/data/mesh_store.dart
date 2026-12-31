@@ -963,20 +963,36 @@ SELECT k FROM asked WHERE short IN (
   /// When the newest message from the other side of [thread] was stored,
   /// or null if none ever arrived.
   Future<DateTime?> lastIncomingAt(String radioKey, String thread) async {
-    final row =
-        await (_db.select(_db.messages)
-              ..where(
-                (m) =>
-                    m.radioKey.equals(radioKey) &
-                    m.thread.equals(thread) &
-                    m.outgoing.equals(false),
-              )
-              ..orderBy([(m) => OrderingTerm.desc(m.id)])
-              ..limit(1))
-            .getSingleOrNull();
-    return row == null
-        ? null
-        : DateTime.fromMillisecondsSinceEpoch(row.storedAt);
+    final m = await lastIncoming(radioKey, thread);
+    return m == null ? null : DateTime.fromMillisecondsSinceEpoch(m.storedAt);
+  }
+
+  /// The newest message from the other side of [thread], or the newest that
+  /// [where] says yes to. It looks through the last 500 of them at most.
+  Future<Message?> lastIncoming(
+    String radioKey,
+    String thread, {
+    bool Function(Message m)? where,
+  }) async {
+    const page = 50, pages = 10;
+    for (var i = 0; i < pages; i++) {
+      final rows =
+          await (_db.select(_db.messages)
+                ..where(
+                  (m) =>
+                      m.radioKey.equals(radioKey) &
+                      m.thread.equals(thread) &
+                      m.outgoing.equals(false),
+                )
+                ..orderBy([(m) => OrderingTerm.desc(m.id)])
+                ..limit(where == null ? 1 : page, offset: i * page))
+              .get();
+      for (final m in rows) {
+        if (where == null || where(m)) return m;
+      }
+      if (where == null || rows.length < page) return null;
+    }
+    return null;
   }
 
   /// The radio accepted the message. Direct messages carry the [ackCode]

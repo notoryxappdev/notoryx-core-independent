@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/automated_text.dart';
 import '../app/bots.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
@@ -130,7 +131,9 @@ class _RuleDialogState extends State<_RuleDialog> {
   Widget build(BuildContext context) {
     final reply = _reply.text.trim();
     final away = _trigger.text.trim().isEmpty;
-    final fits = utf8.encode(reply).length <= maxDirectTextBytes;
+    // It goes out with the mark for automatic messages in front.
+    final fits =
+        utf8.encode(taggedAutomatic(reply)).length <= maxDirectTextBytes;
     return AlertDialog(
       title: Text(context.l10n.newRule),
       content: SingleChildScrollView(
