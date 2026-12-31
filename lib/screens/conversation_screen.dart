@@ -34,6 +34,7 @@ import '../app/link_preview.dart';
 import '../app/mesh_links.dart';
 import '../app/places.dart' show sharedPlaceName;
 import '../app/position.dart';
+import '../app/radios.dart';
 import '../app/read_aloud.dart';
 import '../app/reactions.dart';
 import '../app/translate.dart';
@@ -63,6 +64,7 @@ import 'open_check_in_label.dart';
 import 'places_screen.dart' show saveSharedPlace;
 import 'position_map_screen.dart';
 import 'quick_messages_screen.dart';
+import 'radios_screen.dart' show ContinueElsewhereButton;
 import 'scheduled_screen.dart';
 import '../l10n/l10n.dart';
 import '../widgets/linked_text.dart';
@@ -103,6 +105,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
 
   /// The radio the draft in the box belongs to, once it has been loaded.
   String? _draftRadio;
+
+  /// Tells whether another radio was put in use since this chat opened.
+  late final int _radioSwitches;
   Timer? _draftSave;
   late final StreamSubscription<DraftAddition> _draftAdded;
 
@@ -137,6 +142,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _openThread = ref.read(openThreadProvider.notifier);
+    _radioSwitches = ref.read(radioSwitchesProvider);
     _limitedChats = ref.read(limitedChatsProvider.notifier);
     _store = ref.read(storeProvider);
     _text.addListener(_draftChanged);
@@ -391,6 +397,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   Future<void> _markRead() async {
     final radioKey = ref.read(radioKeyProvider);
     if (radioKey == null || _keepUnread) return;
+    // On its way out: the same place is another chat on that radio.
+    if (_radioSwitches != ref.read(radioSwitchesProvider)) return;
     if (!ref.read(foregroundCheckProvider)()) return;
     final notifier = ref.read(messageNotifierProvider);
     if (_findNew) {
@@ -1293,6 +1301,16 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
           actions: [
             if (widget.isChannel && radioKey != null && channelSlot != null)
               ChannelRegionButton(radioKey: radioKey, slot: channelSlot),
+            ContinueElsewhereButton(
+              thread: widget.thread,
+              title: widget.title,
+              takeText: () {
+                final text = _text.text;
+                _clearBox();
+                return text;
+              },
+              putBack: _insert,
+            ),
             IconButton(
               tooltip: context.l10n.scheduleMessage,
               icon: const Icon(Icons.schedule_send),

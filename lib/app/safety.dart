@@ -14,12 +14,15 @@ import '../radio/radio.dart';
 import 'check_in_alarm.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
+import 'heard_twice.dart';
 import 'language.dart';
 import '../l10n/l10n.dart';
 import 'network_scan.dart' show networkScanProvider;
 import 'notifications.dart';
 import 'position.dart';
 import 'post_signing.dart';
+import 'radios.dart';
+import 'safety_radios.dart';
 
 // Setting keys.
 const safetyTargetSetting = 'safety_target';
@@ -430,7 +433,7 @@ class Safety extends AsyncNotifier<SafetyState> {
     final s = _current;
     final sends = s.sosActive ? s.sosSends + 1 : 1;
     final (:at, :home) = await _ready();
-    await _call(SafetyCall.sos, sosText(at, send: sends), home: home);
+    await _callOnAll(SafetyCall.sos, sosText(at, send: sends), home: home);
     final since = s.sosSince ?? now;
     await _set(sosSinceSetting, since);
     await _set(sosLastSetting, now);
@@ -456,7 +459,7 @@ class Safety extends AsyncNotifier<SafetyState> {
     if (allClear) {
       final ready = await _ready();
       home = ready.home;
-      await _call(SafetyCall.allClear, safeText(ready.at), home: home);
+      await _callOnAll(SafetyCall.allClear, safeText(ready.at), home: home);
     } else if (ref.read(radioKeyProvider) case final radioKey?) {
       await _changeAgain(radioKey, (calls) => calls.remove(SafetyCall.sos));
     }
@@ -523,7 +526,7 @@ class Safety extends AsyncNotifier<SafetyState> {
   Future<bool> sendMissed() async {
     final due = _current.due;
     final (:at, :home) = await _ready();
-    await _call(SafetyCall.missed, missedText(at, due: due), home: home);
+    await _callOnAll(SafetyCall.missed, missedText(at, due: due), home: home);
     await _set(checkInDueSetting, null);
     state = AsyncData(_current.copyWith(due: null));
     return home;
@@ -538,6 +541,28 @@ class Safety extends AsyncNotifier<SafetyState> {
     final at = position ? await _position() : null;
     // Asked twice, since a scan can start while the position is looked for.
     return (at: at, home: await coming && await scan.comeHome(limit));
+  }
+
+  /// Makes a call on the radio in use and, when the person chose that, on
+  /// the others. If only others could send it, it counts as sent, and the
+  /// radio in use sends it once it is back.
+  Future<void> _callOnAll(
+    SafetyCall call,
+    String text, {
+    required bool home,
+  }) async {
+    final others = callOnOthers(ref, text, _current.recipients);
+    try {
+      await _call(call, text, home: home);
+    } on Object {
+      if (await others == 0) rethrow;
+      if (ref.read(radioKeyProvider) case final radioKey?) {
+        await _changeAgain(
+          radioKey,
+          (calls) => calls[call] = (text: text, at: _now(), only: null),
+        );
+      }
+    }
   }
 
   /// Sends [text] to everyone, or just those in [only]. When the radio
@@ -891,11 +916,25 @@ final sosWatchdogProvider = Provider<void>((ref) {
     final s = ref.read(safetyProvider).value;
     final since = s?.sosSince;
     if (s == null || !s.sosRepeating || since == null) return;
-    if (m.outgoing || !s.recipients.contains(m.thread)) return;
-    if (m.storedAt < since.millisecondsSinceEpoch) return;
+    if (m.outgoing || m.storedAt < since.millisecondsSinceEpoch) return;
+    // Another radio can have the same channel in another place.
+    final inUse = ref.read(radioKeyProvider);
+    final thread =
+        m.kind == MessageKind.direct || inUse == null || m.radioKey == inUse
+        ? m.thread
+        : await sameChatOn(
+            ref.read(storeProvider),
+            from: m.radioKey,
+            thread: m.thread,
+            to: inUse,
+          );
+    if (!s.recipients.contains(thread)) return;
     final state = ref.read(connectionProvider);
-    final me = state is Connected ? state.radio.self.name : null;
-    if (!answersSos(m, myName: me)) return;
+    final me = state is Connected ? state.radio.self.name : '';
+    final names = ref.read(ownRadioNamesProvider(me));
+    if (!names.any((name) => answersSos(m, myName: name))) return;
+    // One radio hears the SOS that another one sends.
+    if (await ref.read(heardTwiceProvider).isOwn(m)) return;
     final who = m.kind == MessageKind.channel
         ? m.senderName ?? 'Someone'
         : (await chatLinkFor(
@@ -926,9 +965,14 @@ final sosWatchdogProvider = Provider<void>((ref) {
     }
   }
 
+  final elsewhere = ref
+      .read(otherRadiosIncomingProvider)
+      .listen((m) => unawaited(heard(m)));
+
   ref.onDispose(() {
     timer?.cancel();
     unawaited(replies?.cancel());
+    unawaited(elsewhere.cancel());
   });
   followConnection(ref.read(connectionProvider));
   ref.listen(connectionProvider, (_, next) => followConnection(next));
@@ -1003,19 +1047,22 @@ final tripQuietWatchdogProvider = Provider<void>((ref) {
     );
   }
 
+  void note(Message m) {
+    if (m.outgoing || !m.thread.startsWith('d:')) return;
+    heardAt[m.thread.substring(2)] = ref.read(safetyClockProvider)();
+  }
+
   void listenTo(RadioConnectionState state) {
     unawaited(incoming?.cancel());
-    incoming = state is Connected
-        ? state.sync.incoming.listen((m) {
-            if (m.outgoing || !m.thread.startsWith('d:')) return;
-            heardAt[m.thread.substring(2)] = ref.read(safetyClockProvider)();
-          })
-        : null;
+    incoming = state is Connected ? state.sync.incoming.listen(note) : null;
   }
+
+  final elsewhere = ref.read(otherRadiosIncomingProvider).listen(note);
 
   ref.onDispose(() {
     timer?.cancel();
     unawaited(incoming?.cancel());
+    unawaited(elsewhere.cancel());
   });
   listenTo(ref.read(connectionProvider));
   ref.listen(connectionProvider, (_, next) => listenTo(next));

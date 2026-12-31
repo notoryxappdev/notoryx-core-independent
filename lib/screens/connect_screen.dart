@@ -11,6 +11,7 @@ import 'appearance_screen.dart';
 import 'backup_screen.dart';
 import 'connection_log_screen.dart';
 import 'field_guide_screen.dart';
+import 'radios_screen.dart';
 import '../l10n/l10n.dart';
 import 'about_screen.dart';
 
@@ -154,6 +155,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
               color: theme.colorScheme.secondaryContainer,
               busy: true,
             ),
+          const RadiosCard(),
           for (final radio in saved.where(
             (r) => state is! ViewingSaved || state.radioKey != r.publicKey,
           ))

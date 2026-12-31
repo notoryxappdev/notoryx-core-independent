@@ -98,7 +98,9 @@ class RadioSession {
 
   final RadioLink _link;
   final Duration timeout;
-  final bool autoSyncMessages;
+
+  /// Whether waiting messages are fetched as soon as the radio says so.
+  bool autoSyncMessages;
 
   late final StreamSubscription<Object> _subscription;
   final _queue = Queue<_Request>();

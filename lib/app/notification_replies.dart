@@ -21,6 +21,7 @@ import 'chat_send.dart';
 import 'connection.dart';
 import 'language.dart';
 import 'notifications.dart';
+import 'radios.dart';
 import 'reactions.dart';
 import 'safety.dart';
 
@@ -236,8 +237,11 @@ class NotificationReplies {
       final going = switch (status) {
         // About to go out, for as long as its radio is there.
         MessageStatus.waiting => switch (_ref.read(connectionProvider)) {
-          Connected(:final radio) => radio.key == radioKey,
-          _ => false,
+          Connected(:final radio) when radio.key == radioKey => true,
+          _ =>
+            _ref
+                .read(otherRadiosProvider)
+                .any((r) => r.connected && r.radioKey == radioKey),
         },
         MessageStatus.pending => true,
         // A direct message is tried again until it arrives or fails.
@@ -255,11 +259,15 @@ class NotificationReplies {
     final link = _ref.listen(connectionProvider, (_, _) {
       if (status != null) judge();
     });
+    final others = _ref.listen(otherRadiosProvider, (_, _) {
+      if (status != null) judge();
+    });
     final MessageStatus? end;
     try {
       end = await ended.future;
     } finally {
       link.close();
+      others.close();
       await rows.cancel();
     }
     switch (end) {

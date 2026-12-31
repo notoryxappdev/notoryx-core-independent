@@ -57,4 +57,6 @@ const coverHiddenTools = {
   // file names.
   'contacts-export',
   'node-import',
+  // Names the person's radios.
+  'radios',
 };
