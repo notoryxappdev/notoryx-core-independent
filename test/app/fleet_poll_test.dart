@@ -91,18 +91,15 @@ void main() {
   });
 
   group('one poll', () {
-    final readings = <FleetReading>[];
     FleetPoller poller() => FleetPoller(
       radio: radio,
       store: store,
       secrets: secrets,
       clock: () => now,
-      sink: readings.add,
     );
     Future<FleetRepeater> listed() async => (await store.load()).first;
 
     setUp(() async {
-      readings.clear();
       await store.add(ridge, name: 'Ridge Relay');
       radio
         ..known.add(ridge)
@@ -132,9 +129,6 @@ void main() {
         expect(health.neighbours, 5);
         expect((await listed()).health.batteryMv, 4010);
         expect(await store.history(ridge), hasLength(1));
-        expect(readings.single.publicKey, ridge);
-        expect(readings.single.name, 'Ridge Relay');
-        expect(readings.single.batteryMv, 4010);
       },
     );
 
@@ -205,7 +199,6 @@ void main() {
 
       expect((await listed()).health.failure, FleetFailure.other);
       expect(await store.history(ridge), hasLength(1));
-      expect(readings, hasLength(1));
     });
 
     test(

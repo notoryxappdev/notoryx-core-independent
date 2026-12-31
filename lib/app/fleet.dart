@@ -415,22 +415,3 @@ final fleetHistoryProvider = StreamProvider.autoDispose
     .family<List<FleetPoint>, String>(
       (ref, key) => ref.watch(fleetStoreProvider).watchHistory(key),
     );
-
-/// A battery reading from a fleet poll, for anything else that keeps
-/// battery history.
-typedef FleetReading = ({
-  String publicKey,
-  String name,
-  DateTime at,
-  int batteryMv,
-});
-
-/// Takes one [FleetReading].
-typedef FleetReadingSink = void Function(FleetReading reading);
-
-/// Where fleet polls hand on battery readings. Does nothing unless
-/// something overrides it.
-final fleetReadingSink = Provider<FleetReadingSink>((ref) => (reading) {});
-
-/// The same provider under the name the app's other providers follow.
-final fleetReadingSinkProvider = fleetReadingSink;

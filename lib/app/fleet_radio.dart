@@ -12,7 +12,9 @@ import '../data/data.dart';
 import '../radio/protocol/airtime.dart';
 import '../radio/radio.dart';
 import 'connection.dart';
+import 'repeater_report.dart' show noteRepeaterChecked;
 import 'safety.dart';
+import 'server_history.dart' show keepServerCheck;
 
 /// How a login went.
 enum FleetLogin { admin, guest, refused, noAnswer }
@@ -220,8 +222,18 @@ final class SyncFleetRadio implements FleetRadio {
       };
 
   @override
-  Future<ServerStatus?> status(String key) =>
-      _sync.requestStatus(PublicKey.fromHex(key));
+  Future<ServerStatus?> status(String key) async {
+    final radioKey = _radioKey;
+    final status = await _sync.requestStatus(PublicKey.fromHex(key));
+    if (status != null) {
+      // The same history a repeater's own page keeps, so its charts, its
+      // report card and battery watch all see what the fleet page asked.
+      final at = _clock();
+      await keepServerCheck(_store, radioKey, key, status, at);
+      await noteRepeaterChecked(_store, radioKey, key, at);
+    }
+    return status;
+  }
 
   @override
   Future<int?> neighbourCount(String key) =>

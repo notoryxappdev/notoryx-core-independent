@@ -11,13 +11,15 @@ import 'connection.dart';
 import 'repeater_command_line.dart';
 import 'repeater_settings.dart';
 import 'safety.dart';
+import 'saved_password_sync.dart';
 
 /// Called after a repeater accepted a new admin password, with the
-/// repeater's public key (hex) and the new password, so a saved login can
-/// follow. Does nothing unless something replaces it.
+/// repeater's public key (hex) and the new password, so the saved ones
+/// follow.
 final onAdminPasswordChangedProvider =
     Provider<Future<void> Function(String serverHex, String password)>(
-      (ref) => (_, _) async {},
+      (ref) =>
+          (server, password) => followAdminPassword(ref, server, password),
     );
 
 /// Whether a console line gives a password away: a password command this

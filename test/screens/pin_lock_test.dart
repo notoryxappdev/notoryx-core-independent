@@ -813,6 +813,9 @@ void main() {
         'team-tracking': 'Team tracking',
         'day-replay': 'Replay a day',
         'communities': 'Communities',
+        'fleet': 'My repeaters',
+        'battery-watch': 'Battery watch',
+        'saved-logins': 'Saved logins',
         'tak': 'Share with TAK',
       };
       expect(hidden.keys.toSet(), coverHiddenTools);

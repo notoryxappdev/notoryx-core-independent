@@ -83,14 +83,12 @@ final class FleetPoller {
     required this._store,
     required this._secrets,
     required this._clock,
-    this._sink,
   });
 
   final FleetRadio _radio;
   final FleetStore _store;
   final FleetSecrets _secrets;
   final DateTime Function() _clock;
-  final FleetReadingSink? _sink;
 
   /// Logs in to [repeater], asks for its status, and for its firmware and
   /// neighbour count when what is stored has gone stale. Stores and
@@ -128,14 +126,6 @@ final class FleetPoller {
         batteryMv: health.batteryMv ?? 0,
         noiseFloor: health.noiseFloor ?? 0,
       ), fleetSize: fleetSize);
-      if (health.batteryVolts != null) {
-        _sink?.call((
-          publicKey: repeater.key,
-          name: repeater.label,
-          at: at,
-          batteryMv: health.batteryMv!,
-        ));
-      }
     }
     return health;
   }
@@ -249,7 +239,6 @@ class FleetPolling extends Notifier<FleetPollState> {
       store: ref.read(fleetStoreProvider),
       secrets: ref.read(fleetSecretsProvider),
       clock: ref.read(safetyClockProvider),
-      sink: ref.read(fleetReadingSink),
     );
   }
 

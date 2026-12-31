@@ -161,11 +161,12 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                   icon: Icons.health_and_safety_outlined,
                   onTap: () => _open(const SafetyScreen()),
                 ),
-                ActionRow(
-                  title: l10n.battTitle,
-                  icon: Icons.battery_charging_full,
-                  onTap: () => _open(const BatteryWatchScreen()),
-                ),
+                if (!ref.watch(coverModeProvider))
+                  ActionRow(
+                    title: l10n.battTitle,
+                    icon: Icons.battery_charging_full,
+                    onTap: () => _open(const BatteryWatchScreen()),
+                  ),
               ],
             ),
           ),

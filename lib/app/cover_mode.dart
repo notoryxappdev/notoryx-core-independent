@@ -46,4 +46,8 @@ const coverHiddenTools = {
   'team-tracking',
   'day-replay',
   'communities',
+  // Name repeaters the person looks after, or say which have a password.
+  'fleet',
+  'battery-watch',
+  'saved-logins',
 };

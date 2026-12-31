@@ -410,6 +410,7 @@ class ScriptedRadio {
   /// Every console command sent, in order.
   final consoleCommands = <String>[];
   int _consoleClock = 1700000100;
+
   /// The clock servers report when a login works, in seconds since 1970.
   int serverTime = 1700000000;
 

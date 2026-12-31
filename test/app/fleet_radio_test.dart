@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/fleet_radio.dart';
+import 'package:notoryx_core/app/server_history.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/radio/radio.dart';
 
@@ -26,7 +27,7 @@ class _Zero implements Random {
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-  final now = DateTime.utc(2026, 12, 30, 12);
+  var now = DateTime.utc(2026, 12, 30, 12);
   final ridge = '03' * 32, creek = '04' * 32;
 
   group('waiting for an answer', () {
@@ -175,6 +176,26 @@ void main() {
       expect(await fleet.login(ridge, 'secret'), FleetLogin.admin);
       expect(await fleet.login(ridge, 'wrong'), FleetLogin.noAnswer);
       expect((await fleet.status(ridge))?.batteryMillivolts, 0);
+    });
+
+    test('a status goes into the history other pages show', () async {
+      await fleet.login(ridge, 'secret');
+      await fleet.status(ridge);
+      final kept = await loadServerChecks(
+        MeshStore(db),
+        sync.radio!.key,
+        ridge,
+      );
+      expect(kept.single.at.isAtSameMomentAs(now), isTrue);
+      // Checking again adds to it.
+      final before = now;
+      addTearDown(() => now = before);
+      now = now.add(const Duration(hours: 1));
+      await fleet.status(ridge);
+      expect(
+        await loadServerChecks(MeshStore(db), sync.radio!.key, ridge),
+        hasLength(2),
+      );
     });
 
     test('a command is tagged and gets the console answer', () async {
