@@ -24,6 +24,7 @@ import 'message_filters.dart' show FilterSetup, filterSetupProvider;
 import 'mqtt_packets.dart' show tidyStranger;
 import 'network_stats_share.dart' show HeardPacket;
 import 'reactions.dart' show ChatItem;
+import 'spam_crowd.dart';
 import 'spam_filter.dart' show RepeatFinder;
 
 /// The most of these kept for one radio, and for how long.
@@ -185,13 +186,24 @@ List<InternetPost> internetPostsPassing(
   String? myName,
 }) {
   if (filters.hidesNothing) return posts;
-  final seen = RepeatFinder(myName: myName);
+  final seen = RepeatFinder(myName: myName, copies: filters.copies);
+  final crowd = CrowdFinder(myName: myName);
   return [
     for (final p in posts)
       if (filters.verdictOn(
             p.body,
             sender: p.sender,
             myName: myName,
+            channel: p.channel,
+            isCrowd:
+                filters.crowds &&
+                crowd.isCrowdPost(
+                  thread: p.channel,
+                  sender: p.sender,
+                  body: p.body,
+                  storedAt: p.gotAt * 1000,
+                  sentAt: p.sentAt,
+                ),
             isRepeat:
                 filters.repeats &&
                 seen.isRepeatPost(

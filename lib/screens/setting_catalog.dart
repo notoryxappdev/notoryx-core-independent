@@ -10,6 +10,7 @@ import 'coordinates_view.dart';
 import 'coverage_share_screen.dart';
 import 'filters_screen.dart';
 import 'gif_view.dart';
+import 'message_options_screen.dart';
 import 'network_stats_tile.dart';
 import 'radio_settings_screen.dart';
 import 'region_tag_tile.dart';
@@ -225,6 +226,42 @@ final List<SettingEntry> allSettings = [
     Icons.content_copy_outlined,
     (l) => l.hideRepeatedChannelPosts,
     () => const FiltersScreen(),
+  ),
+  SettingEntry.row(
+    'filter-crowds',
+    SettingGroup.chats,
+    Icons.groups_outlined,
+    (l) => l.clangCrowds,
+    () => const FiltersScreen(),
+  ),
+  SettingEntry.row(
+    'filter-runs',
+    SettingGroup.chats,
+    Icons.repeat_on_outlined,
+    (l) => l.clangRuns,
+    () => const FiltersScreen(),
+  ),
+  SettingEntry.page(
+    'message-options',
+    SettingGroup.chats,
+    Icons.forward_to_inbox_outlined,
+    (l) => l.clangMsgOptions,
+    () => const MessageOptionsScreen(),
+    subtitle: (l) => l.clangMsgOptionsDetail,
+  ),
+  SettingEntry.row(
+    'tries-route',
+    SettingGroup.chats,
+    Icons.route_outlined,
+    (l) => l.clangTriesRoute,
+    () => const MessageOptionsScreen(),
+  ),
+  SettingEntry.row(
+    'tries-flood',
+    SettingGroup.chats,
+    Icons.cell_tower,
+    (l) => l.clangTriesFlood,
+    () => const MessageOptionsScreen(),
   ),
   SettingEntry.tile(
     'channel-cleanup',

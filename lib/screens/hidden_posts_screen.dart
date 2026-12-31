@@ -15,6 +15,7 @@ import '../widgets/core_nav_bar.dart';
 import '../widgets/notice.dart';
 import 'background_layer.dart';
 import 'chats_tab.dart';
+import 'more_filter_tiles.dart';
 
 /// Why a post is hidden, in words.
 String hiddenReasonText(AppLocalizations l10n, HiddenReason reason) =>
@@ -23,6 +24,8 @@ String hiddenReasonText(AppLocalizations l10n, HiddenReason reason) =>
       HiddenKind.rule => l10n.filterWhyRule(reason.words ?? ''),
       HiddenKind.marked => l10n.filterWhyMarked,
       HiddenKind.alike => l10n.filterWhyAlike,
+      HiddenKind.crowd => l10n.clangWhyCrowd,
+      HiddenKind.run => l10n.clangWhyRun,
     };
 
 /// Hidden posts, newest first, and whether there may be older ones.
@@ -80,38 +83,66 @@ class HiddenPostsScreen extends ConsumerWidget {
       themeOnly: true,
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.filterHidden)),
-        body: switch (hidden) {
-          null => const SizedBox.shrink(),
-          (posts: [], mayBeMore: false) => CentredNote(l10n.filterHiddenNone),
-          (:final posts, :final mayBeMore) => Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
-              child: ListView.builder(
-                padding: EdgeInsets.only(
-                  top: Gap.sm,
-                  bottom: roomUnderList(context),
-                ),
-                itemCount: posts.length + (mayBeMore ? 1 : 0),
-                itemBuilder: (context, i) => i == posts.length
-                    ? Padding(
-                        padding: const EdgeInsets.all(Gap.lg),
-                        child: Text(
-                          l10n.filterHiddenLast(hiddenPostsListed),
-                          textAlign: TextAlign.center,
+        body: _UnderSwitch(
+          radioKey: radioKey,
+          thread: thread,
+          child: switch (hidden) {
+            null => const SizedBox.shrink(),
+            (posts: [], mayBeMore: false) => CentredNote(l10n.filterHiddenNone),
+            (:final posts, :final mayBeMore) => Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: ListView.builder(
+                  padding: EdgeInsets.only(
+                    top: Gap.sm,
+                    bottom: roomUnderList(context),
+                  ),
+                  itemCount: posts.length + (mayBeMore ? 1 : 0),
+                  itemBuilder: (context, i) => i == posts.length
+                      ? Padding(
+                          padding: const EdgeInsets.all(Gap.lg),
+                          child: Text(
+                            l10n.filterHiddenLast(hiddenPostsListed),
+                            textAlign: TextAlign.center,
+                          ),
+                        )
+                      : _HiddenPost(
+                          key: ValueKey('hidden-${posts[i].id}'),
+                          post: posts[i],
+                          chat: chatName(posts[i]),
                         ),
-                      )
-                    : _HiddenPost(
-                        key: ValueKey('hidden-${posts[i].id}'),
-                        post: posts[i],
-                        chat: chatName(posts[i]),
-                      ),
+                ),
               ),
             ),
-          ),
-        },
+          },
+        ),
       ),
     );
   }
+}
+
+/// The posts of one channel, under the switch for filtering it.
+class _UnderSwitch extends StatelessWidget {
+  const _UnderSwitch({
+    required this.radioKey,
+    required this.thread,
+    required this.child,
+  });
+
+  final String radioKey;
+  final String? thread;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => switch (thread) {
+    null => child,
+    final thread => Column(
+      children: [
+        ChannelFilterTile(radioKey: radioKey, thread: thread),
+        Expanded(child: child),
+      ],
+    ),
+  };
 }
 
 class _HiddenPost extends ConsumerWidget {

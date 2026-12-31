@@ -17,6 +17,7 @@ import 'background_layer.dart';
 import 'blocked_screen.dart';
 import 'filter_rule_screen.dart';
 import 'hidden_posts_screen.dart';
+import 'more_filter_tiles.dart';
 
 /// Turns the channel repeat filter on or off.
 class SpamFilterTile extends ConsumerWidget {
@@ -25,7 +26,7 @@ class SpamFilterTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => SwitchListTile(
     title: Text(context.l10n.hideRepeatedChannelPosts),
-    subtitle: Text(context.l10n.afterSomeonePostsTheSameThing),
+    subtitle: Text(context.l10n.clangRepeatsDetail),
     value: ref.watch(spamFilterProvider).value ?? false,
     onChanged: (on) => setSpamFilter(ref.read(storeProvider), on: on),
   );
@@ -80,7 +81,17 @@ class FiltersScreen extends ConsumerWidget {
                     style: TextStyle(color: p.inkSoft),
                   ),
                 ),
-                const GlassCard(margin: _cardMargin, child: SpamFilterTile()),
+                GlassCard(
+                  margin: _cardMargin,
+                  child: Column(
+                    children: [
+                      const SpamFilterTile(),
+                      if (setup != null) MoreFilterTiles(setup: setup),
+                    ],
+                  ),
+                ),
+                if (setup != null && radioKey != null)
+                  UnfilteredChannels(radioKey: radioKey, setup: setup),
                 if (setup != null) ...[
                   SectionLabel(l10n.filterRules),
                   if (setup.rules.isEmpty)
