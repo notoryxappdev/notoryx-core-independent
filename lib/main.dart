@@ -9,6 +9,7 @@ import 'app/bots.dart';
 import 'app/channel_cleanup.dart';
 import 'app/check_in_alarm.dart';
 import 'app/cover_mode.dart';
+import 'app/coverage_gaps.dart';
 import 'app/coverage_sharing.dart';
 import 'app/home_widget.dart';
 import 'app/keep_alive.dart';
@@ -189,6 +190,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(channelCleanerProvider, (_, _) {});
     ref.listen(nodeCleanerProvider, (_, _) {});
     ref.listen(coverageSharingProvider, (_, _) {});
+    ref.listen(gapRecorderProvider, (_, _) {});
     ref.listen(networkStatsRunnerProvider, (_, _) {});
     ref.listen(teamTrackingRunnerProvider, (_, _) {});
     // Connecting closes the connect screen, and disconnecting closes any
