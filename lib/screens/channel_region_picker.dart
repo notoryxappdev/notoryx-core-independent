@@ -81,7 +81,11 @@ class _RegionSheet extends ConsumerWidget {
   final String radioKey;
   final int slot;
 
-  Future<void> _pick(BuildContext context, WidgetRef ref, String? region) async {
+  Future<void> _pick(
+    BuildContext context,
+    WidgetRef ref,
+    String? region,
+  ) async {
     final navigator = Navigator.of(context);
     await setChannelRegion(ref.read(storeProvider), radioKey, slot, region);
     navigator.pop();
@@ -128,7 +132,7 @@ class _RegionSheet extends ConsumerWidget {
                       title: Text(l10n.rgnWholeMesh),
                       selected: current == null,
                       trailing: current == null
-                          ? Icon(Icons.check, semanticLabel: l10n.rgnChosen)
+                          ? const Icon(Icons.check)
                           : null,
                       onTap: () => _pick(context, ref, null),
                     );
@@ -160,9 +164,7 @@ class _RegionSheet extends ConsumerWidget {
                     title: Text(name),
                     subtitle: chosen ? Text(l10n.rgnTapToClear) : null,
                     selected: chosen,
-                    trailing: chosen
-                        ? Icon(Icons.check, semanticLabel: l10n.rgnChosen)
-                        : null,
+                    trailing: chosen ? const Icon(Icons.check) : null,
                     // Tapping the one in use clears it.
                     onTap: () => _pick(context, ref, chosen ? null : name),
                   );

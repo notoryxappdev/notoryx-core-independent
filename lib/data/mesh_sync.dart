@@ -1452,7 +1452,9 @@ class MeshSync {
   Future<void> _noteRegion(String key, RxLog log) async {
     final named = scopedPost(log.packet, await recognisedRegions(_store));
     // A region nobody here has a name for is still shown as regional.
-    final post = named ?? regionalPost(log.packet);
+    final post = named == null
+        ? regionalPost(log.packet)
+        : (channelHash: named.channelHash, payload: named.payload);
     if (post == null) return;
     for (final channel in await _store.watchChannels(key).first) {
       if (sha256.convert(channel.secret).bytes.first != post.channelHash) {

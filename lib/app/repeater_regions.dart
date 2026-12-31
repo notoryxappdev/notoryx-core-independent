@@ -98,8 +98,7 @@ List<String> regionSetupCommands({
 }) {
   final line = <String>[
     ?cleanRegionName(parent),
-    for (final c in chain)
-      if (cleanRegionName(c) case final name?) name,
+    for (final c in chain) ?cleanRegionName(c),
   ];
   final nested = <String>[];
   for (final name in line) {

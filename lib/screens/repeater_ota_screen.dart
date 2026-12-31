@@ -86,9 +86,7 @@ class _RepeaterOtaScreenState extends ConsumerState<RepeaterOtaScreen> {
     final l10n = context.l10n;
     final line = ref.read(repeaterCommandLineProvider(repeater.publicKey));
     if (line == null) {
-      setState(
-        () => _start = (outcome: OtaStartOutcome.notSent, reply: ''),
-      );
+      setState(() => _start = (outcome: OtaStartOutcome.notSent, reply: ''));
       return;
     }
     if (isDestructiveCommand(startOtaCommand)) {
@@ -183,9 +181,7 @@ class _RepeaterOtaScreenState extends ConsumerState<RepeaterOtaScreen> {
       for (final c in contacts)
         if (NodeType.fromByte(c.type) == NodeType.repeater) c,
     ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-    final repeater = repeaters
-        .where((c) => c.publicKey == _picked)
-        .firstOrNull;
+    final repeater = repeaters.where((c) => c.publicKey == _picked).firstOrNull;
     final role = repeater == null
         ? null
         : ref.watch(serverRolesProvider)[repeater.publicKey];
@@ -294,7 +290,10 @@ class _RepeaterOtaScreenState extends ConsumerState<RepeaterOtaScreen> {
           if (repeater == null || !admin)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text(l10n.rotaLoginFirst, style: theme.textTheme.bodySmall),
+              child: Text(
+                l10n.rotaLoginFirst,
+                style: theme.textTheme.bodySmall,
+              ),
             ),
           if (_sending) ...[
             const SizedBox(height: 8),
@@ -307,15 +306,12 @@ class _RepeaterOtaScreenState extends ConsumerState<RepeaterOtaScreen> {
               padding: const EdgeInsets.only(top: 8),
               child: Semantics(
                 liveRegion: true,
-                child: Text(
-                  switch (start.outcome) {
-                    OtaStartOutcome.started => l10n.rotaStarted(start.reply),
-                    OtaStartOutcome.refused => l10n.rotaRefused(start.reply),
-                    OtaStartOutcome.noReply => l10n.rotaNoReply,
-                    OtaStartOutcome.notSent => l10n.theRadioCouldNotSendIt,
-                  },
-                  key: const ValueKey('rota-start-result'),
-                ),
+                child: Text(switch (start.outcome) {
+                  OtaStartOutcome.started => l10n.rotaStarted(start.reply),
+                  OtaStartOutcome.refused => l10n.rotaRefused(start.reply),
+                  OtaStartOutcome.noReply => l10n.rotaNoReply,
+                  OtaStartOutcome.notSent => l10n.theRadioCouldNotSendIt,
+                }, key: const ValueKey('rota-start-result')),
               ),
             ),
           const SizedBox(height: 16),

@@ -124,10 +124,7 @@ class FetchRegionsScreen extends ConsumerWidget {
             title: Text(region.name),
             subtitle: Text(l10n.rgnFetchFrom(region.from.join(', '))),
             trailing: have
-                ? TextButton(
-                    onPressed: null,
-                    child: Text(l10n.rgnFetchAdded),
-                  )
+                ? TextButton(onPressed: null, child: Text(l10n.rgnFetchAdded))
                 : TextButton(
                     key: ValueKey('fetched-region-add-${region.name}'),
                     onPressed: () =>

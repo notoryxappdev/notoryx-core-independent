@@ -201,7 +201,9 @@ RepeaterRegionList mergeRegionAnswers({
     if (seen.add(name)) out.add(RepeaterRegion(name: name, allowed: false));
   }
   // The line for posts with no region always leads.
-  out.sort((a, b) => a.isNoRegion == b.isNoRegion ? 0 : (a.isNoRegion ? -1 : 1));
+  out.sort(
+    (a, b) => a.isNoRegion == b.isNoRegion ? 0 : (a.isNoRegion ? -1 : 1),
+  );
   return (regions: out, incomplete: incomplete);
 }
 

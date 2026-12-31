@@ -63,11 +63,8 @@ class _RegionSetupScreenState extends ConsumerState<RegionSetupScreen> {
   List<String> get _regions => [..._picked, ...regionNames(_own.text)];
 
   /// Every region this setup puts on the repeater.
-  List<String> get _all => {
-    ?_tree.parent,
-    ..._chainNames,
-    ..._regions,
-  }.toList();
+  List<String> get _all =>
+      {?_tree.parent, ..._chainNames, ..._regions}.toList();
 
   List<String> get _commands => regionSetupCommands(
     regions: _regions,
@@ -132,7 +129,9 @@ class _RegionSetupScreenState extends ConsumerState<RegionSetupScreen> {
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          failed == 0 ? l10n.rgnSetupAllWorked : l10n.rgnSetupSomeFailed(failed),
+          failed == 0
+              ? l10n.rgnSetupAllWorked
+              : l10n.rgnSetupSomeFailed(failed),
         ),
       ),
     );

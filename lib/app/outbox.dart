@@ -12,7 +12,6 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/data.dart';
-import '../radio/protocol/region_scope.dart';
 import '../radio/radio.dart';
 import 'channel_regions.dart';
 import 'connection.dart';

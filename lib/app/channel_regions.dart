@@ -100,11 +100,14 @@ String? effectiveRegion({required String? channel, required String? general}) {
 
 /// The region posts to channel [slot] on [radioKey] go out in, or null for
 /// the whole mesh.
-Future<String?> sendRegionFor(MeshStore store, String radioKey, int slot) async =>
-    effectiveRegion(
-      channel: await store.setting(channelRegionSetting(radioKey, slot)),
-      general: await store.setting(regionSendSetting),
-    );
+Future<String?> sendRegionFor(
+  MeshStore store,
+  String radioKey,
+  int slot,
+) async => effectiveRegion(
+  channel: await store.setting(channelRegionSetting(radioKey, slot)),
+  general: await store.setting(regionSendSetting),
+);
 
 /// The region posts to [thread] (`c:slot`) go out in, or null for the whole
 /// mesh, a direct chat, or an unreadable thread.
@@ -113,7 +116,9 @@ Future<String?> sendRegionForThread(
   String? radioKey,
   String thread,
 ) async {
-  final slot = thread.startsWith('c:') ? int.tryParse(thread.substring(2)) : null;
+  final slot = thread.startsWith('c:')
+      ? int.tryParse(thread.substring(2))
+      : null;
   if (slot == null) return null;
   if (radioKey == null) {
     return cleanRegionName(await store.setting(regionSendSetting));
@@ -153,8 +158,10 @@ final channelRegionProvider = StreamProvider.family<String?, ChannelRegionKey>((
   // Either setting changing gives a new answer.
   return store
       .watchSettingsWithPrefix('rgn_channel:${key.radioKey}:${key.slot}')
-      .asyncMap((own) async => effectiveRegion(
-        channel: own[''],
-        general: await store.setting(regionSendSetting),
-      ));
+      .asyncMap(
+        (own) async => effectiveRegion(
+          channel: own[''],
+          general: await store.setting(regionSendSetting),
+        ),
+      );
 });

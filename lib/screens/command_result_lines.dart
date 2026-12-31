@@ -54,7 +54,7 @@ class _ResultLine extends StatelessWidget {
                 ? scheme.primary
                 : scheme.error,
             semanticLabel: outcome == null
-                ? l10n.rgnLineSkipped
+                ? l10n.rgnLineNotSentYet
                 : ok
                 ? l10n.rgnLineWorked
                 : l10n.rgnLineFailed,

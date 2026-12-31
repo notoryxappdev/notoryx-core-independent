@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/repeater_command_line.dart';
 import '../app/repeater_region_list.dart';
-import '../app/repeater_regions.dart';
 import '../app/repeater_settings_form.dart' show repeaterSaveGapProvider;
 import '../app/risky_commands.dart';
 import '../l10n/l10n.dart';
@@ -211,9 +210,7 @@ class _RepeaterRegionSwitchesCardState
                 OutlinedButton(
                   key: const ValueKey('region-admin-read'),
                   onPressed: _busy ? null : _load,
-                  child: Text(
-                    read == null ? l10n.rgnAdminRead : l10n.rgnAdminReadAgain,
-                  ),
+                  child: Text(l10n.rgnAdminRead),
                 ),
                 if (read != null)
                   FilledButton(

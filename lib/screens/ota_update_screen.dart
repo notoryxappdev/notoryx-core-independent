@@ -79,7 +79,7 @@ class _OtaUpdateScreenState extends ConsumerState<OtaUpdateScreen> {
         builder: (context) => AlertDialog(
           title: Text(l10n.otaConfirmTitle),
           content: Text(
-            '${l10n.rotaConfirmFile(_fileName!)}\n\n${l10n.rotaCableWarning}',
+            '${l10n.otaConfirmBody(_fileName!)}\n\n${l10n.rotaCableWarning}',
           ),
           actions: [
             TextButton(
@@ -201,7 +201,7 @@ class _OtaUpdateScreenState extends ConsumerState<OtaUpdateScreen> {
                     textColor: Theme.of(context)
                         .colorScheme
                         .onSecondaryContainer,
-                    text: widget.forRepeater ? l10n.rotaDone : l10n.otaDone,
+                    text: l10n.otaDone,
                   ),
                 if (_state == _OtaState.error && _errorMessage != null)
                   _StatusCard(
@@ -236,7 +236,7 @@ class _OtaUpdateScreenState extends ConsumerState<OtaUpdateScreen> {
                 LinearProgressIndicator(value: _progress / 100),
                 const SizedBox(height: 8),
                 Text(
-                  widget.forRepeater ? l10n.rotaKeepClose : l10n.otaKeepClose,
+                  l10n.otaKeepClose,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],

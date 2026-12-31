@@ -50,9 +50,7 @@ RegionNameProblem? myRegionNameProblem(String name, {int? maxLength}) {
   if (clean.length > (maxLength ?? maxMyRegionNameLength)) {
     return RegionNameProblem.tooLong;
   }
-  return _myRegionName.hasMatch(clean)
-      ? null
-      : RegionNameProblem.badCharacters;
+  return _myRegionName.hasMatch(clean) ? null : RegionNameProblem.badCharacters;
 }
 
 /// [name] in lower case without spaces around it or a leading #.
