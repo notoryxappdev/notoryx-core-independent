@@ -282,6 +282,7 @@ final class FleetBulkRunner {
         _current = row.key;
         onChange?.call();
         final next = await work(row);
+        _current = null;
         if (next != null) _put(next);
       }
     } finally {
