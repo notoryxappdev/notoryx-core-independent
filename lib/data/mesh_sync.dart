@@ -1185,12 +1185,23 @@ class MeshSync {
     String? region,
     bool signed = false,
   }) async {
-    final scoped = region != null && await _setScope(regionKey(region));
+    // One post at a time: a second one must not go out under the first
+    // one's region, or clear it too early.
+    final before = _posting;
+    final turn = Completer<void>();
+    _posting = turn.future;
+    await before;
+    final bool scoped;
     try {
-      await _session.run(command);
+      scoped = region != null && await _setScope(regionKey(region));
+      try {
+        await _session.run(command);
+      } finally {
+        // Direct messages and SOS must never pick up the region.
+        if (scoped) await _setScope(null);
+      }
     } finally {
-      // Direct messages and SOS must never pick up the region.
-      if (scoped) await _setScope(null);
+      turn.complete();
     }
     if (scoped) await _store.setMessageRegion(id, region);
     await _store.markSent(id);
@@ -1198,6 +1209,9 @@ class MeshSync {
     // SOS, and a failed signature can't make the post look unsent.
     if (signed) _signLater(id, command.channel, command.timestamp, text);
   }
+
+  /// Done when the channel post now going out, region and all, is out.
+  Future<void> _posting = Future.value();
 
   void _signLater(int id, int slot, int sentAt, String text) => unawaited(
     _signPost(id, slot, sentAt, text).catchError((Object e) {
@@ -1440,12 +1454,11 @@ class MeshSync {
   /// Remembers which region a heard post was in, so the message can be
   /// tagged when the radio hands it over.
   Future<void> _noteRegion(String key, RxLog log) async {
-    final regions = regionNames(
-      '${await _store.setting(regionSendSetting) ?? ''},'
-      '${await _store.setting(regionKnownSetting) ?? ''}',
-    );
-    if (regions.isEmpty) return;
-    final post = scopedPost(log.packet, regions);
+    final named = scopedPost(log.packet, await recognisedRegions(_store));
+    // A region nobody here has a name for is still shown as regional.
+    final post = named == null
+        ? regionalPost(log.packet)
+        : (channelHash: named.channelHash, payload: named.payload);
     if (post == null) return;
     for (final channel in await _store.watchChannels(key).first) {
       if (sha256.convert(channel.secret).bytes.first != post.channelHash) {
@@ -1453,7 +1466,8 @@ class MeshSync {
       }
       final time = channelPostTime(post.payload, channel.secret);
       if (time == null) continue;
-      _heardRegions['${channel.slot}:$time'] = post.region;
+      _heardRegions['${channel.slot}:$time'] =
+          named?.region ?? unknownRegionMark;
       if (_heardRegions.length > 64) {
         _heardRegions.remove(_heardRegions.keys.first);
       }

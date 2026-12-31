@@ -57,4 +57,14 @@ void main() {
     expect(regionNames(' #CT, ny  ct,'), ['ct', 'ny']);
     expect(cleanRegionName('  '), isNull);
   });
+
+  test('a post in an unknown region is still seen as regional', () {
+    final raw = packet(0x21, 0x43);
+    expect(scopedPost(raw, const ['ny', 'ct']), isNull);
+    final post = regionalPost(raw);
+    expect(post?.channelHash, 0xAB);
+    expect(post?.payload, payload);
+    // A plain flood carries no region at all.
+    expect(regionalPost(packet(0, 0, route: 1)), isNull);
+  });
 }

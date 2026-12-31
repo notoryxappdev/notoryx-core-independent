@@ -4,11 +4,10 @@ library;
 import 'dart:convert';
 
 import '../data/data.dart';
-import '../radio/protocol/region_scope.dart';
 import '../radio/radio.dart';
+import 'channel_regions.dart';
 import 'connection.dart';
 import 'post_signing.dart';
-import 'region_tag.dart';
 
 /// Sends [text] to [thread] (`c:slot` or `d:key`). A channel post uses your
 /// region setting, as a typed post does. With [waitIfGone] it waits in the
@@ -23,11 +22,15 @@ Future<void> sendToThread(
 }) async {
   final target = thread.substring(2);
   if (thread.startsWith('c:')) {
-    final region = await store.setting(regionSendSetting);
+    final region = await sendRegionForThread(
+      store,
+      connection.radio.key,
+      thread,
+    );
     await connection.sync.sendChannel(
       int.parse(target),
       text,
-      region: cleanRegionName(region),
+      region: region,
       waitIfGone: waitIfGone,
     );
   } else {

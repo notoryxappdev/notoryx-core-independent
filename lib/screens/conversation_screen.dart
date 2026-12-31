@@ -21,8 +21,8 @@ import '../app/chat_send.dart';
 import '../app/post_signing.dart';
 import '../app/safety.dart';
 import '../app/scheduled_messages.dart';
-import '../app/region_tag.dart';
-import '../radio/protocol/region_scope.dart';
+import '../app/channel_regions.dart';
+import 'channel_region_picker.dart';
 import '../app/spam_filter.dart';
 import '../app/appearance.dart';
 import '../app/connection.dart';
@@ -427,11 +427,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         }
         await _store.saveWaiting(radioKey, thread: widget.thread, body: text);
       } else if (widget.isChannel) {
-        final tag = await _store.setting(regionSendSetting);
         await state.sync.sendChannel(
           int.parse(widget.thread.substring(2)),
           text,
-          region: cleanRegionName(tag),
+          region: await sendRegionForThread(_store, radioKey, widget.thread),
           signed: (await ref.read(postSigningProvider.future)).all,
           area: area,
           waitIfGone: canWait,
@@ -1191,13 +1190,25 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         !(widget.isChannel &&
             ref.watch(postSigningProvider).value?.all == true);
 
+    final channelSlot = widget.isChannel
+        ? int.tryParse(widget.thread.substring(2))
+        : null;
+
     return BackgroundLayer(
       scene: BackdropScene.chats,
       themeOnly: true,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.title),
+          title: widget.isChannel && radioKey != null && channelSlot != null
+              ? ChannelRegionTitle(
+                  title: widget.title,
+                  radioKey: radioKey,
+                  slot: channelSlot,
+                )
+              : Text(widget.title),
           actions: [
+            if (widget.isChannel && radioKey != null && channelSlot != null)
+              ChannelRegionButton(radioKey: radioKey, slot: channelSlot),
             IconButton(
               tooltip: context.l10n.scheduleMessage,
               icon: const Icon(Icons.schedule_send),
@@ -1524,7 +1535,8 @@ class _Bubble extends StatelessWidget {
 
     final details = [
       time,
-      if (message.region case final region?) '📍 $region',
+      if (message.region case final region?)
+        '📍 ${region == unknownRegionMark ? context.l10n.rgnRegional : region}',
       ?signedBy,
       if (!mine) ?_arrivedVia(context.l10n, message.pathLength),
       if (mine) ?_relayBadge(message.pathLength),

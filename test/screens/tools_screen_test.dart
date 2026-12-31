@@ -38,6 +38,17 @@ void main() {
     expect(journal.matches(en, 'zzz'), isFalse);
   });
 
+  test('regions and the repeater update are listed', () {
+    final en = lookupAppLocalizations(const Locale('en'));
+    final regions = allTools.firstWhere((t) => t.id == 'my-regions');
+    final update = allTools.firstWhere((t) => t.id == 'repeater-update');
+    expect(regions.matches(en, 'my regions'), isTrue);
+    expect(regions.needsRadio, isFalse);
+    expect(update.matches(en, 'update a repeater'), isTrue);
+    expect(update.matches(en, 'firmware'), isTrue); // in the subtitle
+    expect(update.needsRadio, isTrue);
+  });
+
   testWidgets('searches, and greys out radio tools with no radio', (
     tester,
   ) async {

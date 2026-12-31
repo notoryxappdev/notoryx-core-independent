@@ -34,6 +34,7 @@ import 'hop_names_screen.dart';
 import 'identity_key_screen.dart';
 import 'map_packs_screen.dart';
 import 'mqtt_screen.dart';
+import 'my_regions_screen.dart';
 import 'network_scan_screen.dart';
 import 'node_journal_screen.dart';
 import 'packet_log_screen.dart';
@@ -44,6 +45,7 @@ import 'radio_console_screen.dart';
 import 'radio_noise_screen.dart';
 import 'radio_settings_screen.dart';
 import 'repeater_ids_screen.dart';
+import 'repeater_ota_screen.dart';
 import 'repeater_test_screen.dart';
 import 'safety_screen.dart';
 import 'sarneg/sarneg_ui.dart';
@@ -308,6 +310,23 @@ final List<ToolEntry> allTools = [
     title: (l) => l.repeaterIDs,
     subtitle: (l) => l.whoUsesAnIDAndWhich,
     page: () => const RepeaterIdsScreen(),
+  ),
+  ToolEntry(
+    id: 'my-regions',
+    section: ToolSection.network,
+    icon: Icons.place_outlined,
+    title: (l) => l.rgnMyRegions,
+    subtitle: (l) => l.rgnMyRegionsSubtitle,
+    page: () => const MyRegionsScreen(),
+  ),
+  ToolEntry(
+    id: 'repeater-update',
+    section: ToolSection.network,
+    icon: Icons.system_update_alt,
+    title: (l) => l.rotaTitle,
+    subtitle: (l) => l.rotaSubtitle,
+    page: () => const RepeaterOtaScreen(),
+    needsRadio: true,
   ),
   ToolEntry(
     id: 'packets-heard',
