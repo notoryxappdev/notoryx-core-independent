@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -1042,13 +1044,16 @@ void main() {
     );
     final drafts = container.read(chatDraftsProvider);
     final key = container.read(radioKeyProvider)!;
-    await tester.runAsync(
-      () => drafts.add(key, Threads.channel(0), 'for everyone'),
-    );
-    await tester.runAsync(
-      () => drafts.add(key, Threads.channel(1), 'too long'),
-    );
-    await settle(tester);
+    // Not awaited inside runAsync: the open chat reads the database on the
+    // test's clock, and a write waiting behind such a read would never end.
+    var added = 0;
+    for (final (slot, text) in [(0, 'for everyone'), (1, 'too long')]) {
+      unawaited(
+        drafts.add(key, Threads.channel(slot), text).then((_) => added++),
+      );
+      await settle(tester);
+    }
+    expect(added, 2);
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
       'Nearly there too long',
