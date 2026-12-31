@@ -340,6 +340,18 @@ void main() {
       expect(look(r, after: const Duration(hours: 5)).single.missed, isTrue);
     });
 
+    test('a clock set back a little does not run today a second time', () {
+      look(daily);
+      expect(look(daily, after: const Duration(minutes: 80)), hasLength(1));
+      expect(look(daily, after: const Duration(hours: -1)), isEmpty);
+      expect(look(daily, after: const Duration(minutes: 45)), isEmpty);
+      expect(look(daily, after: const Duration(minutes: 30)), isEmpty);
+      expect(
+        look(daily, after: const Duration(hours: 23, minutes: 30)),
+        hasLength(1),
+      );
+    });
+
     test('a clock set back starts over instead of running wild', () {
       look(daily);
       expect(look(daily, after: const Duration(days: -400)), isEmpty);

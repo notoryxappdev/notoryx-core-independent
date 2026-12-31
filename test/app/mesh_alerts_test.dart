@@ -395,6 +395,14 @@ void main() {
       });
     });
 
+    test('a message their phone sent by itself does not', () {
+      withAlice((phone, radio) {
+        radio.message('[auto] On my way');
+        phone.wait(_minute);
+        expect(phone.told, isEmpty);
+      });
+    });
+
     test('a message counts as hearing them before', () {
       _onPhone(settings: on, (phone) {
         phone.connect(_Radio(contacts: [_contact()])..message('Night'));
