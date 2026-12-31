@@ -813,10 +813,14 @@ class CoverageSharing extends Notifier<CoverageShareState> {
   /// choice was changed and this is done, nothing goes out under the old one.
   Future<void> _postDone() async => _inFlight;
 
+  /// Nothing is sent while the duress cover is up. What is heard meanwhile
+  /// is kept, and goes out later.
+  bool get _covered => ref.read(coverModeProvider);
+
   /// Whether what was agreed to with [then] still holds for the project's
   /// own map.
   bool _stillOwn(CoverageShareSettings then) {
-    if (!ref.mounted || _erasing) return false;
+    if (!ref.mounted || _erasing || _covered) return false;
     final now = state.settings;
     return now.enabled &&
         now.privacy == then.privacy &&
@@ -826,7 +830,8 @@ class CoverageSharing extends Notifier<CoverageShareState> {
 
   /// The same for another map, as it was [then].
   bool _stillOther(CoverageTarget then, {required bool wifiOnly}) {
-    if (!ref.mounted || _erasing || _changing.contains(then.id)) return false;
+    if (!ref.mounted || _erasing || _covered) return false;
+    if (_changing.contains(then.id)) return false;
     final now = state.settings.targets
         .where((t) => t.id == then.id)
         .firstOrNull;
@@ -1114,7 +1119,7 @@ class CoverageSharing extends Notifier<CoverageShareState> {
   /// Wi-Fi with Wi-Fi only on, or already sending.
   Future<void> upload() async {
     await _ready;
-    if (!state.settings.shares || _uploading || _erasing) return;
+    if (!state.settings.shares || _uploading || _erasing || _covered) return;
     final now = _now();
     _log.trim(now);
     final settings = state.settings;

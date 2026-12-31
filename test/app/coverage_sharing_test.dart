@@ -12,6 +12,7 @@ import 'package:notoryx_core/app/coverage_report.dart';
 import 'package:notoryx_core/app/coverage_share.dart';
 import 'package:notoryx_core/app/coverage_sharing.dart';
 import 'package:notoryx_core/app/coverage_targets.dart';
+import 'package:notoryx_core/app/cover_mode.dart';
 import 'package:notoryx_core/app/safety.dart';
 import 'package:notoryx_core/data/data.dart';
 
@@ -24,6 +25,9 @@ void main() {
   late MemoryVault vault;
   late List<({Uri url, String body, Map<String, String> headers})> posts;
   final now = DateTime.utc(2026, 11, 23, 12);
+
+  /// The app opened last.
+  late ProviderContainer app;
 
   /// Holds every answer back until it is let go, when set.
   Completer<void>? gate;
@@ -43,7 +47,7 @@ void main() {
       ],
     );
     addTearDown(c.dispose);
-    return c;
+    return app = c;
   }
 
   setUp(() {
@@ -278,6 +282,19 @@ void main() {
       final sharing = await uploading(own);
       await endsIt(() => sharing.setPrivacy(CoveragePrivacy.anonymous));
       expect(posts, hasLength(1));
+    });
+
+    test('the cover holds the rest back until it is gone', () async {
+      final sharing = await uploading(own);
+      app.read(coverModeProvider.notifier).raise();
+      gate!.complete();
+      gate = null;
+      await wait();
+      await sharing.upload();
+      expect(posts, hasLength(1));
+      app.read(coverModeProvider.notifier).drop();
+      await sharing.upload();
+      expect(posts, hasLength(3));
     });
 
     test('nothing goes out after the erasing', () async {
