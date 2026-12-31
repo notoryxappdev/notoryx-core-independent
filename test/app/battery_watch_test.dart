@@ -293,6 +293,35 @@ void main() {
       );
     });
 
+    test('a picked type reads the percent off its own curve', () {
+      final readings = line(3.26, 0);
+      final plain = summarizeBattery(
+        readings,
+        now: now,
+        chemistry: BatteryChemistry.lifepo4,
+      );
+      final typed = summarizeBattery(
+        readings,
+        now: now,
+        chemistry: BatteryChemistry.lifepo4,
+        typed: true,
+      );
+      expect(typed.percent, closeTo(50, 1e-6));
+      expect(plain.percent, isNot(closeTo(50, 1)));
+    });
+
+    test('whether a type was picked is kept, and guessed for old entries', () {
+      expect(BatteryEntry.decode(null).typed, isFalse);
+      expect(BatteryEntry.decode('{"watched":true}').typed, isFalse);
+      const picked = BatteryEntry(typed: true);
+      expect(BatteryEntry.decode(picked.encode()).typed, isTrue);
+      const lipo = BatteryEntry(chemistry: BatteryChemistry.lipo, typed: true);
+      expect(
+        BatteryEntry.decode(lipo.encode()).chemistry,
+        BatteryChemistry.lipo,
+      );
+    });
+
     test('falling fast when a trusted trend empties it within 7 days', () {
       final s = summarizeBattery(line(4.1, -0.1), now: now);
       // 3.6 V now, 0.6 V left at 0.1 V a day.

@@ -1640,6 +1640,8 @@ void main() {
     ]);
     await settle(tester);
     await goTo(tester, 'Home', settle);
+    await tester.tap(find.byTooltip('Connection'));
+    await settle(tester);
     await tester.tap(find.byTooltip('Connection log'));
     await settle(tester);
     await tester.tap(find.byTooltip('Packets heard'));

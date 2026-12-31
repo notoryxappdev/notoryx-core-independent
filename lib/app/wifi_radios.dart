@@ -55,6 +55,8 @@ enum WifiAddressProblem { noHost, badHost, badPort }
   ) => (target: null, problem: problem);
 
   if (text.isEmpty) return no(WifiAddressProblem.noHost);
+  // A web address, for one.
+  if (text.contains('/')) return no(WifiAddressProblem.badHost);
   String host = text;
   String? port;
   if (text.startsWith('[')) {

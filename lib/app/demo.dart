@@ -14,6 +14,8 @@ import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart' show MockClient;
 
 import '../data/data.dart';
 import '../demo/demo_radio_link.dart';
@@ -43,6 +45,7 @@ import 'repeater_logins.dart';
 import 'safety.dart';
 import 'sentinel.dart';
 import 'tak_feed.dart';
+import 'trail_store.dart';
 
 export 'demo_mode.dart';
 
@@ -133,11 +136,11 @@ class DemoController extends Notifier<DemoSession?> {
         return;
       }
       state = _session = session;
-      unawaited(
-        session.container
-            .read(connectionProvider.notifier)
-            .connect(const DemoTarget()),
-      );
+      // Leaving at once can cut this short, which is fine.
+      session.container
+          .read(connectionProvider.notifier)
+          .connect(const DemoTarget())
+          .ignore();
     } finally {
       _starting = false;
     }
@@ -179,6 +182,8 @@ List<Override> demoOverrides(
   mapKeyStoreProvider.overrideWithValue(const _NoMapKey()),
   // The network.
   areaPresetsFetchProvider.overrideWithValue(() async => null),
+  trailClientProvider.overrideWithValue(_noInternet),
+  mapAreaClientProvider.overrideWithValue(_noInternet),
   coveragePostProvider.overrideWithValue(
     (_, _, _) async => (status: 503, body: ''),
   ),
@@ -204,6 +209,8 @@ List<Override> demoOverrides(
     return service;
   }),
 ];
+
+http.Client _noInternet() => MockClient((_) async => http.Response('', 503));
 
 /// Finds no real radios and opens only the pretend one.
 final class DemoConnector implements RadioConnector {
