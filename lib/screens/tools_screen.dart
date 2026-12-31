@@ -30,6 +30,7 @@ import 'day_replay_screen.dart';
 import 'fhss_screen.dart';
 import 'field_guide_screen.dart';
 import 'filters_screen.dart';
+import 'fleet_screen.dart';
 import 'hop_names_screen.dart';
 import 'identity_key_screen.dart';
 import 'map_packs_screen.dart';
@@ -295,6 +296,14 @@ final List<ToolEntry> allTools = [
     title: (l) => l.timeline,
     subtitle: (l) => l.timelineSubtitle,
     page: () => const TimelineScreen(),
+  ),
+  ToolEntry(
+    id: 'fleet',
+    section: ToolSection.network,
+    icon: Icons.cell_tower,
+    title: (l) => l.fleetTitle,
+    subtitle: (l) => l.fleetSubtitle,
+    page: () => const FleetScreen(),
   ),
   ToolEntry(
     id: 'repeater-names',

@@ -34,10 +34,15 @@ class HistoryChartCard extends StatelessWidget {
     required this.label,
     required this.points,
     required this.format,
+    this.reference,
     super.key,
   });
 
   final String label;
+
+  /// A level to mark with a line across the chart, such as the voltage
+  /// under which a battery counts as low.
+  final double? reference;
 
   /// Oldest first; at least one.
   final List<TelemetryPoint> points;
@@ -92,6 +97,7 @@ class HistoryChartCard extends StatelessWidget {
                     child: CustomPaint(
                       painter: _LinePainter(
                         points: points,
+                        reference: reference,
                         line: theme.colorScheme.primary,
                         grid: theme.colorScheme.outlineVariant,
                       ),
@@ -109,9 +115,15 @@ class HistoryChartCard extends StatelessWidget {
 /// A plain line through the points, spaced by time, with the low and high
 /// marked by faint lines top and bottom.
 class _LinePainter extends CustomPainter {
-  _LinePainter({required this.points, required this.line, required this.grid});
+  _LinePainter({
+    required this.points,
+    required this.line,
+    required this.grid,
+    this.reference,
+  });
 
   final List<TelemetryPoint> points;
+  final double? reference;
   final Color line;
   final Color grid;
 
@@ -124,6 +136,10 @@ class _LinePainter extends CustomPainter {
     for (final p in points) {
       low = math.min(low, p.value);
       high = math.max(high, p.value);
+    }
+    if (reference case final level?) {
+      low = math.min(low, level);
+      high = math.max(high, level);
     }
     final range = high - low == 0 ? 1.0 : high - low;
     const pad = 4.0;
@@ -139,6 +155,20 @@ class _LinePainter extends CustomPainter {
         Offset(size.width, size.height - pad),
         gridPaint,
       );
+
+    if (reference case final level?) {
+      final y = pad + h - (level - low) / range * h;
+      // Dashes, so it can't be taken for the readings.
+      for (var x = 0.0; x < size.width; x += 10) {
+        canvas.drawLine(
+          Offset(x, y),
+          Offset(math.min(x + 5, size.width), y),
+          Paint()
+            ..color = line.withValues(alpha: 0.6)
+            ..strokeWidth = 1.5,
+        );
+      }
+    }
 
     final path = Path();
     for (var i = 0; i < points.length; i++) {
@@ -163,5 +193,8 @@ class _LinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_LinePainter old) =>
-      old.points != points || old.line != line || old.grid != grid;
+      old.points != points ||
+      old.reference != reference ||
+      old.line != line ||
+      old.grid != grid;
 }
