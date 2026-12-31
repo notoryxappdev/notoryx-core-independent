@@ -160,7 +160,7 @@ class ScriptedRadio {
     CommandCode.sendTextMessage => _text(frame),
     CommandCode.resetPath => _resetPath(),
     CommandCode.sendChannelText => _post(frame),
-    CommandCode.setFloodScope => [okFrame()],
+    CommandCode.setFloodScope => _scope(frame),
     CommandCode.sendChannelTextInArea ||
     CommandCode.getAreaRegion ||
     CommandCode.setAreaRegion ||
@@ -630,10 +630,23 @@ class ScriptedRadio {
     ];
   }
 
+  /// The region key floods go out under now, or null for none.
+  List<int>? floodScope;
+
+  /// The region key each channel post went out under, in order; null for
+  /// a post with no region.
+  final postScopes = <List<int>?>[];
+
+  List<List<int>> _scope(List<int> frame) {
+    floodScope = frame.length > 2 ? frame.sublist(2) : null;
+    return [okFrame()];
+  }
+
   List<List<int>> _post(List<int> frame) {
     if (refusePosts ?? refuseText) {
       return [errorFrame(RadioErrorCode.tableFull)];
     }
+    postScopes.add(floodScope);
     sentTexts.add(utf8.decode(frame.sublist(7)));
     return [okFrame()];
   }

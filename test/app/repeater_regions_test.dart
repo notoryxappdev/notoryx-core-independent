@@ -61,4 +61,93 @@ void main() {
       expect(c.length, lessThan(160));
     }
   });
+
+  group('region setup with a chain', () {
+    test('each region goes inside the one before it', () {
+      expect(regionSetupCommands(regions: const [], chain: ['USA', 'ny', '#nyc']), [
+        'region put usa',
+        'region put ny usa',
+        'region put nyc ny',
+        'region save',
+      ]);
+    });
+
+    test('other regions go inside the narrowest of the chain', () {
+      expect(
+        regionSetupCommands(
+          regions: ['hudson', 'ny'],
+          parent: 'usa',
+          chain: ['ny'],
+        ),
+        [
+          'region put usa',
+          'region put ny usa',
+          'region put hudson ny',
+          'region save',
+        ],
+      );
+    });
+
+    test('flooding, home, default and the stop for no region, in order', () {
+      expect(
+        regionSetupCommands(
+          regions: ['ct'],
+          chain: ['usa'],
+          allowFlood: true,
+          home: 'ct',
+          defaultRegion: 'usa',
+          denyNoRegion: true,
+        ),
+        [
+          'region put usa',
+          'region put ct usa',
+          'region allowf usa',
+          'region allowf ct',
+          'region home ct',
+          'region default ct'.replaceFirst('ct', 'usa'),
+          'region denyf *',
+          'region save',
+        ],
+      );
+    });
+
+    test('a default outside the setup is left out', () {
+      expect(
+        regionSetupCommands(regions: ['ct'], defaultRegion: 'ny'),
+        ['region put ct', 'region save'],
+      );
+    });
+
+    test('a single chain name alone is a setup; a tree parent alone is not',
+        () {
+      expect(regionSetupCommands(regions: const [], chain: ['hills']), [
+        'region put hills',
+        'region save',
+      ]);
+      expect(regionSetupCommands(regions: const [], parent: 'usa'), isEmpty);
+      expect(regionSetupCommands(regions: const []), isEmpty);
+    });
+  });
+
+  group('limits', () {
+    test('names of 29 characters fit, 30 do not', () {
+      expect(regionSetupProblem(['a' * 29]), isNull);
+      final problem = regionSetupProblem(['ok', 'b' * 30]);
+      expect(problem?.problem, RegionSetupProblem.nameTooLong);
+      expect(problem?.name, 'b' * 30);
+    });
+
+    test('32 regions fit, 33 do not', () {
+      expect(regionSetupProblem([for (var i = 0; i < 32; i++) 'r$i']), isNull);
+      expect(
+        regionSetupProblem([for (var i = 0; i < 33; i++) 'r$i'])?.problem,
+        RegionSetupProblem.tooMany,
+      );
+      // The same name twice counts once.
+      expect(
+        regionSetupProblem([for (var i = 0; i < 40; i++) 'r${i % 32}']),
+        isNull,
+      );
+    });
+  });
 }

@@ -38,4 +38,23 @@ void main() {
     expect(riskyCommandName('set prv.key 00ff'), 'set prv.key');
     expect(riskyCommandName('format now'), 'format');
   });
+
+  test('update mode and stopping posts with no region are confirmed', () {
+    for (final c in ['start ota', '4F|start ota', '  START  OTA ', 'region denyf *']) {
+      expect(isDestructiveCommand(c), isTrue, reason: c);
+      expect(commandLosesKey(c), isFalse, reason: c);
+    }
+    expect(riskyCommandName('4F|start ota'), 'start ota');
+    expect(riskyCommandName('region denyf *'), 'region denyf *');
+    for (final c in [
+      'start',
+      'start ota now',
+      'region denyf ny',
+      'region allowf *',
+      'region',
+      'region save',
+    ]) {
+      expect(isDestructiveCommand(c), isFalse, reason: c);
+    }
+  });
 }
