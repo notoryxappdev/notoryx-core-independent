@@ -236,7 +236,14 @@ void main() {
       overrides: [translatorProvider.overrideWithValue(null)],
       home: (_) => const MessageOptionsScreen(),
     );
-    await app.scrollTo(find.textContaining('isn’t available on this device'));
+    await app.scrollTo(find.byKey(const ValueKey('translate-write')));
+    expect(find.textContaining('isn’t available on this'), findsNWidgets(2));
+    expect(
+      tester
+          .widget<SwitchListTile>(find.byKey(const ValueKey('translate-write')))
+          .onChanged,
+      isNull,
+    );
     await app.close();
   });
 

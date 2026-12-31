@@ -15,6 +15,7 @@ import 'package:notoryx_core/app/notifications.dart';
 import 'package:notoryx_core/app/outbox.dart';
 import 'package:notoryx_core/app/radio_connector.dart';
 import 'package:notoryx_core/app/safety.dart';
+import 'package:notoryx_core/app/short_letters.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/l10n/l10n.dart';
 import 'package:notoryx_core/radio/radio.dart';
@@ -243,6 +244,14 @@ void main() {
       expect(radio.sentTexts, ['On my way']);
       expect(await written(alice), hasLength(1));
       expect(await written(trail), isEmpty);
+    });
+
+    test('a reply goes out in short letters where the chat has them', () async {
+      await setShortLetters(store, alice, on: true);
+      start();
+      await press(fromAlice(), text: 'она');
+      expect(radio.sentTexts, ['oнa']);
+      expect((await written(alice)).single.body, 'oнa');
     });
 
     test('a reply the radio refuses says so', () async {

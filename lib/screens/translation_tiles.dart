@@ -15,14 +15,9 @@ class TranslationTiles extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final translator = ref.watch(translatorProvider);
-    if (translator == null) {
-      return Padding(
-        padding: const EdgeInsets.all(16),
-        child: Text(l10n.clangTrNone),
-      );
-    }
     final setup =
         ref.watch(translationSetupProvider).value ?? const TranslationSetup();
+    final can = translator != null;
     final choices = ref.read(translationChoicesProvider);
     return Column(
       children: [
@@ -30,11 +25,11 @@ class TranslationTiles extends ConsumerWidget {
           key: const ValueKey('translate-read'),
           secondary: const Icon(Icons.translate),
           title: Text(l10n.clangTrRead),
-          subtitle: Text(l10n.clangTrReadDetail),
-          value: setup.reads,
-          onChanged: (on) => choices.setReads(on: on),
+          subtitle: Text(can ? l10n.clangTrReadDetail : l10n.clangTrNone),
+          value: can && setup.reads,
+          onChanged: can ? (on) => choices.setReads(on: on) : null,
         ),
-        if (setup.reads)
+        if (translator != null && setup.reads)
           ChoiceTile<String>(
             key: const ValueKey('translate-to'),
             title: l10n.clangTrTo,
@@ -52,9 +47,9 @@ class TranslationTiles extends ConsumerWidget {
           key: const ValueKey('translate-write'),
           secondary: const Icon(Icons.edit_note),
           title: Text(l10n.clangTrWrite),
-          subtitle: Text(l10n.clangTrWriteDetail),
-          value: setup.writes,
-          onChanged: (on) => choices.setWrites(on: on),
+          subtitle: Text(can ? l10n.clangTrWriteDetail : l10n.clangTrNone),
+          value: can && setup.writes,
+          onChanged: can ? (on) => choices.setWrites(on: on) : null,
         ),
       ],
     );
