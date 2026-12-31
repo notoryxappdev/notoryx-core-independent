@@ -58,8 +58,12 @@ void main() {
     expect(w.longitude, -8.987654);
     expect(w.elevation, 1820.4);
     expect(
-      Waypoint(name: 'a', latitude: 1, longitude: 2, elevation: double.nan)
-          .elevation,
+      Waypoint(
+        name: 'a',
+        latitude: 1,
+        longitude: 2,
+        elevation: double.nan,
+      ).elevation,
       isNull,
     );
     expect(coordinatesText(w.point), '46.12346, -8.98765');
@@ -107,7 +111,11 @@ void main() {
   test('an import says how many went in and how many did not', () async {
     await edit().addWaypoint(camp());
     final added = await edit().addAll(
-      waypoints: [camp(), camp(name: 'New'), camp(name: 'New')],
+      waypoints: [
+        camp(),
+        camp(name: 'New'),
+        camp(name: 'New'),
+      ],
       routes: [
         line('Ridge'),
         line('Ridge'),
@@ -157,7 +165,11 @@ void main() {
 
   test('edit, rename, delete and undo', () async {
     await edit().addAll(
-      waypoints: [camp(name: 'A'), camp(name: 'B', lat: 1), camp(name: 'C', lat: 2)],
+      waypoints: [
+        camp(name: 'A'),
+        camp(name: 'B', lat: 1),
+        camp(name: 'C', lat: 2),
+      ],
       routes: [line('R1'), line('R2', from: 10)],
     );
     var kept = await places();
@@ -214,13 +226,11 @@ void main() {
   });
 
   test('things read with no name get the name they are given', () async {
-    final read =
-        readPlaces(
-              '<gpx><wpt lat="1" lon="2"/><wpt lat="3" lon="4"><name>Named</name>'
-              '</wpt><wpt lat="99" lon="0"/>'
-              '<rte><rtept lat="1" lon="2"/><rtept lat="1.1" lon="2"/></rte></gpx>',
-            )
-            as PlacesRead;
+    final read = readPlaces(
+      '<gpx><wpt lat="1" lon="2"/><wpt lat="3" lon="4"><name>Named</name>'
+      '</wpt><wpt lat="99" lon="0"/>'
+      '<rte><rtept lat="1" lon="2"/><rtept lat="1.1" lon="2"/></rte></gpx>',
+    ) as PlacesRead;
     final added = await importPlaces(
       edit(),
       read,
@@ -260,7 +270,10 @@ void main() {
     expect(sharedPlaceName('$shared Ridge camp', 'Sam'), 'Ridge camp');
     expect(sharedPlaceName('Meet here $shared', 'Sam'), 'Meet here');
     expect(sharedPlaceName('46.50000,8.25000', 'Sam'), 'Sam');
-    expect(sharedPlaceName('$shared ${'long ' * 40}', 'Sam').length, lessThanOrEqualTo(maxPlaceName));
+    expect(
+      sharedPlaceName('$shared ${'long ' * 40}', 'Sam').length,
+      lessThanOrEqualTo(maxPlaceName),
+    );
     // What a waypoint sends is read back as the same place.
     final w = camp(name: 'Ridge camp');
     final sent = '${positionText(w.at)} ${w.name}';

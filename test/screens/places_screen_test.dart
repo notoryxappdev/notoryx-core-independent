@@ -1,7 +1,6 @@
 // Waypoints and routes: the lists, adding by hand, import, export, sending
 // to a chat, undo, the map layer, and the two ways in from other screens.
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -104,9 +103,8 @@ void main() {
   /// Takes any message off the bottom of the screen, so the next one shows
   /// at once and nothing is covered.
   Future<void> clearMessages(WidgetTester tester, ConnectedApp app) async {
-    ScaffoldMessenger.of(
-      tester.element(find.byType(Scaffold).first),
-    ).clearSnackBars();
+    ScaffoldMessenger.of(tester.element(find.byType(Scaffold).first))
+        .clearSnackBars();
     await app.settle(2);
   }
 
@@ -167,13 +165,10 @@ void main() {
     await app.tap(find.byKey(const ValueKey('waypoint-save')));
     expect(find.text('Waypoint saved.'), findsOneWidget);
     final w = (await places(app)).waypoints.single;
-    expect((w.name, w.latitude, w.longitude, w.elevation, w.note), (
-      'Hut',
-      -46.25,
-      8.5,
-      1200.0,
-      'Locked in winter',
-    ));
+    expect(
+      (w.name, w.latitude, w.longitude, w.elevation, w.note),
+      ('Hut', -46.25, 8.5, 1200.0, 'Locked in winter'),
+    );
     expect(find.text('Hut'), findsOneWidget);
     await app.close();
   });
@@ -196,7 +191,10 @@ void main() {
     expect(find.text('8.765432'), findsOneWidget);
     await tester.enterText(find.byKey(const ValueKey('waypoint-name')), 'Here');
     await app.tap(find.byKey(const ValueKey('waypoint-save')));
-    expect((await places(app)).waypoints.single.at, const LatLng(46.123457, 8.765432));
+    expect(
+      (await places(app)).waypoints.single.at,
+      const LatLng(46.123457, 8.765432),
+    );
     await app.close();
   });
 
@@ -227,10 +225,7 @@ void main() {
     final copied = watchClipboard(tester);
     final app = await open(tester, kept: some);
     await app.tap(find.text('Ridge camp'));
-    expect(
-      find.text('Height above sea level in metres: 1820'),
-      findsOneWidget,
-    );
+    expect(find.text('Height above sea level in metres: 1820'), findsOneWidget);
     await app.tap(find.byKey(const ValueKey('waypoint-copy')));
     expect(copied, ['46.50000, 8.25000']);
     expect(find.text('Copied 46.50000, 8.25000'), findsOneWidget);
@@ -527,9 +522,8 @@ void main() {
         await app.store.endOpenTracks();
         track = (await app.store.watchTracks().first).single;
       },
-      home: (_) => Builder(
-        builder: (context) => TrackDetailScreen(track: track),
-      ),
+      home: (_) =>
+          Builder(builder: (context) => TrackDetailScreen(track: track)),
     );
     await app.tap(find.byKey(const ValueKey('track-save-as-route')));
     expect(find.text('Saved as a route.'), findsOneWidget);

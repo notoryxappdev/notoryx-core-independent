@@ -250,12 +250,15 @@ void main() {
     final ticked = now;
     tick();
     await edit().finish(run.id);
-    final json =
-        jsonDecode(checklistRunJson((await runs()).single))
-            as Map<String, Object?>;
+    final json = jsonDecode(
+      checklistRunJson((await runs()).single),
+    ) as Map<String, Object?>;
     expect(json['format'], 'notoryx-checklist-run/1');
     expect(json['name'], 'Kit "A"');
-    expect(json['started'], DateTime(2026, 12, 30, 14, 5).toUtc().toIso8601String());
+    expect(
+      json['started'],
+      DateTime(2026, 12, 30, 14, 5).toUtc().toIso8601String(),
+    );
     expect(json['finished'], now.toUtc().toIso8601String());
     expect(json['done'], 1);
     expect(json['total'], 2);
@@ -281,14 +284,24 @@ void main() {
     expect(readChecklistJson(''), isNull);
     expect(readChecklistJson('{'), isNull);
     expect(readChecklistJson('[]'), isNull);
-    expect(readChecklistJson('{"format":"other/1","name":"a","items":[]}'), isNull);
-    expect(readChecklistJson('{"format":"notoryx-checklist/1","items":[]}'), isNull);
     expect(
-      readChecklistJson('{"format":"notoryx-checklist/1","name":" ","items":[]}'),
+      readChecklistJson('{"format":"other/1","name":"a","items":[]}'),
       isNull,
     );
     expect(
-      readChecklistJson('{"format":"notoryx-checklist/1","name":"a","items":7}'),
+      readChecklistJson('{"format":"notoryx-checklist/1","items":[]}'),
+      isNull,
+    );
+    expect(
+      readChecklistJson(
+        '{"format":"notoryx-checklist/1","name":" ","items":[]}',
+      ),
+      isNull,
+    );
+    expect(
+      readChecklistJson(
+        '{"format":"notoryx-checklist/1","name":"a","items":7}',
+      ),
       isNull,
     );
     expect(

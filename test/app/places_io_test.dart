@@ -319,7 +319,10 @@ void main() {
         ('', 3),
         ('Mixed', 2),
       ]);
-      expect(read.routes.first.points.last, PlacePoint(46.1, 8.1, elevation: 600));
+      expect(
+        read.routes.first.points.last,
+        PlacePoint(46.1, 8.1, elevation: 600),
+      );
       // The point at longitude 300 and the line with one point.
       expect(read.skipped, 2);
     });
@@ -371,7 +374,10 @@ void main() {
     });
 
     test('more than 5 MB is refused, as text or as a file', () {
-      expect(_problem('<gpx>${' ' * maxPlacesInput}</gpx>'), PlacesReadProblem.tooBig);
+      expect(
+        _problem('<gpx>${' ' * maxPlacesInput}</gpx>'),
+        PlacesReadProblem.tooBig,
+      );
       final result = readPlacesBytes(Uint8List(maxPlacesInput + 1));
       expect((result as PlacesReadFailed).problem, PlacesReadProblem.tooBig);
     });
@@ -436,10 +442,7 @@ void main() {
           PlacePoint(46.2, 8.2, elevation: -12.5),
         ],
       ),
-      PlaceRoute(
-        name: 'Two',
-        points: [PlacePoint(1, 2), PlacePoint(3, 4)],
-      ),
+      PlaceRoute(name: 'Two', points: [PlacePoint(1, 2), PlacePoint(3, 4)]),
     ];
 
     for (final format in PlacesFormat.values) {
@@ -450,10 +453,7 @@ void main() {
         expect(read.skipped, 0);
         expect(read.waypoints.map(_w), waypoints.map(_w));
         expect(read.routes.map((r) => r.name), routes.map((r) => r.name));
-        expect(
-          read.routes.map((r) => r.points),
-          routes.map((r) => r.points),
-        );
+        expect(read.routes.map((r) => r.points), routes.map((r) => r.points));
       });
 
       test('${format.name}: one item on its own reads back', () {
@@ -478,7 +478,9 @@ void main() {
       expect(text.indexOf('<wpt'), lessThan(text.indexOf('<rte>')));
       expect(
         text,
-        contains('<name>Hut &amp; &lt;spring&gt; &quot;A&quot; it&apos;s</name>'),
+        contains(
+          '<name>Hut &amp; &lt;spring&gt; &quot;A&quot; it&apos;s</name>',
+        ),
       );
       // Never 1e-7 style numbers.
       expect(text, isNot(contains('e-')));
@@ -495,9 +497,9 @@ void main() {
     });
 
     test('GeoJSON is a FeatureCollection with longitude first', () {
-      final json =
-          jsonDecode(writePlaces(PlacesFormat.geoJson, waypoints: waypoints))
-              as Map<String, Object?>;
+      final json = jsonDecode(
+        writePlaces(PlacesFormat.geoJson, waypoints: waypoints),
+      ) as Map<String, Object?>;
       expect(json['type'], 'FeatureCollection');
       final first = (json['features']! as List).first as Map;
       expect((first['geometry'] as Map)['coordinates'], [
@@ -509,7 +511,10 @@ void main() {
     });
 
     test('file names are safe everywhere', () {
-      expect(placesFileName('Ridge walk / 2', PlacesFormat.gpx), 'Ridge-walk-2.gpx');
+      expect(
+        placesFileName('Ridge walk / 2', PlacesFormat.gpx),
+        'Ridge-walk-2.gpx',
+      );
       expect(placesFileName('Южный', PlacesFormat.kml), 'places.kml');
       expect(placesFileName('a', PlacesFormat.geoJson), 'a.geojson');
     });
@@ -540,7 +545,22 @@ void main() {
         ],
       ),
     ];
-    const junk = ['<', '>', '"', '{', '}', '[', ']', ',', '&', '\u0000', '9e999', '-', 'null', '😀'];
+    const junk = [
+      '<',
+      '>',
+      '"',
+      '{',
+      '}',
+      '[',
+      ']',
+      ',',
+      '&',
+      '\u0000',
+      '9e999',
+      '-',
+      'null',
+      '😀',
+    ];
     for (var round = 0; round < 3000; round++) {
       var text = seeds[round % seeds.length];
       for (var edits = random.nextInt(6) + 1; edits > 0; edits--) {
@@ -579,7 +599,9 @@ void main() {
     expect(readPlaces(nested), isA<PlacesReadFailed>());
     const depth = 100000;
     expect(
-      readPlaces('<gpx>${'<a>' * depth}<wpt lat="1" lon="2"/>${'</a>' * depth}</gpx>'),
+      readPlaces(
+        '<gpx>${'<a>' * depth}<wpt lat="1" lon="2"/>${'</a>' * depth}</gpx>',
+      ),
       isA<PlacesRead>(),
     );
   });

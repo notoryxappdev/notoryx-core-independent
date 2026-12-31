@@ -224,6 +224,30 @@ void main() {
     await cleanUp(tester);
   });
 
+  testWidgets('the options menu shows and hides waypoints and routes', (
+    tester,
+  ) async {
+    await openMap(tester);
+    await tester.tap(find.byKey(const Key('map-options')));
+    await settle(tester);
+    // On until turned off.
+    await tester.tap(find.text('Hide waypoints and routes'));
+    await settle(tester);
+    expect(
+      await tester.runAsync(() => MeshStore(db).setting('map.placesLayer')),
+      '0',
+    );
+    await tester.tap(find.byKey(const Key('map-options')));
+    await settle(tester);
+    await tester.tap(find.text('Show waypoints and routes'));
+    await settle(tester);
+    expect(
+      await tester.runAsync(() => MeshStore(db).setting('map.placesLayer')),
+      '1',
+    );
+    await cleanUp(tester);
+  });
+
   test('helpers format time, routes and distance', () {
     final now = DateTime.fromMillisecondsSinceEpoch(1700000000 * 1000);
     expect(timeAgo(0, now), 'never');

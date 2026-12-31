@@ -134,7 +134,10 @@ bool _isSpace(int c) => c == 0x20 || c == 0x09 || c == 0x0A || c == 0x0D;
 /// Whether a name can begin with [c]: a letter, an underscore, or anything
 /// outside ASCII.
 bool _startsName(int c) =>
-    (c >= 0x61 && c <= 0x7A) || (c >= 0x41 && c <= 0x5A) || c == 0x5F || c > 0x7F;
+    (c >= 0x61 && c <= 0x7A) ||
+    (c >= 0x41 && c <= 0x5A) ||
+    c == 0x5F ||
+    c > 0x7F;
 
 String _localName(String name) =>
     name.substring(name.lastIndexOf(':') + 1).toLowerCase();
