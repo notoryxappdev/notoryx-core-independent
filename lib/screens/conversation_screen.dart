@@ -178,6 +178,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     _store = ref.read(storeProvider);
     _text.addListener(_draftChanged);
     _scroll.addListener(() {
+      if (!_scroll.hasClients) return;
       final farUp =
           _scroll.offset > 400 || (_scroll.leftBehind && _scroll.offset > 24);
       if (farUp != _farUp) setState(() => _farUp = farUp);
@@ -1395,7 +1396,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         ? const <Message>[]
         : _lastMessages = loaded ?? _lastMessages;
     // What comes into an empty chat is seen as it comes.
-    if (loaded != null && loaded.isEmpty) _findNew = false;
+    if (loaded != null && loaded.isEmpty) _findNew = _opening = false;
     // A full page means there may be older messages still to load.
     final hasOlder = messages.length >= _shown;
     final retrying = ref.watch(retryingProvider).value ?? const <int>{};

@@ -1,6 +1,8 @@
 // The order of the Chats list, and finding a chat by its name.
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notoryx_core/app/cover_mode.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/screens/chats_tab.dart';
 import 'package:notoryx_core/screens/conversation_screen.dart';
@@ -104,17 +106,21 @@ void main() {
       await drag.moveBy(const Offset(0, 40));
       await tester.pump(const Duration(milliseconds: 50));
     }
-    // A post that comes in now doesn't move the rows.
+    // A new chat waits until the finger is off the list.
+    final fresh = Threads.direct('77' * 32);
     await app.run(
-      () => app.store.saveIncoming(
+      () => app.store.saveOutgoing(
         app.radioKey,
-        channelPost('Ridge: new', 1700000200, slot: 1),
+        thread: fresh,
+        body: 'new here',
+        sentAt: 1700000200,
       ),
     );
+    expect(row(fresh), findsNothing);
     await drag.up();
     await tester.pumpAndSettle();
     await app.settle(16);
-    expect(order(tester), [...before.skip(1), before.first]);
+    expect(order(tester), [fresh, ...before.skip(1), before.first]);
 
     // Newer messages leave it alone.
     await app.run(
@@ -221,6 +227,19 @@ void main() {
       expect(find.textContaining('ask alice'), findsOneWidget);
       await app.tap(find.byKey(const ValueKey('chat-hit-c:1')));
       expect(find.byType(ConversationScreen), findsOneWidget);
+      await app.close();
+    });
+
+    testWidgets('names nobody under the cover', (tester) async {
+      final app = await openSearch(tester);
+      await tester.enterText(find.byType(TextField), 'a');
+      await app.settle();
+      expect(find.text('Chats'), findsOneWidget);
+      ProviderScope.containerOf(tester.element(find.byType(SearchScreen)))
+          .read(coverModeProvider.notifier)
+          .raise();
+      await app.settle();
+      expect(find.byType(ListTile), findsNothing);
       await app.close();
     });
 
