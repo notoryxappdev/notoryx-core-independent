@@ -417,7 +417,14 @@ final class WebAction extends RuleAction {
 }
 
 /// What still keeps a rule from being saved.
-enum RuleProblem { name, condition, conditionDetails, oneEvent, action, details }
+enum RuleProblem {
+  name,
+  condition,
+  conditionDetails,
+  oneEvent,
+  action,
+  details,
+}
 
 /// One automation rule.
 final class AutomationRule {
@@ -512,8 +519,7 @@ final class AutomationRule {
     }
 
     final conditions = [
-      for (final c in when.take(maxRuleParts))
-        ?read(RuleCondition.fromJson, c),
+      for (final c in when.take(maxRuleParts)) ?read(RuleCondition.fromJson, c),
     ];
     final actions = [
       for (final a in does.take(maxRuleParts)) ?read(RuleAction.fromJson, a),
@@ -577,13 +583,17 @@ final class RuleOptions {
         : minute >= quietFrom || minute < quietTo;
   }
 
-  RuleOptions copyWith({bool? web, bool? quiet, int? quietFrom, int? quietTo}) =>
-      RuleOptions(
-        web: web ?? this.web,
-        quiet: quiet ?? this.quiet,
-        quietFrom: quietFrom ?? this.quietFrom,
-        quietTo: quietTo ?? this.quietTo,
-      );
+  RuleOptions copyWith({
+    bool? web,
+    bool? quiet,
+    int? quietFrom,
+    int? quietTo,
+  }) => RuleOptions(
+    web: web ?? this.web,
+    quiet: quiet ?? this.quiet,
+    quietFrom: quietFrom ?? this.quietFrom,
+    quietTo: quietTo ?? this.quietTo,
+  );
 
   String encode() => jsonEncode({
     'web': web,
@@ -821,8 +831,7 @@ class RuleStore {
       final json = jsonDecode(await _store.setting(ruleTimesSetting) ?? '{}');
       return {
         for (final MapEntry(:key, :value) in (json as Map).entries)
-          if (value is int)
-            '$key': DateTime.fromMillisecondsSinceEpoch(value),
+          if (value is int) '$key': DateTime.fromMillisecondsSinceEpoch(value),
       };
     } on Object {
       return {};

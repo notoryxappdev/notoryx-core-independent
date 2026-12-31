@@ -139,7 +139,11 @@ class RuleEngine {
               missed ??= c;
             case _Due.no:
           }
-        } else if (_changes(key, now.radioKey, _read(c, key, now, at, settled))) {
+        } else if (_changes(
+          key,
+          now.radioKey,
+          _read(c, key, now, at, settled),
+        )) {
           if (!rule.matchAll) cause ??= c;
         }
       }
@@ -288,8 +292,7 @@ class RuleEngine {
         // A position wobbling on the edge must not cross it each time.
         final wasInside = before != null && before == c.enter;
         final inside =
-            metres <=
-            c.radius + (wasInside ? math.max(15, c.radius * .1) : 0);
+            metres <= c.radius + (wasInside ? math.max(15, c.radius * .1) : 0);
         return inside == c.enter;
       case NodeCondition(:final node?, :final minutes, :final quiet):
         final since = now.connectedSince;
