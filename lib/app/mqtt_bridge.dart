@@ -177,6 +177,7 @@ final class BrokerSink implements MqttSink {
             ..connectionTimeout = _timeout.inMilliseconds
             ..autoReconnect = false
             ..onDisconnected = _onDisconnected
+            ..setProtocolV311()
             ..logging(on: false);
       if (s.webSocket) client.websocketProtocols = const ['mqtt'];
       final hello = MqttConnectMessage()
@@ -1022,7 +1023,8 @@ class MqttBridge {
         own: () => _own,
         version: () async {
           try {
-            return (await _ref.read(appVersionProvider.future)).version;
+            final about = _ref.read(appVersionProvider.future);
+            return (await about.timeout(const Duration(seconds: 5))).version;
           } on Object {
             return 'unknown';
           }
