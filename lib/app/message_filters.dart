@@ -159,7 +159,7 @@ final _decided = {_keepShown, HiddenKind.marked.name};
 /// Whether [m] may be hidden at all: only channel posts from other people,
 /// and never a call for help.
 bool canHide(Message m) =>
-    !m.outgoing && m.kind == MessageKind.channel && !mentionsSos(m.body);
+    !m.outgoing && m.kind == MessageKind.channel && !neverHidden(m.body);
 
 /// The spam and other posts the person has pointed out.
 const _examplesKept = 200;

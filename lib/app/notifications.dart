@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
+import '../radio/protocol/open_check_in.dart';
 import 'app_lock.dart';
 import 'blocking.dart';
 import 'busy_channels.dart';
@@ -440,9 +441,12 @@ class _MessageAlerts {
     if (_onScreen(chat) || hiddenReason(message) != null) return;
     if ((await readBlockList(_store)).blocks(message)) return;
     final mentioned = mentions(message.body, myName);
-    final urgent = mentioned || mentionsSos(message.body);
+    // Someone asking for help through another app is told even in a
+    // muted channel.
+    final help = openCheckInNeedsHelp(message.body);
+    final urgent = mentioned || mentionsSos(message.body) || help;
     final wanted = await _store.alertsFor(chat.radioKey, chat.thread);
-    if (wanted == ChatAlerts.none) return;
+    if (wanted == ChatAlerts.none && !help) return;
     if (wanted == ChatAlerts.mentions && !urgent) return;
     final canWait =
         message.kind == MessageKind.channel &&
@@ -516,7 +520,7 @@ class _MessageAlerts {
             if (!locked) says else if (count == null) l10n.newMessageHidden,
           ].join('\n'),
           chat: chat,
-          kind: mentionsSos(message.body)
+          kind: mentionsSos(message.body) || openCheckInNeedsHelp(message.body)
               ? AlertKind.safety
               : mentioned
               ? AlertKind.mention

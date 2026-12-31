@@ -42,6 +42,7 @@ import 'repeater_test_screen.dart';
 import 'safety_screen.dart';
 import 'sarneg/sarneg_ui.dart';
 import 'scheduled_screen.dart';
+import 'tak_screen.dart';
 import 'timeline_screen.dart';
 import 'track_log_screen.dart';
 import 'trip_brief_screen.dart';
@@ -293,6 +294,14 @@ final List<ToolEntry> allTools = [
     subtitle: (l) => l.mqttBridgeSubtitle,
     page: () => const MqttScreen(),
     needsRadio: true,
+  ),
+  ToolEntry(
+    id: 'tak',
+    section: ToolSection.network,
+    icon: Icons.share_location,
+    title: (l) => l.takShare,
+    subtitle: (l) => l.takShareSubtitle,
+    page: () => const TakScreen(),
   ),
   ToolEntry(
     id: 'command-line',
