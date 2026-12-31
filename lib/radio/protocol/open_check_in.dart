@@ -9,6 +9,10 @@ import 'dart:typed_data';
 /// The channel data type the check-ins use (a development number).
 const openCheckInDataType = 0xFF46;
 
+/// How often a call for help from another app may alert in a channel whose
+/// alerts are off.
+const openCheckInQuietAlertEvery = Duration(minutes: 5);
+
 /// The longest name a check-in may carry, in bytes.
 const openCheckInNameBytes = 24;
 
@@ -163,13 +167,16 @@ int? openCheckInTextId(String body) {
   return id == 0 ? null : id;
 }
 
+final _needsHelp = RegExp(r'^needs? help(?![a-z0-9])');
+
 /// What a check-in text [body] says about its sender, when it uses words
 /// this app knows. Null for other texts and other words.
 OpenCheckInStatus? openCheckInTextStatus(String body) {
   final m = _twin.firstMatch(body);
   if (m == null || openCheckInTextId(body) == null) return null;
   final words = m.group(1)!.trim().toLowerCase();
-  if (words.startsWith('need')) return OpenCheckInStatus.needsHelp;
+  // Only the exact words: "needless" or "needs a lift" is no call for help.
+  if (_needsHelp.hasMatch(words)) return OpenCheckInStatus.needsHelp;
   if (words.startsWith('safe')) return OpenCheckInStatus.safe;
   if (words.startsWith('on the way')) return OpenCheckInStatus.onTheWay;
   if (words.startsWith('at the meeting point') ||

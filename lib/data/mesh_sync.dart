@@ -1473,7 +1473,10 @@ class MeshSync {
       case ChannelMessage()
           when openCheckInTextId(event.senderAndBody.body) != null &&
               await openCheckIns.alreadyShown(key, event):
-        break; // The text twin of a check-in that is already in the chat.
+        // The text twin of a check-in that is already in the chat. What
+        // was kept for it must not wait for a message that never comes.
+        _heardRegions.remove('${event.channel}:${event.timestamp}');
+        _pendingSignatures.remove('${event.channel}:${event.timestamp}');
       case ContactMessage() || ChannelMessage():
         final stored = await _store.saveIncoming(
           key,
