@@ -147,6 +147,9 @@ class _RepeaterRegionSwitchesCardState
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    // Watched so the line, and its ear for replies, lives as long as
+    // this page does.
+    ref.watch(repeaterCommandLineProvider(widget.publicKey));
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final read = _read;

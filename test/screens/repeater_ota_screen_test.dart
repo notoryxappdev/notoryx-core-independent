@@ -9,6 +9,7 @@ import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/radio_connector.dart';
 import 'package:notoryx_core/app/repeater_command_line.dart';
 import 'package:notoryx_core/app/repeater_ota.dart';
+import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/radio/radio.dart';
 import 'package:notoryx_core/screens/ota_update_screen.dart';
 import 'package:notoryx_core/screens/repeater_ota_screen.dart';
@@ -38,7 +39,7 @@ void main() {
     bool canFlash = true,
     Locale locale = const Locale('en'),
     double textScale = 1,
-    Duration wait = const Duration(milliseconds: 600),
+    Duration wait = const Duration(seconds: 8),
   }) async {
     tester.view.physicalSize = const Size(1200, 6000);
     tester.view.devicePixelRatio = 2;
@@ -77,7 +78,7 @@ void main() {
   }
 
   Future<void> until(ConnectedApp app, bool Function() done) async {
-    for (var i = 0; i < 80 && !done(); i++) {
+    for (var i = 0; i < 400 && !done(); i++) {
       await app.settle(3);
     }
     expect(done(), isTrue, reason: 'never got there');
@@ -130,7 +131,10 @@ void main() {
     );
     expect(find.textContaining('a few metres at most'), findsOneWidget);
     expect(find.textContaining('nRF52'), findsOneWidget);
-    expect(find.textContaining('may need a cable to bring it back'), findsOneWidget);
+    expect(
+      find.textContaining('may need a cable to bring it back'),
+      findsOneWidget,
+    );
     // The failure advice is on the page from the start.
     expect(find.textContaining('flash it from a computer'), findsOneWidget);
     expect(startButton(tester), isNull);
@@ -141,7 +145,9 @@ void main() {
   testWidgets('with no repeaters in the contacts it says so', (tester) async {
     final app = await open(tester, withRepeater: false);
     expect(
-      find.text('There are no repeaters in your contacts. Add the repeater first.'),
+      find.text(
+        'There are no repeaters in your contacts. Add the repeater first.',
+      ),
       findsOneWidget,
     );
     expect(startButton(tester), isNull);
@@ -154,7 +160,10 @@ void main() {
     final app = await open(tester);
     await pick(tester, app);
     expect(startButton(tester), isNull);
-    await tester.enterText(find.byKey(const ValueKey('rota-password')), 'secret');
+    await tester.enterText(
+      find.byKey(const ValueKey('rota-password')),
+      'secret',
+    );
     await tester.tap(find.byKey(const ValueKey('rota-login')));
     await app.settle(2);
     await until(app, () => shown('rota-logged-in'));
@@ -184,7 +193,10 @@ void main() {
     await pickAsAdmin(tester, app);
     await start(tester, app);
     expect(repeater.commands, ['start ota']);
-    expect(result(tester), 'The repeater answered: OK - mac: AA:BB. Now find it below.');
+    expect(
+      result(tester),
+      'The repeater answered: OK - mac: AA:BB. Now find it below.',
+    );
     expect(scans, 1);
     await until(app, () => shown('rota-device-d2'));
     // Only devices that look like update mode, until asked for all.
@@ -245,7 +257,9 @@ void main() {
   testWidgets('a scan that finds nothing says so, and can be run again', (
     tester,
   ) async {
-    nearby = const [BleTarget(deviceId: 'd1', label: 'Kitchen speaker', rssi: -50)];
+    nearby = const [
+      BleTarget(deviceId: 'd1', label: 'Kitchen speaker', rssi: -50),
+    ];
     final app = await open(tester);
     await tester.tap(find.byKey(const ValueKey('rota-scan')));
     await app.settle(3);

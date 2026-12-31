@@ -80,15 +80,13 @@ void main() {
         await store.saveContact(
           radioKey,
           (decodeFrame(
-                    contactFrame(
-                      name,
-                      keyByte: byte,
-                      type: NodeType.repeater,
-                      lastModified: 11,
-                    ),
-                  )
-                  as ContactEntry)
-              .contact,
+            contactFrame(
+              name,
+              keyByte: byte,
+              type: NodeType.repeater,
+              lastModified: 11,
+            ),
+          ) as ContactEntry).contact,
         );
       }
       await before?.call();
@@ -111,9 +109,8 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: TextScaler.linear(textScale)),
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
             child: child!,
           ),
           home: home,
@@ -357,11 +354,7 @@ void main() {
     testWidgets('a repeater in range that is not a contact is explained', (
       tester,
     ) async {
-      await open(
-        tester,
-        home: const FetchRegionsScreen(),
-        heard: ['99' * 32],
-      );
+      await open(tester, home: const FetchRegionsScreen(), heard: ['99' * 32]);
       await tester.tap(find.byKey(const ValueKey('fetch-regions-start')));
       await settle(tester, 12);
       expect(

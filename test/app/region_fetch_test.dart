@@ -57,15 +57,13 @@ void main() {
     Future<void> addContact(String name, int keyByte) => store.saveContact(
       radioKey,
       (decodeFrame(
-                contactFrame(
-                  name,
-                  keyByte: keyByte,
-                  type: NodeType.repeater,
-                  lastModified: 11,
-                ),
-              )
-              as ContactEntry)
-          .contact,
+        contactFrame(
+          name,
+          keyByte: keyByte,
+          type: NodeType.repeater,
+          lastModified: 11,
+        ),
+      ) as ContactEntry).contact,
     );
 
     setUp(() async {
@@ -168,11 +166,7 @@ void main() {
     });
 
     test('a ping the radio cannot send ends as failed', () async {
-      final c = container(
-        heard: const [],
-        answers: const {},
-        pingFails: true,
-      );
+      final c = container(heard: const [], answers: const {}, pingFails: true);
       await c.read(regionFetchProvider.notifier).run();
       expect(c.read(regionFetchProvider).phase, RegionFetchPhase.failed);
     });

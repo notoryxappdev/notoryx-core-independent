@@ -37,10 +37,10 @@ void main() {
     });
 
     test('a stored list is read sorted, without repeats or bad entries', () {
-      expect(
-        decodeMyRegions('["ny","ct","NY","bad name",7,"ct"]'),
-        ['ct', 'ny'],
-      );
+      expect(decodeMyRegions('["ny","ct","NY","bad name",7,"ct"]'), [
+        'ct',
+        'ny',
+      ]);
       expect(decodeMyRegions('not json'), isEmpty);
       expect(decodeMyRegions('{"a":1}'), isEmpty);
       expect(decodeMyRegions(null), isEmpty);
@@ -71,22 +71,24 @@ void main() {
       expect(await mine(), ['ct', 'ma', 'ny']);
     });
 
-    test('deleting clears the region from every channel that used it',
-        () async {
-      await addMyRegions(store, ['ny', 'ct']);
-      await setChannelRegion(store, 'radio-a', 0, 'ny');
-      await setChannelRegion(store, 'radio-a', 1, 'ct');
-      await setChannelRegion(store, 'radio-b', 3, 'ny');
-      expect(await channelsUsingRegion(store, 'ny'), 2);
+    test(
+      'deleting clears the region from every channel that used it',
+      () async {
+        await addMyRegions(store, ['ny', 'ct']);
+        await setChannelRegion(store, 'radio-a', 0, 'ny');
+        await setChannelRegion(store, 'radio-a', 1, 'ct');
+        await setChannelRegion(store, 'radio-b', 3, 'ny');
+        expect(await channelsUsingRegion(store, 'ny'), 2);
 
-      await removeMyRegion(store, 'ny');
+        await removeMyRegion(store, 'ny');
 
-      expect(await mine(), ['ct']);
-      expect(await sendRegionFor(store, 'radio-a', 0), isNull);
-      expect(await sendRegionFor(store, 'radio-b', 3), isNull);
-      expect(await sendRegionFor(store, 'radio-a', 1), 'ct');
-      expect(await channelsUsingRegion(store, 'ny'), 0);
-    });
+        expect(await mine(), ['ct']);
+        expect(await sendRegionFor(store, 'radio-a', 0), isNull);
+        expect(await sendRegionFor(store, 'radio-b', 3), isNull);
+        expect(await sendRegionFor(store, 'radio-a', 1), 'ct');
+        expect(await channelsUsingRegion(store, 'ny'), 0);
+      },
+    );
 
     test('deleting the last region leaves no setting behind', () async {
       await addMyRegion(store, 'ny');
@@ -143,16 +145,21 @@ void main() {
     });
   });
 
-  test('received posts are matched against every name this phone has',
-      () async {
-    await addMyRegions(store, ['ny', 'ct']);
-    await setChannelRegion(store, 'radio-a', 0, 'old-pick');
-    await setChannelRegion(store, 'radio-a', 1, null);
-    await store.saveSetting(regionSendSetting, 'va');
-    await store.saveSetting(regionKnownSetting, 'nc, ny');
-    expect(
-      (await recognisedRegions(store)).toSet(),
-      {'ny', 'ct', 'old-pick', 'va', 'nc'},
-    );
-  });
+  test(
+    'received posts are matched against every name this phone has',
+    () async {
+      await addMyRegions(store, ['ny', 'ct']);
+      await setChannelRegion(store, 'radio-a', 0, 'old-pick');
+      await setChannelRegion(store, 'radio-a', 1, null);
+      await store.saveSetting(regionSendSetting, 'va');
+      await store.saveSetting(regionKnownSetting, 'nc, ny');
+      expect((await recognisedRegions(store)).toSet(), {
+        'ny',
+        'ct',
+        'old-pick',
+        'va',
+        'nc',
+      });
+    },
+  );
 }

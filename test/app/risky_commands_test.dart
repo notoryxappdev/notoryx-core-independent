@@ -40,7 +40,12 @@ void main() {
   });
 
   test('update mode and stopping posts with no region are confirmed', () {
-    for (final c in ['start ota', '4F|start ota', '  START  OTA ', 'region denyf *']) {
+    for (final c in [
+      'start ota',
+      '4F|start ota',
+      '  START  OTA ',
+      'region denyf *',
+    ]) {
       expect(isDestructiveCommand(c), isTrue, reason: c);
       expect(commandLosesKey(c), isFalse, reason: c);
     }

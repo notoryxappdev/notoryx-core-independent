@@ -64,12 +64,15 @@ void main() {
 
   group('region setup with a chain', () {
     test('each region goes inside the one before it', () {
-      expect(regionSetupCommands(regions: const [], chain: ['USA', 'ny', '#nyc']), [
-        'region put usa',
-        'region put ny usa',
-        'region put nyc ny',
-        'region save',
-      ]);
+      expect(
+        regionSetupCommands(regions: const [], chain: ['USA', 'ny', '#nyc']),
+        [
+          'region put usa',
+          'region put ny usa',
+          'region put nyc ny',
+          'region save',
+        ],
+      );
     });
 
     test('other regions go inside the narrowest of the chain', () {
@@ -112,21 +115,23 @@ void main() {
     });
 
     test('a default outside the setup is left out', () {
-      expect(
-        regionSetupCommands(regions: ['ct'], defaultRegion: 'ny'),
-        ['region put ct', 'region save'],
-      );
-    });
-
-    test('a single chain name alone is a setup; a tree parent alone is not',
-        () {
-      expect(regionSetupCommands(regions: const [], chain: ['hills']), [
-        'region put hills',
+      expect(regionSetupCommands(regions: ['ct'], defaultRegion: 'ny'), [
+        'region put ct',
         'region save',
       ]);
-      expect(regionSetupCommands(regions: const [], parent: 'usa'), isEmpty);
-      expect(regionSetupCommands(regions: const []), isEmpty);
     });
+
+    test(
+      'a single chain name alone is a setup; a tree parent alone is not',
+      () {
+        expect(regionSetupCommands(regions: const [], chain: ['hills']), [
+          'region put hills',
+          'region save',
+        ]);
+        expect(regionSetupCommands(regions: const [], parent: 'usa'), isEmpty);
+        expect(regionSetupCommands(regions: const []), isEmpty);
+      },
+    );
   });
 
   group('limits', () {

@@ -182,6 +182,11 @@ class _RepeaterOtaScreenState extends ConsumerState<RepeaterOtaScreen> {
         if (NodeType.fromByte(c.type) == NodeType.repeater) c,
     ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     final repeater = repeaters.where((c) => c.publicKey == _picked).firstOrNull;
+    // Watched so the line, and its ear for replies, lives as long as
+    // this page does.
+    if (repeater != null) {
+      ref.watch(repeaterCommandLineProvider(repeater.publicKey));
+    }
     final role = repeater == null
         ? null
         : ref.watch(serverRolesProvider)[repeater.publicKey];

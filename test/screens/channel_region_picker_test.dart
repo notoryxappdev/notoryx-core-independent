@@ -2,8 +2,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/channel_regions.dart';
-import 'package:notoryx_core/app/region_tag.dart';
-import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/radio/protocol/region_scope.dart';
 import 'package:notoryx_core/screens/conversation_screen.dart';
 import 'package:notoryx_core/screens/my_regions_screen.dart';
@@ -29,10 +27,7 @@ void main() {
               title: '#trail',
               isChannel: true,
             )
-          : ConversationScreen(
-              thread: 'd:${'01' * 32}',
-              title: 'Alice',
-            ),
+          : ConversationScreen(thread: 'd:${'01' * 32}', title: 'Alice'),
     );
   }
 
@@ -152,33 +147,34 @@ void main() {
     await app.close();
   });
 
-  testWidgets('received posts show a known region by name, others as regional', (
-    tester,
-  ) async {
-    final app = await open(
-      tester,
-      before: (app) async {
-        await app.store.saveIncoming(
-          app.radioKey,
-          channelPost('Sam: from the city', 1798620000, slot: 1),
-          region: 'ny',
-        );
-        await app.store.saveIncoming(
-          app.radioKey,
-          channelPost('Sam: from far away', 1798620060, slot: 1),
-          region: unknownRegionMark,
-        );
-        await app.store.saveIncoming(
-          app.radioKey,
-          channelPost('Sam: for everyone', 1798620120, slot: 1),
-        );
-      },
-    );
-    expect(find.textContaining('📍 ny'), findsOneWidget);
-    expect(find.textContaining('📍 regional'), findsOneWidget);
-    expect(find.textContaining('📍'), findsNWidgets(2));
-    await app.close();
-  });
+  testWidgets(
+    'received posts show a known region by name, others as regional',
+    (tester) async {
+      final app = await open(
+        tester,
+        before: (app) async {
+          await app.store.saveIncoming(
+            app.radioKey,
+            channelPost('Sam: from the city', 1798620000, slot: 1),
+            region: 'ny',
+          );
+          await app.store.saveIncoming(
+            app.radioKey,
+            channelPost('Sam: from far away', 1798620060, slot: 1),
+            region: unknownRegionMark,
+          );
+          await app.store.saveIncoming(
+            app.radioKey,
+            channelPost('Sam: for everyone', 1798620120, slot: 1),
+          );
+        },
+      );
+      expect(find.textContaining('📍 ny'), findsOneWidget);
+      expect(find.textContaining('📍 regional'), findsOneWidget);
+      expect(find.textContaining('📍'), findsNWidgets(2));
+      await app.close();
+    },
+  );
 
   testWidgets('deleting a region from the list puts its channels back', (
     tester,
@@ -191,13 +187,16 @@ void main() {
       },
     );
     expect(label(tester), 'Region: ny');
-    await app.run(() => removeMyRegion(app.store, 'ny'));
+    // Started here, not awaited: the page is listening to the same
+    // settings, and its answers only arrive while the test pumps.
+    final removed = removeMyRegion(app.store, 'ny');
+    await app.settle(12);
+    await removed;
     expect(label(tester), 'Whole mesh');
     expect(
-      await app.run(() async => (await recognisedRegions(app.store)).isEmpty),
-      isTrue,
+      await app.run(() => sendRegionFor(app.store, app.radioKey, 1)),
+      isNull,
     );
-    expect(Threads.channel(1), 'c:1');
     await app.close();
   });
 }

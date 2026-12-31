@@ -60,7 +60,9 @@ void main() {
 
   group('putting a cut answer together', () {
     // 17 regions of 8 characters push the tree past the cut.
-    final names = [for (var i = 0; i < 17; i++) 'region${i.toString().padLeft(2, '0')}'];
+    final names = [
+      for (var i = 0; i < 17; i++) 'region${i.toString().padLeft(2, '0')}',
+    ];
     final longTree = ['*', for (final n in names) ' $n F'].join('\n');
     final cutTree = longTree.substring(0, 143);
 
@@ -144,10 +146,13 @@ void main() {
     });
 
     test('a long tree asks for the allowed and denied lists too', () async {
-      final names = [for (var i = 0; i < 17; i++) 'region${i.toString().padLeft(2, '0')}'];
-      final cut = ['*', for (final n in names) ' $n F']
-          .join('\n')
-          .substring(0, 143);
+      final names = [
+        for (var i = 0; i < 17; i++) 'region${i.toString().padLeft(2, '0')}',
+      ];
+      final cut = [
+        '*',
+        for (final n in names) ' $n F',
+      ].join('\n').substring(0, 143);
       final repeater = FakeRepeater()
         ..answers['region'] = cut
         ..answers['region list allowed'] = 'region00,region16'
@@ -165,9 +170,10 @@ void main() {
     });
 
     test('a silent list leaves the answer marked incomplete', () async {
-      final cut = ['*', for (var i = 0; i < 17; i++) ' region${i.toString().padLeft(2, '0')} F']
-          .join('\n')
-          .substring(0, 143);
+      final cut = [
+        '*',
+        for (var i = 0; i < 17; i++) ' region${i.toString().padLeft(2, '0')} F',
+      ].join('\n').substring(0, 143);
       final repeater = FakeRepeater()
         ..answers['region'] = cut
         ..answers['region list allowed'] = 'region00'
@@ -244,15 +250,18 @@ void main() {
     }
 
     test('each change, then one save', () async {
-      final repeater = ok(['region allowf ct', 'region denyf usa', 'region save']);
+      final repeater = ok([
+        'region allowf ct',
+        'region denyf usa',
+        'region save',
+      ]);
       final line = repeater.line();
       addTearDown(line.dispose);
       final progress = <int>[];
-      final result = await applyRegionChanges(
-        line,
-        ['region allowf ct', 'region denyf usa'],
-        onProgress: (soFar) => progress.add(soFar.length),
-      );
+      final result = await applyRegionChanges(line, [
+        'region allowf ct',
+        'region denyf usa',
+      ], onProgress: (soFar) => progress.add(soFar.length));
       expect(repeater.commands, [
         'region allowf ct',
         'region denyf usa',
@@ -260,7 +269,10 @@ void main() {
       ]);
       expect(result.changed, 2);
       expect(result.saved, isTrue);
-      expect(result.lines.map((l) => l.outcome), everyElement(CommandOutcome.ok));
+      expect(
+        result.lines.map((l) => l.outcome),
+        everyElement(CommandOutcome.ok),
+      );
       expect(progress, [1, 2, 3]);
     });
 
@@ -351,7 +363,10 @@ void main() {
       final repeater = FakeRepeater()..answers['region put usa'] = 'v1.18.0';
       final line = repeater.line();
       addTearDown(line.dispose);
-      final lines = await runRegionSetup(line, ['region put usa', 'region save']);
+      final lines = await runRegionSetup(line, [
+        'region put usa',
+        'region save',
+      ]);
       expect(lines.first.outcome, CommandOutcome.refused);
       // Nothing worked, so there is nothing to save.
       expect(lines.last.outcome, isNull);

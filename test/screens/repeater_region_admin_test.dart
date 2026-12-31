@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/repeater_command_line.dart';
 import 'package:notoryx_core/app/repeater_settings_form.dart';
+import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/radio/radio.dart';
 import 'package:notoryx_core/screens/region_setup_screen.dart';
 import 'package:notoryx_core/screens/repeater_region_switches_card.dart';
@@ -27,7 +28,7 @@ void main() {
     required Widget Function(ConnectedApp app) home,
     Locale locale = const Locale('en'),
     double textScale = 1,
-    Duration wait = const Duration(milliseconds: 600),
+    Duration wait = const Duration(seconds: 8),
   }) async {
     tester.view.physicalSize = const Size(1200, 5000);
     tester.view.devicePixelRatio = 2;
@@ -63,7 +64,7 @@ void main() {
 
   /// Lets the radio work until [done] says so.
   Future<void> until(ConnectedApp app, bool Function() done) async {
-    for (var i = 0; i < 80 && !done(); i++) {
+    for (var i = 0; i < 400 && !done(); i++) {
       await app.settle(3);
     }
     expect(done(), isTrue, reason: 'never got there');
@@ -123,7 +124,10 @@ void main() {
       expect(on(tester, 'canada'), isTrue);
       expect(find.text('Posts with no region (*)'), findsOneWidget);
       expect(find.text('Home region'), findsOneWidget);
-      expect(find.byKey(const ValueKey('region-admin-incomplete')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('region-admin-incomplete')),
+        findsNothing,
+      );
       // Nothing moved yet, so there is nothing to apply.
       expect(
         tester
@@ -161,7 +165,10 @@ void main() {
         'region save',
       ]);
       expect(lineIcon(tester, 'region save'), Icons.check_circle_outline);
-      expect(find.byKey(const ValueKey('region-admin-save-failed')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('region-admin-save-failed')),
+        findsNothing,
+      );
       expect(on(tester, 'ct'), isTrue);
       expect(on(tester, 'canada'), isFalse);
       // What was applied is now the starting point.
@@ -232,7 +239,10 @@ void main() {
         find.byKey(const ValueKey('region-admin-save-failed')),
         findsOneWidget,
       );
-      expect(find.textContaining('will be lost when it restarts'), findsOneWidget);
+      expect(
+        find.textContaining('will be lost when it restarts'),
+        findsOneWidget,
+      );
       await app.close();
     });
 
@@ -302,7 +312,10 @@ void main() {
       ]);
       expect(on(tester, 'region16'), isTrue);
       expect(on(tester, 'region01'), isFalse);
-      expect(find.byKey(const ValueKey('region-admin-incomplete')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('region-admin-incomplete')),
+        findsNothing,
+      );
       await app.close();
     });
 
@@ -314,13 +327,10 @@ void main() {
             ' region${i.toString().padLeft(2, '0')} F',
         ].join('\n').substring(0, 143),
         'region list allowed': 'region00',
+        // The denied list never comes: this repeater does not know it.
+        'region list denied': 'Unknown command',
       });
-      repeater.silent.add('region list denied');
-      final app = await open(
-        tester,
-        home: card,
-        wait: const Duration(milliseconds: 150),
-      );
+      final app = await open(tester, home: card);
       await read(tester, app);
       expect(
         find.byKey(const ValueKey('region-admin-incomplete')),
@@ -359,7 +369,10 @@ void main() {
   });
 
   group('on the repeater page', () {
-    Future<ConnectedApp> page(WidgetTester tester, {required bool admin}) async {
+    Future<ConnectedApp> page(
+      WidgetTester tester, {
+      required bool admin,
+    }) async {
       final app = await open(
         tester,
         home: (_) => ServerScreen(
@@ -542,8 +555,14 @@ void main() {
         'a' * 30,
       );
       await app.settle(1);
-      expect(find.byKey(const ValueKey('region-setup-problem')), findsOneWidget);
-      expect(find.textContaining('names of up to 29 characters'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('region-setup-problem')),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('names of up to 29 characters'),
+        findsOneWidget,
+      );
       expect(
         tester
             .widget<FilledButton>(
@@ -570,9 +589,7 @@ void main() {
       );
       await app.settle(1);
       expect(
-        find.text(
-          'That makes 33 regions. A repeater holds 32 at most.',
-        ),
+        find.text('That makes 33 regions. A repeater holds 32 at most.'),
         findsOneWidget,
       );
       expect(

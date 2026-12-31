@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
@@ -43,18 +42,20 @@ void main() {
       store.watchThread(key, Threads.channel(slot), newest: 30).first;
 
   group('sending', () {
-    test('a channel with a region sets the scope, sends, and clears it',
-        () async {
-      await setChannelRegion(store, key, 1, 'ny');
-      await sync.sendChannel(
-        1,
-        'trail is open',
-        region: await sendRegionForThread(store, key, 'c:1'),
-      );
-      expect(radio.postScopes, [regionKey('ny')]);
-      expect(radio.floodScope, isNull);
-      expect((await posts(1)).single.region, 'ny');
-    });
+    test(
+      'a channel with a region sets the scope, sends, and clears it',
+      () async {
+        await setChannelRegion(store, key, 1, 'ny');
+        await sync.sendChannel(
+          1,
+          'trail is open',
+          region: await sendRegionForThread(store, key, 'c:1'),
+        );
+        expect(radio.postScopes, [regionKey('ny')]);
+        expect(radio.floodScope, isNull);
+        expect((await posts(1)).single.region, 'ny');
+      },
+    );
 
     test('a channel on the whole mesh sends with no scope', () async {
       await setChannelRegion(store, key, 1, 'ny');
@@ -67,8 +68,7 @@ void main() {
       expect((await posts(0)).single.region, isNull);
     });
 
-    test('posts sent at the same moment each keep their own region',
-        () async {
+    test('posts sent at the same moment each keep their own region', () async {
       await Future.wait([
         sync.sendChannel(0, 'one', region: 'ny'),
         sync.sendChannel(1, 'two'),
@@ -86,18 +86,20 @@ void main() {
       expect(radio.floodScope, isNull);
     });
 
-    test('a refused post still clears the scope and frees the next one',
-        () async {
-      radio.refusePosts = true;
-      await expectLater(
-        sync.sendChannel(0, 'lost', region: 'ny'),
-        throwsA(isA<RadioRequestException>()),
-      );
-      expect(radio.floodScope, isNull);
-      radio.refusePosts = false;
-      await sync.sendChannel(0, 'found');
-      expect(radio.postScopes, [null]);
-    });
+    test(
+      'a refused post still clears the scope and frees the next one',
+      () async {
+        radio.refusePosts = true;
+        await expectLater(
+          sync.sendChannel(0, 'lost', region: 'ny'),
+          throwsA(isA<RadioRequestException>()),
+        );
+        expect(radio.floodScope, isNull);
+        radio.refusePosts = false;
+        await sync.sendChannel(0, 'found');
+        expect(radio.postScopes, [null]);
+      },
+    );
   });
 
   test('a stored message goes out in its own channel\'s region', () async {
@@ -150,9 +152,8 @@ void main() {
       link.emit([PushCode.messagesWaiting]);
       for (var i = 0; i < 40; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 25));
-        final found = (await posts(1)).where(
-          (m) => m.body.contains(text.split(': ').last),
-        );
+        final found = (await posts(1))
+            .where((m) => m.body.contains(text.split(': ').last));
         if (found.isNotEmpty) return found.first;
       }
       fail('the post never arrived');
@@ -170,11 +171,13 @@ void main() {
       expect(post.region, unknownRegionMark);
     });
 
-    test('a channel\'s own region is recognised without being in the list',
-        () async {
-      await setChannelRegion(store, key, 0, 'hills');
-      final post = await arrive('Sam: fog on top', 1700000700, 'hills');
-      expect(post.region, 'hills');
-    });
+    test(
+      'a channel\'s own region is recognised without being in the list',
+      () async {
+        await setChannelRegion(store, key, 0, 'hills');
+        final post = await arrive('Sam: fog on top', 1700000700, 'hills');
+        expect(post.region, 'hills');
+      },
+    );
   });
 }
