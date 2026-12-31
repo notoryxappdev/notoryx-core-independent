@@ -156,13 +156,14 @@ void main() {
     expect(r.details.last, contains('No known route'));
   });
 
-  test('a retrying message shows progress out of the policy total', () {
+  test('a retrying message shows how many tries it can come to', () {
     final r = deliveryReport(
       l10n: en,
       _message(status: MessageStatus.sent, attempts: 2),
       retrying: true,
+      mostTries: 5,
     );
-    expect(r.headline, 'Not confirmed yet: 2 tries so far, up to 8');
+    expect(r.headline, 'Not confirmed yet: 2 tries so far, up to 5');
   });
 
   test('channel messages have no confirmation', () {

@@ -21,8 +21,10 @@ const spamFilterSetting = 'spam_filter';
 /// How far back a post counts as a repeat.
 const spamWindow = Duration(minutes: 30);
 
-/// How many copies of a post stay visible within [spamWindow].
+/// How many copies of a post stay visible within [spamWindow], unless the
+/// person chose another of [spamCopyChoices].
 const spamCopiesShown = 2;
+const spamCopyChoices = [1, 2, 3, 4];
 
 /// Whether the filter is on.
 final spamFilterProvider = StreamProvider<bool>(
@@ -38,8 +40,12 @@ Future<void> setSpamFilter(MeshStore store, {required bool on}) => on
     : store.removeSetting(spamFilterSetting);
 
 /// The ids of the posts in [oldestFirst] to hide as repeats.
-Set<int> spamRepeats(Iterable<Message> oldestFirst, {String? myName}) {
-  final repeats = RepeatFinder(myName: myName);
+Set<int> spamRepeats(
+  Iterable<Message> oldestFirst, {
+  String? myName,
+  int copies = spamCopiesShown,
+}) {
+  final repeats = RepeatFinder(myName: myName, copies: copies);
   return {
     for (final m in oldestFirst)
       if (repeats.isRepeat(m)) m.id,
@@ -49,9 +55,12 @@ Set<int> spamRepeats(Iterable<Message> oldestFirst, {String? myName}) {
 /// Notices when someone keeps posting the same thing. Give it every post in
 /// the order they arrived.
 class RepeatFinder {
-  RepeatFinder({this.myName});
+  RepeatFinder({this.myName, this.copies = spamCopiesShown});
 
   final String? myName;
+
+  /// How many copies stay visible.
+  final int copies;
 
   /// When each text was stored and sent, by chat, sender and text.
   final _seen = <String, List<({int storedAt, int sentAt})>>{};
@@ -87,10 +96,10 @@ class RepeatFinder {
       ..removeWhere((o) => storedAt - o.storedAt > spamWindow.inMilliseconds);
     // A radio hands over everything it kept at once, so when they were sent
     // counts too.
-    final copies = before.where(
+    final earlier = before.where(
       (o) => (sentAt - o.sentAt).abs() <= spamWindow.inSeconds,
     );
-    final repeat = copies.length >= spamCopiesShown;
+    final repeat = earlier.length >= copies;
     before.add((storedAt: storedAt, sentAt: sentAt));
     return repeat;
   }

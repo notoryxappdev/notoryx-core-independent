@@ -292,7 +292,7 @@ const _known = <String, (int, _How)>{
     3,
     _Replaced('allowedPhonePositionProvider'),
   ),
-  'app/read_aloud.dart#speakerProvider': (
+  'app/read_aloud.dart#DeviceVoice': (
     1,
     _Harmless('speaks on the phone itself'),
   ),

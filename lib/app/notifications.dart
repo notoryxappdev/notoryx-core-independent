@@ -12,8 +12,8 @@ import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
 import '../radio/protocol/open_check_in.dart';
+import 'alert_choices.dart';
 import 'app_lock.dart';
-import 'blocking.dart';
 import 'busy_channels.dart';
 import 'calls_for_help.dart';
 import 'collected.dart';
@@ -24,8 +24,10 @@ import 'gifs.dart';
 import 'heard_twice.dart';
 import 'language.dart';
 import 'message_filters.dart';
+import 'message_standing.dart';
 import 'notification_replies.dart';
 import 'radios.dart';
+import 'read_new.dart';
 import 'safety.dart';
 
 /// A chat to open, carried by a notification.
@@ -46,6 +48,7 @@ final class NotificationPayload {
     this.unsentTitle,
     this.unsentHint,
     this.draft,
+    this.offLockScreen = false,
   });
 
   final ChatLink chat;
@@ -66,6 +69,9 @@ final class NotificationPayload {
   /// A reply that wasn't sent, as it was typed.
   final String? draft;
 
+  /// Whether what follows from it stays off the lock screen too.
+  final bool offLockScreen;
+
   String encode() => jsonEncode({
     'thread': chat.thread,
     'title': chat.title,
@@ -76,6 +82,7 @@ final class NotificationPayload {
     'unsentTitle': ?unsentTitle,
     'unsentHint': ?unsentHint,
     'draft': ?draft,
+    if (offLockScreen) 'offLock': true,
   });
 
   /// Null when [encoded] can't be read.
@@ -95,6 +102,7 @@ final class NotificationPayload {
         unsentTitle: json['unsentTitle'] as String?,
         unsentHint: json['unsentHint'] as String?,
         draft: json['draft'] as String?,
+        offLockScreen: json['offLock'] == true,
       );
     } on Object {
       return null;
@@ -150,7 +158,8 @@ abstract interface class MessageNotifier {
   /// Shows a notification about [chat] on the radio [radioKey]. With
   /// [canReply] it has buttons to answer, addressed to [sender] in a
   /// channel, and to mark the chat read. [draft] is a reply that wasn't
-  /// sent: tapping the notification puts it in the chat's message box.
+  /// sent: tapping the notification puts it in the chat's message box. With
+  /// [offLockScreen] Android shows it only once the phone is unlocked.
   Future<void> show({
     required int id,
     required String title,
@@ -161,6 +170,7 @@ abstract interface class MessageNotifier {
     bool canReply = false,
     String? sender,
     String? draft,
+    bool offLockScreen = false,
   });
 
   /// The ids of this app's notifications that can be seen now.
@@ -325,6 +335,7 @@ final class LocalMessageNotifier implements MessageNotifier {
     bool canReply = false,
     String? sender,
     String? draft,
+    bool offLockScreen = false,
   }) async {
     if (_nowhere) return;
     final l10n = canReply ? _l10n() : null;
@@ -348,6 +359,7 @@ final class LocalMessageNotifier implements MessageNotifier {
           importance: Importance.high,
           priority: Priority.high,
           category: AndroidNotificationCategory.message,
+          visibility: offLockScreen ? NotificationVisibility.secret : null,
           styleInformation: BigTextStyleInformation(body),
           actions: [
             if (l10n != null) ...[
@@ -376,6 +388,7 @@ final class LocalMessageNotifier implements MessageNotifier {
         unsentTitle: l10n?.notifyNotSentYet(chat.title),
         unsentHint: l10n?.notifyTapToSend,
         draft: draft,
+        offLockScreen: offLockScreen,
       ).encode(),
     );
   }
@@ -418,6 +431,7 @@ final class CoverNotifier implements MessageNotifier {
     bool canReply = false,
     String? sender,
     String? draft,
+    bool offLockScreen = false,
   }) => covered()
       ? _phone.show(
           id: id,
@@ -436,6 +450,7 @@ final class CoverNotifier implements MessageNotifier {
           canReply: canReply,
           sender: sender,
           draft: draft,
+          offLockScreen: offLockScreen,
         );
 
   @override
@@ -611,6 +626,7 @@ class _MessageAlerts {
         m,
         () => _show(
           m,
+          shows: how.shows,
           mentioned: how.mentioned,
           note: known
               ? l10n.mradioSentAt(_time(m.sentAt))
@@ -634,6 +650,7 @@ class _MessageAlerts {
   /// One line for all that [from] had kept, however much it is.
   Future<void> _showCollected(CollectedFrom from, List<Message> all) async {
     final locked = parseAppLock(await _store.setting(appLockSetting)).enabled;
+    final shows = (await readAlertChoices(_store)).shows;
     if (!_ref.mounted) return;
     final name =
         _ref.read(radioTitlesProvider)[from.radioKey] ?? from.radioName;
@@ -641,13 +658,16 @@ class _MessageAlerts {
         .read(messageNotifierProvider)
         .show(
           id: summaryId(from.radioKey, ''),
-          title: locked || name.trim().isEmpty ? 'NOTORYX Core' : name,
+          title: locked || shows == AlertShows.nothing || name.trim().isEmpty
+              ? 'NOTORYX Core'
+              : name,
           body: _ref.read(appL10nProvider).mradioCollected(all.length),
           chat: (thread: '', title: '', isChannel: false),
           kind: all.any((m) => m.kind == MessageKind.direct)
               ? AlertKind.direct
               : AlertKind.channel,
           radioKey: from.radioKey,
+          offLockScreen: shows == AlertShows.offLockScreen,
         );
   }
 
@@ -657,6 +677,8 @@ class _MessageAlerts {
     if (await twice.isOwn(message)) return;
     final chat = (radioKey: message.radioKey, thread: message.thread);
     if (hiddenReason(message) != null) return;
+    // Also in the chat on screen, and apart from which radio tells of it.
+    unawaited(_ref.read(newMessageReaderProvider)(message, myName: myName));
     if (_onScreen(chat)) return twice.noteRead(message);
     final how = await _wanted(message, myName);
     if (how == null) return;
@@ -667,39 +689,36 @@ class _MessageAlerts {
     // Two radios can hear one post. Only the first of them tells.
     await twice.once(message, () async {
       if (canWait && !_busy.alertsAlone(chat, message.id)) return;
-      await _show(message, mentioned: how.mentioned);
+      await _show(message, shows: how.shows, mentioned: how.mentioned);
     });
   }
 
   /// How [message] may alert, by what the person hides, blocks and mutes.
   /// Null when it may not. Unless it is told [asCall], a check-in from
-  /// another app gets no further through a quiet channel than a post.
-  Future<({bool mentioned, bool urgent})?> _wanted(
+  /// another app gets no further through a quiet channel than a post, and
+  /// nothing gets past the switches for all direct messages or all channels.
+  Future<({bool mentioned, bool urgent, AlertShows shows})?> _wanted(
     Message message,
     String myName, {
     bool asCall = true,
   }) async {
+    final choices = await readAlertChoices(_store);
+    if (!choices.lets(message.kind) &&
+        !(asCall && isCallForHelp(message.body))) {
+      return null;
+    }
+    final how = await standingOf(
+      _store,
+      message,
+      names: _ref.read(ownRadioNamesProvider(myName)),
+      asCall: asCall,
+    );
+    if (how == null) return null;
+    // Anyone can send a check-in, so it gets through a quiet channel once in
+    // a while and not for every copy.
     final chat = (radioKey: message.radioKey, thread: message.thread);
-    if (hiddenReason(message) != null) return null;
-    if ((await readBlockList(_store)).blocks(message)) return null;
-    final mentioned = _ref
-        .read(ownRadioNamesProvider(myName))
-        .any((name) => mentions(message.body, name));
-    // Someone asking for help through another app is told even in a
-    // muted channel.
-    final help = asCall && openCheckInNeedsHelp(message.body);
-    final sos = raisesSosAlarm(message.body);
-    final urgent = mentioned || sos || help;
-    final wanted = await _store.alertsFor(chat.radioKey, chat.thread);
-    if (wanted == ChatAlerts.none && !help) return null;
-    if (wanted == ChatAlerts.mentions && !urgent) return null;
-    // Only the check-in gets this through a quiet channel, and anyone can
-    // send one, so it does that once in a while and not for every copy.
-    final quiet =
-        wanted == ChatAlerts.none ||
-        (wanted == ChatAlerts.mentions && !mentioned && !sos);
-    if (help && quiet && !_helpMayBreakQuiet(chat)) return null;
-    return (mentioned: mentioned, urgent: urgent);
+    if (how.help && how.quiet && !_helpMayBreakQuiet(chat)) return null;
+    return (mentioned: how.mentioned, urgent: how.urgent, shows: choices.shows);
   }
 
   /// When a check-in from another app last alerted in a quiet channel.
@@ -738,10 +757,12 @@ class _MessageAlerts {
   Future<void> _sumUp(RadioChat channel, Set<int> ids) async {
     final wanted = await _store.alertsFor(channel.radioKey, channel.thread);
     if (wanted != ChatAlerts.all || _onScreen(channel)) return;
+    final choices = await readAlertChoices(_store);
+    if (!choices.channels) return;
     final unread = await _store.stillUnread(ids);
     if (unread.isEmpty) return;
     _busy.told(channel, unread.map((m) => m.id));
-    await _show(unread.last, count: unread.length);
+    await _show(unread.last, shows: choices.shows, count: unread.length);
   }
 
   /// Whether [chat] is on screen now, where its messages are read as they
@@ -752,9 +773,11 @@ class _MessageAlerts {
       _ref.read(radioKeyProvider) == chat.radioKey;
 
   /// Shows [message] or, given a [count], that many posts of which it's the
-  /// newest. A [note] goes on a line of its own.
+  /// newest. A [note] goes on a line of its own. It [shows] what the person
+  /// chose, but a call for help always says what it needs.
   Future<void> _show(
     Message message, {
+    required AlertShows shows,
     bool mentioned = false,
     int? count,
     String? note,
@@ -762,6 +785,8 @@ class _MessageAlerts {
     final chat = await chatLinkFor(_store, message.radioKey, message.thread);
     // A locked app shouldn't show its messages on the lock screen.
     final locked = parseAppLock(await _store.setting(appLockSetting)).enabled;
+    final isCall = isCallForHelp(message.body);
+    final silent = locked || (shows == AlertShows.nothing && !isCall);
     final l10n = _ref.read(appL10nProvider);
     final text = previewText(message.body);
     // With several radios the title ends with the one that heard it.
@@ -777,7 +802,7 @@ class _MessageAlerts {
           id: count == null
               ? message.id
               : summaryId(message.radioKey, message.thread),
-          title: locked
+          title: silent
               ? 'NOTORYX Core'
               : mentioned
               ? '${l10n.mentionedYou(chat.title)}$on'
@@ -785,22 +810,23 @@ class _MessageAlerts {
           body: [
             if (count != null) l10n.notifyNewPosts(count),
             // How serious it says it is, or that it is a drill.
-            if (!locked) ?emergencyWords(l10n, message.body),
-            if (!locked) says else if (count == null) l10n.newMessageHidden,
+            if (!silent) ?emergencyWords(l10n, message.body),
+            if (!silent) says else if (count == null) l10n.newMessageHidden,
             ?note,
           ].join('\n'),
           chat: chat,
-          kind: isCallForHelp(message.body)
+          kind: isCall
               ? AlertKind.safety
               : mentioned
               ? AlertKind.mention
               : AlertKind.of(chat),
           radioKey: message.radioKey,
           canReply:
-              !locked &&
+              !silent &&
               canAnswer(chat) &&
               message.textType != TextType.cliData.value,
           sender: message.senderName,
+          offLockScreen: shows == AlertShows.offLockScreen && !isCall,
         );
   }
 }

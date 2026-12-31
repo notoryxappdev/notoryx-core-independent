@@ -8,13 +8,14 @@ typedef DeliveryReport = ({String headline, List<String> details});
 
 /// Explains [message]'s delivery from what the app recorded: its status,
 /// how many tries it took or used, whether the last one flooded, and the
-/// route the radio knows to [contact].
+/// route the radio knows to [contact]. [mostTries] is how many tries it can
+/// come to, for one still being tried.
 DeliveryReport deliveryReport(
   Message message, {
   required AppLocalizations l10n,
   required bool retrying,
   Contact? contact,
-  RetryPolicy policy = const RetryPolicy(),
+  int? mostTries,
 }) {
   if (message.status == MessageStatus.waiting) {
     return (
@@ -49,8 +50,6 @@ DeliveryReport deliveryReport(
     final len when len & 0x3F == 0 => null,
     final len => l10n.cviewWentByRoute(len & 0x3F),
   };
-  final total = policy.directAttempts + policy.floodAttempts;
-
   switch (message.status) {
     case MessageStatus.delivered:
       return (
@@ -68,7 +67,7 @@ DeliveryReport deliveryReport(
       return (headline: l10n.deliveryWaitingForRadio, details: [?route]);
     case MessageStatus.sent when retrying:
       return (
-        headline: l10n.deliveryNotConfirmedYet(triesText, total),
+        headline: l10n.deliveryNotConfirmedYet(triesText, mostTries ?? tries),
         details: [
           message.flooded == true
               ? l10n.deliveryNowFlooding

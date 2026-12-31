@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app/alert_choices.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../widgets/choice_tile.dart';
@@ -25,11 +26,20 @@ Future<void> pickChatAlerts(
   required String thread,
 }) async {
   final now = await store.alertsFor(radioKey, thread);
+  final kind = thread.startsWith('c:')
+      ? MessageKind.channel
+      : MessageKind.direct;
+  final off = !(await readAlertChoices(store)).lets(kind);
   if (!context.mounted) return;
   final picked = await pickChoice(
     context,
     title: context.l10n.chatAlertsTitle,
     value: now,
+    note: !off
+        ? null
+        : kind == MessageKind.channel
+        ? context.l10n.clangChannelsOff
+        : context.l10n.clangDirectOff,
     choices: {
       for (final a in ChatAlerts.values) a: chatAlertsLabel(context.l10n, a),
     },

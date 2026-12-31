@@ -4,6 +4,7 @@ library;
 
 import '../radio/protocol/emergency_text.dart';
 import '../radio/protocol/open_check_in.dart';
+import 'bots.dart' show isSafetyTraffic;
 import 'text_folding.dart';
 
 /// SOS as a word of its own, also with dots or spaces between the letters or
@@ -53,3 +54,8 @@ bool neverHidden(String body) =>
     body.startsWith('Check-in:') ||
     EmergencyText.looksCutShort(body) ||
     _plainWords.hasMatch(foldText(body));
+
+/// Whether [body] belongs to anyone's safety: a call for help, a check-in,
+/// or a question whether someone is OK. Such a text goes out exactly as it
+/// was written, because other phones read it by its words.
+bool isSafetyText(String body) => neverHidden(body) || isSafetyTraffic(body);

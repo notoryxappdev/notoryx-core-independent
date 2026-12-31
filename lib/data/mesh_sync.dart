@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import '../app/calls_for_help.dart';
 import '../app/channel_conflicts.dart';
 import '../app/open_check_ins.dart';
 import '../app/region_tag.dart';
@@ -41,7 +42,39 @@ final class RetryPolicy {
 
   /// Added to the radio's own estimate, for slow repeaters.
   final Duration extraWait;
+
+  /// This, but never fewer tries than the usual ones: for a call for help
+  /// and all that belongs to it.
+  RetryPolicy get forSafety {
+    const usual = RetryPolicy();
+    return RetryPolicy(
+      directAttempts: math.max(directAttempts, usual.directAttempts),
+      floodAttempts: math.max(floodAttempts, usual.floodAttempts),
+      minWait: minWait,
+      extraWait: extraWait,
+    );
+  }
+
+  /// This for a message with no room to number more than
+  /// [longMessageTries] tries. Any after those would be copies of the first
+  /// ones, which repeaters drop as heard before. So the tries are shared:
+  /// some stay for the flood, whose numbers are then new to everyone.
+  RetryPolicy get forLong {
+    final floods = math.min(
+      floodAttempts,
+      math.max(longMessageTries ~/ 2, longMessageTries - directAttempts),
+    );
+    return RetryPolicy(
+      directAttempts: math.min(directAttempts, longMessageTries - floods),
+      floodAttempts: floods,
+      minWait: minWait,
+      extraWait: extraWait,
+    );
+  }
 }
+
+/// How many tries of a full length message can be told apart.
+const longMessageTries = 4;
 
 /// What a server lets you do after logging in (the firmware's ACL roles).
 enum ServerRole {
@@ -158,6 +191,7 @@ class MeshSync {
     this.appName = 'NOTORYX Core',
     this.contactRefreshDelay = const Duration(seconds: 2),
     this.retry = const RetryPolicy(),
+    this.readRetry,
     this.serverReplyFloor = const Duration(seconds: 10),
     this.serverReplyGrace = const Duration(seconds: 5),
     this.selfTelemetryWait = const Duration(seconds: 5),
@@ -173,6 +207,10 @@ class MeshSync {
   final Duration contactRefreshDelay;
 
   final RetryPolicy retry;
+
+  /// Reads how hard to try from the person's settings, once for each message
+  /// that starts, so a change counts from the next one. Without it, [retry].
+  final Future<RetryPolicy> Function()? readRetry;
 
   /// Shortest wait for a repeater or room server to answer.
   final Duration serverReplyFloor;
@@ -257,6 +295,10 @@ class MeshSync {
 
   /// Ids of direct messages that are still being tried.
   Set<int> get retrying => Set.unmodifiable(_outbox.keys);
+
+  /// How many tries message [id] will have had at most, when it is still
+  /// being tried: those from before, and all of this round. Null otherwise.
+  int? mostTries(int id) => _outbox[id]?.mostTries;
 
   /// Emits [retrying] whenever it changes.
   Stream<Set<int>> get retryingChanges => _retryingChanges.stream;
@@ -485,7 +527,9 @@ class MeshSync {
   /// [RetryPolicy.directAttempts] times along the known route, then the route
   /// is dropped and it floods up to [RetryPolicy.floodAttempts] times. With
   /// no ack after that it is marked failed. [stopTrying] gives up early and
-  /// [resend] starts again.
+  /// [resend] starts again. The counts are those of [readRetry]; a message
+  /// that belongs to someone's safety, by its words or because the caller
+  /// says so with [safety], never gets fewer than usual.
   ///
   /// If the link goes first it is marked failed too, or with [waitIfGone]
   /// waits for the radio to come back.
@@ -496,10 +540,12 @@ class MeshSync {
     bool compress = true,
     bool waitIfGone = false,
     int? replyTo,
+    bool safety = false,
   }) async {
     final key = _requireKey();
     _checkDirectText(text);
     final job = _DirectSend(
+      safety: safety || isSafetyText(text),
       to: to,
       text: compress ? await _onAir(Threads.direct(to.hex), text) : text,
       sentAt: _seconds(now),
@@ -597,6 +643,7 @@ class MeshSync {
     }
     await _store.markPending(id);
     final job = _DirectSend(
+      safety: isSafetyText(message.body),
       to: PublicKey.fromHex(target),
       text: await _onAir(message.thread, message.body),
       sentAt: message.sentAt,
@@ -622,6 +669,7 @@ class MeshSync {
       if (message.kind == MessageKind.direct) {
         await _begin(
           _DirectSend(
+            safety: isSafetyText(body),
             to: PublicKey.fromHex(target),
             text: await _onAir(thread, body),
             sentAt: sentAt,
@@ -680,10 +728,24 @@ class MeshSync {
     _outbox[job.id] = job;
     _notifyRetrying();
     try {
+      job.plan(await _tries());
+      // Stopped meanwhile.
+      if (_outbox[job.id] != job) return;
       await _transmit(job);
     } on RadioRequestException catch (e) {
       await _fail(job, gone: e is RadioDisconnected);
       rethrow;
+    }
+  }
+
+  /// How hard to try now. Not being able to read the settings mustn't keep a
+  /// message from going out.
+  Future<RetryPolicy> _tries() async {
+    try {
+      return await readRetry?.call() ?? retry;
+    } on Object catch (e) {
+      _errors.add(e);
+      return retry;
     }
   }
 
@@ -706,17 +768,18 @@ class MeshSync {
     );
     if (!_outbox.containsKey(job.id)) return; // acked or stopped meanwhile
     final wait = Duration(
-      milliseconds: math.max(retry.minWait.inMilliseconds, sent.timeoutMs),
+      milliseconds: math.max(job.tries.minWait.inMilliseconds, sent.timeoutMs),
     );
-    job.timer = Timer(wait + retry.extraWait, () {
+    job.timer = Timer(wait + job.tries.extraWait, () {
       _work = _work.then((_) => _onNoAck(job)).catchError(_errors.add);
     });
   }
 
   Future<void> _onNoAck(_DirectSend job) async {
     if (_outbox[job.id] != job) return;
-    final directLeft = !job.lastFlooded && job.directs < retry.directAttempts;
-    final floodLeft = job.floods < retry.floodAttempts;
+    final directLeft =
+        !job.lastFlooded && job.directs < job.tries.directAttempts;
+    final floodLeft = job.floods < job.floodsAllowed;
     if (!directLeft && !floodLeft) return _fail(job);
     if (!directLeft && !job.lastFlooded) {
       // The route isn't working; drop it so the radio floods instead.
@@ -2132,9 +2195,10 @@ final class _DirectSend {
     required this.to,
     required this.text,
     required this.sentAt,
+    required this.safety,
     this.attempt = 0,
     this.waitIfGone = false,
-  });
+  }) : before = attempt;
 
   final PublicKey to;
   final String text;
@@ -2143,6 +2207,51 @@ final class _DirectSend {
   /// Whether to wait for the radio, rather than fail, when the link goes.
   final bool waitIfGone;
   late int id;
+
+  /// Whether it belongs to someone's safety, and is tried at least as often
+  /// as usual.
+  final bool safety;
+
+  /// Attempts sent in earlier rounds.
+  final int before;
+
+  /// How often this round tries.
+  RetryPolicy tries = const RetryPolicy();
+
+  /// The firmware carries attempts above 3 in two extra payload bytes, which
+  /// a message near the length limit doesn't have room for.
+  late final bool _long = utf8.encode(text).length > maxTextBytes - 2;
+
+  /// The floods for a message that never had a route.
+  late int _floodsAlone;
+
+  /// Settles how often to try, by [policy] as it is now.
+  void plan(RetryPolicy policy) {
+    final wanted = safety ? policy.forSafety : policy;
+    // A call for help keeps all its tries. A copy still gets through where
+    // nobody heard the first one.
+    tries = _long && !safety ? wanted.forLong : wanted;
+    _floodsAlone = _long && !safety
+        ? math.min(wanted.floodAttempts, longMessageTries)
+        : wanted.floodAttempts;
+  }
+
+  /// How many floods this round has: all of its tries, if there never was a
+  /// route to spend some on.
+  int get floodsAllowed => directs == 0 ? _floodsAlone : tries.floodAttempts;
+
+  /// The most attempts this can come to, as it looks now.
+  int get mostTries {
+    if (directs + floods == 0) {
+      return before + tries.directAttempts + tries.floodAttempts;
+    }
+    if (!lastFlooded) {
+      return before +
+          math.max<int>(directs, tries.directAttempts) +
+          tries.floodAttempts;
+    }
+    return before + directs + math.max<int>(floods, floodsAllowed);
+  }
 
   /// Attempts sent so far, counting earlier rounds for a resend.
   int attempt;
@@ -2158,11 +2267,17 @@ final class _DirectSend {
     attempt: _attemptByte(),
   );
 
-  // The firmware carries attempts above 3 in two extra payload bytes, which
-  // a message at the length limit doesn't have room for.
   int _attemptByte() {
-    final fits = utf8.encode(text).length <= maxTextBytes - 2;
-    return fits ? attempt % 256 : attempt % 4;
+    if (!_long) return attempt % 256;
+    // With more tries than numbers, the ones along the route repeat among
+    // themselves, so that the floods still have numbers nobody has heard.
+    if (tries.directAttempts + tries.floodAttempts > longMessageTries &&
+        directs > 0) {
+      const half = longMessageTries ~/ 2;
+      final flooding = lastFlooded || directs >= tries.directAttempts;
+      return flooding ? half + floods % half : directs % half;
+    }
+    return attempt % longMessageTries;
   }
 }
 

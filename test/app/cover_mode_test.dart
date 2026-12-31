@@ -337,6 +337,7 @@ void main() {
       canReply: false,
       sender: null,
       draft: null,
+      offLockScreen: false,
     ));
 
     container.read(coverModeProvider.notifier).drop();
