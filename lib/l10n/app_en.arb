@@ -4035,5 +4035,229 @@
   "openCheckInSafe": "Safe",
   "openCheckInNeedsHelp": "Needs help",
   "openCheckInOnTheWay": "On the way",
-  "openCheckInAtMeetingPoint": "At the meeting point"
+  "openCheckInAtMeetingPoint": "At the meeting point",
+  "fleetTitle": "My repeaters",
+  "fleetSubtitle": "Advanced. Battery, noise and firmware of the repeaters you look after",
+  "fleetEmpty": "No repeaters yet. Add the ones you look after to see how they are doing.",
+  "fleetAdd": "Add a repeater",
+  "fleetNoRadio": "Connect a radio to ask your repeaters how they are.",
+  "fleetPollAll": "Poll all",
+  "fleetPollNow": "Poll now",
+  "fleetPolling": "Asking {done} of {total}",
+  "@fleetPolling": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "fleetStopping": "Stopping after this one",
+  "fleetPollNote": "Repeaters are asked one at a time, 20 seconds apart.",
+  "fleetSchedule": "Poll by itself",
+  "fleetOff": "Off",
+  "fleetOn": "On",
+  "fleetScheduleEvery": "Every {hours} h",
+  "@fleetScheduleEvery": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "fleetScheduleNote": "Works only while the app is open and a radio is connected. Every poll uses airtime that everyone shares, so poll no more often than you need.",
+  "fleetSortBy": "Sort by",
+  "fleetSortStatus": "Status",
+  "fleetSortName": "Name",
+  "fleetLastHeard": "Last heard",
+  "fleetFilter": "Show",
+  "fleetNoneMatch": "No repeater has this status.",
+  "fleetStatusNotPolled": "Not polled yet",
+  "fleetStatusQuiet": "Quiet",
+  "fleetStatusLowBattery": "Low battery",
+  "fleetStatusFirmwareBehind": "Firmware behind",
+  "fleetStatusHealthy": "Healthy",
+  "fleetLastSnr": "Last signal",
+  "fleetFirmware": "Firmware",
+  "fleetNotKnown": "Not known yet",
+  "fleetPollFailed": "Last poll failed: {reason}.",
+  "@fleetPollFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "fleetWhyNotInContacts": "this radio doesn’t have it as a contact",
+  "fleetWhyLoginRefused": "the login was refused",
+  "fleetWhyNotAdmin": "the saved password is not the admin password",
+  "fleetWhyNoAnswer": "no answer",
+  "fleetWhyRefused": "it answered something unexpected",
+  "fleetWhyOther": "the radio could not send",
+  "fleetAddKey": "Public key (64 characters)",
+  "fleetAddName": "Name (optional)",
+  "fleetAddPassword": "Admin password (optional)",
+  "fleetAddPasswordNote": "Kept in this phone’s secure storage and used to log in when polling.",
+  "fleetAddBadKey": "That is not a public key. It needs 64 characters, 0 to 9 and A to F.",
+  "fleetAddListed": "This repeater is already on your list.",
+  "fleetAddFull": "Your list is full. It holds {max} repeaters.",
+  "@fleetAddFull": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "fleetAddKnown": "Repeaters this radio knows",
+  "fleetAddSearch": "Search by name or start of key",
+  "fleetAddNoneKnown": "No repeaters to pick from. Paste a key above.",
+  "fleetPasswordNotSaved": "This phone could not keep the password safe, so it was not saved.",
+  "fleetKey": "Public key",
+  "fleetCopyKey": "Copy the key",
+  "fleetKeyCopied": "Key copied",
+  "fleetPasswordSaved": "A password is saved.",
+  "fleetPasswordNone": "No password saved. Polls log in without one.",
+  "fleetPasswordNew": "New password",
+  "fleetPasswordClear": "Clear the password",
+  "fleetDays": "{days, plural, =1{1 day} other{{days} days}}",
+  "@fleetDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "fleetLowLine": "The line marks {volts} V, where the battery counts as low.",
+  "@fleetLowLine": {
+    "placeholders": {
+      "volts": {
+        "type": "String"
+      }
+    }
+  },
+  "fleetNoHistory": "No answered polls in this time.",
+  "fleetRemove": "Remove from my repeaters",
+  "fleetRemoveTitle": "Remove {name}?",
+  "@fleetRemoveTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fleetRemoveBody": "Its history and saved password are deleted from this phone. The repeater itself is not changed.",
+  "fleetBusy": "A poll is already running.",
+  "fleetBulkTitle": "Change many repeaters",
+  "fleetBulkIntro": "Change one setting on several repeaters at once. Each one needs its admin password saved.",
+  "fleetBulkSetting": "Setting",
+  "fleetBulkValue": "New value",
+  "fleetBulkBadValue": "This setting can’t take that value.",
+  "fleetSetAdvert": "Minutes between adverts to neighbors",
+  "fleetSetFloodAdvert": "Hours between adverts across the mesh",
+  "fleetSetFloodMax": "Most hops a flooded packet may have",
+  "fleetSetTxDelay": "Wait before passing on a flooded packet",
+  "fleetSetDirectTxDelay": "Wait before passing on a routed packet",
+  "fleetSetRxDelay": "Wait that favors stronger signals",
+  "fleetSetAf": "Airtime factor: quiet time after sending",
+  "fleetSetRepeat": "Pass packets on",
+  "fleetSetReadOnly": "Guests may read without a password",
+  "fleetRangeZeroOr": "Allowed: 0 for off, or {min} to {max}",
+  "@fleetRangeZeroOr": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "fleetRangeBetween": "Allowed: {min} to {max}",
+  "@fleetRangeBetween": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "fleetRangeAtLeast": "Allowed: {min} or more",
+  "@fleetRangeAtLeast": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      }
+    }
+  },
+  "fleetBulkWhich": "Repeaters to change",
+  "fleetBulkRead": "Read current values",
+  "fleetBulkSendingProgress": "Sending {done} of {total}",
+  "@fleetBulkSendingProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "fleetBulkPreview": "What will change",
+  "fleetBulkAlready": "Already set",
+  "fleetBulkUnread": "Could not be read: {reason}. It will be sent anyway.",
+  "@fleetBulkUnread": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "fleetBulkSend": "Send to {count, plural, =1{1 repeater} other{{count} repeaters}}",
+  "@fleetBulkSend": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fleetBulkNothing": "Every repeater already has this value.",
+  "fleetBulkConfirmBody": "Each one gets this command, 20 seconds apart:",
+  "fleetBulkResults": "Results",
+  "fleetBulkConfirmed": "Changed and checked",
+  "fleetBulkUnconfirmed": "It said OK, but reading it back did not show the new value",
+  "fleetBulkFailed": "Failed: {reason}",
+  "@fleetBulkFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "fleetBulkUndone": "Old value put back",
+  "fleetBulkUndoFailed": "The old value could not be put back: {reason}",
+  "@fleetBulkUndoFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "fleetBulkWaiting": "Waiting",
+  "fleetBulkReboot": "Restart the repeater for this to count.",
+  "fleetBulkLate": "The answer came late.",
+  "fleetBulkReply": "It answered: {reply}",
+  "@fleetBulkReply": {
+    "placeholders": {
+      "reply": {
+        "type": "String"
+      }
+    }
+  },
+  "fleetBulkRetry": "Try the failed ones again",
+  "fleetBulkUndoNote": "Undo sends each changed repeater its old value.",
+  "fleetBulkStopped": "Stopped before every repeater was read. Read again to see what will change."
 }
