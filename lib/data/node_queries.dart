@@ -89,7 +89,13 @@ class NodeQueries {
   /// Asks a repeater which regions it passes on. No login needed, but the
   /// question has to travel along a route: throws [NoRouteToNode] for a
   /// contact without one. Repeaters answer only a few of these in a row.
-  Future<RepeaterRegions?> regions(PublicKey repeater) async {
+  ///
+  /// With [inRange] the repeater was just heard directly, so a contact
+  /// without a route is asked with no hops in between instead of throwing.
+  Future<RepeaterRegions?> regions(
+    PublicKey repeater, {
+    bool inRange = false,
+  }) async {
     final contact = await _store.contact(_radioKey(), repeater.hex);
     final int hashBytes;
     final List<int> route;
@@ -100,9 +106,11 @@ class NodeQueries {
       route = const [];
     } else {
       final length = contact.outPathLength;
-      if (length == pathUnknown) throw const NoRouteToNode();
-      hashBytes = (length >> 6) + 1;
-      route = contact.outPath.sublist(0, (length & 0x3F) * hashBytes);
+      if (length == pathUnknown && !inRange) throw const NoRouteToNode();
+      hashBytes = length == pathUnknown ? 1 : (length >> 6) + 1;
+      route = length == pathUnknown
+          ? const []
+          : contact.outPath.sublist(0, (length & 0x3F) * hashBytes);
     }
     final answer = await _ask<BinaryResponse>(
       SendAnonRequest(
