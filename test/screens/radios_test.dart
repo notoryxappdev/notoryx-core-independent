@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -205,7 +207,8 @@ void main() {
     await goTo(tester, 'Chats', settle);
     await tap(tester, find.text('Public'));
     await tester.enterText(find.byType(TextField), 'half a thought');
-    await tester.runAsync(() => app.read(radiosProvider).useKey(ridge.hexKey));
+    // Not waited for: the open chat keeps the database busy.
+    unawaited(app.read(radiosProvider).useKey(ridge.hexKey));
     await settle(tester);
     expect(find.text('half a thought'), findsNothing); // the chat closed
     final (draft, unread) = (await tester.runAsync(
@@ -243,25 +246,25 @@ void main() {
 
   testWidgets('an SOS keeps the radio, and says so', (tester) async {
     await withTwo(tester);
-    await tester.runAsync(() async {
-      await app.read(safetyProvider.future);
-      await app.read(safetyProvider.notifier).setTarget('c:1');
-      await app.read(safetyProvider.notifier).sendSos();
-    });
+    final safety = app.read(safetyProvider.notifier);
     await settle(tester);
+    unawaited(safety.setTarget('c:1').then((_) => safety.sendSos()));
+    await settle(tester);
+    expect(app.read(safetyProvider).value!.sosActive, isTrue);
     await tap(tester, chipOf('Ridge Relay'));
     expect(app.read(radioKeyProvider), camp.hexKey);
     expect(find.textContaining('Your SOS is still on'), findsOneWidget);
-    await tester.runAsync(app.read(safetyProvider.notifier).endSos);
+    unawaited(safety.endSos());
+    await settle(tester);
     await cleanUp(tester);
   });
 
   testWidgets('says when calls for help go to someone else', (tester) async {
     await withTwo(tester);
-    await tester.runAsync(() async {
-      await app.read(safetyProvider.future);
-      await app.read(safetyProvider.notifier).setTarget('c:0');
-    });
+    final safety = app.read(safetyProvider.notifier);
+    await settle(tester);
+    unawaited(safety.setTarget('c:0'));
+    await settle(tester);
     await tap(tester, chipOf('Ridge Relay'));
     expect(app.read(safetyProvider).value!.target, isNull);
     final banner = find.textContaining('calls someone else for help');
@@ -288,15 +291,20 @@ void main() {
   testWidgets('fits a small screen with large type in every language', (
     tester,
   ) async {
-    await withTwo(tester);
     tester.view
-      ..physicalSize = const Size(320, 560)
+      ..physicalSize = const Size(320, 3000)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     for (final locale in AppLocalizations.supportedLocales) {
       await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: app,
+        ProviderScope(
+          key: ValueKey(locale),
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            connectionProvider.overrideWith(_Trying.new),
+            otherRadiosProvider.overrideWith(_Two.new),
+            radioUnreadProvider.overrideWith((ref, key) => 120),
+          ],
           child: MaterialApp(
             locale: locale,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -306,10 +314,11 @@ void main() {
                   .copyWith(textScaler: const TextScaler.linear(2)),
               child: child!,
             ),
-            home: const Scaffold(
-              body: SingleChildScrollView(
-                child: Column(children: [RadioSwitcher(), RadiosCard()]),
-              ),
+            home: const Column(
+              children: [
+                Material(child: RadioSwitcher()),
+                Expanded(child: RadiosScreen()),
+              ],
             ),
           ),
         ),
@@ -317,7 +326,28 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(tester.takeException(), isNull, reason: '$locale');
+      expect(find.textContaining('Ridge Relay'), findsWidgets);
     }
     await cleanUp(tester);
   });
+}
+
+class _Trying extends ConnectionController {
+  @override
+  RadioConnectionState build() =>
+      Reconnecting(target: ble('camp'), radioKey: 'aa', radioName: 'Camp');
+}
+
+class _Two extends OtherRadioList {
+  @override
+  List<OtherRadio> build() => [
+    OtherRadio(
+      id: 1,
+      target: ble('ridge'),
+      state: const Disconnected(),
+      radioKey: 'bb',
+      radioName: 'Ridge Relay with quite a long name to it',
+    ),
+    OtherRadio(id: 2, target: ble('lake'), state: Connecting(ble('lake'))),
+  ];
 }

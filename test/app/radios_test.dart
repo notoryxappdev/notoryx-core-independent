@@ -117,6 +117,7 @@ void main() {
   Future<void> connectCamp() async {
     await app.read(connectionProvider.notifier).connect(ble('camp'));
     await until(() => inUse() is Connected, 'camp in use');
+    await rest(10); // what follows the connection has seen it
   }
 
   Future<OtherRadio> add(String address, RadioOnTheShelf radio) async {
@@ -263,6 +264,7 @@ void main() {
     });
 
     test('waits out a firmware update', () async {
+      await rest(20);
       app.dispose();
       app = launch(updating: true);
       await connectCamp();
