@@ -449,9 +449,9 @@ class ConnectionController extends Notifier<RadioConnectionState> {
       judge: ref.read(messageFiltersProvider).judge,
     );
     final radio = await sync.start(
-      accept: switch (others) {
-        final others? => (key) => others.letGoOf(key),
-        null => null,
+      accept: (key) async {
+        if (generation != _generation) throw const RadioDisconnected();
+        await others?.letGoOf(key);
       },
     );
     if (!ref.mounted || generation != _generation) {

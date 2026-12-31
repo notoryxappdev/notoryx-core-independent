@@ -15,7 +15,9 @@ import 'language.dart';
 import 'db_encryption_control.dart';
 import 'message_filters.dart';
 import 'quick_messages.dart';
+import 'radios.dart';
 import 'safety.dart';
+import 'safety_radios.dart';
 
 /// Saving and picking backup files. The app uses the system file dialogs;
 /// tests swap in a fake.
@@ -140,7 +142,8 @@ class BackupService {
 
   Future<RestoreSummary> restore(OpenedBackup backup) async {
     final state = _ref.read(connectionProvider);
-    if (state is! Disconnected && state is! ViewingSaved) {
+    if (state is! Disconnected && state is! ViewingSaved ||
+        _ref.read(otherRadiosProvider).any((r) => r.live)) {
       throw BackupException(_ref.read(appL10nProvider).disconnectRadioFirst);
     }
     final summary = await restoreDatabase(
@@ -151,7 +154,11 @@ class BackupService {
     // These hold settings they read once.
     _ref
       ..invalidate(safetyProvider)
-      ..invalidate(quickMessagesProvider);
+      ..invalidate(quickMessagesProvider)
+      ..invalidate(sosOnAllProvider);
+    if (_ref.exists(radiosProvider)) {
+      await _ref.read(radiosProvider).readAgain();
+    }
     return summary;
   }
 }

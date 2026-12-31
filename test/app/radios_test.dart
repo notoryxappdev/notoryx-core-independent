@@ -340,6 +340,26 @@ void main() {
       await until(() => notifier.shown.length == 2);
     });
 
+    test('three radios at the same moment', () async {
+      lake.channels[1] = ('Walks', List.filled(16, 0x11));
+      await connectCamp();
+      await add('ridge', ridge);
+      await add('lake', lake);
+      for (var i = 0; i < 5; i++) {
+        camp.hearsPost('Sam: walk $i', at: 1700000000 + i);
+        ridge.hearsPost('Sam: walk $i', slot: 2, at: 1700000000 + i);
+        lake.hearsPost('Sam: walk $i', at: 1700000000 + i);
+      }
+      await rest(300);
+      expect(await chat(camp, 'c:1'), hasLength(5));
+      expect(await chat(ridge, 'c:2'), hasLength(5));
+      expect(await chat(lake, 'c:1'), hasLength(5));
+      // A busy channel sums up on its own, but nothing is told twice.
+      final told = [for (final n in notifier.shown) n.body];
+      expect(told, isNotEmpty);
+      expect(told.toSet(), hasLength(told.length));
+    });
+
     test('a post muted on one radio still alerts from the other', () async {
       await connectCamp();
       await add('ridge', ridge);
@@ -436,6 +456,19 @@ void main() {
       expect(others().first.state, isA<Disconnected>());
       radios().resume(others().first.id);
       await until(() => others().first.connected);
+    });
+
+    test('a restored list waits for the next start to connect', () async {
+      await connectCamp();
+      final r = await add('ridge', ridge);
+      final saved = await store.setting(otherRadiosSetting);
+      await radios().remove(r.id);
+      await store.saveSetting(otherRadiosSetting, saved!);
+      await radios().readAgain();
+      await rest();
+      expect(others().single.radioKey, ridge.hexKey);
+      expect(others().single.state, isA<Disconnected>());
+      expect(ridge.tries, 1);
     });
 
     test('removing one keeps its messages', () async {
@@ -565,6 +598,26 @@ void main() {
       expect(await radios().use(others().single.id), isNull);
       await until(() => inUse() is Connected && others().single.connected);
       expect(keyInUse(), camp.hexKey);
+    });
+
+    test('a radio that drops while places are traded comes back', () async {
+      await connectCamp();
+      await add('ridge', ridge);
+      for (var i = 0; i < 4; i++) {
+        final next = others().single;
+        final switching = radios().use(next.id);
+        (i.isEven ? camp : ridge).drop();
+        expect(await switching, isNull);
+        await until(
+          () => inUse() is Connected && others().single.connected,
+          'both back, round $i',
+        );
+        expect(keyInUse(), next.radioKey);
+      }
+      expect(
+        {keyInUse(), others().single.radioKey},
+        {camp.hexKey, ridge.hexKey},
+      );
     });
 
     test('is refused with a reason during an SOS', () async {

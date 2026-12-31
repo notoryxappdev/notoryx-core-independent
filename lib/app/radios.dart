@@ -383,7 +383,21 @@ class RadiosController implements OtherRadios {
 
   // The list
 
-  Future<void> _load() async {
+  /// Reads the list again after a backup was restored over it. Nothing in
+  /// it connects by itself until the app is opened again, as for the last
+  /// radio in use.
+  Future<void> readAgain() async {
+    for (final p in _places) {
+      p.generation++;
+      unawaited(_teardown(p));
+    }
+    _places.clear();
+    _lastInUse = null;
+    _publish();
+    await _load(connect: false);
+  }
+
+  Future<void> _load({bool connect = true}) async {
     final List<SavedOther> saved;
     final String? last;
     try {
@@ -411,7 +425,7 @@ class RadiosController implements OtherRadios {
         state: const Disconnected(),
       )..auto = r.autoConnect;
       _places.add(p);
-      if (!r.autoConnect) continue;
+      if (!r.autoConnect || !connect) continue;
       _schedule(
         p,
         attempt: 0,
