@@ -4,7 +4,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notoryx_core/app/cover_mode.dart';
 import 'package:notoryx_core/app/wardrive.dart';
 import 'package:notoryx_core/app/wardrive_files.dart';
 import 'package:notoryx_core/data/data.dart' hide WardriveHit;
@@ -98,6 +100,31 @@ void main() {
       ],
     );
   }
+
+  testWidgets('under the cover a full list says nothing', (tester) async {
+    final app = await open(
+      tester,
+      before: (app) async {
+        for (var i = 0; i < maxDrives; i++) {
+          await app.db
+              .into(app.db.wardrives)
+              .insert(WardrivesCompanion.insert(name: 'd$i', startedAt: i));
+        }
+      },
+    );
+    ProviderScope.containerOf(tester.element(find.byType(WardriveScreen)))
+        .read(coverModeProvider.notifier)
+        .raise();
+    await app.settle();
+    await app.tap(find.text('Start'));
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Waiting for the phone’s position…'), findsOneWidget);
+    await app.tap(find.text('Stop'));
+    expect(find.text('Start'), findsOneWidget);
+    final left = await app.run(() => app.db.select(app.db.wardrives).get());
+    expect(left, hasLength(maxDrives));
+    await app.close();
+  });
 
   testWidgets('start, ping by hand and stop', (tester) async {
     final app = await open(tester);

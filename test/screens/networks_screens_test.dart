@@ -2,12 +2,15 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:notoryx_core/app/cover_mode.dart';
 import 'package:notoryx_core/app/network_scan.dart';
 import 'package:notoryx_core/app/position.dart';
 import 'package:notoryx_core/app/saved_networks.dart';
 import 'package:notoryx_core/app/wardrive_files.dart';
+import 'package:notoryx_core/data/data.dart' show scanRestoreSetting;
 import 'package:notoryx_core/presets/area_preset.dart';
 import 'package:notoryx_core/presets/area_presets_provider.dart';
 import 'package:notoryx_core/presets/community_presets.dart';
@@ -15,6 +18,7 @@ import 'package:notoryx_core/screens/map_tab.dart' show mapTilesProvider;
 import 'package:notoryx_core/screens/network_scan_screen.dart';
 import 'package:notoryx_core/screens/network_sightings_screen.dart';
 import 'package:notoryx_core/screens/saved_networks_screen.dart';
+import 'package:notoryx_core/radio/radio.dart';
 
 import '../support/connected_app.dart';
 
@@ -104,6 +108,79 @@ void main() {
           .onPressed,
       isNull,
     );
+    await app.close();
+  });
+
+  testWidgets('scan: under the cover no results show', (tester) async {
+    final app = await open(
+      tester,
+      const NetworkScanScreen(),
+      before: (app) async =>
+          app.radio.nearRepeaters[0xAB] = (there: 5, here: 3, rssi: -95),
+    );
+    await app.tap(find.text('Start scan'));
+    await app.settle(20);
+    expect(find.textContaining('ABABABAB'), findsWidgets);
+    final cover = ProviderScope.containerOf(
+      tester.element(find.byType(NetworkScanScreen)),
+    ).read(coverModeProvider.notifier);
+    cover.raise();
+    await app.settle();
+    expect(find.textContaining('ABABABAB'), findsNothing);
+    cover.drop();
+    await app.settle();
+    expect(find.textContaining('ABABABAB'), findsWidgets);
+    await app.close();
+  });
+
+  testWidgets('messages waiting for a scan: a notice, and ways to end it', (
+    tester,
+  ) async {
+    final app = await open(
+      tester,
+      const NetworkScanScreen(),
+      before: (app) async {
+        await app.store.saveSetting(
+          scanRestoreSetting(app.radioKey),
+          ScanRestore(settings: _on(912)).encode(),
+        );
+        app.sync.session.away = AwayReason.notBack;
+      },
+    );
+    expect(find.byKey(const ValueKey('away-banner')), findsOneWidget);
+    expect(find.textContaining('Messages wait until'), findsOneWidget);
+    await app.tap(find.text('Put back now'));
+    expect(app.radio.frequencyKhz, 912000);
+    expect(find.byKey(const ValueKey('away-banner')), findsNothing);
+
+    await app.run(
+      () => app.store.saveSetting(
+        scanRestoreSetting(app.radioKey),
+        ScanRestore(settings: _on(915)).encode(),
+      ),
+    );
+    app.sync.session.away = AwayReason.notBack;
+    await app.settle();
+    await app.tap(find.text('The settings are fine'));
+    expect(app.radio.frequencyKhz, 912000);
+    expect(app.sync.session.away, isNull);
+    expect(find.byKey(const ValueKey('away-banner')), findsNothing);
+    await app.close();
+  });
+
+  testWidgets('saved networks: joining one waits for a scan', (tester) async {
+    final app = await open(
+      tester,
+      const SavedNetworksScreen(),
+      before: (app) async {
+        await saveNetwork(app.store, 'Valley', _on(912));
+        app.sync.session.away = AwayReason.scanning;
+      },
+    );
+    await app.tap(find.text('Join'));
+    await app.tap(find.text('Join').last);
+    expect(app.radio.frequencyKhz, 910525);
+    expect(find.textContaining('A scan is running'), findsOneWidget);
     await app.close();
   });
 

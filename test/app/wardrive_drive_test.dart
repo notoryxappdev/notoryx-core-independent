@@ -544,20 +544,22 @@ void main() {
     });
 
     test('known squares come from own drives, and never from later', () {
-      DriveData drive(int id, DateTime at, {bool imported = false}) => (
-        row: WardriveRow(id: id, name: 'd', startedAt: 0),
-        records: [
-          WardriveRecord(
-            kind: WardriveKind.discovery,
-            at: at.millisecondsSinceEpoch,
-            latitude: 35,
-            longitude: -83,
-            replies: const [WardriveReply(repeater: 'ab', here: 1)],
-          ),
-        ],
-        noise: const [],
-        meta: WardriveMeta(id: 'x', imported: imported),
-      );
+      DriveData drive(int id, DateTime at, {bool imported = false}) =>
+          DriveData(
+            id: id,
+            name: 'd',
+            startedAt: 0,
+            records: [
+              WardriveRecord(
+                kind: WardriveKind.discovery,
+                at: at.millisecondsSinceEpoch,
+                latitude: 35,
+                longitude: -83,
+                replies: const [WardriveReply(repeater: 'ab', here: 1)],
+              ),
+            ],
+            meta: WardriveMeta(id: 'x', imported: imported),
+          );
       HoldReason? hold(List<DriveData> drives, {DateTime? at}) =>
           HoldingRules.from(
             drives,

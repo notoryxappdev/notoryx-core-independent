@@ -36,6 +36,9 @@ void main() {
   /// Each text sent, with the frequency the radio was on.
   late List<(int, String)> sent;
 
+  /// The scan [scanning] started.
+  late Future<void> running;
+
   /// Frames the radio doesn't take while this is set: new LoRa settings.
   var stuck = false;
 
@@ -108,19 +111,18 @@ void main() {
   AwayReason? away() => app.container.read(awayFromHomeNetworkProvider);
 
   /// Starts a scan that stays on its first network until cancelled.
-  Future<Future<void>> scanning() async {
-    final running = scan().start([
+  Future<void> scanning() async {
+    running = scan().start([
       _target(911),
     ], listenOnly: const Duration(minutes: 1));
     await settle(80);
     expect(app.radio.frequencyKhz, 911000);
     expect(away(), AwayReason.scanning);
-    return running;
   }
 
   test('an SOS ends the scan and goes out on the home network', () async {
     await open();
-    final running = await scanning();
+    await scanning();
     expect(await safety().sendSos(), isTrue);
     expect(sent.single.$1, _home);
     expect(sent.single.$2, startsWith('SOS'));
@@ -141,7 +143,7 @@ void main() {
 
   test('a missed check-in ends the scan too', () async {
     await open();
-    final running = await scanning();
+    await scanning();
     expect(await safety().sendMissed(), isTrue);
     expect(sent.single.$1, _home);
     await running;
@@ -149,7 +151,7 @@ void main() {
 
   test('an SOS goes out anyway, says so, and is sent again', () async {
     await open();
-    final running = await scanning();
+    await scanning();
     stuck = true;
     expect(await safety().sendSos(), isFalse);
     expect(sent.single.$1, 911000);
@@ -190,7 +192,7 @@ void main() {
   test('a typed message waits and goes out once the radio is back', () async {
     await open();
     app.container.listen(outboxSenderProvider, (_, _) {});
-    final running = await scanning();
+    await scanning();
     await expectLater(
       app.sync.sendChannel(0, 'see you at camp', waitIfGone: true),
       throwsA(isA<RadioAway>()),
@@ -215,7 +217,7 @@ void main() {
       text: 'later',
       at: app.now,
     );
-    final running = await scanning();
+    await scanning();
     await messages.sendDue();
     expect(
       await app.container.read(scheduledMessagesProvider.future),
@@ -276,7 +278,7 @@ void main() {
   group('the person’s own changes', () {
     test('are refused during a scan', () async {
       await open();
-      final running = await scanning();
+      await scanning();
       final controller = app.container.read(connectionProvider.notifier);
       const mine = SetRadioParams(
         frequencyMhz: 915,
