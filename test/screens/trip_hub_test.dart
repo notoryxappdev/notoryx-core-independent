@@ -34,6 +34,9 @@ class _NoAlarm implements CheckInAlarm {
     required ChatLink chat,
     String? radioKey,
   }) async {}
+
+  @override
+  Future<bool> waiting() async => true;
 }
 
 void main() {
@@ -46,6 +49,8 @@ void main() {
     WidgetTester tester, {
     bool withAlice = true,
     bool hasPosition = true,
+    Future<bool> Function()? positionCheck,
+    Future<LatLng?> Function()? position,
   }) async {
     notifier = FakeNotifier();
     saved = [];
@@ -66,9 +71,11 @@ void main() {
         messageNotifierProvider.overrideWithValue(notifier),
         checkInAlarmProvider.overrideWithValue(_NoAlarm()),
         notificationsAllowedProvider.overrideWith((ref) async => true),
-        tripHasPositionProvider.overrideWithValue(() async => hasPosition),
+        tripHasPositionProvider.overrideWithValue(
+          positionCheck ?? () async => hasPosition,
+        ),
         tripPositionProvider.overrideWithValue(
-          () async => const LatLng(46.5, -121.25),
+          position ?? () async => const LatLng(46.5, -121.25),
         ),
         phonePositionProvider.overrideWithValue(
           () async => const LatLng(46.5, -121.25),
@@ -472,6 +479,138 @@ void main() {
 
     await app.tap(find.text('Clear'));
     expect(find.text('Waiting 1'), findsNothing);
+    await app.close();
+  });
+
+  testWidgets('a note is kept when the page is left while it is located', (
+    tester,
+  ) async {
+    final found = Completer<LatLng?>();
+    final app = await open(tester, position: () => found.future);
+    await app.tap(find.text('Log'));
+    await app.settle();
+    await app.tap(find.byKey(const ValueKey('trip-add-note')));
+    await tester.enterText(
+      find.byKey(const ValueKey('trip-note-text')),
+      'Bridge is out',
+    );
+    await app.tap(find.byKey(const ValueKey('trip-note-position')));
+    await app.tap(find.text('Save'));
+    // Still looking for the position: the person goes to another tab, which
+    // takes the log page away.
+    await app.tap(find.text('Trip').last);
+    await app.settle();
+    expect(find.byKey(const ValueKey('trip-add-note')), findsNothing);
+    found.complete(const LatLng(46.5, -121.25));
+    await app.settle();
+    final note = (await log(app)).single;
+    expect(note.kind, TripLogKind.note);
+    expect(note.text, 'Bridge is out');
+    expect(note.position, const LatLng(46.5, -121.25));
+    await app.close();
+  });
+
+  testWidgets('leaving the page during the checks starts nothing', (
+    tester,
+  ) async {
+    final checked = Completer<bool>();
+    final app = await open(tester, positionCheck: () => checked.future);
+    await app.tap(find.byKey(const ValueKey('trip-start')));
+    // The checks are still running: the person goes to the log.
+    await app.tap(find.text('Log'));
+    await app.settle();
+    expect(find.byKey(const ValueKey('trip-start')), findsNothing);
+    checked.complete(true);
+    await app.settle();
+    expect(tester.takeException(), isNull);
+    expect((await plan(app)).started, isFalse);
+    await app.close();
+  });
+
+  testWidgets('the round is kept before the question goes out', (tester) async {
+    final app = await open(tester);
+    // What is stored at the moment the radio is handed the question.
+    Future<String?>? stored;
+    final answer = app.radio.link.onSend!;
+    app.radio.link.onSend = (frame) {
+      if (frame[0] == CommandCode.sendTextMessage) {
+        stored = app.store.setting('trip_ruok:${app.radioKey}');
+      }
+      return answer(frame);
+    };
+    await app.tap(find.byKey(const ValueKey('ruok-ask')));
+    final round = RuokRound.decode(await app.run(() => stored!))!;
+    expect(round.people.single.key, alice);
+    expect(round.people.single.sent, isTrue);
+    await app.close();
+  });
+
+  testWidgets('a question the radio refuses is marked as not sent', (
+    tester,
+  ) async {
+    final app = await open(tester);
+    app.radio.refuseText = true;
+    await app.tap(find.byKey(const ValueKey('ruok-ask')));
+    expect(find.text('Not sent 1'), findsOneWidget);
+    expect(find.text('Waiting 0'), findsOneWidget);
+    // Asking again is refused too: they stay where they were.
+    await app.tap(find.byKey(const ValueKey('ruok-again')));
+    expect(find.text('Not sent 1'), findsOneWidget);
+    await app.close();
+  });
+
+  testWidgets('ask again leaves out someone taken off the trip', (
+    tester,
+  ) async {
+    final app = await open(tester);
+    await app.tap(find.byKey(const ValueKey('ruok-ask')));
+    final asked = app.radio.sentTexts.length;
+    ahead = const Duration(minutes: 16);
+    containerOf(tester).invalidate(tripNowProvider);
+    await app.settle();
+    expect(find.byKey(const ValueKey('ruok-again')), findsOneWidget);
+
+    await go(
+      app,
+      () =>
+          containerOf(tester)
+              .read(safetyProvider.notifier)
+              .removeTripContact(alice),
+    );
+    // Nobody left to ask again, so the button goes.
+    expect(find.byKey(const ValueKey('ruok-again')), findsNothing);
+    // And asked for anyway, nothing goes out and they leave the tally.
+    late int count;
+    await go(app, () async {
+      count = await containerOf(tester)
+          .read(ruokControllerProvider(app.radioKey))
+          .askAgain();
+    });
+    expect(count, 0);
+    expect(app.radio.sentTexts.length, asked);
+    final stored = await app.run(
+      () => app.store.setting('trip_ruok:${app.radioKey}'),
+    );
+    expect(RuokRound.decode(stored)!.people, isEmpty);
+    await app.close();
+  });
+
+  testWidgets('a call for help after another answer raises the alert once', (
+    tester,
+  ) async {
+    final app = await open(tester);
+    await app.tap(find.byKey(const ValueKey('ruok-ask')));
+    await hear(app, '@[Test radio] OK');
+    expect(find.text('OK 1'), findsOneWidget);
+    expect(notifier.shown, isEmpty);
+    await hear(app, 'HELP broken leg');
+    expect(find.text('Needs help 1'), findsOneWidget);
+    expect(find.text('OK 0'), findsOneWidget);
+    expect(notifier.shown.single.title, 'Alice needs help');
+    await hear(app, 'help please');
+    await hear(app, 'OK now');
+    expect(find.text('Needs help 1'), findsOneWidget);
+    expect(notifier.shown.length, 1);
     await app.close();
   });
 

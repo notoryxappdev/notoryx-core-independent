@@ -36,6 +36,10 @@ abstract interface class CheckInAlarm {
 
   /// Takes back a reminder the phone hasn't shown yet.
   Future<void> cancel();
+
+  /// Whether the phone still holds a reminder it hasn't shown. Also true
+  /// where the phone can't tell or doesn't keep reminders at all.
+  Future<bool> waiting();
 }
 
 final class LocalCheckInAlarm implements CheckInAlarm {
@@ -97,11 +101,57 @@ final class LocalCheckInAlarm implements CheckInAlarm {
     if (!_supported) return;
     await _plugin.cancel(id: checkInReminderId);
   }
+
+  @override
+  Future<bool> waiting() async {
+    if (!_supported) return true;
+    try {
+      final held = await _plugin.pendingNotificationRequests();
+      return held.any((n) => n.id == checkInReminderId);
+    } on Object {
+      return true;
+    }
+  }
 }
 
 final checkInAlarmProvider = Provider<CheckInAlarm>(
   (ref) => LocalCheckInAlarm(() => ref.read(appL10nProvider)),
 );
+
+/// Remembers which due time the person was last reminded of, as its
+/// milliseconds. Stored, so closing the app doesn't bring a reminder that
+/// was swiped away back for the same check-in.
+const checkInRemindedSetting = 'check_in_reminded_for';
+
+/// Remembers which due time the phone was last handed a reminder for.
+const checkInHandedSetting = 'check_in_handed_for';
+
+/// Whether the reminder for the check-in due at [due] was shown already, by
+/// the running app or by the phone, even when it has been swiped away since.
+Future<bool> checkInReminderShown(Ref ref, DateTime due) async {
+  final store = ref.read(storeProvider);
+  final at = '${due.millisecondsSinceEpoch}';
+  if (await store.setting(checkInRemindedSetting) == at) return true;
+  var shown = (await ref.read(messageNotifierProvider).showing()).contains(
+    checkInReminderId,
+  );
+  // Handed to the phone and no longer held by it: the phone showed it.
+  if (!shown && await store.setting(checkInHandedSetting) == at) {
+    try {
+      shown = !await ref.read(checkInAlarmProvider).waiting();
+    } on Object {
+      shown = false;
+    }
+  }
+  if (shown) await store.saveSetting(checkInRemindedSetting, at);
+  return shown;
+}
+
+/// Notes that the running app showed the reminder for the check-in due at
+/// [due].
+Future<void> noteCheckInReminded(Ref ref, DateTime due) => ref
+    .read(storeProvider)
+    .saveSetting(checkInRemindedSetting, '${due.millisecondsSinceEpoch}');
 
 /// Takes the reminder back from the phone because the running app is about
 /// to show it itself, so it doesn't come twice.
@@ -133,6 +183,7 @@ final checkInAlarmKeeperProvider = Provider<void>((ref) {
       if (s.every != null) return;
       await alarm.cancel();
       await notifier.cancel([checkInReminderId]);
+      await ref.read(storeProvider).removeSetting(checkInHandedSetting);
       return;
     }
     // Already due: the running app reminds now, and a reminder still up
@@ -159,6 +210,9 @@ final checkInAlarmKeeperProvider = Provider<void>((ref) {
       chat: chat,
       radioKey: radioKey,
     );
+    await ref
+        .read(storeProvider)
+        .saveSetting(checkInHandedSetting, '${due.millisecondsSinceEpoch}');
   }
 
   void follow() {

@@ -50,6 +50,9 @@ class _FakeAlarm implements CheckInAlarm {
     calls.add(null);
     pending = null;
   }
+
+  @override
+  Future<bool> waiting() async => pending != null;
 }
 
 class _Saved extends ConnectionController {
@@ -242,6 +245,37 @@ void main() {
       );
       await look();
       expect(alarm.pending, isNull);
+      expect(notifier.shown.single.id, checkInReminderId);
+    });
+
+    test('one swiped away is not shown again after a restart', () async {
+      await comeDue();
+      await look();
+      expect(notifier.shown.single.id, checkInReminderId);
+      // The person swipes it away and the app is closed and opened.
+      notifier.gone.add(checkInReminderId);
+      container.dispose();
+      container = open();
+      container.listen(checkInWatchdogProvider, (_, _) {});
+      await container.read(safetyProvider.future);
+      await settle();
+      await look();
+      expect(notifier.shown.length, 1);
+    });
+
+    test('the phone’s copy, swiped away, is not shown again', () async {
+      container.listen(checkInAlarmKeeperProvider, (_, _) {});
+      await comeDue();
+      expect(alarm.pending, isNotNull);
+      // The phone showed its copy, so it holds none, and it was swiped away.
+      alarm.pending = null;
+      await look();
+      expect(notifier.shown, isEmpty);
+      // The next check-in is reminded of as usual.
+      await safety().startTimer(const Duration(hours: 1));
+      await settle();
+      now = now.add(const Duration(minutes: 61));
+      await look();
       expect(notifier.shown.single.id, checkInReminderId);
     });
 

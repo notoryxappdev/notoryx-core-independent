@@ -38,6 +38,10 @@ class _TripLogViewState extends ConsumerState<TripLogView> {
 
   Future<void> _addNote() async {
     final l10n = context.l10n;
+    // Taken before anything is waited for: finding the position can take a
+    // while, and the note has to be kept even when the page was left.
+    final trip = _trip;
+    final findPosition = ref.read(tripPositionProvider);
     final note = await showDialog<_Note>(
       context: context,
       builder: (context) => const _NoteDialog(),
@@ -45,12 +49,12 @@ class _TripLogViewState extends ConsumerState<TripLogView> {
     if (note == null) return;
     LatLng? position;
     if (note.withPosition) {
-      position = await ref.read(tripPositionProvider)();
+      position = await findPosition();
       if (position == null && mounted) {
         showNotice(context, l10n.tripNoNotePosition);
       }
     }
-    await _trip.addNote(note.text, deadZone: note.deadZone, position: position);
+    await trip.addNote(note.text, deadZone: note.deadZone, position: position);
   }
 
   Future<void> _export() async {

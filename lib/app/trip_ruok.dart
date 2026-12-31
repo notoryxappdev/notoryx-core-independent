@@ -13,6 +13,7 @@ import '../radio/radio.dart';
 import 'connection.dart';
 import 'language.dart';
 import 'notifications.dart';
+import 'reactions.dart';
 import 'safety.dart';
 import 'trip.dart';
 
@@ -48,8 +49,12 @@ const _notWords = {'no', 'not', 'dont', "don't", 'without'};
 /// A reply that starts like OK but then calls for help ("Yes, I need
 /// help") counts as needing help: a false alarm costs less than a missed
 /// one. "OK, no help needed" stays OK.
+///
+/// A reply made with a chat's reply button starts by naming who it answers,
+/// `@[Name] OK`. That name is no part of the answer and is left out.
 RuokReply classifyRuokReply(String text) {
-  final lower = text.trim().toLowerCase();
+  final said = parseReply(text.trim())?.text ?? text;
+  final lower = said.trim().toLowerCase();
   final words = [for (final m in RegExp(r"[a-z']+").allMatches(lower)) m[0]!];
   bool callsForHelp() {
     for (var i = 0; i < words.length; i++) {
@@ -124,11 +129,20 @@ final class RuokPerson {
 
   /// Whether something they wrote at [at] is this person's answer: the first
   /// thing they wrote after being asked, and within [ruokLateLimit].
-  bool answeredBy(DateTime at) =>
-      sent &&
-      reply == null &&
-      !at.isBefore(askedAt) &&
-      at.difference(askedAt) <= ruokLateLimit;
+  bool answeredBy(DateTime at) => reply == null && _inTime(at);
+
+  /// Whether [at] is after the question and within [ruokLateLimit] of it.
+  bool _inTime(DateTime at) =>
+      sent && !at.isBefore(askedAt) && at.difference(askedAt) <= ruokLateLimit;
+
+  /// Whether [text], written at [at], changes where this person stands:
+  /// their first answer, or a later call for help from someone who had said
+  /// something else. Once they need help nothing takes that back.
+  bool changedBy(String text, DateTime at) {
+    if (!_inTime(at) || parseReaction(text) != null) return false;
+    return reply == null ||
+        (reply != RuokReply.help && classifyRuokReply(text) == RuokReply.help);
+  }
 
   Map<String, Object?> _stored() => {
     'key': key,
@@ -188,10 +202,12 @@ final class RuokRound {
         p.key,
   ];
 
-  /// The round after [key] wrote [text] at [at], or null when that isn't
-  /// an answer to it.
+  /// The round after [key] wrote [text] at [at], or null when that changes
+  /// nothing: they weren't asked, it came too early or too late, it is a
+  /// reaction to a message and not a message, or they answered before and
+  /// this isn't a call for help.
   RuokRound? withAnswer(String key, String text, DateTime at) {
-    if (!people.any((p) => p.key == key && p.answeredBy(at))) return null;
+    if (!people.any((p) => p.key == key && p.changedBy(text, at))) return null;
     return RuokRound(
       startedAt: startedAt,
       people: [
@@ -257,62 +273,92 @@ class RuokController {
   final String _radioKey;
 
   MeshStore get _store => _ref.read(storeProvider);
-  DateTime _now() => _ref.read(safetyClockProvider)();
+
+  /// The time to the millisecond, which is how exactly it is stored.
+  DateTime _now() => DateTime.fromMillisecondsSinceEpoch(
+    _ref.read(safetyClockProvider)().millisecondsSinceEpoch,
+  );
 
   /// Sends the question to every trip contact and starts a new round in
   /// place of the last. Returns how many the radio took it for. Throws a
   /// [SafetyException] with no radio or nobody to ask.
   Future<int> ask() async {
     final safety = await loadedSafety(_ref);
-    final sent = await _send(safety.tripContacts);
+    final keys = safety.tripContacts;
+    final radio = _radioFor(keys);
     final now = _now();
+    // The round is there before the first question goes out, so an answer
+    // that comes while the others are still being asked finds it.
     await _store.saveSetting(
       _setting(_radioKey),
       RuokRound(
         startedAt: now,
-        people: [
-          for (final key in safety.tripContacts)
-            RuokPerson(key: key, askedAt: now, sent: sent.contains(key)),
-        ],
+        people: [for (final key in keys) RuokPerson(key: key, askedAt: now)],
       ).encode(),
+    );
+    final sent = await _send(radio, keys);
+    await _change(
+      (p) => sent.contains(p.key) || p.reply != null || p.askedAt != now
+          ? p
+          : RuokPerson(key: p.key, askedAt: now, sent: false),
     );
     return sent.length;
   }
 
-  /// Sends the question again, only to those who haven't answered. Returns
-  /// how many the radio took it for.
+  /// Sends the question again, only to those who haven't answered and are
+  /// still trip contacts. Returns how many the radio took it for.
   Future<int> askAgain() async {
     final round = RuokRound.decode(await _store.setting(_setting(_radioKey)));
     if (round == null) return ask();
-    final again = round.toAskAgain(_now());
-    if (again.isEmpty) return 0;
-    final sent = await _send(again);
+    final roster = (await loadedSafety(_ref)).tripContacts;
     final now = _now();
-    await _store.changeSetting(_setting(_radioKey), (raw) {
-      final latest = RuokRound.decode(raw) ?? round;
-      return RuokRound(
-        startedAt: latest.startedAt,
-        people: [
-          for (final p in latest.people)
-            // Someone who answered meanwhile keeps their answer.
-            again.contains(p.key) && p.reply == null
-                ? RuokPerson(
-                    key: p.key,
-                    askedAt: sent.contains(p.key) ? now : p.askedAt,
-                    sent: sent.contains(p.key) || p.sent,
-                  )
-                : p,
-        ],
-      ).encode();
-    });
+    final again = [
+      for (final key in round.toAskAgain(now))
+        if (roster.contains(key)) key,
+    ];
+    // Someone taken off the trip since leaves the tally too.
+    if (round.people.any((p) => !roster.contains(p.key))) {
+      await _change((p) => roster.contains(p.key) ? p : null);
+    }
+    if (again.isEmpty) return 0;
+    final radio = _radioFor(again);
+    // As in [ask]: asked first on paper, so a quick answer counts.
+    final before = {for (final p in round.people) p.key: p};
+    await _change(
+      (p) => again.contains(p.key) && p.reply == null
+          ? RuokPerson(key: p.key, askedAt: now)
+          : p,
+    );
+    final sent = await _send(radio, again);
+    await _change(
+      (p) =>
+          again.contains(p.key) &&
+              !sent.contains(p.key) &&
+              p.reply == null &&
+              p.askedAt == now
+          // The radio refused it: they stand where they stood.
+          ? before[p.key] ?? p
+          : p,
+    );
     return sent.length;
   }
+
+  /// Changes each person of the stored round in one step; null drops them.
+  Future<void> _change(RuokPerson? Function(RuokPerson person) change) =>
+      _store.changeSetting(_setting(_radioKey), (raw) {
+        final round = RuokRound.decode(raw);
+        if (round == null) return raw;
+        return RuokRound(
+          startedAt: round.startedAt,
+          people: [for (final p in round.people) ?change(p)],
+        ).encode();
+      });
 
   /// Takes the tally away.
   Future<void> clear() => _store.removeSetting(_setting(_radioKey));
 
-  /// Notes that [key] wrote [text] at [at]. Returns the answer when it
-  /// counted as one.
+  /// Notes that [key] wrote [text] at [at]. Returns where they stand now
+  /// when that changed it: their first answer, or a later call for help.
   Future<RuokReply?> heard(String key, String text, DateTime at) async {
     RuokReply? reply;
     await _store.changeSetting(_setting(_radioKey), (raw) {
@@ -324,12 +370,18 @@ class RuokController {
     return reply;
   }
 
-  /// Sends the question to [keys] and returns the ones the radio took.
-  Future<Set<String>> _send(List<String> keys) async {
+  /// The connected radio, to ask [keys] with. Throws a [SafetyException]
+  /// with no radio or nobody to ask.
+  Connected _radioFor(List<String> keys) {
     final l10n = _ref.read(appL10nProvider);
     if (keys.isEmpty) throw SafetyException(l10n.tripNobodyToAsk);
     final state = _ref.read(connectionProvider);
     if (state is! Connected) throw SafetyException(l10n.notConnectedToRadio);
+    return state;
+  }
+
+  /// Sends the question to [keys] and returns the ones the radio took.
+  Future<Set<String>> _send(Connected state, List<String> keys) async {
     final sent = <String>{};
     for (final key in keys) {
       try {
