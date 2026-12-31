@@ -103,6 +103,14 @@ void main() {
     expect(heardSays('at the hut', 'at the hut'), isFalse);
   });
 
+  test('having listened never takes the place of an area', () {
+    const area = MessageCopies(after: AfterSending.area);
+    const listened = MessageCopies(after: AfterSending.listened);
+    expect(area.plus(listened).after, AfterSending.area);
+    expect(listened.plus(area).after, AfterSending.area);
+    expect(area.plus(const MessageCopies()).after, AfterSending.area);
+  });
+
   test('copies add up and are read back, old notes too', () async {
     final db = MeshDatabase.inMemory();
     addTearDown(db.close);

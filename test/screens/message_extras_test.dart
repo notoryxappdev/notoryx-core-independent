@@ -142,6 +142,18 @@ void main() {
       await app.close();
     });
 
+    testWidgets('a mistyped one gets no word on how serious it is', (
+      tester,
+    ) async {
+      final app = await openChat(
+        tester,
+        before: posts(['Ann: MECP/0/ broken leg']),
+      );
+      expect(find.text('MECP/0/ broken leg'), findsOneWidget);
+      expect(find.text('Emergency message'), findsOneWidget);
+      await app.close();
+    });
+
     testWidgets('can be copied, and not hidden as spam', (tester) async {
       final app = await openChat(
         tester,
@@ -250,6 +262,37 @@ void main() {
       await hear(tester, app, 'Base: at the hut', m.sentAt);
       expect(find.text('Times heard being passed on: 1'), findsOneWidget);
       expect(find.textContaining('heard nobody'), findsNothing);
+      await app.close();
+    });
+
+    testWidgets('older ones that deleting brings up aren’t noted', (
+      tester,
+    ) async {
+      final ids = <int>[];
+      final app = await openChat(
+        tester,
+        before: (app) async {
+          for (var i = 0; i < 40; i++) {
+            final id = await app.store.saveOutgoing(
+              app.radioKey,
+              thread: _trail,
+              body: 'post $i',
+              sentAt: 1700000000 + i,
+            );
+            await app.store.markSent(id);
+            ids.add(id);
+          }
+        },
+      );
+      unawaited(app.store.deleteMessages(ids.sublist(20)));
+      await app.settle();
+      await tester.pump(passedOnListenTime + const Duration(seconds: 1));
+      await tester.pump(messagePathSaveDelay + const Duration(seconds: 1));
+      await app.settle();
+      expect(
+        await app.run(() => app.store.setting('message_paths:${app.radioKey}')),
+        isNull,
+      );
       await app.close();
     });
 

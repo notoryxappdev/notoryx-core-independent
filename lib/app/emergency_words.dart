@@ -6,7 +6,10 @@ import '../radio/protocol/emergency_text.dart';
 /// Its codes aren't explained, because the app can't be sure of them.
 String? emergencyWords(AppLocalizations l10n, String body) {
   final emergency = EmergencyText.parse(body);
-  if (emergency == null) return null;
+  if (emergency == null) {
+    // Mistyped: more than what it is can't be said.
+    return EmergencyText.startsUrgent(body) ? l10n.cmsgLevelUnclear : null;
+  }
   final level = switch (emergency.severity) {
     EmergencySeverity.mayday => l10n.cmsgLevelMayday,
     EmergencySeverity.urgent => l10n.cmsgLevelUrgent,

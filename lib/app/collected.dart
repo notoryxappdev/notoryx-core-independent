@@ -97,7 +97,7 @@ List<Message> callsIn(
     if (m.outgoing) continue;
     final from = _sender(m);
     // One in the emergency format is a call whatever else it says.
-    final emergency = EmergencyText.parse(m.body)?.callsForHelp ?? false;
+    final emergency = EmergencyText.needsHelp(m.body);
     if (!emergency && saysAllClear(m.body)) {
       final call = calls[from];
       if (call != null && m.sentAt >= call.sentAt) calls.remove(from);

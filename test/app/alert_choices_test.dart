@@ -12,6 +12,7 @@ import 'package:notoryx_core/app/collected.dart';
 import 'package:notoryx_core/app/notification_replies.dart';
 import 'package:notoryx_core/app/notifications.dart';
 import 'package:notoryx_core/data/data.dart';
+import 'package:notoryx_core/radio/protocol/open_check_in.dart';
 
 import '../support/heard_rig.dart';
 import '../support/radio_frames.dart';
@@ -67,6 +68,32 @@ void main() {
     await rig.post('Ridge: @[Base] still there?');
     expect(rig.notifier.shown, hasLength(3));
   });
+
+  test(
+    'channel alerts off: a check-in for help only once in a while',
+    () async {
+      Future<void> help(int n) =>
+          rig.post('Kim$n: CHECK-IN: Needs help. Number $n [fs:000$n]');
+      await setMessageAlerts(rig.store, MessageKind.channel, on: false);
+      await help(1);
+      expect(rig.notifier.shown, hasLength(1));
+      await help(2);
+      await help(3);
+      expect(rig.notifier.shown, hasLength(1));
+      // An SOS isn't held back by them.
+      await rig.post('Ridge: SOS at the ford');
+      await rig.post('Ridge: MECP/0/M01 at the ford');
+      expect(rig.notifier.shown, hasLength(3));
+      rig.now = rig.now.add(openCheckInQuietAlertEvery);
+      await help(4);
+      expect(rig.notifier.shown, hasLength(4));
+      // With the switch on there is no limit.
+      await setMessageAlerts(rig.store, MessageKind.channel, on: true);
+      await help(5);
+      await help(6);
+      expect(rig.notifier.shown, hasLength(6));
+    },
+  );
 
   test('channel alerts off: what was counted gets no summary', () async {
     for (var i = 0; i < 8; i++) {

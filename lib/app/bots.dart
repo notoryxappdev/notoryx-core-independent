@@ -185,8 +185,7 @@ bool isSafetyTraffic(String text) =>
     text.startsWith('Check-in:') ||
     text.startsWith('Missed check-in') ||
     isCallForHelp(text) ||
-    EmergencyText.parse(text) != null ||
-    EmergencyText.looksCutShort(text);
+    EmergencyText.isOne(text);
 
 /// Decides what to reply, and remembers what it has sent.
 final class BotEngine {

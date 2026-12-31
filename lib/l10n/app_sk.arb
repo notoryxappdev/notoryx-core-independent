@@ -4200,5 +4200,6 @@
   "clangChatText": "Text v tomto čete",
   "clangCompressDetail": "Len keď sa tým skrátia. Aplikácie, ktoré nepoznajú SMAZ, zobrazia nečitateľný text. SOS a hlásenia idú vždy bez kompresie.",
   "clangSwap": "Skracovať písmená cyriliky",
-  "clangSwapDetail": "Písmená cyriliky, ktoré vyzerajú presne ako latinské, sa posielajú ako latinské a zaberú polovicu miesta. Vyhľadávanie a čítačky obrazovky v iných aplikáciách môžu na takých slovách zakopnúť. Mená, odkazy, príkazy a volania o pomoc ostávajú bez zmeny."
+  "clangSwapDetail": "Písmená cyriliky, ktoré vyzerajú presne ako latinské, sa posielajú ako latinské a zaberú polovicu miesta. Vyhľadávanie a čítačky obrazovky v iných aplikáciách môžu na takých slovách zakopnúť. Mená, odkazy, príkazy a volania o pomoc ostávajú bez zmeny.",
+  "cmsgLevelUnclear": "Núdzová správa"
 }

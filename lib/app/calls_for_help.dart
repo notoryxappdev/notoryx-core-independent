@@ -25,12 +25,11 @@ bool mentionsSos(String body) =>
     _sos.hasMatch(foldText(body.replaceAll(_cyrillicS, 's')));
 
 /// Whether [body] raises the same alarm as an SOS: one that [mentionsSos],
-/// or an emergency message of the two most serious kinds. A message that
-/// says it is a drill never does.
+/// or an emergency message of the two most serious kinds, mistyped or not.
+/// A message that says it is a drill never does.
 bool raisesSosAlarm(String body) {
-  final emergency = EmergencyText.parse(body);
-  if (emergency != null && emergency.isDrill) return false;
-  return (emergency?.callsForHelp ?? false) || mentionsSos(body);
+  if (EmergencyText.parse(body)?.isDrill ?? false) return false;
+  return EmergencyText.needsHelp(body) || mentionsSos(body);
 }
 
 /// Whether [body] is a call for help in any form this app knows: one that
@@ -47,12 +46,13 @@ final _plainWords = RegExp(
 );
 
 /// Whether [body] is safety traffic that no filter may hide: a call for
-/// help, this app's own check-ins, and whatever may be one of those.
+/// help, this app's own check-ins, and whatever may be one of those. That
+/// includes a drill of the two most serious kinds, in case it isn't one.
 bool neverHidden(String body) =>
     isCallForHelp(body) ||
     mentionsSos(body) ||
     body.startsWith('Check-in:') ||
-    EmergencyText.looksCutShort(body) ||
+    EmergencyText.startsUrgent(body) ||
     _plainWords.hasMatch(foldText(body));
 
 /// Whether [body] belongs to anyone's safety: a call for help, a check-in,

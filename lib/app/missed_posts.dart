@@ -43,6 +43,9 @@ const missedPostsWindow = Duration(hours: 6);
 const missedPostsPace = Duration(minutes: 2);
 const _slowestPace = Duration(minutes: 15);
 
+/// The longest it stays away because the server asked it to.
+const missedPostsLongestWait = Duration(hours: 6);
+
 /// How many packets a page has, and how many pages one look reads.
 const missedPostsPage = 200;
 const missedPostsPages = 5;
@@ -127,9 +130,19 @@ Future<void> saveMissedPosts(MeshStore store, MissedPosts settings) =>
     );
 
 /// How asking went, and when it may be done again. One for all radios, so
-/// changing between them doesn't ask more often.
+/// changing between them doesn't ask more often. What went wrong counts only
+/// for the server it went wrong on.
 final class MissedPostsPace {
-  const MissedPostsPace({this.triedAt, this.okAt, this.fails = 0, this.wait});
+  const MissedPostsPace({
+    this.server,
+    this.triedAt,
+    this.okAt,
+    this.fails = 0,
+    this.wait,
+  });
+
+  /// Whom it asked.
+  final String? server;
 
   final DateTime? triedAt;
   final DateTime? okAt;
@@ -139,6 +152,11 @@ final class MissedPostsPace {
 
   /// How long the server asked to be left alone.
   final Duration? wait;
+
+  /// What of it counts for [now], the server to ask next: after another one
+  /// only when that was asked.
+  MissedPostsPace on(String now) =>
+      now == server ? this : MissedPostsPace(server: now, triedAt: triedAt);
 
   /// How long from [now] until it may be asked again.
   Duration dueIn(DateTime now) {
@@ -159,17 +177,20 @@ final class MissedPostsPace {
         : null;
     final fails = json['fails'];
     final wait = json['wait'];
+    final server = json['server'];
     return MissedPostsPace(
+      server: server is String ? server : null,
       triedAt: time(json['tried']),
       okAt: time(json['ok']),
       fails: fails is int && fails > 0 ? fails : 0,
       wait: wait is int && wait > 0
-          ? Duration(seconds: wait.clamp(0, 24 * 3600))
+          ? Duration(seconds: wait.clamp(0, missedPostsLongestWait.inSeconds))
           : null,
     );
   }
 
   String encode() => jsonEncode({
+    'server': ?server,
     'tried': ?triedAt?.millisecondsSinceEpoch,
     'ok': ?okAt?.millisecondsSinceEpoch,
     'fails': fails,
@@ -243,6 +264,18 @@ Set<String> _list(String? raw) {
   } on FormatException {
     return const {};
   }
+}
+
+/// Says which posts the person removed, from what is noted of the channels
+/// they cleared and the posts they deleted.
+bool Function(InternetPost post) _removed(List<String?> noted) {
+  final cleared = _map(noted[0]) ?? const {};
+  final deleted = _list(noted[1]);
+  return (post) {
+    final at = cleared[post.channel];
+    return (at is int && post.gotAt * 1000 <= at) ||
+        deleted.contains(_postMark(post.channel, post.sentAt, post.body));
+  };
 }
 
 /// The address that lists the channel posts heard in [area] from [from] on.
@@ -323,38 +356,52 @@ final class MissedPostsLooker {
 
   /// How long until it may look.
   Future<Duration> dueIn() async =>
-      MissedPostsPace.decode(await store.setting(_paceSetting)).dueIn(clock());
+      (await _pace(await _server())).dueIn(clock());
+
+  Future<String> _server() async =>
+      ReachSettings.decode(await store.setting(observerReachSetting)).server;
+
+  Future<MissedPostsPace> _pace(String server) async =>
+      MissedPostsPace.decode(await store.setting(_paceSetting)).on(server);
 
   /// Looks once if it is time to. Does nothing without channels.
   Future<void> look() async {
-    if (_stop.isCancelled || await dueIn() > Duration.zero) return;
+    if (_stop.isCancelled) return;
+    final server = await _server();
+    final before = await _pace(server);
+    if (before.dueIn(clock()) > Duration.zero) return;
     final channels = await store.watchChannels(radioKey).first;
     if (channels.isEmpty || _stop.isCancelled) return;
-    final server = ReachSettings.decode(
-      await store.setting(observerReachSetting),
-    ).server;
-    final cleared = _map(await store.setting(_clearedSetting(radioKey)));
-    final deleted = _list(await store.setting(_deletedSetting(radioKey)));
     // Noted before asking, so that a crash can't make it ask over and over.
-    final before = MissedPostsPace.decode(await store.setting(_paceSetting));
-    if (_stop.isCancelled) return;
     await _savePace(
-      MissedPostsPace(triedAt: clock(), okAt: before.okAt, fails: before.fails),
+      MissedPostsPace(
+        server: server,
+        triedAt: clock(),
+        okAt: before.okAt,
+        fails: before.fails,
+      ),
     );
     final keeper = InternetPostKeeper(
       store: store,
       radioKey: radioKey,
       clock: clock,
+      leaveOut: (
+        settings: [_clearedSetting(radioKey), _deletedSetting(radioKey)],
+        reads: _removed,
+      ),
     )..channels = channels;
     final connection = client();
     try {
-      await _read(server, connection, keeper, cleared ?? const {}, deleted);
+      await _read(server, connection, keeper);
       if (_stop.isCancelled) return;
-      await _savePace(MissedPostsPace(triedAt: clock(), okAt: clock()));
+      await _savePace(
+        MissedPostsPace(server: server, triedAt: clock(), okAt: clock()),
+      );
     } on AnalyzerException catch (e) {
       if (_stop.isCancelled) return;
       await _savePace(
         MissedPostsPace(
+          server: server,
           triedAt: clock(),
           okAt: before.okAt,
           fails: before.fails + 1,
@@ -374,8 +421,6 @@ final class MissedPostsLooker {
     String server,
     http.Client connection,
     InternetPostKeeper keeper,
-    Map<String, Object?> cleared,
-    Set<String> deleted,
   ) async {
     final now = clock().toUtc();
     final start = now.subtract(missedPostsWindow);
@@ -417,18 +462,9 @@ final class MissedPostsLooker {
         keeper.heard(
           packet,
           at: at,
-          skip: (post) {
-            final gone = cleared[post.channel];
-            if (gone is int && at.millisecondsSinceEpoch <= gone) return true;
-            if (deleted.contains(
-              _postMark(post.channel, post.sentAt, post.body),
-            )) {
-              return true;
-            }
-            // One's own, which the chat has already. A call for help is
-            // never left out for the name it carries.
-            return post.sender == myName && !isCallForHelp(post.body);
-          },
+          // One's own, which the chat has already. A call for help is
+          // never left out for the name it carries.
+          skip: (post) => post.sender == myName && !isCallForHelp(post.body),
         );
       }
       final full = answer.rows >= missedPostsPage;
@@ -498,8 +534,13 @@ final missedPostsRunnerProvider = Provider<void>((ref) {
   final log = ref.read(connectionLogProvider);
   Timer? next;
   var over = false;
+  var looking = false;
+  var changed = false;
 
   Future<void> run() async {
+    next?.cancel();
+    looking = true;
+    changed = false;
     var wait = missedPostsPace;
     try {
       await looker.look();
@@ -509,12 +550,25 @@ final missedPostsRunnerProvider = Provider<void>((ref) {
     } on Object catch (e) {
       log.add('missed posts: $e');
     }
-    if (!over) next = Timer(wait, () => unawaited(run()));
+    looking = false;
+    if (over) return;
+    if (changed) return run();
+    next = Timer(wait, () => unawaited(run()));
   }
 
   unawaited(run());
+  // Another server needn't wait for as long as the last one asked for.
+  final servers = _watch(ref.read(storeProvider), observerReachSetting)
+      .map((raw) => ReachSettings.decode(raw).server)
+      .distinct()
+      .skip(1)
+      .listen((_) {
+        changed = true;
+        if (!looking) unawaited(run());
+      });
   ref.onDispose(() {
     over = true;
+    unawaited(servers.cancel());
     next?.cancel();
     looker.stop();
   });

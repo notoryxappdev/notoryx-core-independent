@@ -29,8 +29,7 @@ const sosRelayWait = Duration(seconds: 8);
 /// Stricter than what raises an alarm, since each one costs airtime: a post
 /// that only talks about an SOS stays out.
 bool isSosPost(String body) =>
-    _ownSos.hasMatch(body) ||
-    (EmergencyText.parse(body)?.callsForHelp ?? false);
+    _ownSos.hasMatch(body) || EmergencyText.needsHelp(body);
 
 final _ownSos = RegExp(r'^SOS( \(\d+\))? - ');
 

@@ -18,12 +18,11 @@ class EmergencyLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final emergency = EmergencyText.parse(body);
     final words = emergencyWords(context.l10n, body);
-    if (emergency == null || words == null) return const SizedBox.shrink();
+    if (words == null) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final urgent = emergency.callsForHelp;
+    final urgent = EmergencyText.needsHelp(body);
     final ink = urgent ? scheme.onErrorContainer : scheme.onSurface;
     return Container(
       key: const ValueKey('emergency-label'),

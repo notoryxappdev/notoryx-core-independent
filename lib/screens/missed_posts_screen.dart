@@ -81,7 +81,8 @@ class _SettingsState extends ConsumerState<_Settings> {
     final l10n = context.l10n;
     final on = widget.settings.on;
     final host = ref.watch(observerReachProvider).host;
-    final pace = ref.watch(missedPostsPaceProvider).value;
+    final server = ref.watch(observerReachProvider).server;
+    final pace = ref.watch(missedPostsPaceProvider).value?.on(server);
     final small = Theme.of(context).textTheme.bodySmall;
     ref.listen(observerReachProvider, (old, next) {
       if (old?.server != next.server && _server.text != next.server) {

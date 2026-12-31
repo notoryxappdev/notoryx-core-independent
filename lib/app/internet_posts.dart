@@ -298,6 +298,7 @@ final class InternetPostKeeper {
     required this.radioKey,
     required this.clock,
     this.saveAfter = const Duration(seconds: 2),
+    this.leaveOut,
   });
 
   final MeshStore store;
@@ -306,6 +307,15 @@ final class InternetPostKeeper {
 
   /// Posts are saved together this long after the first of them.
   final Duration saveAfter;
+
+  /// The settings that say which posts must not be kept, and how to tell
+  /// from what they hold. Asked while saving, so that nothing the person
+  /// removed a moment ago comes back.
+  final ({
+    List<String> settings,
+    bool Function(InternetPost post) Function(List<String?> values) reads,
+  })?
+  leaveOut;
 
   /// The radio's channels.
   List<Channel> channels = const [];
@@ -348,12 +358,17 @@ final class InternetPostKeeper {
     final fresh = [..._new];
     _new.clear();
     final from = await _oldest(store, clock());
-    await store.changeSetting(_setting(radioKey), (now) {
+    await store.changeSettingBy(_setting(radioKey), [...?leaveOut?.settings], (
+      now,
+      values,
+    ) {
+      final gone = leaveOut?.reads(values);
       final all = [
         for (final p in _decode(now))
           if (p.gotAt >= from) p,
       ];
       for (final p in fresh) {
+        if (gone?.call(p) ?? false) continue;
         if (!all.any(p.same)) all.add(p);
       }
       return jsonEncode([for (final p in _thinned(all)) p.toJson()]);

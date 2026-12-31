@@ -60,12 +60,8 @@ void main() {
       '👍 re "MECP/0/M01 help"',
       'MECP/4/M01',
       'MECP/00/M01',
-      'MECP/0',
-      'MECP/0/',
-      'MECP/0/help',
-      'MECP/0/M1 M',
-      'MECP/0/M012',
-      'MECP/0/M٠١',
+      'MECP/2/',
+      'MECP/3/M1 fine',
       'XMECP/0/M01',
       '',
     ]) {
@@ -120,12 +116,60 @@ void main() {
     expect(raisesSosAlarm('MECP/2/W01 SOS'), isTrue);
   });
 
+  test('a road or a place in the text makes no drill of it', () {
+    for (final text in [
+      'MECP/0/M01 D35 near the bridge',
+      'MECP/1/D35 M01',
+      'MECP/0/D10',
+    ]) {
+      expect(EmergencyText.parse(text)!.isDrill, isFalse, reason: text);
+      expect(raisesSosAlarm(text), isTrue, reason: text);
+    }
+    for (var i = 0; i < 10; i++) {
+      expect(EmergencyText.parse('MECP/0/M01 D0$i')!.isDrill, isTrue);
+    }
+  });
+
+  test('not even a drill of the two serious kinds can be hidden', () {
+    for (final text in ['MECP/0/D01 practice', 'MECP/1/M01 D05 bend']) {
+      expect(raisesSosAlarm(text), isFalse, reason: text);
+      expect(neverHidden(text), isTrue, reason: text);
+      expect(canHide(_post(text)), isFalse, reason: text);
+    }
+    expect(neverHidden('MECP/2/D01 practice'), isFalse);
+  });
+
+  test('a mistyped mayday or urgent message is a call like any other', () {
+    for (final text in [
+      'MECP/0/ broken leg',
+      'MECP/1/ broken leg',
+      'MECP/0',
+      'MECP/0/help',
+      'MECP/0/M1 M',
+      'MECP/0/M012',
+      'MECP/0/M٠١',
+    ]) {
+      expect(EmergencyText.parse(text), isNull, reason: text);
+      expect(raisesSosAlarm(text), isTrue, reason: text);
+      expect(isCallForHelp(text), isTrue, reason: text);
+      expect(neverHidden(text), isTrue, reason: text);
+      expect(isSosPost(text), isTrue, reason: text);
+      expect(classifyRuokReply(text), RuokReply.help, reason: text);
+      expect(
+        callsIn([
+          _post("$text, Kim isn't here, I'm safe now"),
+        ], now: DateTime.fromMillisecondsSinceEpoch(1700000600 * 1000)),
+        hasLength(1),
+        reason: text,
+      );
+    }
+  });
+
   test('plain words are never hidden, but raise no alarm', () {
     for (final text in [
       'Mayday mayday',
       'MAYDAYMAYDAY',
       'This is an EMERGENCY!',
-      'MECP/0/ broken leg',
     ]) {
       expect(neverHidden(text), isTrue, reason: text);
       expect(isCallForHelp(text), isFalse, reason: text);

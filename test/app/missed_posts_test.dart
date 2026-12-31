@@ -31,6 +31,9 @@ void main() {
   late List<Map<String, Object?>> packets;
   late http.Response? Function() instead;
 
+  /// Done while the server thinks.
+  late Future<void> Function() during;
+
   setUp(() async {
     db = MeshDatabase.inMemory();
     addTearDown(db.close);
@@ -39,6 +42,7 @@ void main() {
     asked = [];
     packets = [];
     instead = () => null;
+    during = () async {};
     await db
         .into(db.radios)
         .insert(
@@ -75,6 +79,7 @@ void main() {
   /// Answers as the server does: what was seen from "since" on, a page.
   http.Client client() => MockClient((r) async {
     asked.add(r.url);
+    await during();
     if (instead() case final other?) return other;
     final since = DateTime.parse(r.url.queryParameters['since']!);
     final list = [
@@ -258,6 +263,52 @@ void main() {
     expect(await looker().dueIn(), missedPostsPace);
   });
 
+  test('one server’s wait doesn’t count for another', () async {
+    instead = () => http.Response('', 429, headers: {'retry-after': '999999'});
+    await looker().look();
+    expect(await looker().dueIn(), missedPostsLongestWait);
+    await store.saveSetting(
+      observerReachSetting,
+      '{"on":false,"server":"https://other.example.org"}',
+    );
+    // The pace between two looks still holds.
+    expect(await looker().dueIn(), missedPostsPace);
+    await looker().look();
+    expect(asked, hasLength(1));
+    now = now.add(missedPostsPace);
+    instead = () => http.Response('', 500);
+    await looker().look();
+    expect(asked.last.host, 'other.example.org');
+    expect(await looker().dueIn(), const Duration(minutes: 4));
+  });
+
+  test('what is removed while the server is asked stays away', () async {
+    packets = [
+      packet('Sam: before', ago: const Duration(minutes: 40)),
+      packet('Kim: gone', ago: const Duration(minutes: 9)),
+      packet('Sam: after', ago: const Duration(minutes: 8)),
+    ];
+    during = () async {
+      await noteChannelCleared(
+        store,
+        _key,
+        _mark,
+        now.subtract(const Duration(minutes: 20)),
+      );
+      await notePostDeleted(
+        store,
+        _key,
+        channel: _mark,
+        sentAt:
+            now.subtract(const Duration(minutes: 9)).millisecondsSinceEpoch ~/
+            1000,
+        body: 'gone',
+      );
+    };
+    await looker().look();
+    expect((await kept()).map((p) => p.body), ['after']);
+  });
+
   test('what you cleared, deleted or sent stays away', () async {
     packets = [
       packet('Sam: before', ago: const Duration(minutes: 40)),
@@ -365,6 +416,23 @@ void main() {
       await saveMissedPosts(store, const MissedPosts(area: 'AMS'));
       await settle();
       expect(asked, hasLength(1));
+    });
+
+    test('another server is asked without the last one’s wait', () async {
+      await saveMissedPosts(store, const MissedPosts(on: true, area: 'AMS'));
+      instead = () => http.Response('', 429, headers: {'retry-after': '7200'});
+      open();
+      container.listen(missedPostsRunnerProvider, (_, _) {});
+      await settle();
+      expect(asked, hasLength(1));
+      now = now.add(missedPostsPace);
+      await store.saveSetting(
+        observerReachSetting,
+        '{"on":false,"server":"https://other.example.org"}',
+      );
+      await settle();
+      expect(asked, hasLength(2));
+      expect(asked.last.host, 'other.example.org');
     });
 
     test('never under the cover', () async {

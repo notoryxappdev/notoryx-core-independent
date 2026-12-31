@@ -17,8 +17,9 @@ final class EmergencyText {
   /// Its codes in capitals, a letter and two digits each.
   final List<String> codes;
 
-  /// Whether it is an exercise: one of its codes starts with a D.
-  bool get isDrill => codes.any((c) => c.startsWith('D'));
+  /// Whether it is an exercise: one of its codes is D00 to D09. Any other
+  /// with a D, like D35, can be the name of a road or a place on a map.
+  bool get isDrill => codes.any((c) => c.startsWith('D0'));
 
   /// Whether someone needs help now.
   bool get callsForHelp =>
@@ -47,10 +48,23 @@ final class EmergencyText {
     );
   }
 
+  /// Whether [body] starts like a mayday or an urgent message, a drill or
+  /// not, whatever follows.
+  static bool startsUrgent(String body) =>
+      _urgentStart.matchAsPrefix(body) != null;
+
   /// Whether [body] starts like a mayday or an urgent message but has no
   /// code this app can read. Someone in trouble can mistype.
   static bool looksCutShort(String body) =>
-      _urgentStart.matchAsPrefix(body) != null && parse(body) == null;
+      startsUrgent(body) && parse(body) == null;
+
+  /// Whether [body] is an emergency message, mistyped or not.
+  static bool isOne(String body) => parse(body) != null || startsUrgent(body);
+
+  /// Whether [body] says that someone needs help now: a mayday or an urgent
+  /// message that is no drill. A mistyped one counts too.
+  static bool needsHelp(String body) =>
+      parse(body)?.callsForHelp ?? startsUrgent(body);
 
   /// More than fit in one message.
   static const _maxCodes = 60;

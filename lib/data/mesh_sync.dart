@@ -249,6 +249,7 @@ class MeshSync {
 
   final _retryingChanges = StreamController<Set<int>>.broadcast();
   final _contactsFullChanges = StreamController<bool>.broadcast();
+  final _posted = StreamController<({int id, bool inArea})>.broadcast();
   final _incoming = StreamController<Message>.broadcast();
 
   final _subscriptions = <StreamSubscription<Object>>[];
@@ -623,7 +624,6 @@ class MeshSync {
           );
           await _post(id, plain, message.body, region: region);
         } else {
-          _limitedToArea.add(id);
           await _session.run(
             SendChannelTextInArea(
               channel: slot,
@@ -633,6 +633,7 @@ class MeshSync {
             ),
           );
           await _store.markSent(id);
+          _tellPosted(id, inArea: true);
           await _store.forgetAreas([id]);
         }
       } on RadioRequestException {
@@ -1465,9 +1466,9 @@ class MeshSync {
         area: area,
         replyTo: replyTo,
         (id) async {
-          _limitedToArea.add(id);
           await _sendInArea(limited);
           await _store.markSent(id);
+          _tellPosted(id, inArea: true);
           await _store.forgetAreas([id]);
         },
       );
@@ -1508,6 +1509,7 @@ class MeshSync {
       await _store.setMessageRegion(id, region!);
     }
     await _store.markSent(id);
+    _tellPosted(id, inArea: false);
     // The post is out. Signing follows on its own, so it never holds up an
     // SOS, and a failed signature can't make the post look unsent.
     if (signed) _signLater(id, command.channel, command.timestamp, text);
@@ -1568,11 +1570,13 @@ class MeshSync {
     }
   }
 
-  /// The posts sent on this connection that were limited to an area.
-  final _limitedToArea = <int>{};
+  void _tellPosted(int id, {required bool inArea}) {
+    if (!_posted.isClosed) _posted.add((id: id, inArea: inArea));
+  }
 
-  /// Whether message [id] went out limited to an area on this connection.
-  bool wasLimitedToArea(int id) => _limitedToArea.contains(id);
+  /// Each channel post kept in the chat, at the moment it went out, and
+  /// whether it was limited to an area. Photos aren't told of.
+  Stream<({int id, bool inArea})> get posted => _posted.stream;
 
   AreaSupport? _areaSupport;
 
@@ -1655,6 +1659,7 @@ class MeshSync {
     }
     await _retryingChanges.close();
     await _contactsFullChanges.close();
+    await _posted.close();
     await _incoming.close();
     await _errors.close();
   }

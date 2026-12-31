@@ -6562,5 +6562,6 @@
   "clangChatText": "Text in this chat",
   "clangCompressDetail": "Only when that makes them shorter. Apps that don’t know SMAZ show scrambled text. SOS and check-ins always go plain.",
   "clangSwap": "Shorten Cyrillic letters",
-  "clangSwapDetail": "Cyrillic letters that look just like Latin ones are sent as the Latin ones, which take half the room. Search and screen readers in other apps can stumble over such words. Names, links, commands and calls for help stay as they are."
+  "clangSwapDetail": "Cyrillic letters that look just like Latin ones are sent as the Latin ones, which take half the room. Search and screen readers in other apps can stumble over such words. Names, links, commands and calls for help stay as they are.",
+  "cmsgLevelUnclear": "Emergency message"
 }

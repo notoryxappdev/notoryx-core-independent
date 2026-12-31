@@ -990,7 +990,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     // An emergency message is shown as text, whatever else is in it.
     final isPhoto =
         anyPhotoIdIn(message.body) != null &&
-        EmergencyText.parse(message.body) == null;
+        !EmergencyText.isOne(message.body);
     final isPicture = isPhoto || gifIdIn(message.body) != null;
     final packetId = incoming ? await whoHeardId(ref, message) : null;
     if (!mounted) return;
@@ -2090,7 +2090,7 @@ class _Bubble extends StatelessWidget {
                             body: previewText(quoted.body),
                             onTap: onQuoteTap,
                           ),
-                        if (EmergencyText.parse(message.body) != null)
+                        if (EmergencyText.isOne(message.body))
                           LinkedText(body)
                         else if (anyPhotoIdIn(body) != null)
                           MeshPhotoView(

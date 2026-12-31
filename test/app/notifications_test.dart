@@ -200,6 +200,15 @@ void main() {
         'Emergency message: mayday, the most serious kind\n'
         'Ridge: MECP/0/M01 at the ford',
       );
+      await receive([
+        channelMessageFrame('Ridge: MECP/0/ broken leg', channel: 1),
+      ]);
+      expect(notifier.shown[1].kind, AlertKind.safety);
+      expect(
+        notifier.shown[1].body,
+        'Emergency message\nRidge: MECP/0/ broken leg',
+      );
+      notifier.shown.removeLast();
       // With all alerts on, a drill comes as an ordinary post that says so.
       await store.setAlerts(key, trail, ChatAlerts.all);
       await receive([

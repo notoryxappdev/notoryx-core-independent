@@ -703,10 +703,8 @@ class _MessageAlerts {
     bool asCall = true,
   }) async {
     final choices = await readAlertChoices(_store);
-    if (!choices.lets(message.kind) &&
-        !(asCall && isCallForHelp(message.body))) {
-      return null;
-    }
+    final off = !choices.lets(message.kind);
+    if (off && !(asCall && isCallForHelp(message.body))) return null;
     final how = await standingOf(
       _store,
       message,
@@ -714,10 +712,11 @@ class _MessageAlerts {
       asCall: asCall,
     );
     if (how == null) return null;
-    // Anyone can send a check-in, so it gets through a quiet channel once in
-    // a while and not for every copy.
+    // Anyone can send a check-in, so it gets through a quiet channel, or the
+    // switch for all of them, once in a while and not for every copy.
     final chat = (radioKey: message.radioKey, thread: message.thread);
-    if (how.help && how.quiet && !_helpMayBreakQuiet(chat)) return null;
+    final quiet = how.quiet || (off && !raisesSosAlarm(message.body));
+    if (how.help && quiet && !_helpMayBreakQuiet(chat)) return null;
     return (mentioned: how.mentioned, urgent: how.urgent, shows: choices.shows);
   }
 

@@ -99,6 +99,17 @@ class MeshStore {
     await (next == null ? removeSetting(key) : saveSetting(key, next));
   });
 
+  /// Like [changeSetting], for a change that also depends on what the
+  /// settings [others] hold at that moment.
+  Future<void> changeSettingBy(
+    String key,
+    List<String> others,
+    String? Function(String? now, List<String?> others) change,
+  ) => _db.transaction(() async {
+    final known = [for (final other in others) await setting(other)];
+    await changeSetting(key, (now) => change(now, known));
+  });
+
   /// Settings whose key starts with [prefix], keyed by the rest of the key.
   Stream<Map<String, String>> watchSettingsWithPrefix(String prefix) =>
       (_db.select(_db.settings)
@@ -1282,20 +1293,6 @@ SELECT k FROM asked WHERE short IN (
                 m.outgoing.equals(true),
           ))
           .get();
-
-  /// The newest channel posts that went out from [radioKey], newest first.
-  Stream<List<Message>> watchSentPosts(String radioKey, {int newest = 30}) =>
-      (_db.select(_db.messages)
-            ..where(
-              (m) =>
-                  m.radioKey.equals(radioKey) &
-                  m.kind.equalsValue(MessageKind.channel) &
-                  m.outgoing.equals(true) &
-                  m.status.equalsValue(MessageStatus.sent),
-            )
-            ..orderBy([(m) => OrderingTerm.desc(m.id)])
-            ..limit(newest))
-          .watch();
 
   /// Records who signed message [id], and whether it checked out.
   Future<void> setSignature(int id, String signer, {required bool valid}) =>

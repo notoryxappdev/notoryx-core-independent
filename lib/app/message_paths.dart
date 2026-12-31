@@ -106,7 +106,8 @@ final class MessageCopies {
       ways: all,
       relayed: relayed + more.relayed,
       packetId: packetId ?? more.packetId,
-      after: more.after ?? after,
+      // Once it was limited to an area, hearing nobody says nothing.
+      after: after == AfterSending.area ? after : more.after ?? after,
     );
   }
 }
@@ -363,31 +364,39 @@ final messagePathRecorderProvider = Provider<void>((ref) {
   final slots = store.watchChannels(key).listen((list) => channels = list);
   final heard = sync.heard.listen((rx) => unawaited(hear(rx)));
 
-  // Your posts that went out since, each with the time it still listens.
+  // Your posts that went out just now, each with the time it still listens.
+  // Going by the moment of sending and not by what the chats hold: deleting
+  // there would bring up older ones.
   final listening = <int, Timer>{};
-  Set<int>? out;
-  final sent = store.watchSentPosts(key).listen((posts) {
-    final before = out;
-    out = {for (final m in posts) m.id};
-    if (before == null) return; // they went out before this
-    for (final m in posts) {
-      if (before.contains(m.id) || anyPhotoIdIn(m.body) != null) continue;
-      final slot = int.tryParse(m.thread.substring(2));
-      if (slot == null) continue;
-      final id = ownPostKey(slot, m.sentAt, m.body);
-      if (sync.wasLimitedToArea(m.id)) {
-        note(id, const MessageCopies(after: AfterSending.area));
-        continue;
-      }
-      listening[m.id]?.cancel();
-      listening[m.id] = Timer(passedOnListenTime, () {
-        listening.remove(m.id);
-        note(id, const MessageCopies(after: AfterSending.listened));
-      });
+  var awayTimes = 0;
+
+  Future<void> listenFor(({int id, bool inArea}) post) async {
+    final before = awayTimes;
+    final Message? m;
+    try {
+      m = await store.message(post.id);
+    } on Object catch (e) {
+      return log.add('message paths: $e');
     }
-  }, onError: (Object e) => log.add('message paths: $e'));
+    if (m == null || anyPhotoIdIn(m.body) != null) return;
+    final slot = int.tryParse(m.thread.substring(2));
+    if (slot == null) return;
+    final id = ownPostKey(slot, m.sentAt, m.body);
+    if (post.inArea) {
+      return note(id, const MessageCopies(after: AfterSending.area));
+    }
+    if (over || awayTimes != before) return;
+    listening[post.id]?.cancel();
+    listening[post.id] = Timer(passedOnListenTime, () {
+      listening.remove(post.id);
+      note(id, const MessageCopies(after: AfterSending.listened));
+    });
+  }
+
+  final sent = sync.posted.listen((post) => unawaited(listenFor(post)));
   // On another network it hears nothing of this one.
   final away = sync.session.awayChanges.listen((_) {
+    awayTimes++;
     for (final t in listening.values) {
       t.cancel();
     }
