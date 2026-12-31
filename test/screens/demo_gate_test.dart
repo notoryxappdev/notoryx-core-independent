@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/demo.dart';
 import 'package:notoryx_core/app/map_download.dart';
 import 'package:notoryx_core/app/map_packs.dart';
@@ -175,6 +178,19 @@ void main() {
   });
 
   testWidgets('map files are not deleted from the demo', (tester) async {
+    // Even if a real folder were handed out.
+    final real = Directory.systemTemp.createTempSync('demo_gate');
+    addTearDown(() => real.deleteSync(recursive: true));
+    final map = File('${real.path}/x.mbtiles')..writeAsBytesSync([1]);
+    demo.dispose();
+    demo = ProviderContainer(
+      overrides: [
+        demoModeProvider.overrideWithValue(true),
+        databaseProvider.overrideWithValue(db),
+        mapPackDirProvider.overrideWith((ref) => real),
+        mapAreaDirProvider.overrideWith((ref) => real),
+      ],
+    );
     late WidgetRef ref;
     await show(
       tester,
@@ -185,8 +201,15 @@ void main() {
         },
       ),
     );
-    await expectLater(deleteMapPack(ref, 'x'), throwsA(isA<NotInDemo>()));
-    await expectLater(deleteMapArea(ref, 'x'), throwsA(isA<NotInDemo>()));
+    await tester.runAsync(() async {
+      for (final delete in [deleteMapPack, deleteMapArea]) {
+        await expectLater(
+          delete(ref, 'x.mbtiles').timeout(const Duration(seconds: 2)),
+          throwsA(isA<NotInDemo>()),
+        );
+      }
+    });
+    expect(map.existsSync(), isTrue);
     await close(tester);
   });
 }
