@@ -346,6 +346,8 @@ void main() {
         .raise();
     await app.settle();
     expect(coverHiddenTools.where(shows), isEmpty);
+    final l10n = tester.element(find.byType(RadioSettingsScreen)).l10n;
+    expect(find.textContaining(l10n.channelsOfMax(0, 8)), findsOneWidget);
     await app.close();
   });
 

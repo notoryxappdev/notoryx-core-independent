@@ -9,6 +9,7 @@ import 'background_layer.dart';
 import '../app/area_messages.dart' show areaOfferedProvider;
 import '../app/battery_level.dart';
 import '../app/refresh_rate.dart';
+import '../app/cover_mode.dart';
 import '../app/demo_mode.dart';
 import '../app/connection.dart';
 import '../app/radio_connector.dart';
@@ -395,7 +396,8 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
                     device.maxContacts ?? '?',
                   ),
                   context.l10n.channelsOfMax(
-                    channels.length,
+                    // Chats say there are none under the cover.
+                    ref.watch(coverModeProvider) ? 0 : channels.length,
                     device.maxChannels ?? '?',
                   ),
                 ].join('\n'),
