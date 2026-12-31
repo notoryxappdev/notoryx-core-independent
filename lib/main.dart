@@ -169,6 +169,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(radioStatsSamplerProvider, (_, _) {});
     ref.listen(checkInWatchdogProvider, (_, _) {});
     ref.listen(sosWatchdogProvider, (_, _) {});
+    ref.listen(safetyAgainProvider, (_, _) {});
     ref.listen(tripQuietWatchdogProvider, (_, _) {});
     ref.listen(tripRunnersProvider, (_, _) {});
     ref.listen(sosRelayRunnerProvider, (_, _) {});

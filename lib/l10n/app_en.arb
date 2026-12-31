@@ -5741,5 +5741,12 @@
   "@chgNearTitle": {"placeholders": {"name": {"type": "Object"}}},
   "chgNearBody": "Your radio heard it directly for the first time.",
   "wdCutShort": "Cut short, but kept",
-  "wdFromFile": "From a file"
+  "wdFromFile": "From a file",
+  "netAwayScanning": "A network scan is running. Messages wait until your radio is back on its own network.",
+  "netAwayNotBack": "After a scan, your radio may still be on another network. Messages wait until its settings are back.",
+  "netSettingsFine": "The settings are fine",
+  "netWaitsForHome": "Your radio is on another network for a scan. This goes out when it is back.",
+  "netNotSentAway": "Not sent. Your radio is on another network for a scan. Try again when it is back.",
+  "netHelpAwayTitle": "Your message may not have arrived",
+  "netHelpAwayBody": "Your radio was on another network for a scan and could not get back in time, so your message may have gone out there. It is sent again as soon as the radio is back on its own network."
 }

@@ -3494,5 +3494,12 @@
   "chgNearTitle": "Nowy przekaźnik w pobliżu: {name}",
   "chgNearBody": "Radio pierwszy raz usłyszało go bezpośrednio.",
   "wdCutShort": "Przerwany, ale zachowany",
-  "wdFromFile": "Z pliku"
+  "wdFromFile": "Z pliku",
+  "netAwayScanning": "Trwa skanowanie sieci. Wiadomości czekają, aż radio wróci do swojej sieci.",
+  "netAwayNotBack": "Po skanowaniu radio może być jeszcze w innej sieci. Wiadomości czekają, aż wrócą jego ustawienia.",
+  "netSettingsFine": "Ustawienia są w porządku",
+  "netWaitsForHome": "Radio jest w innej sieci z powodu skanowania. Wiadomość zostanie wysłana, gdy wróci.",
+  "netNotSentAway": "Nie wysłano. Radio jest w innej sieci z powodu skanowania. Spróbuj ponownie, gdy wróci.",
+  "netHelpAwayTitle": "Twoja wiadomość mogła nie dotrzeć",
+  "netHelpAwayBody": "Radio było w innej sieci z powodu skanowania i nie zdążyło wrócić na czas, więc wiadomość mogła wyjść tam. Zostanie wysłana ponownie, gdy tylko radio wróci do swojej sieci."
 }

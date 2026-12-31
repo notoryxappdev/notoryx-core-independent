@@ -231,6 +231,8 @@ class MeshSync {
     await _store.rememberRadio(started.self);
     await _store.failStalePending(key);
     _radio = (key: key, self: started.self, device: started.device);
+    // Before anyone can send: a scan may have left the radio elsewhere.
+    if (await radioMayBeAway(_store, key)) _session.away = AwayReason.notBack;
 
     await _syncContacts();
     final slots = started.device.maxChannels ?? 8;
@@ -268,6 +270,21 @@ class MeshSync {
     try {
       for (final command in commands) {
         await _session.run(command);
+        if (RadioSession.isPassed || !command.changesRadio) continue;
+        // The person chose this, so a scan mustn't put back what was there.
+        await changeScanLeftovers(
+          _store,
+          current.key,
+          (raw) => afterChoice(
+            raw,
+            command,
+            manualNow: current.self.manualAddContacts,
+          ),
+        );
+        if (_session.away == AwayReason.notBack &&
+            !await radioMayBeAway(_store, current.key)) {
+          _session.away = null;
+        }
       }
     } finally {
       final self = await _session.request<SelfInfo>(AppStart(appName: appName));

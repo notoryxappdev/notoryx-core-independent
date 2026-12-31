@@ -3494,5 +3494,12 @@
   "chgNearTitle": "附近有新中继器：{name}",
   "chgNearBody": "你的电台首次直接听到它。",
   "wdCutShort": "中途中断，但已保留",
-  "wdFromFile": "来自文件"
+  "wdFromFile": "来自文件",
+  "netAwayScanning": "正在扫描网络。消息会等到电台回到自己的网络后再发送。",
+  "netAwayNotBack": "扫描后，电台可能仍在其他网络上。消息会等到其设置恢复后再发送。",
+  "netSettingsFine": "当前设置没问题",
+  "netWaitsForHome": "电台因扫描正在其他网络上。它回来后会发送此消息。",
+  "netNotSentAway": "未发送。电台因扫描正在其他网络上。请在它回来后重试。",
+  "netHelpAwayTitle": "您的消息可能没有送达",
+  "netHelpAwayBody": "电台因扫描在其他网络上，未能及时回来，因此您的消息可能发到了那里。电台一回到自己的网络就会重新发送。"
 }

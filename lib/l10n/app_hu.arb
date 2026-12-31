@@ -3494,5 +3494,12 @@
   "chgNearTitle": "Új átjátszó a közelben: {name}",
   "chgNearBody": "A rádiód először hallotta közvetlenül.",
   "wdCutShort": "Félbeszakadt, de megmaradt",
-  "wdFromFile": "Fájlból"
+  "wdFromFile": "Fájlból",
+  "netAwayScanning": "Hálózatkeresés fut. Az üzenetek várnak, amíg a rádió vissza nem tér a saját hálózatára.",
+  "netAwayNotBack": "Keresés után a rádió még másik hálózaton lehet. Az üzenetek várnak, amíg a beállításai vissza nem állnak.",
+  "netSettingsFine": "A beállítások jók",
+  "netWaitsForHome": "A rádió egy keresés miatt másik hálózaton van. Ez akkor megy ki, amikor visszatér.",
+  "netNotSentAway": "Nincs elküldve. A rádió egy keresés miatt másik hálózaton van. Próbáld újra, amikor visszatért.",
+  "netHelpAwayTitle": "Lehet, hogy az üzeneted nem érkezett meg",
+  "netHelpAwayBody": "A rádió egy keresés miatt másik hálózaton volt, és nem tért vissza időben, ezért az üzeneted lehet, hogy ott ment ki. Újra elküldjük, amint a rádió visszatér a saját hálózatára."
 }

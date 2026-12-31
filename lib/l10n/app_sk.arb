@@ -3494,5 +3494,12 @@
   "chgNearTitle": "Nový opakovač nablízku: {name}",
   "chgNearBody": "Vaše rádio ho prvýkrát počulo priamo.",
   "wdCutShort": "Prerušená, ale zachovaná",
-  "wdFromFile": "Zo súboru"
+  "wdFromFile": "Zo súboru",
+  "netAwayScanning": "Prebieha hľadanie sietí. Správy čakajú, kým sa rádio vráti do svojej siete.",
+  "netAwayNotBack": "Po hľadaní môže byť rádio ešte v inej sieti. Správy čakajú, kým sa vrátia jeho nastavenia.",
+  "netSettingsFine": "Nastavenia sú v poriadku",
+  "netWaitsForHome": "Rádio je kvôli hľadaniu v inej sieti. Odošle sa to, keď sa vráti.",
+  "netNotSentAway": "Neodoslané. Rádio je kvôli hľadaniu v inej sieti. Skúste to znova, keď sa vráti.",
+  "netHelpAwayTitle": "Vaša správa možno nedorazila",
+  "netHelpAwayBody": "Rádio bolo kvôli hľadaniu v inej sieti a nestihlo sa vrátiť včas, takže správa mohla odísť tam. Odošle sa znova, hneď ako sa rádio vráti do svojej siete."
 }

@@ -3494,5 +3494,12 @@
   "chgNearTitle": "Nov repetitor v bližini: {name}",
   "chgNearBody": "Vaš radio ga je prvič slišal neposredno.",
   "wdCutShort": "Prekinjena, vendar ohranjena",
-  "wdFromFile": "Iz datoteke"
+  "wdFromFile": "Iz datoteke",
+  "netAwayScanning": "Poteka iskanje omrežij. Sporočila čakajo, dokler se radio ne vrne v svoje omrežje.",
+  "netAwayNotBack": "Po iskanju je radio morda še v drugem omrežju. Sporočila čakajo, dokler se njegove nastavitve ne vrnejo.",
+  "netSettingsFine": "Nastavitve so v redu",
+  "netWaitsForHome": "Radio je zaradi iskanja v drugem omrežju. To bo poslano, ko se vrne.",
+  "netNotSentAway": "Ni poslano. Radio je zaradi iskanja v drugem omrežju. Poskusite znova, ko se vrne.",
+  "netHelpAwayTitle": "Vaše sporočilo morda ni prispelo",
+  "netHelpAwayBody": "Radio je bil zaradi iskanja v drugem omrežju in se ni pravočasno vrnil, zato je vaše sporočilo morda odšlo tja. Poslano bo znova, takoj ko se radio vrne v svoje omrežje."
 }

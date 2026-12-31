@@ -3494,5 +3494,12 @@
   "chgNearTitle": "Repetidor nuevo cerca: {name}",
   "chgNearBody": "Tu radio lo oyó directamente por primera vez.",
   "wdCutShort": "Se interrumpió, pero se conservó",
-  "wdFromFile": "De un archivo"
+  "wdFromFile": "De un archivo",
+  "netAwayScanning": "Hay una búsqueda de redes en curso. Los mensajes esperan hasta que tu radio vuelva a su propia red.",
+  "netAwayNotBack": "Tras una búsqueda, puede que tu radio siga en otra red. Los mensajes esperan hasta que recupere sus ajustes.",
+  "netSettingsFine": "Los ajustes están bien",
+  "netWaitsForHome": "Tu radio está en otra red por una búsqueda. Esto se enviará cuando vuelva.",
+  "netNotSentAway": "No enviado. Tu radio está en otra red por una búsqueda. Inténtalo de nuevo cuando vuelva.",
+  "netHelpAwayTitle": "Puede que tu mensaje no haya llegado",
+  "netHelpAwayBody": "Tu radio estaba en otra red por una búsqueda y no pudo volver a tiempo, así que tu mensaje puede haber salido por allí. Se enviará de nuevo en cuanto la radio vuelva a su propia red."
 }

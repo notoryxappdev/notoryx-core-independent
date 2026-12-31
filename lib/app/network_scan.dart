@@ -5,7 +5,8 @@
 /// While it runs, the radio doesn't add the strangers it hears to its
 /// contacts. What has to be put back is saved before anything is changed,
 /// so a scan cut short by the app closing or the link dropping is undone at
-/// the next connection.
+/// the next connection. Until then nothing else may use the air: see
+/// [awayFromHomeNetworkProvider].
 library;
 
 import 'dart:async';
@@ -25,12 +26,6 @@ import 'safety.dart';
 import 'saved_networks.dart';
 import 'trip.dart';
 import 'wardrive.dart';
-
-/// Where an older version kept what to put back, for whichever radio.
-const oldScanRestoreSetting = 'scan_restore';
-
-/// What to put back on radio [radioKey] if a scan was cut short, as JSON.
-String scanRestoreSetting(String radioKey) => 'scan_restore:$radioKey';
 
 /// Networks further than this from the radio's frequency are in another
 /// band its hardware probably can't tune to.
@@ -154,17 +149,18 @@ List<ScanTarget> scanTargets({
   return out;
 }
 
-/// What the radio was like before a scan.
+/// What the radio was like before a scan. A part the person has changed
+/// since is null and stays as they chose.
 @immutable
 final class ScanRestore {
   const ScanRestore({
-    required this.settings,
+    this.settings,
     this.repeats = false,
     this.manualAdd,
     this.autoAdd,
   });
 
-  final RadioSettings settings;
+  final RadioSettings? settings;
 
   /// Whether the radio passed on others' traffic. It doesn't while it's on
   /// someone else's network.
@@ -176,7 +172,7 @@ final class ScanRestore {
   final AutoAddConfig? autoAdd;
 
   String encode() => jsonEncode({
-    ...settingsJson(settings),
+    if (settings case final s?) ...settingsJson(s),
     if (repeats) 'repeats': true,
     'manual': ?manualAdd,
     'flags': ?autoAdd?.flags,
@@ -188,8 +184,11 @@ final class ScanRestore {
     if (raw == null) return null;
     try {
       final j = jsonDecode(raw);
+      if (j is! Map) return null;
       final settings = settingsFromJson(j);
-      if (settings == null || j is! Map) return null;
+      if (settings == null && j['manual'] == null && j['flags'] == null) {
+        return null;
+      }
       return ScanRestore(
         settings: settings,
         repeats: j['repeats'] == true,
@@ -325,10 +324,17 @@ final scanBlockedProvider = Provider<ScanProblem?>((ref) {
 class NetworkScan extends Notifier<ScanState> {
   bool _cancel = false;
   void Function()? _endWait;
+  Future<bool>? _puttingBack;
 
   @override
   ScanState build() {
     ref.onDispose(() => _endWait?.call());
+    // The person may have set the network themselves.
+    ref.listen(awayFromHomeNetworkProvider, (_, away) {
+      if (away == null && ref.read(connectionProvider) is Connected) {
+        restored();
+      }
+    });
     return const ScanState();
   }
 
@@ -350,6 +356,21 @@ class NetworkScan extends Notifier<ScanState> {
       if (!done.isCompleted) done.complete();
     };
     return done.future;
+  }
+
+  /// Gets the radio back to its own network for something that can't wait:
+  /// stops a scan, puts the settings back and takes [limit] at most. Says
+  /// whether the radio is there.
+  Future<bool> comeHome(Duration limit) async {
+    final connection = ref.read(connectionProvider);
+    if (connection is! Connected) return true; // nothing to get back
+    final session = connection.sync.session;
+    if (state.running) {
+      cancel();
+    } else if (session.away != null) {
+      unawaited(restoreNow());
+    }
+    return session.untilHome(limit);
   }
 
   /// Tries every one of [targets]. With [listenOnly] nothing is sent and
@@ -384,7 +405,7 @@ class NetworkScan extends Notifier<ScanState> {
       for (var attempt = 0; ; attempt++) {
         try {
           sameLink();
-          await _putBack(ref, connection.radio.key);
+          await putBack(connection.radio.key);
           restored = true;
           return;
         } on Object catch (e) {
@@ -399,21 +420,26 @@ class NetworkScan extends Notifier<ScanState> {
     try {
       // One an earlier scan left behind comes first: what the radio is on
       // now isn't its own then.
-      await _putBack(ref, connection.radio.key);
+      await putBack(connection.radio.key);
+      if (_cancel) {
+        state = const ScanState();
+        return;
+      }
+      sync.session.away = AwayReason.scanning;
       await _pause(sync, store);
       await runScan(
         targets: targets,
         apply: (t) async {
           sameLink();
           final s = t.settings;
-          await controller.setRadioParams(
+          await controller.changeRadio([
             SetRadioParams(
               frequencyMhz: s.frequencyMhz,
               bandwidthKhz: s.bandwidthKhz,
               spreadingFactor: s.spreadingFactor,
               codingRate: s.codingRate,
             ),
-          );
+          ], forScan: true);
         },
         listen: (t) => _listen(sync, t, timing, listenOnly),
         restore: restore,
@@ -451,7 +477,95 @@ class NetworkScan extends Notifier<ScanState> {
         problem: restored ? ScanProblem.stopped : ScanProblem.notRestored,
         detail: '$e',
       );
+    } finally {
+      // It may never have left, or its settings can't be put back.
+      if (sync.session.away == AwayReason.scanning) {
+        await _noteAway(sync, store, connection.radio.key);
+      }
     }
+  }
+
+  /// Takes down whether the radio may still be on another network.
+  Future<void> _noteAway(MeshSync sync, MeshStore store, String key) async =>
+      sync.session.away = await radioMayBeAway(store, key)
+      ? AwayReason.notBack
+      : null;
+
+  /// Puts the connected radio back to what a scan saved for it, if
+  /// anything, and forgets that only once the radio says it's there. A
+  /// second call while one is under way waits for that one.
+  Future<bool> putBack(String radioKey) => _puttingBack ??= _putBack(radioKey)
+      .whenComplete(() => _puttingBack = null);
+
+  Future<bool> _putBack(String radioKey) async {
+    final store = ref.read(storeProvider);
+    final key = scanRestoreSetting(radioKey);
+    if (await store.setting(key) == null &&
+        await store.setting(oldScanRestoreSetting) == null) {
+      return false;
+    }
+    final controller = ref.read(connectionProvider.notifier);
+    final connection = ref.read(connectionProvider);
+    if (connection is! Connected || connection.radio.key != radioKey) {
+      throw const RadioDisconnected();
+    }
+    final sync = connection.sync;
+    // Nobody else changes the radio meanwhile, or this could undo it.
+    sync.session.away = AwayReason.scanning;
+    try {
+      final raw = await store.setting(key);
+      final from = raw != null ? key : oldScanRestoreSetting;
+      final saved = ScanRestore.decode(
+        raw ?? await store.setting(oldScanRestoreSetting),
+      );
+      if (saved == null) {
+        await store.removeSetting(from);
+        return false;
+      }
+      final s = saved.settings;
+      // The network first, so nobody on the scanned one is added meanwhile.
+      await controller.changeRadio([
+        if (s != null)
+          SetRadioParams(
+            frequencyMhz: s.frequencyMhz,
+            bandwidthKhz: s.bandwidthKhz,
+            spreadingFactor: s.spreadingFactor,
+            codingRate: s.codingRate,
+            clientRepeat: saved.repeats ? true : null,
+          ),
+        if (saved.autoAdd case final config?) SetAutoAddConfig(config),
+        if (saved.manualAdd case final manual?)
+          _addByHand(sync.radio!.self, manual),
+      ], forScan: true);
+      final now = sync.radio!.self;
+      final back =
+          (s == null ||
+              sameSettings((
+                frequencyMhz: now.frequencyMhz,
+                bandwidthKhz: now.bandwidthKhz,
+                spreadingFactor: now.spreadingFactor,
+                codingRate: now.codingRate,
+              ), s)) &&
+          (saved.manualAdd == null || now.manualAddContacts == saved.manualAdd);
+      if (!back) throw StateError('the radio kept other settings');
+      await store.removeSetting(from);
+      return true;
+    } finally {
+      await _noteAway(sync, store, radioKey);
+    }
+  }
+
+  /// The person says the radio's network is right as it is, so messages go
+  /// out again and it isn't put back any more.
+  Future<void> settingsAreFine() async {
+    final connection = ref.read(connectionProvider);
+    if (state.running || connection is! Connected) return;
+    final store = ref.read(storeProvider);
+    final sync = connection.sync;
+    await changeScanLeftovers(store, connection.radio.key, withoutLora);
+    await _noteAway(sync, store, connection.radio.key);
+    // How contacts were added can still go back.
+    unawaited(restoreNow());
   }
 
   /// Tries again to put the radio back after a scan that couldn't.
@@ -459,7 +573,7 @@ class NetworkScan extends Notifier<ScanState> {
     final radioKey = ref.read(radioKeyProvider);
     if (state.running || radioKey == null) return;
     try {
-      await _putBack(ref, radioKey);
+      await putBack(radioKey);
       if (ref.mounted) restored();
     } on Object catch (e) {
       if (ref.mounted) {
@@ -504,7 +618,7 @@ class NetworkScan extends Notifier<ScanState> {
       _addByHand(self, true),
       if (autoAdd != null)
         SetAutoAddConfig(AutoAddConfig(flags: 0, maxHops: autoAdd.maxHops)),
-    ]);
+    ], forScan: true);
   }
 
   Future<ScanResult> _listen(
@@ -538,7 +652,13 @@ class NetworkScan extends Notifier<ScanState> {
       if (listenOnly != null) {
         await _wait(listenOnly);
       } else if (!_cancel) {
-        hits.addAll(await pingRepeaters(sync.session, listen: timing.answers));
+        final asked = RadioSession.whileAway(
+          () => pingRepeaters(sync.session, listen: timing.answers),
+        );
+        // Longer than asking takes, so only cancelling ends it early.
+        final enough = _wait(timing.answers + const Duration(minutes: 1));
+        hits.addAll(await Future.any([asked, enough.then((_) => const [])]));
+        _endWait?.call();
         for (final h in hits) {
           note(h.weHeard, h.rssi);
           nodes.putIfAbsent(h.publicKey.toLowerCase(), () => null);
@@ -563,9 +683,12 @@ class NetworkScan extends Notifier<ScanState> {
   Future<void> _saveSighting(MeshStore store, ScanResult r) async {
     LatLng? here;
     try {
-      here = await ref
-          .read(allowedPhonePositionProvider)()
-          .timeout(const Duration(seconds: 10), onTimeout: () => null);
+      // Cancelling ends this wait too: the radio has to go back.
+      here = await Future.any([
+        ref.read(allowedPhonePositionProvider)(),
+        _wait(const Duration(seconds: 10)).then((_) => null),
+      ]);
+      _endWait?.call();
     } on Object {
       here = null;
     }
@@ -621,54 +744,6 @@ SetOtherParams _addByHand(SelfInfo self, bool byHand) => SetOtherParams(
   multiAcks: self.multiAcks,
 );
 
-/// Puts the connected radio back to what a scan saved for it, if anything,
-/// and forgets that only once the radio says it's there.
-Future<bool> _putBack(Ref ref, String radioKey) async {
-  final store = ref.read(storeProvider);
-  final key = scanRestoreSetting(radioKey);
-  final old = await store.setting(oldScanRestoreSetting);
-  final from = await store.setting(key) != null ? key : oldScanRestoreSetting;
-  final raw = await store.setting(key) ?? old;
-  if (raw == null) return false;
-  final saved = ScanRestore.decode(raw);
-  if (saved == null) {
-    await store.removeSetting(from);
-    return false;
-  }
-  final controller = ref.read(connectionProvider.notifier);
-  final connection = ref.read(connectionProvider);
-  if (connection is! Connected || connection.radio.key != radioKey) {
-    throw const RadioDisconnected();
-  }
-  final sync = connection.sync;
-  final s = saved.settings;
-  // The network first, so nobody on the scanned one is added meanwhile.
-  await controller.changeRadio([
-    SetRadioParams(
-      frequencyMhz: s.frequencyMhz,
-      bandwidthKhz: s.bandwidthKhz,
-      spreadingFactor: s.spreadingFactor,
-      codingRate: s.codingRate,
-      clientRepeat: saved.repeats ? true : null,
-    ),
-    if (saved.autoAdd case final config?) SetAutoAddConfig(config),
-    if (saved.manualAdd case final manual?)
-      _addByHand(sync.radio!.self, manual),
-  ]);
-  final now = sync.radio!.self;
-  final back =
-      sameSettings((
-        frequencyMhz: now.frequencyMhz,
-        bandwidthKhz: now.bandwidthKhz,
-        spreadingFactor: now.spreadingFactor,
-        codingRate: now.codingRate,
-      ), s) &&
-      (saved.manualAdd == null || now.manualAddContacts == saved.manualAdd);
-  if (!back) throw StateError('the radio kept other settings');
-  await store.removeSetting(from);
-  return true;
-}
-
 /// Puts the radio back after a scan that couldn't: at each connection, and
 /// once a scan has ended.
 final scanRestoreProvider = Provider<void>((ref) {
@@ -678,13 +753,14 @@ final scanRestoreProvider = Provider<void>((ref) {
   final running = ref.watch(networkScanProvider.select((s) => s.running));
   if (sync == null || running) return;
   final log = ref.read(connectionLogProvider);
+  final scan = ref.read(networkScanProvider.notifier);
   unawaited(() async {
     try {
       final radioKey = sync.radio?.key;
       if (radioKey == null) return;
-      if (await _putBack(ref, radioKey)) {
+      if (await scan.putBack(radioKey)) {
         log.add('network scan: settings restored');
-        if (ref.mounted) ref.read(networkScanProvider.notifier).restored();
+        if (ref.mounted) scan.restored();
       }
     } on Object catch (e) {
       log.add('network scan restore: $e');

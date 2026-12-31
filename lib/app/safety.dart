@@ -16,6 +16,7 @@ import 'connection.dart';
 import 'cover_mode.dart';
 import 'language.dart';
 import '../l10n/l10n.dart';
+import 'network_scan.dart' show networkScanProvider;
 import 'notifications.dart';
 import 'position.dart';
 import 'post_signing.dart';
@@ -33,6 +34,18 @@ const sosAnsweredSetting = 'sos_answered';
 const tripContactsSetting = 'trip_contacts';
 const checkInRecordSetting = 'checkin_record';
 const quietLimitSetting = 'trip_quiet_min';
+
+/// What radio [radioKey] still has to send again, since it may have gone
+/// out on another network. JSON, by [SafetyCall].
+String safetyAgainSetting(String radioKey) => 'safety_again:$radioKey';
+
+/// What can't wait for a network scan to put the radio back.
+enum SafetyCall { missed, checkIn, sos, allClear }
+
+/// How long to wait for that before sending anyway.
+final goHomeLimitProvider = Provider<Duration>(
+  (ref) => const Duration(seconds: 10),
+);
 
 /// How many people can be trip contacts.
 const maxTripContacts = 6;
@@ -388,11 +401,13 @@ class Safety extends AsyncNotifier<SafetyState> {
   }
 
   /// Sends a check-in of [kind] with a position to everyone, keeps a record
-  /// of who it went to, and restarts the timer if it's on.
-  Future<void> checkIn([CheckInKind kind = CheckInKind.ok]) async {
+  /// of who it went to, and restarts the timer if it's on. False when it
+  /// may have gone out on another network.
+  Future<bool> checkIn([CheckInKind kind = CheckInKind.ok]) async {
     final now = _now();
-    final text = checkInText(await _position(), kind: kind);
-    final sends = await _send(text);
+    final (:at, :home) = await _ready();
+    final text = checkInText(at, kind: kind);
+    final sends = await _call(SafetyCall.checkIn, text, home: home);
     final record = CheckInRecord(kind: kind, at: now, text: text, sends: sends);
     await _set(checkInRecordSetting, record.toJson());
     state = AsyncData(_current.copyWith(lastRecord: record));
@@ -403,16 +418,19 @@ class Safety extends AsyncNotifier<SafetyState> {
       await _set(checkInLastSetting, now);
       state = AsyncData(_current.copyWith(lastCheckIn: now));
     }
+    return home;
   }
 
   /// Sends a call for help with a position, and keeps sending it every
   /// [sosRepeatProvider] until someone answers or [endSos] is called.
-  /// While one is going on, this sends it again straight away.
-  Future<void> sendSos() async {
+  /// While one is going on, this sends it again straight away. False when
+  /// it may have gone out on another network.
+  Future<bool> sendSos() async {
     final now = _now();
     final s = _current;
     final sends = s.sosActive ? s.sosSends + 1 : 1;
-    await _send(sosText(await _position(), send: sends));
+    final (:at, :home) = await _ready();
+    await _call(SafetyCall.sos, sosText(at, send: sends), home: home);
     final since = s.sosSince ?? now;
     await _set(sosSinceSetting, since);
     await _set(sosLastSetting, now);
@@ -420,6 +438,7 @@ class Safety extends AsyncNotifier<SafetyState> {
     state = AsyncData(
       _current.copyWith(sosSince: since, sosLastSent: now, sosSends: sends),
     );
+    return home;
   }
 
   /// Someone answered the SOS: it stops repeating, but stays on until
@@ -430,9 +449,17 @@ class Safety extends AsyncNotifier<SafetyState> {
     state = AsyncData(_current.copyWith(sosAnsweredBy: who));
   }
 
-  /// Ends the SOS. With [allClear], tells the chat "I'm safe" first.
-  Future<void> endSos({bool allClear = true}) async {
-    if (allClear) await _send(safeText(await _position()));
+  /// Ends the SOS. With [allClear], tells the chat "I'm safe" first. False
+  /// when that may have gone out on another network.
+  Future<bool> endSos({bool allClear = true}) async {
+    var home = true;
+    if (allClear) {
+      final ready = await _ready();
+      home = ready.home;
+      await _call(SafetyCall.allClear, safeText(ready.at), home: home);
+    } else if (ref.read(radioKeyProvider) case final radioKey?) {
+      await _changeAgain(radioKey, (calls) => calls.remove(SafetyCall.sos));
+    }
     for (final key in [
       sosSinceSetting,
       sosLastSetting,
@@ -449,14 +476,26 @@ class Safety extends AsyncNotifier<SafetyState> {
         sosAnsweredBy: null,
       ),
     );
+    return home;
   }
 
   /// Sends the latest check-in again to [threads] (the ones it missed),
   /// and updates the record with the new messages.
-  Future<void> resendCheckIn(Set<String> threads) async {
+  Future<bool> resendCheckIn(Set<String> threads) async {
     final record = _current.lastRecord;
-    if (record == null || threads.isEmpty) return;
-    final again = await _send(record.text, only: threads);
+    if (record == null || threads.isEmpty) return true;
+    final (at: _, :home) = await _ready(position: false);
+    await _noteSends(
+      await _call(SafetyCall.checkIn, record.text, home: home, only: threads),
+    );
+    return home;
+  }
+
+  /// Puts [again] in the latest check-in's record in place of what went to
+  /// the same people before.
+  Future<void> _noteSends(List<CheckInSend> again) async {
+    final record = _current.lastRecord;
+    if (record == null) return;
     final byThread = {for (final s in again) s.thread: s};
     final next = CheckInRecord(
       kind: record.kind,
@@ -469,19 +508,131 @@ class Safety extends AsyncNotifier<SafetyState> {
   }
 
   /// Sends a trip brief to the main chat and trip contacts. Returns how
-  /// many it went to.
+  /// many it went to. It isn't urgent, so on another network it isn't sent.
   Future<int> sendTripBrief(String text) async {
+    if (ref.read(connectionProvider) case Connected(
+      :final sync,
+    ) when sync.session.away != null) {
+      throw SafetyException(ref.read(appL10nProvider).netNotSentAway);
+    }
     final sends = await _send(text);
     return sends.where((s) => s.messageId != null).length;
   }
 
   /// Tells the chat a check-in was missed. The timer stops so it isn't
   /// sent again; checking in starts it again.
-  Future<void> sendMissed() async {
+  Future<bool> sendMissed() async {
     final due = _current.due;
-    await _send(missedText(await _position(), due: due));
+    final (:at, :home) = await _ready();
+    await _call(SafetyCall.missed, missedText(at, due: due), home: home);
     await _set(checkInDueSetting, null);
     state = AsyncData(_current.copyWith(due: null));
+    return home;
+  }
+
+  /// Finds the position and meanwhile gets the radio back from a network
+  /// scan, which it gives [goHomeLimitProvider].
+  Future<({LatLng? at, bool home})> _ready({bool position = true}) async {
+    final limit = ref.read(goHomeLimitProvider);
+    final scan = ref.read(networkScanProvider.notifier);
+    final coming = scan.comeHome(limit);
+    final at = position ? await _position() : null;
+    // Asked twice, since a scan can start while the position is looked for.
+    return (at: at, home: await coming && await scan.comeHome(limit));
+  }
+
+  /// Sends [text] to everyone, or just those in [only]. When the radio
+  /// isn't [home] it goes out all the same: better on a network where
+  /// nobody may hear it than not at all. The person is told, and it is
+  /// sent again by [sendAgain].
+  Future<List<CheckInSend>> _call(
+    SafetyCall call,
+    String text, {
+    required bool home,
+    Set<String>? only,
+  }) async {
+    final sends = home
+        ? await _send(text, only: only)
+        : await RadioSession.whileAway(() => _send(text, only: only));
+    final radioKey = ref.read(radioKeyProvider);
+    if (radioKey == null) return sends;
+    await _changeAgain(radioKey, (calls) {
+      // What this says takes the place of what was to be said before.
+      if (call == SafetyCall.checkIn) calls.remove(SafetyCall.missed);
+      if (call == SafetyCall.allClear) calls.remove(SafetyCall.sos);
+      if (call == SafetyCall.sos) calls.remove(SafetyCall.allClear);
+      home
+          ? calls.remove(call)
+          : calls[call] = (text: text, at: _now(), only: only?.toList());
+    });
+    if (!home) {
+      final l10n = ref.read(appL10nProvider);
+      await ref
+          .read(messageNotifierProvider)
+          .show(
+            id: safetyAwayId,
+            title: l10n.netHelpAwayTitle,
+            body: l10n.netHelpAwayBody,
+            chat: (thread: '', title: '', isChannel: false),
+            kind: AlertKind.safety,
+            radioKey: radioKey,
+          );
+    }
+    return sends;
+  }
+
+  Future<void> _changeAgain(
+    String radioKey,
+    void Function(Map<SafetyCall, _Again> calls) change,
+  ) => _store.changeSetting(safetyAgainSetting(radioKey), (raw) {
+    final calls = _decodeAgain(raw);
+    change(calls);
+    return calls.isEmpty ? null : _encodeAgain(calls);
+  });
+
+  bool _sendingAgain = false;
+
+  /// Sends what may have gone out on another network once more, now that
+  /// the radio is on its own. What can't be sent stays for the next time.
+  Future<void> sendAgain() async {
+    if (_sendingAgain) return;
+    _sendingAgain = true;
+    try {
+      await future;
+      final connection = ref.read(connectionProvider);
+      if (connection is! Connected) return;
+      final radioKey = connection.radio.key;
+      final calls = _decodeAgain(
+        await _store.setting(safetyAgainSetting(radioKey)),
+      );
+      for (final call in SafetyCall.values) {
+        final again = calls[call];
+        if (again == null) continue;
+        if (connection.sync.session.away != null) return;
+        final late = _now().difference(again.at);
+        if (call == SafetyCall.sos) {
+          // With the newest position. One that was answered or ended is over.
+          if (_current.sosRepeating) await sendSos();
+        } else if (late < const Duration(days: 1)) {
+          final when = again.at.toLocal();
+          final sends = await _send(
+            // Nobody should take an old position for a new one.
+            late < const Duration(minutes: 10)
+                ? again.text
+                : '${again.text} (from ${_clock(when)})',
+            only: again.only?.toSet(),
+          );
+          if (call == SafetyCall.checkIn) await _noteSends(sends);
+        }
+        await _changeAgain(radioKey, (now) {
+          if (now[call]?.at == again.at) now.remove(call);
+        });
+      }
+    } on Object catch (e) {
+      if (ref.mounted) ref.read(connectionLogProvider).add('sent again: $e');
+    } finally {
+      _sendingAgain = false;
+    }
   }
 
   /// The phone's position, else the radio's advertised one.
@@ -546,6 +697,60 @@ class Safety extends AsyncNotifier<SafetyState> {
   }
 }
 
+/// One call to send again: its words, when it was made, and to whom (null
+/// for everyone).
+typedef _Again = ({String text, DateTime at, List<String>? only});
+
+Map<SafetyCall, _Again> _decodeAgain(String? raw) {
+  if (raw == null) return {};
+  try {
+    final j = jsonDecode(raw) as Map<String, Object?>;
+    return {
+      for (final call in SafetyCall.values)
+        if (j[call.name] case {
+          'text': final String text,
+          'at': final int at,
+        })
+          call: (
+            text: text,
+            at: DateTime.fromMillisecondsSinceEpoch(at),
+            only: switch ((j[call.name]! as Map)['to']) {
+              final List<Object?> to => to.whereType<String>().toList(),
+              _ => null,
+            },
+          ),
+    };
+  } on Object {
+    return {};
+  }
+}
+
+String _encodeAgain(Map<SafetyCall, _Again> calls) => jsonEncode({
+  for (final MapEntry(:key, value: c) in calls.entries)
+    key.name: {
+      'text': c.text,
+      'at': c.at.millisecondsSinceEpoch,
+      'to': ?c.only,
+    },
+});
+
+/// Sends calls for help and check-ins that may have gone out on another
+/// network once more, as soon as the radio is back on its own.
+final safetyAgainProvider = Provider<void>((ref) {
+  final connected = ref.watch(connectionProvider.select((s) => s is Connected));
+  final away = ref.watch(awayFromHomeNetworkProvider.select((a) => a != null));
+  if (!connected || away) return;
+  void look() => unawaited(ref.read(safetyProvider.notifier).sendAgain());
+  // Again every minute, for what the radio wouldn't take.
+  final timer = Timer.periodic(const Duration(minutes: 1), (_) => look());
+  ref.onDispose(timer.cancel);
+  look();
+});
+
+String _clock(DateTime t) =>
+    '${t.hour.toString().padLeft(2, '0')}:'
+    '${t.minute.toString().padLeft(2, '0')}';
+
 String _where(LatLng? p, {String lead = 'Position'}) => p == null
     ? '$lead unknown.'
     : '$lead ${p.latitude.toStringAsFixed(5)},'
@@ -565,15 +770,15 @@ String checkInText(LatLng? p, {CheckInKind kind = CheckInKind.ok}) =>
 
 /// The message sent when a check-in is missed.
 String missedText(LatLng? p, {DateTime? due}) {
-  final when = due == null
-      ? ''
-      : ' (due ${due.hour.toString().padLeft(2, '0')}:'
-            '${due.minute.toString().padLeft(2, '0')})';
+  final when = due == null ? '' : ' (due ${_clock(due)})';
   return 'Missed check-in$when. No reply from me. ${_where(p, lead: 'Last known position')}';
 }
 
 /// Notification id for the check-in reminder, kept apart from message ids.
 const checkInReminderId = 0x7FFF0001;
+
+/// Notification id for a call that may have gone out on another network.
+const safetyAwayId = 0x7FFF0002;
 
 /// Runs the check-in timer: reminds the person when a check-in is due,
 /// and after [checkInGraceProvider] sends the missed check-in to the chat

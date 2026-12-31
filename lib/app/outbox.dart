@@ -80,7 +80,8 @@ final outboxSenderProvider = Provider<void>((ref) {
     connectionProvider.select((s) => s is Connected ? s.sync : null),
   );
   final radioKey = sync?.radio?.key;
-  if (sync == null || radioKey == null) return;
+  final away = ref.watch(awayFromHomeNetworkProvider.select((a) => a != null));
+  if (sync == null || radioKey == null || away) return;
   final store = ref.read(storeProvider);
   final gap = ref.read(outboxGapProvider);
   final clock = ref.read(safetyClockProvider);
