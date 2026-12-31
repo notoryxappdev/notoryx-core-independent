@@ -39,11 +39,7 @@ class CancelSwitch {
 }
 
 /// A server's whole answer.
-typedef Fetched = ({
-  int status,
-  Map<String, String> headers,
-  Uint8List bytes,
-});
+typedef Fetched = ({int status, Map<String, String> headers, Uint8List bytes});
 
 /// Sends [request] and reads the answer, giving up past [maxBytes] or
 /// after [timeout] in all. [onBytes] hears how much has come so far.

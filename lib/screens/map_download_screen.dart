@@ -7,8 +7,7 @@ import '../app/map_download.dart';
 import '../app/trail_data.dart' show TrailBox;
 import '../l10n/l10n.dart';
 import 'starting_map.dart';
-import 'trails_screen.dart'
-    show AreaNameDialog, confirmAreaDelete, megabytes;
+import 'trails_screen.dart' show AreaNameDialog, confirmAreaDelete, megabytes;
 
 /// The map's tiles with the credit the downloaded areas need. It's part of
 /// the tiles so that every map in the app shows it.
@@ -328,10 +327,7 @@ class _Progress extends ConsumerWidget {
           value: now.total == 0 ? null : (now.done + now.failed) / now.total,
         ),
         const SizedBox(height: 4),
-        Text(
-          l10n.mapdlKeepOpen,
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
+        Text(l10n.mapdlKeepOpen, style: Theme.of(context).textTheme.bodySmall),
         Align(
           alignment: AlignmentDirectional.centerEnd,
           child: TextButton(

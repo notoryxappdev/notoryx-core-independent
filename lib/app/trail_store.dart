@@ -93,12 +93,9 @@ final class TrailArea {
   static List<double> _list(TrailBox b) => [b.south, b.west, b.north, b.east];
 
   static TrailBox? _box(Object? json) {
-    if (json case [
-      final num south,
-      final num west,
-      final num north,
-      final num east,
-    ] when south <= north && west <= east) {
+    if (json
+        case [final num south, final num west, final num north, final num east]
+        when south <= north && west <= east) {
       return (
         south: south.toDouble(),
         west: west.toDouble(),
@@ -121,14 +118,15 @@ final class TrailArea {
   };
 
   static TrailArea? _fromJson(Object? json) {
-    if (json case {
-      'id': final String id,
-      'name': final String name,
-      'bytes': final int bytes,
-      'points': final int points,
-      'places': final int places,
-      'saved': final int saved,
-    }
+    if (json
+        case {
+          'id': final String id,
+          'name': final String name,
+          'bytes': final int bytes,
+          'points': final int points,
+          'places': final int places,
+          'saved': final int saved,
+        }
         // The id becomes a file name, so nothing but digits gets through.
         when RegExp(r'^\d{1,20}$').hasMatch(id) && bytes >= 0 && points >= 0) {
       final box = _box(json['box']), reach = _box(json['reach']);
@@ -228,8 +226,9 @@ enum TrailDownloadProblem {
 typedef TrailDownload = ({String name, int bytes, bool reading});
 
 /// The download going on now, if any. It goes on when its screen is left.
-final trailDownloadProvider =
-    NotifierProvider<TrailDownloader, TrailDownload?>(TrailDownloader.new);
+final trailDownloadProvider = NotifierProvider<TrailDownloader, TrailDownload?>(
+  TrailDownloader.new,
+);
 
 /// Downloads areas, one at a time.
 class TrailDownloader extends Notifier<TrailDownload?> {
@@ -286,9 +285,10 @@ class TrailDownloader extends Notifier<TrailDownload?> {
       final packed = await _pack(worker, reply.bytes);
       cancel.check();
       final bytes = packed.lines.length + packed.places.length;
-      dir = await ref.read(trailDirProvider.future);
-      await _write(trailLinesPath(dir.path, id), packed.lines);
-      await _write(trailPlacesPath(dir.path, id), packed.places);
+      final folder = await ref.read(trailDirProvider.future);
+      dir = folder;
+      await _write(trailLinesPath(folder.path, id), packed.lines);
+      await _write(trailPlacesPath(folder.path, id), packed.places);
       cancel.check();
       final area = TrailArea(
         id: id,
@@ -338,9 +338,8 @@ class TrailDownloader extends Notifier<TrailDownload?> {
 String _areaName(String name) =>
     String.fromCharCodes(name.trim().runes.take(maxTrailAreaName));
 
-String? _encodeAreas(List<TrailArea> areas) => areas.isEmpty
-    ? null
-    : jsonEncode([for (final a in areas) a._toJson()]);
+String? _encodeAreas(List<TrailArea> areas) =>
+    areas.isEmpty ? null : jsonEncode([for (final a in areas) a._toJson()]);
 
 typedef _Packed = ({
   Uint8List lines,
@@ -549,8 +548,8 @@ final trailRouteFinderProvider =
           );
           return switch (found) {
             NoTrailRoute(
-              problem:
-                  TrailRouteProblem.notConnected || TrailRouteProblem.endTooFar,
+              problem: TrailRouteProblem.notConnected ||
+                  TrailRouteProblem.endTooFar,
             )
                 when skipped =>
               const NoTrailRoute(TrailRouteProblem.tooMuchData),

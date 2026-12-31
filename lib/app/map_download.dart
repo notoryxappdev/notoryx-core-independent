@@ -343,8 +343,7 @@ class MapDownloader extends Notifier<MapDownload?> {
       if (total > maxMapTiles || used >= maxMapStorage) {
         return MapDownloadEnd.full;
       }
-      final name =
-          into ?? '${DateTime.now().microsecondsSinceEpoch}.mbtiles';
+      final name = into ?? '${DateTime.now().microsecondsSinceEpoch}.mbtiles';
       file = _AreaFile(p.join(dir.path, name), plan);
       return await _fetchAll(
         client,
@@ -501,9 +500,7 @@ class _AreaFile {
       ..execute('DELETE FROM metadata');
     final box = plan.box;
     final meta = {
-      'name': String.fromCharCodes(
-        plan.name.trim().runes.take(maxMapAreaName),
-      ),
+      'name': String.fromCharCodes(plan.name.trim().runes.take(maxMapAreaName)),
       'format': 'png',
       'type': 'baselayer',
       'version': '1',
@@ -524,13 +521,11 @@ class _AreaFile {
 
   static int _row(TileSpot s) => (1 << s.z) - 1 - s.y;
 
-  bool has(TileSpot s) => _db
-      .select(
-        'SELECT 1 FROM tiles '
-        'WHERE zoom_level = ? AND tile_column = ? AND tile_row = ?',
-        [s.z, s.x, _row(s)],
-      )
-      .isNotEmpty;
+  bool has(TileSpot s) => _db.select(
+    'SELECT 1 FROM tiles '
+    'WHERE zoom_level = ? AND tile_column = ? AND tile_row = ?',
+    [s.z, s.x, _row(s)],
+  ).isNotEmpty;
 
   /// Adds a tile. They're saved to disk fifty at a time.
   void add(TileSpot s, Uint8List bytes) {

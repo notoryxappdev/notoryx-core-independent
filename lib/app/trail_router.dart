@@ -136,10 +136,7 @@ final class TrailNetwork {
       for (var line = 0; line < area.count; line++) {
         var before = -1;
         for (var i = area.starts[line]; i < area.starts[line + 1]; i++) {
-          final here = _find(
-            keys,
-            _key(area.latitudes[i], area.longitudes[i]),
-          );
+          final here = _find(keys, _key(area.latitudes[i], area.longitudes[i]));
           if (before >= 0) {
             pieces[n++] =
                 math.min(before, here) * _shift + math.max(before, here);
@@ -207,18 +204,15 @@ final class TrailNetwork {
     return low;
   }
 
-  double _latitude(int point) =>
-      (_keys[point] ~/ _shift - _south) / trailUnits;
-  double _longitude(int point) =>
-      (_keys[point] % _shift - _west) / trailUnits;
+  double _latitude(int point) => (_keys[point] ~/ _shift - _south) / trailUnits;
+  double _longitude(int point) => (_keys[point] % _shift - _west) / trailUnits;
   LatLng _at(int point) => LatLng(_latitude(point), _longitude(point));
 
   /// The nearest spot on each connected part of the network within
   /// [trailReach] of [from]: anywhere along a trail, not only at its points.
   Map<int, _Meeting> _meetings(LatLng from) {
     const metresPerDegree = 111195.0;
-    final perLon =
-        metresPerDegree * math.cos(from.latitude * math.pi / 180);
+    final perLon = metresPerDegree * math.cos(from.latitude * math.pi / 180);
     // A flat map around the place is plenty exact over 500 m.
     final reachLat = trailReach * 1.01 / metresPerDegree;
     final reachLon = trailReach * 1.01 / math.max(perLon, 1);
@@ -264,7 +258,9 @@ final class TrailNetwork {
   /// The shortest walk from [start] to [end].
   TrailRouteResult route(LatLng start, LatLng end) {
     final starts = _meetings(start);
-    if (starts.isEmpty) return const NoTrailRoute(TrailRouteProblem.startTooFar);
+    if (starts.isEmpty) {
+      return const NoTrailRoute(TrailRouteProblem.startTooFar);
+    }
     final ends = _meetings(end);
     if (ends.isEmpty) return const NoTrailRoute(TrailRouteProblem.endTooFar);
     // The nearest trails, unless they lead nowhere near each other: then
@@ -299,8 +295,7 @@ final class TrailNetwork {
   /// A* from one meeting to another in the same connected part.
   List<LatLng> _walk(_Meeting from, _Meeting to) {
     final goal = _keys.length;
-    final cost = Float64List(goal + 1)
-      ..fillRange(0, goal + 1, double.infinity);
+    final cost = Float64List(goal + 1)..fillRange(0, goal + 1, double.infinity);
     // -1 is the start itself.
     final before = Int32List(goal + 1)..fillRange(0, goal + 1, -1);
     final done = Uint8List(goal + 1);

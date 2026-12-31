@@ -92,7 +92,11 @@ class _TrailsScreenState extends ConsumerState<TrailsScreen> {
         title: Text(found.name),
         children: [
           for (final (key, label, action) in [
-            ('trail-start-here', l10n.trailStartHere, () => _setStart(found.at)),
+            (
+              'trail-start-here',
+              l10n.trailStartHere,
+              () => _setStart(found.at),
+            ),
             if (_start != null)
               ('trail-end-here', l10n.trailEndHere, () => _setEnd(found.at)),
             ('trail-only-show', l10n.showOnMap, () {}),
@@ -167,8 +171,7 @@ class _TrailsScreenState extends ConsumerState<TrailsScreen> {
     final added = await editor.addRoute(
       PlaceRoute(name: name, points: trailRoutePoints(route, start, end)),
     );
-    final full =
-        !added && (await editor.all()).routes.length >= maxRoutes;
+    final full = !added && (await editor.all()).routes.length >= maxRoutes;
     messenger.showSnackBar(
       SnackBar(
         content: Text(
@@ -430,7 +433,9 @@ class _RoutePanel extends ConsumerWidget {
           Expanded(
             child: Semantics(
               liveRegion: true,
-              child: Text(start == null ? l10n.trailTapStart : l10n.trailTapEnd),
+              child: Text(
+                start == null ? l10n.trailTapStart : l10n.trailTapEnd,
+              ),
             ),
           ),
           if (start != null)
@@ -891,9 +896,7 @@ class _SearchSheetState extends ConsumerState<_SearchSheet> {
                       itemBuilder: (context, i) => ListTile(
                         leading: Icon(_kindIcon(found[i].kind)),
                         title: Text(found[i].name),
-                        subtitle: Text(
-                          trailPlaceKindName(l10n, found[i].kind),
-                        ),
+                        subtitle: Text(trailPlaceKindName(l10n, found[i].kind)),
                         onTap: () => Navigator.of(context).pop(found[i]),
                       ),
                     ),

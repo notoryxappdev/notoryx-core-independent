@@ -214,13 +214,11 @@ class MapPackTileProvider extends TileProvider {
   Uint8List? tile(TileCoordinates c) {
     final row = (1 << c.z) - 1 - c.y;
     try {
-      final query = _query ??= (_db ??= sqlite3.open(
-        _path,
-        mode: OpenMode.readOnly,
-      )).prepare(
-        'SELECT tile_data FROM tiles '
-        'WHERE zoom_level = ? AND tile_column = ? AND tile_row = ?',
-      );
+      final query = _query ??=
+          (_db ??= sqlite3.open(_path, mode: OpenMode.readOnly)).prepare(
+            'SELECT tile_data FROM tiles '
+            'WHERE zoom_level = ? AND tile_column = ? AND tile_row = ?',
+          );
       final rows = query.select([c.z, c.x, row]);
       return rows.isEmpty ? null : rows.first['tile_data'] as Uint8List?;
     } on SqliteException {

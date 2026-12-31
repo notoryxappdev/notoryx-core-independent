@@ -219,7 +219,8 @@ class _GrowingInts {
     _items[length++] = value;
   }
 
-  Int32List take() => Int32List.fromList(Int32List.sublistView(_items, 0, length));
+  Int32List take() =>
+      Int32List.fromList(Int32List.sublistView(_items, 0, length));
 }
 
 // Asking the map data service
@@ -581,12 +582,14 @@ List<TrailPlace>? unpackTrailPlaces(List<int> packed) {
     if (json is! List) return null;
     return [
       for (final entry in json.take(maxTrailPlaces))
-        if (entry case [
-          final String kind,
-          final String name,
-          final num lat,
-          final num lon,
-        ] when validCoordinates(lat.toDouble(), lon.toDouble()))
+        if (entry
+            case [
+              final String kind,
+              final String name,
+              final num lat,
+              final num lon,
+            ]
+            when validCoordinates(lat.toDouble(), lon.toDouble()))
           if (TrailPlaceKind.values.asNameMap()[kind] case final known?)
             TrailPlace(known, name, LatLng(lat.toDouble(), lon.toDouble())),
     ];
