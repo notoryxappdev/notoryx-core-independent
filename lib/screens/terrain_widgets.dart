@@ -204,7 +204,8 @@ CameraFit? terrainFit(List<LatLng> points) => points.length < 2
     ? null
     : CameraFit.coordinates(
         coordinates: points,
-        padding: const EdgeInsets.fromLTRB(32, 48, 64, 32),
+        // Clear of the banner on top and the buttons down the side.
+        padding: const EdgeInsets.fromLTRB(32, 96, 64, 32),
         maxZoom: 15,
       );
 
