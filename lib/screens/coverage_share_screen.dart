@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../app/coverage_sharing.dart';
 import '../l10n/l10n.dart';
+import 'coverage_targets_card.dart';
 
 /// The entry for coverage sharing, for the wardrive screen.
 class CoverageShareTile extends ConsumerWidget {
@@ -19,7 +20,9 @@ class CoverageShareTile extends ConsumerWidget {
       title: Text(context.l10n.coverageShareTitle),
       subtitle: Text(
         s.enabled
-            ? context.l10n.coverageShareOn(_privacyName(context, s.privacy))
+            ? context.l10n.coverageShareOn(
+                coveragePrivacyName(context, s.privacy),
+              )
             : context.l10n.coverageShareOff,
       ),
       trailing: const Icon(Icons.chevron_right),
@@ -30,17 +33,21 @@ class CoverageShareTile extends ConsumerWidget {
   }
 }
 
-String _privacyName(BuildContext context, CoveragePrivacy p) => switch (p) {
-  CoveragePrivacy.live => context.l10n.coveragePrivacyLive,
-  CoveragePrivacy.delayed => context.l10n.coveragePrivacyDelayed,
-  CoveragePrivacy.anonymous => context.l10n.coveragePrivacyAnonymous,
-};
+/// What a privacy choice is called.
+String coveragePrivacyName(BuildContext context, CoveragePrivacy p) =>
+    switch (p) {
+      CoveragePrivacy.live => context.l10n.coveragePrivacyLive,
+      CoveragePrivacy.delayed => context.l10n.coveragePrivacyDelayed,
+      CoveragePrivacy.anonymous => context.l10n.coveragePrivacyAnonymous,
+    };
 
-String _privacyDetail(BuildContext context, CoveragePrivacy p) => switch (p) {
-  CoveragePrivacy.live => context.l10n.coveragePrivacyLiveDetail,
-  CoveragePrivacy.delayed => context.l10n.coveragePrivacyDelayedDetail,
-  CoveragePrivacy.anonymous => context.l10n.coveragePrivacyAnonymousDetail,
-};
+/// What a privacy choice means, in a sentence.
+String coveragePrivacyDetail(BuildContext context, CoveragePrivacy p) =>
+    switch (p) {
+      CoveragePrivacy.live => context.l10n.coveragePrivacyLiveDetail,
+      CoveragePrivacy.delayed => context.l10n.coveragePrivacyDelayedDetail,
+      CoveragePrivacy.anonymous => context.l10n.coveragePrivacyAnonymousDetail,
+    };
 
 /// Asks before sharing starts, saying exactly what is sent. True if the
 /// user agreed.
@@ -97,7 +104,11 @@ class _CoverageShareScreenState extends ConsumerState<CoverageShareScreen> {
 
   Future<void> _start() async {
     if (!await confirmCoverageSharing(context)) return;
-    await _sharing.agreeAndStart();
+    try {
+      await _sharing.agreeAndStart();
+    } on Object catch (e) {
+      if (mounted) _say(context.l10n.covFailed('$e'));
+    }
   }
 
   Future<void> _erase() async {
@@ -119,9 +130,37 @@ class _CoverageShareScreenState extends ConsumerState<CoverageShareScreen> {
         ],
       ),
     );
-    if (ok != true) return;
+    if (ok != true || !mounted) return;
+    var stop = false;
+    if (ref.read(coverageSharingProvider).settings.enabled) {
+      final answer = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(context.l10n.coverageStop),
+          content: Text(context.l10n.covEraseAsk),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(context.l10n.cancel),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(context.l10n.covEraseKeep),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(context.l10n.covEraseStop),
+            ),
+          ],
+        ),
+      );
+      if (answer == null || !mounted) return;
+      stop = answer;
+    }
     setState(() => _busy = true);
     try {
+      // First, so nothing new is sent after the erasing.
+      if (stop) await _sharing.stop();
       final n = await _sharing.eraseMyUploads();
       _say(l10n.coverageErased(n));
     } on Object catch (e) {
@@ -194,7 +233,7 @@ class _CoverageShareScreenState extends ConsumerState<CoverageShareScreen> {
           else ...[
             ListTile(
               title: Text(l10n.coveragePrivacyTitle),
-              subtitle: Text(_privacyDetail(context, s.privacy)),
+              subtitle: Text(coveragePrivacyDetail(context, s.privacy)),
             ),
             RadioGroup<CoveragePrivacy>(
               groupValue: s.privacy,
@@ -206,22 +245,11 @@ class _CoverageShareScreenState extends ConsumerState<CoverageShareScreen> {
                   for (final p in CoveragePrivacy.values)
                     RadioListTile<CoveragePrivacy>(
                       value: p,
-                      title: Text(_privacyName(context, p)),
-                      subtitle: Text(_privacyDetail(context, p)),
+                      title: Text(coveragePrivacyName(context, p)),
+                      subtitle: Text(coveragePrivacyDetail(context, p)),
                     ),
                 ],
               ),
-            ),
-            SwitchListTile(
-              title: Text(l10n.coverageWifiOnly),
-              value: s.wifiOnly,
-              onChanged: (v) => unawaited(_sharing.setWifiOnly(v)),
-            ),
-            SwitchListTile(
-              title: Text(l10n.coverageHideEnds),
-              subtitle: Text(l10n.coverageHideEndsDetail),
-              value: s.hideEnds,
-              onChanged: (v) => unawaited(_sharing.setHideEnds(v)),
             ),
             Padding(
               padding: const EdgeInsets.all(16),
@@ -246,7 +274,7 @@ class _CoverageShareScreenState extends ConsumerState<CoverageShareScreen> {
             ListTile(
               leading: const Icon(Icons.schedule),
               title: Text(l10n.coverageWaiting(state.waiting)),
-              subtitle: Text(l10n.coverageRecordingHint),
+              subtitle: Text(l10n.covSharingHint),
               trailing: TextButton(
                 onPressed: () => unawaited(_sharing.upload()),
                 child: Text(l10n.coverageSendNow),
@@ -269,6 +297,18 @@ class _CoverageShareScreenState extends ConsumerState<CoverageShareScreen> {
               onTap: () => unawaited(_stop()),
             ),
           ],
+          // These count for every map, and hidden ends for reports too.
+          SwitchListTile(
+            title: Text(l10n.coverageWifiOnly),
+            value: s.wifiOnly,
+            onChanged: (v) => unawaited(_sharing.setWifiOnly(v)),
+          ),
+          SwitchListTile(
+            title: Text(l10n.coverageHideEnds),
+            subtitle: Text(l10n.coverageHideEndsDetail),
+            value: s.hideEnds,
+            onChanged: (v) => unawaited(_sharing.setHideEnds(v)),
+          ),
           ListTile(
             leading: const Icon(Icons.map_outlined),
             title: Text(l10n.coverageOpenMap),
@@ -283,6 +323,8 @@ class _CoverageShareScreenState extends ConsumerState<CoverageShareScreen> {
               enabled: !_busy,
               onTap: () => unawaited(_erase()),
             ),
+          const Divider(),
+          const CoverageTargetsCard(),
         ],
       ),
     );

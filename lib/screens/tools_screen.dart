@@ -26,6 +26,7 @@ import 'checklists_screen.dart';
 import 'communities_screen.dart';
 import 'community_presets_screen.dart';
 import 'connection_log_screen.dart';
+import 'coverage_page.dart';
 import 'coverage_screen.dart';
 import 'day_replay_screen.dart';
 import 'fhss_screen.dart';
@@ -236,6 +237,14 @@ final List<ToolEntry> allTools = [
     title: (l) => l.zoneAlerts,
     page: () => const ZoneAlertsScreen(),
     needsRadio: true,
+  ),
+  ToolEntry(
+    id: 'coverage-tools',
+    section: ToolSection.mapAndField,
+    icon: Icons.hexagon_outlined,
+    title: (l) => l.covPageTitle,
+    subtitle: (l) => l.covPageSubtitle,
+    page: () => const CoveragePage(),
   ),
   ToolEntry(
     id: 'wardrive',

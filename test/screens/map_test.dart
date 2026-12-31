@@ -217,7 +217,10 @@ void main() {
     await openMap(tester);
     await tester.tap(find.byKey(const Key('map-options')));
     await settle(tester);
-    await tester.tap(find.byKey(const Key('map-line-of-sight')));
+    final option = find.byKey(const Key('map-line-of-sight'));
+    await tester.ensureVisible(option);
+    await tester.pump();
+    await tester.tap(option);
     await settle(tester);
     expect(find.byType(LineOfSightScreen), findsOneWidget);
     expect(find.byKey(const ValueKey('los-check')), findsOneWidget);
