@@ -11,13 +11,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
+import 'automated_text.dart';
 import 'blocking.dart';
 import 'connection.dart';
 import 'contact_room.dart' show isFavourite;
 import 'language.dart';
 import 'node_journal.dart';
 import 'notifications.dart';
-import 'safety.dart' show safetyClockProvider;
+import 'safety.dart' show lastWrittenAt, safetyClockProvider;
 
 /// Which alerts are on, kept as one setting for every radio.
 class MeshAlertSettings {
@@ -148,6 +149,7 @@ Future<Map<String, DateTime>> lastHeardTimes(
   String radioKey, {
   required List<JournalNode> logged,
   required DateTime now,
+  bool bySender = false,
 }) async {
   final adverts = {
     for (final n in logged)
@@ -157,7 +159,12 @@ Future<Map<String, DateTime>> lastHeardTimes(
   for (final c in await store.contacts(radioKey)) {
     final advert = adverts[c.publicKey];
     final message = isFavourite(c)
-        ? await store.lastIncomingAt(radioKey, Threads.direct(c.publicKey))
+        ? await lastWrittenAt(
+            store,
+            radioKey,
+            Threads.direct(c.publicKey),
+            bySender: bySender,
+          )
         : null;
     if (advert == null && message == null) continue;
     // The radio goes on hearing people while the phone is away, and notes
@@ -523,6 +530,8 @@ final meshAlertWatcherProvider = Provider<void>((ref) {
     }),
     sync.incoming.listen((message) {
       if (message.kind != MessageKind.direct) return;
+      // Their phone sent this by itself.
+      if (isAutomated(message.body)) return;
       unawaited(heardFrom(message.thread.substring(2)));
     }),
     sync.heard.listen((packet) {

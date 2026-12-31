@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/data.dart';
 import '../radio/radio.dart';
+import 'automated_text.dart';
 import 'connection.dart';
 import 'language.dart';
 import 'notifications.dart';
@@ -140,6 +141,8 @@ final class RuokPerson {
   /// something else. Once they need help nothing takes that back.
   bool changedBy(String text, DateTime at) {
     if (!_inTime(at) || parseReaction(text) != null) return false;
+    // A machine answered, not a person.
+    if (isAutomated(text)) return false;
     return reply == null ||
         (reply != RuokReply.help && classifyRuokReply(text) == RuokReply.help);
   }
@@ -204,7 +207,8 @@ final class RuokRound {
 
   /// The round after [key] wrote [text] at [at], or null when that changes
   /// nothing: they weren't asked, it came too early or too late, it is a
-  /// reaction to a message and not a message, or they answered before and
+  /// reaction to a message and not a message, their phone sent it by itself,
+  /// or they answered before and
   /// this isn't a call for help.
   RuokRound? withAnswer(String key, String text, DateTime at) {
     if (!people.any((p) => p.key == key && p.changedBy(text, at))) return null;

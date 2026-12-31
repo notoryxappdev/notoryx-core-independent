@@ -238,6 +238,58 @@ final class SafetyState {
   );
 }
 
+/// Whether this phone is calling for help right now. An SOS only counts as
+/// going on once it has gone out, and finding the position comes first; an
+/// attempt that failed is still a person in need. Everything automatic keeps
+/// still meanwhile. It is in memory only and never holds up a call itself.
+final class CallingForHelp {
+  int _under = 0;
+  final _failedAt = <SafetyCall, DateTime>{};
+
+  /// How often it was ended, so a call that fails after that isn't kept.
+  int _ended = 0;
+
+  bool isOn(DateTime now) {
+    return _under > 0 ||
+        _failedAt.values.any((t) => now.difference(t).abs() < callFailedHold);
+  }
+
+  /// Runs [call], which counts from its first moment.
+  Future<T> during<T>(
+    SafetyCall kind,
+    DateTime Function() clock,
+    Future<T> Function() call,
+  ) {
+    _under++;
+    final ended = _ended;
+    return () async {
+      try {
+        final result = await call();
+        _failedAt.remove(kind);
+        return result;
+      } on Object {
+        if (ended == _ended) _failedAt[kind] = clock();
+        rethrow;
+      } finally {
+        _under--;
+      }
+    }();
+  }
+
+  /// The person ended the SOS.
+  void end() {
+    _ended++;
+    _failedAt.clear();
+  }
+}
+
+/// How long everything automatic keeps still after a call that failed.
+const callFailedHold = Duration(minutes: 10);
+
+final callingForHelpProvider = Provider<CallingForHelp>(
+  (ref) => CallingForHelp(),
+);
+
 /// Marks a [SafetyState.copyWith] field as unchanged, so null can clear one.
 const _keep = Object();
 
@@ -426,7 +478,10 @@ class Safety extends AsyncNotifier<SafetyState> {
   /// [sosRepeatProvider] until someone answers or [endSos] is called.
   /// While one is going on, this sends it again straight away. False when
   /// it may have gone out on another network.
-  Future<bool> sendSos() async {
+  Future<bool> sendSos() =>
+      ref.read(callingForHelpProvider).during(SafetyCall.sos, _now, _sendSos);
+
+  Future<bool> _sendSos() async {
     final now = _now();
     final s = _current;
     final sends = s.sosActive ? s.sosSends + 1 : 1;
@@ -469,6 +524,7 @@ class Safety extends AsyncNotifier<SafetyState> {
     ]) {
       await _set(key, null);
     }
+    ref.read(callingForHelpProvider).end();
     state = AsyncData(
       _current.copyWith(
         sosSince: null,
@@ -521,7 +577,11 @@ class Safety extends AsyncNotifier<SafetyState> {
 
   /// Tells the chat a check-in was missed. The timer stops so it isn't
   /// sent again; checking in starts it again.
-  Future<bool> sendMissed() async {
+  Future<bool> sendMissed() => ref
+      .read(callingForHelpProvider)
+      .during(SafetyCall.missed, _now, _sendMissed);
+
+  Future<bool> _sendMissed() async {
     final due = _current.due;
     final (:at, :home) = await _ready();
     await _call(SafetyCall.missed, missedText(at, due: due), home: home);
@@ -939,12 +999,33 @@ final sosWatchdogProvider = Provider<void>((ref) {
   ref.listen(safetyProvider, (_, next) => followSafety(next.value));
 });
 
+/// When someone last wrote in [thread] themself, or null for never. Leaves
+/// out what a phone sent by itself. With [bySender] a message that came late
+/// counts from when it was written.
+Future<DateTime?> lastWrittenAt(
+  MeshStore store,
+  String radioKey,
+  String thread, {
+  bool bySender = false,
+}) async {
+  final m = await store.lastIncoming(
+    radioKey,
+    thread,
+    where: (m) => !isAutomated(m.body),
+  );
+  if (m == null) return null;
+  final stored = DateTime.fromMillisecondsSinceEpoch(m.storedAt);
+  final sent = DateTime.fromMillisecondsSinceEpoch(m.sentAt * 1000);
+  return bySender && sent.isBefore(stored) ? sent : stored;
+}
+
 /// Notification ids for quiet trip contacts start here, one per contact.
 const quietWarningBaseId = 0x7FFF0100;
 
 /// Warns when a trip contact hasn't been heard from for the quiet limit:
-/// no message from them (a check-in or anything else) since then, or since
-/// the warning was turned on. One warning per quiet spell.
+/// no message they wrote (a check-in or anything else) since then, or since
+/// the warning was turned on. What their phone sends by itself says nothing
+/// about them. One warning per quiet spell.
 final tripQuietWatchdogProvider = Provider<void>((ref) {
   Timer? timer;
   // When each contact was last warned about, so a spell warns once.
@@ -965,7 +1046,7 @@ final tripQuietWatchdogProvider = Provider<void>((ref) {
     for (final key in s.tripContacts) {
       final thread = Threads.direct(key);
       final heard =
-          heardAt[key] ?? await store.lastIncomingAt(radioKey, thread);
+          heardAt[key] ?? await lastWrittenAt(store, radioKey, thread);
       final quietFrom = heard != null && heard.isAfter(since) ? heard : since;
       if (now.difference(quietFrom) < limit) continue;
       final last = warned[key];
@@ -1011,6 +1092,7 @@ final tripQuietWatchdogProvider = Provider<void>((ref) {
     incoming = state is Connected
         ? state.sync.incoming.listen((m) {
             if (m.outgoing || !m.thread.startsWith('d:')) return;
+            if (isAutomated(m.body)) return;
             heardAt[m.thread.substring(2)] = ref.read(safetyClockProvider)();
           })
         : null;

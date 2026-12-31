@@ -310,6 +310,13 @@ class RuleEngine {
   _Due _timeOf(RuleCondition c, String key, DateTime at, bool settled) {
     if (c is! DailyCondition && c is! EveryCondition) return _Due.no;
     final last = times[key];
+    // The clock was set back a little: today's time isn't due a second time.
+    if (c is DailyCondition &&
+        last != null &&
+        last.isAfter(at) &&
+        last.difference(at) < const Duration(days: 1)) {
+      return _Due.no;
+    }
     // New, or the clock was set back since.
     if (last == null || last.isAfter(at)) {
       times[key] = at;

@@ -15,6 +15,7 @@ import 'connection.dart';
 import 'contact_room.dart' show isFavourite;
 import 'language.dart';
 import 'notifications.dart';
+import 'own_position.dart';
 
 /// When a zone alerts.
 enum ZoneAlertOn {
@@ -404,14 +405,15 @@ final zoneWatcherProvider = Provider<void>((ref) {
       watcher.forgetTrail();
     }
     final self = state.radio.self;
+    final here = ref.read(ownPositionProvider);
     final contacts =
         ref.read(contactsProvider(state.radio.key)).value ?? const [];
     final people = watchedPeople(
       s,
       contacts,
-      radio: self.latitude == null || self.longitude == null
+      radio: here == null
           ? null
-          : (name: self.name, lat: self.latitude!, lon: self.longitude!),
+          : (name: self.name, lat: here.lat, lon: here.lon),
     );
     final alerts = watcher.observe(
       people,
@@ -445,6 +447,7 @@ final zoneWatcherProvider = Provider<void>((ref) {
     if (next is! Connected) watcher.reset();
     check();
   });
+  ref.listen(ownPositionProvider, (_, _) => check());
   ref.listen(zoneSettingsProvider, (prev, next) {
     final before = prev?.value, now = next.value;
     if (before != null && now != null && before.enabled != now.enabled) {

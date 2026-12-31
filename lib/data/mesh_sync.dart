@@ -299,6 +299,25 @@ class MeshSync {
     return _radio!;
   }
 
+  /// Where the radio says it is now, as it was only told when connecting.
+  /// This asks the radio itself and nothing goes on the air. Null when it
+  /// has no position, or is on another network's settings for now.
+  Future<({double lat, double lon})?> readPosition() async {
+    if (_session.away != null) return null;
+    final self = await _session.request<SelfInfo>(AppStart(appName: appName));
+    return positionOf(self);
+  }
+
+  /// The position in [self], or null without a usable one.
+  static ({double lat, double lon})? positionOf(SelfInfo self) =>
+      switch ((self.latitude, self.longitude)) {
+        (final double lat, final double lon) when lat != 0 || lon != 0 => (
+          lat: lat,
+          lon: lon,
+        ),
+        _ => null,
+      };
+
   /// The settings only this board has, by name. Empty on firmware or boards
   /// without any.
   Future<Map<String, String>> customSettings() async {
