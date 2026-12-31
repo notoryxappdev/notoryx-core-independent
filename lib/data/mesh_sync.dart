@@ -242,8 +242,8 @@ class MeshSync {
     final fetched = await _session.fetchChannels(slots);
     await _noteChannelMismatches(key, fetched, slots);
     await _holdMovedPosts(key, fetched);
+    await _dropLostPhotos(key, [for (final c in fetched) c.secret]);
     await _store.saveChannels(key, fetched);
-    await _dropLostPhotos(key);
 
     for (final event in List.of(_early)) {
       _handle(event);
@@ -684,17 +684,24 @@ class MeshSync {
     final key = _requireKey();
     await _session.run(SetChannel(index: slot, name: name, secret: secret));
     await _dropMismatch(key, slot);
-    await _store.saveChannels(key, await _session.fetchChannels(channelSlots));
-    await _dropLostPhotos(key);
+    final fetched = await _session.fetchChannels(channelSlots);
+    await _dropLostPhotos(key, [for (final c in fetched) c.secret]);
+    await _store.saveChannels(key, fetched);
   }
 
-  /// A photo belongs to its channel's key and goes with it, unless this
-  /// device still keeps that channel to put it back.
-  Future<void> _dropLostPhotos(String key) async {
+  /// A photo belongs to its channel's key and goes with it: only those of
+  /// [secrets], the channels there are now, stay. So do those of a channel
+  /// this device still keeps to put it back, other than the one for [given].
+  Future<void> _dropLostPhotos(
+    String key,
+    List<List<int>> secrets, {
+    int? given,
+  }) async {
     final kept = decodeMismatches(await _store.setting(mismatchKey(key)));
     await _store.keepPhotosOf(key, [
-      for (final c in await _store.channels(key)) c.secret,
-      for (final m in kept) m.mine.secret,
+      ...secrets,
+      for (final m in kept)
+        if (m.mine.slot != given) m.mine.secret,
     ]);
   }
 
@@ -768,8 +775,9 @@ class MeshSync {
   /// Keeps what the radio has in [slot]; this device's old copy goes.
   Future<void> keepRadioChannel(int slot) async {
     final key = _requireKey();
+    final now = [for (final c in await _store.channels(key)) c.secret];
+    await _dropLostPhotos(key, now, given: slot);
     await _dropMismatch(key, slot);
-    await _dropLostPhotos(key);
   }
 
   /// Writes this device's saved copy of [slot] back to the radio.

@@ -8,10 +8,13 @@ import 'package:notoryx_core/app/cover_mode.dart';
 import 'package:notoryx_core/app/photo_making.dart';
 import 'package:notoryx_core/radio/protocol/colour_photo.dart';
 import 'package:notoryx_core/radio/protocol/mesh_photo.dart';
+import 'package:notoryx_core/radio/radio.dart';
+import 'package:notoryx_core/screens/conversation_screen.dart';
 import 'package:notoryx_core/screens/mesh_photo_view.dart';
 import 'package:notoryx_core/screens/photo_composer_screen.dart';
 
 import '../support/connected_app.dart';
+import '../support/radio_frames.dart';
 import '../support/test_pictures.dart';
 
 void main() {
@@ -116,6 +119,61 @@ void main() {
       expect(find.byKey(const ValueKey('photo-send')), findsNothing);
       await app.close();
     });
+  });
+
+  testWidgets('a photo goes from the chat to the channel, and shows there', (
+    tester,
+  ) async {
+    final app = await ConnectedApp.open(
+      tester,
+      prepare: (radio) {
+        final answer = radio.link.onSend!;
+        radio.link.onSend = (f) =>
+            f[0] == CommandCode.sendChannelData ? [okFrame()] : answer(f);
+      },
+      home: (_) => const ConversationScreen(
+        thread: 'c:1',
+        title: '#trail',
+        isChannel: true,
+      ),
+      overrides: [
+        photoPickerProvider.overrideWithValue(
+          ({required camera}) async =>
+              img.encodeJpg(testPictures()['hills at dusk']!),
+        ),
+        photoOpenerProvider.overrideWithValue((b) async => openPhoto(b)),
+        photoMakerProvider.overrideWithValue(
+          (photo, shape, slide) async => makePhotos(photo, shape, slide),
+        ),
+        photoAssemblerProvider.overrideWithValue(
+          (pieces, count) async => showColour(pieces, count),
+        ),
+      ],
+    );
+    await app.tap(find.byIcon(Icons.add_location_alt_outlined));
+    await app.tap(find.text('A small picture, in colour or grey'));
+    await app.tap(find.byKey(const ValueKey('photo-gallery')));
+    await app.scrollTo(find.byKey(const ValueKey('photo-send')));
+    await app.tap(find.byKey(const ValueKey('photo-send')));
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(seconds: 2));
+      await app.settle(3);
+    }
+    // Five pieces and the spare one.
+    expect(
+      app.radio.link.sentCodes.where((c) => c == CommandCode.sendChannelData),
+      hasLength(6),
+    );
+    expect(anyPhotoIdIn(app.radio.sentTexts.single), isNotNull);
+    expect(find.byType(MeshPhotoView), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(MeshPhotoView),
+        matching: find.byType(Image),
+      ),
+      findsOneWidget,
+    );
+    await app.close();
   });
 
   group('in a chat', () {

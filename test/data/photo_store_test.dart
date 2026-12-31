@@ -156,6 +156,19 @@ void main() {
     );
   });
 
+  test('photos wait while the person decides which channel to keep', () async {
+    await hear(_dataFrame(colourPieces(9, stream, recovery: true).first));
+    await sync.stop();
+    // Another device put something else in the slot.
+    final other = FakeRadioLink();
+    ScriptedRadio(other).channels[1] = ('#lake', List.filled(16, 0x33));
+    sync = MeshSync(RadioSession(other), store);
+    await sync.start(now: DateTime.utc(2026, 12, 30));
+    expect(await all(), hasLength(1));
+    await sync.keepRadioChannel(1);
+    expect(await all(), isEmpty);
+  });
+
   test('photos go with their post, and when old posts are cleared', () async {
     await sync.sendColourPhoto(1, stream, gap: Duration.zero);
     final post = (await db.select(db.messages).get()).single;

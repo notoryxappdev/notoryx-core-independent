@@ -571,7 +571,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         builder: (_) => PhotoComposerScreen(inRegion: region != null),
       ),
     );
-    final ok = photo != null && mounted;
+    if (!mounted) return;
+    final ok = photo != null;
     final state = ref.read(connectionProvider);
     if (ok != true || state is! Connected) return;
     _lastPhoto = DateTime.now();
