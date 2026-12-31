@@ -9,6 +9,7 @@
 library;
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/widgets.dart';
@@ -16,8 +17,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart' show MockClient;
+import 'package:latlong2/latlong.dart';
 
 import '../data/data.dart';
+import '../demo/demo_mesh.dart' show demoLatitude, demoLongitude;
 import '../demo/demo_radio_link.dart';
 import '../presets/area_presets_provider.dart';
 import '../radio/radio.dart';
@@ -47,6 +50,30 @@ import 'safety.dart';
 import 'sentinel.dart';
 import 'tak_feed.dart';
 import 'trail_store.dart';
+import 'app_background.dart';
+import 'app_lock.dart';
+import 'backup_service.dart';
+import 'checklists.dart';
+import 'contacts_export.dart';
+import 'coverage_gaps.dart';
+import 'coverage_report.dart';
+import 'db_encryption_control.dart';
+import 'gifs.dart';
+import 'home_widget.dart';
+import 'map_cache.dart';
+import 'map_packs.dart';
+import 'multicast_lock.dart';
+import 'node_import.dart';
+import 'node_look.dart';
+import 'places_io.dart';
+import 'position.dart';
+import 'repeater_report.dart';
+import 'track_log.dart';
+import 'translate.dart';
+import 'trip.dart';
+import 'wardrive.dart';
+import 'wardrive_files.dart';
+import 'wifi_radios.dart';
 
 export 'demo_mode.dart';
 
@@ -175,12 +202,56 @@ List<Override> demoOverrides(
   checkInAlarmProvider.overrideWithValue(const _NoAlarm()),
   keepAliveProvider.overrideWithValue(const NoBackgroundKeeper()),
   deepLinkProvider.overrideWith((ref) => const Stream.empty()),
+  homeWidgetSyncProvider.overrideWithValue(null),
   // Secrets: kept in memory, never in the phone's secure storage.
   pinVaultProvider.overrideWithValue(_MemoryVault()),
   loginVaultProvider.overrideWithValue(_MemoryLogins()),
   fleetSecretsProvider.overrideWithValue(_MemorySecrets()),
   coverageVaultProvider.overrideWithValue(_MemoryVault()),
   mapKeyStoreProvider.overrideWithValue(const _NoMapKey()),
+  dbKeyStoreProvider.overrideWithValue(const _NoDbKey()),
+  appAuthenticatorProvider.overrideWithValue(
+    () async => AuthResult.unavailable,
+  ),
+  // Folders and files: none, so nothing real can be listed, changed or
+  // deleted. Asking for a file to open or save says it isn't in the demo.
+  mapPackDirProvider.overrideWith((ref) => throw NotInDemo()),
+  mapAreaDirProvider.overrideWith((ref) => throw NotInDemo()),
+  trailDirProvider.overrideWith((ref) => throw NotInDemo()),
+  backupTempProvider.overrideWith((ref) => throw NotInDemo()),
+  mapCacheProvider.overrideWith((ref) => throw NotInDemo()),
+  backgroundDirProvider.overrideWithValue(() async => throw NotInDemo()),
+  backupFilesProvider.overrideWithValue(const _NoBackupFiles()),
+  mapPackPickerProvider.overrideWith(_noFile),
+  checklistFilePickerProvider.overrideWith(_noFile),
+  coverageReportPickerProvider.overrideWith(_noFile),
+  nodeFilePickerProvider.overrideWith(_noFile),
+  nodePhotoPickerProvider.overrideWith(_noFile),
+  backgroundPhotoPickerProvider.overrideWith(_noFile),
+  placesFilePickerProvider.overrideWith(_noFile),
+  wardriveFilePickerProvider.overrideWith(_noFile),
+  checklistFileSaverProvider.overrideWith(_notSaved),
+  contactsFileSaverProvider.overrideWith(_notSaved),
+  coverageFileSaverProvider.overrideWith(_notSaved),
+  reportFileSaverProvider.overrideWith(_notSaved),
+  trackFileSaverProvider.overrideWith(_notSaved),
+  tripFileSaverProvider.overrideWith(_notSaved),
+  wardriveFileSaverProvider.overrideWith(_notSaved),
+  // Where the phone is: beside the pretend radio, never the real place, and
+  // without asking for permission.
+  phonePositionProvider.overrideWithValue(() async => _demoPlace),
+  allowedPhonePositionProvider.overrideWithValue(() async => _demoPlace),
+  gapLastKnownFixProvider.overrideWithValue(() async => null),
+  coverageFixesProvider.overrideWithValue(() => const Stream.empty()),
+  coverageFixNowProvider.overrideWithValue(() async => null),
+  coverageLocationAllowedProvider.overrideWithValue(() async => false),
+  trackFixesProvider.overrideWithValue(
+    () => Stream.error(const TrackLocationException()),
+  ),
+  wardriveFixesProvider.overrideWithValue(
+    ({required ask, required screenOff}) =>
+        Stream.error(const WardriveNoLocation()),
+  ),
   // The network.
   areaPresetsFetchProvider.overrideWithValue(() async => null),
   trailClientProvider.overrideWithValue(_noInternet),
@@ -195,6 +266,10 @@ List<Override> demoOverrides(
   ),
   linkPreviewFetcherProvider.overrideWithValue((_) async => null),
   linkImageFetcherProvider.overrideWithValue((_) async => null),
+  gifProvider.overrideWith((ref, _) async => null),
+  translatorProvider.overrideWithValue(null),
+  mdnsSocketProvider.overrideWithValue(() async => throw NotInDemo()),
+  multicastSwitchProvider.overrideWithValue((_) {}),
   mqttSinkProvider.overrideWithValue(_NoBroker.new),
   takSocketProvider.overrideWithValue(
     (_) => Future.error(StateError('not in the demo')),
@@ -211,6 +286,17 @@ List<Override> demoOverrides(
     return service;
   }),
 ];
+
+/// Where the demo says the phone is.
+const _demoPlace = LatLng(demoLatitude, demoLongitude);
+
+Future<Never?> Function() _noFile(Ref ref) => () async {
+  demoRefuses(ref);
+  return null;
+};
+
+Future<bool> Function(String, Uint8List) _notSaved(Ref ref) =>
+    (_, _) async => !demoRefuses(ref); // false: not saved
 
 http.Client _noInternet() => MockClient((_) async => http.Response('', 503));
 
@@ -352,6 +438,29 @@ final class _NoMapKey implements MapKeyStore {
 
   @override
   Future<bool> write(String? key) async => false;
+}
+
+final class _NoDbKey implements DbKeyStore {
+  const _NoDbKey();
+
+  @override
+  Future<String?> read() async => null;
+
+  @override
+  Future<void> write(String key) async => throw NotInDemo();
+
+  @override
+  Future<void> delete() async => throw NotInDemo();
+}
+
+final class _NoBackupFiles implements BackupFiles {
+  const _NoBackupFiles();
+
+  @override
+  Future<bool> save(String name, Uint8List bytes) async => false;
+
+  @override
+  Future<Uint8List?> pick() async => null;
 }
 
 final class _NoBroker implements MqttSink {

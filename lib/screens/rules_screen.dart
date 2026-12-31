@@ -18,6 +18,8 @@ import '../widgets/core_widgets.dart';
 import 'background_layer.dart';
 import 'pin_pad.dart';
 import 'rule_edit_screen.dart';
+import '../app/demo_mode.dart';
+import 'demo_gate.dart';
 
 const _cardMargin = EdgeInsets.fromLTRB(Gap.lg, 0, Gap.lg, Gap.sm);
 
@@ -59,6 +61,7 @@ class RulesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(demoModeProvider)) return const DemoGate();
     // This screen would give the cover away, so it asks for the real PIN.
     if (ref.watch(coverModeProvider)) return const CoverGate();
     final l10n = context.l10n;

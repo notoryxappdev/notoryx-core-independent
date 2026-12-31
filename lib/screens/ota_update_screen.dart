@@ -7,6 +7,8 @@ import 'package:nordic_dfu/nordic_dfu.dart';
 import '../app/mesh_alerts.dart' show updatingFirmwareProvider;
 import '../l10n/l10n.dart';
 import 'key_loss_guard.dart';
+import '../app/demo_mode.dart';
+import 'demo_gate.dart';
 
 /// Minimum firmware protocol version that reliably supports BLE DFU.
 /// Protocol 11 corresponds to firmware v1.15.0.
@@ -153,6 +155,7 @@ class _OtaUpdateScreenState extends ConsumerState<OtaUpdateScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(demoModeProvider)) return const DemoGate();
     final l10n = context.l10n;
     final tooOld =
         !widget.forRepeater && widget.firmwareVersionCode < _minDfuVersionCode;

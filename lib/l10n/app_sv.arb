@@ -3674,5 +3674,9 @@
   "demoAbout": "Se dig omkring med en låtsasradio och påhittade personer. Inget skickas, och allt är borta när du lämnar.",
   "demoBanner": "Demo: inget här är på riktigt och inget skickas.",
   "demoLeave": "Lämna",
-  "demoNoSafety": "Det här är demon. Inget nödrop och ingen incheckning skickades."
+  "demoNoSafety": "Det här är demon. Inget nödrop och ingen incheckning skickades.",
+  "demoGateTitle": "Finns inte i demon",
+  "demoGateBody": "Det här använder dina riktiga radior, filer eller inställningar, så demon utelämnar det.",
+  "demoMapEmpty": "Ingen kartbakgrund: demon laddar inte ner något.",
+  "connSwitchFailed": "Det gick inte att ansluta till {name}. Går tillbaka till {back}."
 }

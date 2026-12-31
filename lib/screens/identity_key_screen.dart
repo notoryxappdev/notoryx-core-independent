@@ -8,6 +8,8 @@ import '../l10n/l10n.dart';
 import '../radio/radio.dart';
 import 'key_loss_guard.dart';
 import 'pin_pad.dart';
+import '../app/demo_mode.dart';
+import 'demo_gate.dart';
 
 /// The key in [text]: 128 hex digits, ignoring spaces, line breaks and a
 /// leading 0x. Null when it isn't one.
@@ -135,6 +137,7 @@ class _IdentityKeyScreenState extends ConsumerState<IdentityKeyScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(demoModeProvider)) return const DemoGate();
     // This screen would give the cover away, so it asks for the real PIN.
     if (ref.watch(coverModeProvider)) return const CoverGate();
     final l = context.l10n;

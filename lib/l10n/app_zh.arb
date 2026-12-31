@@ -3674,5 +3674,9 @@
   "demoAbout": "用虚拟电台和虚构的人物四处看看。不会发送任何内容，离开后全部清除。",
   "demoBanner": "演示：这里的一切都不是真的，也不会发送任何内容。",
   "demoLeave": "离开",
-  "demoNoSafety": "这是演示。没有发出求救或报平安。"
+  "demoNoSafety": "这是演示。没有发出求救或报平安。",
+  "demoGateTitle": "演示中不可用",
+  "demoGateBody": "这部分会用到你真实的电台、文件或设置，因此演示不包含它。",
+  "demoMapEmpty": "无地图背景：演示不会下载任何内容。",
+  "connSwitchFailed": "无法连接到 {name}。正在返回 {back}。"
 }

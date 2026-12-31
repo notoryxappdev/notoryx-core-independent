@@ -9,6 +9,8 @@ import '../data/data.dart';
 import '../l10n/l10n.dart';
 import 'pin_pad.dart';
 import 'track_log_screen.dart' show tracksProvider;
+import '../app/demo_mode.dart';
+import 'demo_gate.dart';
 
 const _radii = <double>[50, 100, 200, 300, 500, 750, 1000, 2000, 5000, 10000];
 const _limits = <double>[25, 50, 75, 100, 150, 200, 300, 500, 1000];
@@ -76,6 +78,7 @@ class ZoneAlertsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(demoModeProvider)) return const DemoGate();
     // This screen would give the cover away, so it asks for the real PIN.
     if (ref.watch(coverModeProvider)) return const CoverGate();
     final l = context.l10n;

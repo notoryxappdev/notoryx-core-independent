@@ -3674,5 +3674,9 @@
   "demoAbout": "Poobzerajte sa s predstieraným rádiom a vymyslenými ľuďmi. Nič sa neposiela a po odchode všetko zmizne.",
   "demoBanner": "Ukážka: nič tu nie je skutočné a nič sa neposiela.",
   "demoLeave": "Odísť",
-  "demoNoSafety": "Toto je ukážka. Neodoslalo sa žiadne volanie o pomoc ani hlásenie."
+  "demoNoSafety": "Toto je ukážka. Neodoslalo sa žiadne volanie o pomoc ani hlásenie.",
+  "demoGateTitle": "Nie je v ukážke",
+  "demoGateBody": "Toto pracuje s vašimi skutočnými rádiami, súbormi alebo nastaveniami, preto to ukážka vynecháva.",
+  "demoMapEmpty": "Mapa bez pozadia: ukážka nič nesťahuje.",
+  "connSwitchFailed": "Nepodarilo sa pripojiť k {name}. Návrat k {back}."
 }

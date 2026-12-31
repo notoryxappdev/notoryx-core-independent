@@ -10,6 +10,7 @@ import '../data/data.dart';
 import '../radio/radio.dart';
 import '../l10n/l10n.dart';
 import 'trace_card_view.dart';
+import '../app/demo_mode.dart';
 
 /// Saves a trace card picture. Returns whether it was saved. Tests replace
 /// this.
@@ -17,12 +18,13 @@ final traceCardSaverProvider =
     Provider<Future<bool> Function(String name, Uint8List bytes)>(
       (ref) =>
           (name, bytes) async =>
+              !demoRefuses(ref) &&
               await FilePicker.saveFile(
-                fileName: name,
-                bytes: bytes,
-                dialogTitle: 'Save trace card',
-              ) !=
-              null,
+                    fileName: name,
+                    bytes: bytes,
+                    dialogTitle: 'Save trace card',
+                  ) !=
+                  null,
     );
 
 /// Sends a trace along the route to [contact] and back, then shows how

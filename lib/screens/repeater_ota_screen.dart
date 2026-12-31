@@ -12,6 +12,8 @@ import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
 import 'ota_update_screen.dart';
+import '../app/demo_mode.dart';
+import 'demo_gate.dart';
 
 /// Guides an admin through updating a repeater's firmware over the air:
 /// pick it and log in, read what will happen, send the command that puts
@@ -171,6 +173,7 @@ class _RepeaterOtaScreenState extends ConsumerState<RepeaterOtaScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(demoModeProvider)) return const DemoGate();
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final radioKey = ref.watch(radioKeyProvider);

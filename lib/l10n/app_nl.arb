@@ -3674,5 +3674,9 @@
   "demoAbout": "Kijk rond met een nepradio en verzonnen mensen. Er wordt niets verzonden en alles is weg als je de demo verlaat.",
   "demoBanner": "Demo: niets hier is echt en er wordt niets verzonden.",
   "demoLeave": "Verlaten",
-  "demoNoSafety": "Dit is de demo. Er is geen noodoproep of statusbericht verzonden."
+  "demoNoSafety": "Dit is de demo. Er is geen noodoproep of statusbericht verzonden.",
+  "demoGateTitle": "Niet in de demo",
+  "demoGateBody": "Dit werkt met je echte radio’s, bestanden of instellingen. Daarom laat de demo het weg.",
+  "demoMapEmpty": "Geen kaartachtergrond: de demo downloadt niets.",
+  "connSwitchFailed": "Verbinden met {name} is niet gelukt. Terug naar {back}."
 }

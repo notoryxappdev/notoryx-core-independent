@@ -3674,5 +3674,9 @@
   "demoAbout": "Rozejrzyj się z udawanym radiem i zmyślonymi osobami. Nic nie jest wysyłane, a po wyjściu wszystko znika.",
   "demoBanner": "Demo: nic tu nie jest prawdziwe i nic nie jest wysyłane.",
   "demoLeave": "Wyjdź",
-  "demoNoSafety": "To jest demo. Nie wysłano wezwania pomocy ani meldunku."
+  "demoNoSafety": "To jest demo. Nie wysłano wezwania pomocy ani meldunku.",
+  "demoGateTitle": "Niedostępne w demo",
+  "demoGateBody": "Ta część działa na prawdziwych radiach, plikach lub ustawieniach, dlatego demo ją pomija.",
+  "demoMapEmpty": "Mapa bez tła: demo niczego nie pobiera.",
+  "connSwitchFailed": "Nie udało się połączyć z {name}. Powrót do {back}."
 }

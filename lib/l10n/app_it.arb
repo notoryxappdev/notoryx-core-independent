@@ -3674,5 +3674,9 @@
   "demoAbout": "Dai un’occhiata con una radio finta e persone inventate. Non viene inviato nulla e tutto sparisce quando esci.",
   "demoBanner": "Demo: qui nulla è reale e nulla viene inviato.",
   "demoLeave": "Esci",
-  "demoNoSafety": "Questa è la demo. Non è stata inviata nessuna richiesta di aiuto né conferma che stai bene."
+  "demoNoSafety": "Questa è la demo. Non è stata inviata nessuna richiesta di aiuto né conferma che stai bene.",
+  "demoGateTitle": "Non nella demo",
+  "demoGateBody": "Questa parte usa le tue radio, i tuoi file o le tue impostazioni reali, quindi la demo la lascia fuori.",
+  "demoMapEmpty": "Mappa senza sfondo: la demo non scarica nulla.",
+  "connSwitchFailed": "Impossibile collegarsi a {name}. Si torna a {back}."
 }

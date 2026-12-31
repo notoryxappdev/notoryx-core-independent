@@ -3674,5 +3674,9 @@
   "demoAbout": "Découvrez l’app avec une radio fictive et des personnes inventées. Rien n’est envoyé, et tout disparaît quand vous quittez.",
   "demoBanner": "Démo : rien ici n’est réel et rien n’est envoyé.",
   "demoLeave": "Quitter",
-  "demoNoSafety": "C’est la démo. Aucun appel à l’aide ni pointage n’a été envoyé."
+  "demoNoSafety": "C’est la démo. Aucun appel à l’aide ni pointage n’a été envoyé.",
+  "demoGateTitle": "Pas dans la démo",
+  "demoGateBody": "Cette partie utilise vos vraies radios, vos fichiers ou vos réglages. La démo la laisse donc de côté.",
+  "demoMapEmpty": "Carte sans fond : la démo ne télécharge rien.",
+  "connSwitchFailed": "Connexion à {name} impossible. Retour à {back}."
 }

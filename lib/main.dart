@@ -236,6 +236,20 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
         WidgetsBinding.instance.addPostFrameCallback((_) => _openChat(tapped));
       }
     });
+    // Said over whatever page is open: the connection page is gone by now.
+    ref.listen(switchFailureProvider, (_, failure) {
+      if (failure == null) return;
+      final l10n = context.l10n;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${l10n.connSwitchFailed(failure.name, failure.back)} '
+            '${connectionErrorText(l10n, failure.error)}',
+          ),
+          duration: const Duration(seconds: 8),
+        ),
+      );
+    });
     final state = ref.watch(connectionProvider);
     final saved = ref.watch(savedRadiosProvider);
     // A radio can appear while none is connected, by restoring a backup.

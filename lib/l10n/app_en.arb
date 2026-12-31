@@ -5948,5 +5948,19 @@
   "demoAbout": "Look around with a pretend radio and made up people. Nothing is sent, and everything in it is gone when you leave.",
   "demoBanner": "Demo: nothing here is real and nothing is sent.",
   "demoLeave": "Leave",
-  "demoNoSafety": "This is the demo. No call for help or check-in was sent."
+  "demoNoSafety": "This is the demo. No call for help or check-in was sent.",
+  "demoGateTitle": "Not in the demo",
+  "demoGateBody": "This works with your real radios, files or settings, so the demo leaves it out.",
+  "demoMapEmpty": "No map background: the demo downloads nothing.",
+  "connSwitchFailed": "Couldn’t connect to {name}. Going back to {back}.",
+  "@connSwitchFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "back": {
+        "type": "String"
+      }
+    }
+  }
 }

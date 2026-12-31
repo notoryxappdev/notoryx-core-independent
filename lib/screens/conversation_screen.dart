@@ -71,6 +71,7 @@ import 'link_preview_card.dart';
 import 'mesh_photo_view.dart';
 import 'sarneg/sarneg.dart';
 import 'sarneg/sarneg_ui.dart';
+import '../app/demo_mode.dart';
 
 /// One direct or channel conversation with a box to reply.
 class ConversationScreen extends ConsumerStatefulWidget {
@@ -594,6 +595,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     if (last != null &&
         DateTime.now().difference(last) < const Duration(minutes: 5)) {
       messenger.showSnackBar(SnackBar(content: Text(l10n.photoWait)));
+      return;
+    }
+    if (ref.read(demoModeProvider)) {
+      ref.read(demoRefusalsProvider.notifier).add();
       return;
     }
     final file = await FilePicker.pickFile(type: FileType.image);

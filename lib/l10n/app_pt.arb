@@ -3674,5 +3674,9 @@
   "demoAbout": "Explore com um rádio de faz de conta e pessoas inventadas. Nada é enviado, e tudo desaparece quando sair.",
   "demoBanner": "Demonstração: nada aqui é real e nada é enviado.",
   "demoLeave": "Sair",
-  "demoNoSafety": "Isto é a demonstração. Nenhum pedido de ajuda nem aviso de que está bem foi enviado."
+  "demoNoSafety": "Isto é a demonstração. Nenhum pedido de ajuda nem aviso de que está bem foi enviado.",
+  "demoGateTitle": "Não está na demonstração",
+  "demoGateBody": "Isto usa os seus rádios, ficheiros ou definições reais, por isso a demonstração deixa-o de fora.",
+  "demoMapEmpty": "Mapa sem fundo: a demonstração não transfere nada.",
+  "connSwitchFailed": "Não foi possível conectar a {name}. A voltar a {back}."
 }

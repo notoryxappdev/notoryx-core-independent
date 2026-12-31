@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/data.dart';
 import 'connection.dart';
+import 'demo_mode.dart';
 
 final dbKeyStoreProvider = Provider<DbKeyStore>(
   (ref) => const SecureDbKeyStore(),
@@ -19,6 +20,8 @@ class DbEncryption extends AsyncNotifier<bool> {
 
   /// Encrypts or decrypts now. Throws [DbEncryptionException] on failure.
   Future<void> set(bool on) async {
+    // The file and key are the real app's, whatever database is open.
+    refuseInDemo(ref.read(demoModeProvider));
     final db = ref.read(databaseProvider);
     final file = await meshDatabaseFile();
     final keys = ref.read(dbKeyStoreProvider);
@@ -39,6 +42,7 @@ class DbEncryption extends AsyncNotifier<bool> {
 final dbEncryptionDefaultProvider = FutureProvider<EncryptionDefault>((
   ref,
 ) async {
+  if (ref.read(demoModeProvider)) return EncryptionDefault.notHere;
   try {
     final result = await applyEncryptionDefault(
       ref.read(databaseProvider),

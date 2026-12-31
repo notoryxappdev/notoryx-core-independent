@@ -57,13 +57,30 @@ class DemoLayer extends ConsumerWidget {
   }
 }
 
-class _DemoApp extends ConsumerWidget {
+class _DemoApp extends ConsumerStatefulWidget {
   const _DemoApp();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_DemoApp> createState() => _DemoAppState();
+}
+
+class _DemoAppState extends ConsumerState<_DemoApp> {
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(demoRefusalsProvider, (_, _) {
+      final messenger = _messenger.currentState;
+      if (messenger == null) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(messenger.context.l10n.demoGateBody)),
+        );
+    });
     final theme = ref.watch(appearanceProvider.select((a) => a.theme));
     return MaterialApp(
+      scaffoldMessengerKey: _messenger,
       theme: themeFor(theme, Brightness.light),
       darkTheme: themeFor(theme, Brightness.dark),
       themeMode: theme.mode,

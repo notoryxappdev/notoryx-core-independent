@@ -3674,5 +3674,9 @@
   "demoAbout": "Sieh dich mit einem vorgetäuschten Funkgerät und erfundenen Leuten um. Nichts wird gesendet, und beim Verlassen ist alles darin weg.",
   "demoBanner": "Demo: Hier ist nichts echt und nichts wird gesendet.",
   "demoLeave": "Verlassen",
-  "demoNoSafety": "Das ist die Demo. Es wurde kein Notruf und keine Statusmeldung gesendet."
+  "demoNoSafety": "Das ist die Demo. Es wurde kein Notruf und keine Statusmeldung gesendet.",
+  "demoGateTitle": "Nicht in der Demo",
+  "demoGateBody": "Das arbeitet mit deinen echten Funkgeräten, Dateien oder Einstellungen. Deshalb lässt die Demo es weg.",
+  "demoMapEmpty": "Kein Kartenhintergrund: Die Demo lädt nichts herunter.",
+  "connSwitchFailed": "Verbindung mit {name} hat nicht geklappt. Es geht zurück zu {back}."
 }

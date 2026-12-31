@@ -13,6 +13,8 @@ import 'coverage_map.dart';
 import 'coverage_report_screen.dart';
 import 'coverage_screen.dart';
 import 'coverage_share_screen.dart';
+import '../app/demo_mode.dart';
+import 'demo_gate.dart';
 
 /// The colour for a hexagon's best SNR.
 Color hexagonColor(double? snr) => switch (snr) {
@@ -81,6 +83,7 @@ class HexagonsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(demoModeProvider)) return const DemoGate();
     final l10n = context.l10n;
     final state = ref.watch(coverageSharingProvider);
     final hexagons = ref.watch(coverageHexagonsProvider);

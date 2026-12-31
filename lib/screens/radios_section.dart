@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' hide Radio;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/cover_mode.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 
@@ -29,7 +30,10 @@ class RadiosSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(connectionProvider);
     // With a radio in use, its own chats are what the app shows.
-    if (state is Connected || state is Reconnecting) {
+    // Under the cover the names of the others stay out of sight.
+    if (state is Connected ||
+        state is Reconnecting ||
+        ref.watch(coverModeProvider)) {
       return const SizedBox.shrink();
     }
     final saved = ref.watch(savedRadiosProvider).value ?? const [];

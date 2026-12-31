@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -48,6 +50,15 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
       );
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _startTimer(Duration every) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(safetyProvider.notifier).startTimer(every);
+    } on SafetyException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
     }
   }
 
@@ -402,7 +413,7 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
                       if (d == null) {
                         safety.stopTimer();
                       } else {
-                        safety.startTimer(d);
+                        unawaited(_startTimer(d));
                       }
                     },
             ),

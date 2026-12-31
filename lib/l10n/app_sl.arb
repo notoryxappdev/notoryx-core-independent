@@ -3674,5 +3674,9 @@
   "demoAbout": "Razglejte se z navideznim radiem in izmišljenimi ljudmi. Nič se ne pošlje in ob izhodu vse izgine.",
   "demoBanner": "Predstavitev: tu ni nič resnično in nič se ne pošlje.",
   "demoLeave": "Zapusti",
-  "demoNoSafety": "To je predstavitev. Klic na pomoč ali prijava nista bila poslana."
+  "demoNoSafety": "To je predstavitev. Klic na pomoč ali prijava nista bila poslana.",
+  "demoGateTitle": "Ni v predstavitvi",
+  "demoGateBody": "To dela z vašimi pravimi radii, datotekami ali nastavitvami, zato ga predstavitev izpusti.",
+  "demoMapEmpty": "Zemljevid brez ozadja: predstavitev ničesar ne prenaša.",
+  "connSwitchFailed": "Povezava z {name} ni uspela. Vračanje na {back}."
 }

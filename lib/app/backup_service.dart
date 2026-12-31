@@ -11,6 +11,7 @@ import '../data/backup_crypto.dart';
 import '../data/core_import.dart';
 import 'about.dart';
 import 'connection.dart';
+import 'demo_mode.dart';
 import 'language.dart';
 import 'db_encryption_control.dart';
 import 'message_filters.dart';
@@ -81,6 +82,7 @@ class BackupService {
   /// Makes an encrypted backup of everything and asks where to save it.
   /// Returns false if the person cancelled the save.
   Future<bool> backUp(String password) async {
+    refuseInDemo(_ref.read(demoModeProvider));
     final db = _ref.read(databaseProvider);
     final temp = await _ref.read(backupTempProvider.future);
     final app = await _ref.read(appVersionProvider.future);
@@ -101,7 +103,10 @@ class BackupService {
   }
 
   /// Asks for a backup file. Null if cancelled.
-  Future<Uint8List?> pick() => _ref.read(backupFilesProvider).pick();
+  Future<Uint8List?> pick() async {
+    refuseInDemo(_ref.read(demoModeProvider));
+    return _ref.read(backupFilesProvider).pick();
+  }
 
   /// Opens a picked file with its password. Throws [BackupException].
   Future<OpenedBackup> open(Uint8List file, String password) async {
@@ -118,6 +123,7 @@ class BackupService {
     Uint8List file,
     String password,
   ) async {
+    refuseInDemo(_ref.read(demoModeProvider));
     final messages = await Isolate.run(
       () => coreHistory(openCoreBackup(file, password)),
     );
@@ -139,6 +145,7 @@ class BackupService {
   }
 
   Future<RestoreSummary> restore(OpenedBackup backup) async {
+    refuseInDemo(_ref.read(demoModeProvider));
     final state = _ref.read(connectionProvider);
     if (state is! Disconnected && state is! ViewingSaved) {
       throw BackupException(_ref.read(appL10nProvider).disconnectRadioFirst);

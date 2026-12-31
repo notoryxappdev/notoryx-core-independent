@@ -25,7 +25,10 @@ String radioLinkName(AppLocalizations l10n, RadioTarget target) =>
 /// to get it back, let go of it or forget it. Shows nothing when there is no
 /// radio to speak of.
 class RadioConnectionCard extends ConsumerWidget {
-  const RadioConnectionCard({super.key});
+  const RadioConnectionCard({required this.onConnect, super.key});
+
+  /// Connects to a radio the way the page does, ending its search first.
+  final void Function(RadioTarget target) onConnect;
 
   Future<void> _forget(BuildContext context, WidgetRef ref, String name) async {
     final messenger = ScaffoldMessenger.of(context);
@@ -174,10 +177,7 @@ class RadioConnectionCard extends ConsumerWidget {
                 else
                   FilledButton(
                     key: const ValueKey('connection-reconnect'),
-                    onPressed: () {
-                      controller.stopViewingSaved();
-                      unawaited(controller.connect(target));
-                    },
+                    onPressed: () => onConnect(target),
                     child: Text(l10n.connReconnect),
                   ),
                 if (saved != null && state is! Connecting)

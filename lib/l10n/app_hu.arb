@@ -3674,5 +3674,9 @@
   "demoAbout": "Nézz körül egy kitalált rádióval és kitalált emberekkel. Semmi sem megy ki, és kilépéskor minden eltűnik.",
   "demoBanner": "Demó: itt semmi sem valódi, és semmi sem megy ki.",
   "demoLeave": "Kilépés",
-  "demoNoSafety": "Ez a demó. Nem ment ki segélykérés vagy bejelentkezés."
+  "demoNoSafety": "Ez a demó. Nem ment ki segélykérés vagy bejelentkezés.",
+  "demoGateTitle": "Nincs a demóban",
+  "demoGateBody": "Ez a valódi rádióiddal, fájljaiddal vagy beállításaiddal dolgozik, ezért a demó kihagyja.",
+  "demoMapEmpty": "Nincs térképháttér: a demó semmit sem tölt le.",
+  "connSwitchFailed": "Nem sikerült csatlakozni ehhez: {name}. Visszatérés ehhez: {back}."
 }

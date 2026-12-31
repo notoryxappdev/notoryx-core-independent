@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/hop_names.dart';
 import '../l10n/l10n.dart';
+import '../app/demo_mode.dart';
+import 'demo_gate.dart';
 
 /// How repeater IDs in paths get names: online lookup for unknown IDs, and
 /// the memory for IDs several known repeaters share.
@@ -32,6 +34,7 @@ class _HopNamesScreenState extends ConsumerState<HopNamesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(demoModeProvider)) return const DemoGate();
     final l = context.l10n;
     final names = ref.watch(hopNamesProvider);
     final notifier = ref.read(hopNamesProvider.notifier);

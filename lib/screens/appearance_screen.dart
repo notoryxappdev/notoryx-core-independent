@@ -14,6 +14,8 @@ import '../app/stale_nodes.dart';
 import 'background_layer.dart';
 import 'coordinates_view.dart';
 import 'gif_view.dart';
+import '../app/demo_mode.dart';
+import 'demo_gate.dart';
 
 /// Pick a theme and the size of chat text.
 class AppearanceScreen extends ConsumerWidget {
@@ -21,6 +23,7 @@ class AppearanceScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(demoModeProvider)) return const DemoGate();
     final look = ref.watch(appearanceProvider);
     final notifier = ref.read(appearanceProvider.notifier);
     final index = chatScales.indexOf(look.chatScale);

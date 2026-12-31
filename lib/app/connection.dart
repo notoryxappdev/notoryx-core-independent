@@ -125,9 +125,13 @@ class ConnectionController extends Notifier<RadioConnectionState> {
   /// Setting that holds the last radio, as JSON.
   static const lastRadioSetting = 'last_radio';
 
-  RadioLink? _link;
-  RadioSession? _session;
-  MeshSync? _sync;
+  /// The connection in use or being made. An attempt that is no longer this
+  /// one closes what it opened itself, and nothing else.
+  _Attempt? _current;
+
+  /// Every attempt with something still open, given up or not.
+  final _attempts = <_Attempt>{};
+
   Timer? _retry;
 
   /// The radio last connected this run, for saving the reconnect setting.
@@ -175,16 +179,54 @@ class ConnectionController extends Notifier<RadioConnectionState> {
     _log.add('connect tapped: ${target.label}');
     _retry?.cancel();
     final generation = ++_generation;
-    await _teardown();
     state = Connecting(target);
+    await _teardown();
     try {
       await _open(target, generation);
     } on Object catch (error) {
       _log.add('connect failed: $error');
-      await _teardown();
-      if (ref.mounted && generation == _generation) {
-        state = Disconnected(error: _describe(error));
-      }
+      if (!_stale(generation)) state = Disconnected(error: _describe(error));
+    }
+  }
+
+  /// Lets go of the radio in use, or being reconnected, and connects to
+  /// [target]. If that fails it goes back to the radio that was in use, and
+  /// [switchFailureProvider] says so. That radio stays the one the app goes
+  /// to at launch until the new one has connected.
+  Future<void> switchTo(RadioTarget target) async {
+    final back = switch (state) {
+      Connected(:final radio, :final target) => Reconnecting(
+        target: target,
+        radioKey: radio.key,
+        radioName: radio.self.name,
+      ),
+      final Reconnecting now => Reconnecting(
+        target: now.target,
+        radioKey: now.radioKey,
+        radioName: now.radioName,
+      ),
+      _ => null,
+    };
+    if (back == null) return connect(target);
+    _log.add('switch tapped: ${target.label}');
+    _retry?.cancel();
+    final generation = ++_generation;
+    state = Connecting(target);
+    await _teardown();
+    try {
+      await _open(target, generation);
+    } on Object catch (error) {
+      _log.add('switch failed: $error');
+      if (_stale(generation)) return;
+      ref
+          .read(switchFailureProvider.notifier)
+          .report(
+            name: target.label,
+            back: back.radioName,
+            error: _describe(error),
+          );
+      state = back;
+      await _tryReconnect(back, generation);
     }
   }
 
@@ -192,11 +234,17 @@ class ConnectionController extends Notifier<RadioConnectionState> {
   Future<void> disconnect() async {
     _log.add('disconnect tapped');
     _retry?.cancel();
-    _generation++;
+    final generation = ++_generation;
     await _teardown();
-    await _saveLast(autoConnect: false);
-    if (ref.mounted) state = const Disconnected();
+    // Another radio may have been asked for meanwhile; that wins.
+    if (_stale(generation)) return;
+    await _saveLast(autoConnect: false, generation: generation);
+    if (!_stale(generation)) state = const Disconnected();
   }
+
+  /// Whether the person, or the end of the app, has overtaken what began as
+  /// [generation].
+  bool _stale(int generation) => !ref.mounted || generation != _generation;
 
   /// Opens what's saved for a radio, without connecting to anything.
   void viewSaved({
@@ -221,9 +269,11 @@ class ConnectionController extends Notifier<RadioConnectionState> {
   void retryNow() {
     final current = state;
     if (current is! Reconnecting) return;
+    // A try that is under way is as fast as it gets.
+    if (_current case final now? when !now.givenUp) return;
     _log.add('try now tapped');
     _retry?.cancel();
-    _tryReconnect(current, _generation);
+    _tryReconnect(current, ++_generation);
   }
 
   /// Closes the link to a connected radio that no longer answers, and
@@ -281,6 +331,7 @@ class ConnectionController extends Notifier<RadioConnectionState> {
 
   Future<void> _resumeLastRadio() async {
     _SavedRadio? saved;
+    final generation = _generation;
     try {
       await _log.load();
       _log.add('app started');
@@ -297,7 +348,8 @@ class ConnectionController extends Notifier<RadioConnectionState> {
       _log.add('last radio ${saved.target.label}: auto-connect is off');
       return;
     }
-    if (!ref.mounted || (state is! Disconnected && state is! ViewingSaved)) {
+    if (_stale(generation) ||
+        (state is! Disconnected && state is! ViewingSaved)) {
       return;
     }
     final reconnecting = Reconnecting(
@@ -306,38 +358,77 @@ class ConnectionController extends Notifier<RadioConnectionState> {
       radioName: saved.radioName,
     );
     state = reconnecting;
-    _tryReconnect(reconnecting, _generation);
+    _tryReconnect(reconnecting, generation);
   }
 
+  /// Longest to wait for an earlier attempt at the same radio to be gone.
+  static const _olderLimit = Duration(seconds: 30);
+
   Future<void> _open(RadioTarget target, int generation) async {
-    _log.add('opening ${target.label}');
-    final link = _link = await ref.read(radioConnectorProvider).open(target);
-    // Watch for the drop straight away, so one during setup isn't missed.
-    unawaited(link.done.then((_) => _onLinkDropped(link)));
-    final session = _session = RadioSession(link);
-    final sync = _sync = MeshSync(
-      session,
-      ref.read(storeProvider),
-      judge: ref.read(messageFiltersProvider).judge,
-    );
-    final radio = await sync.start();
-    if (!ref.mounted || generation != _generation) {
-      _log.add('connected, but no longer wanted; closing');
-      await _teardown();
-      return;
-    }
-    _lastName = radio.self.name;
-    _lastKey = radio.key;
-    state = Connected(radio: radio, sync: sync, target: target);
+    final own = _Attempt(target);
+    // Two links to the same radio would get in each other's way: closing the
+    // one that isn't wanted would close the other too.
+    final older = [
+      for (final a in _attempts)
+        if (a.address == own.address) a.over,
+    ];
+    _attempts.add(own);
+    unawaited(own.over.whenComplete(() => _attempts.remove(own)));
+    _current = own;
+    bool stale() => own.givenUp || _stale(generation);
     try {
-      await _saveLast(autoConnect: true, target: target);
+      if (older.isNotEmpty) {
+        _log.add('waiting for the earlier try to end');
+        await Future.wait(older)
+            .timeout(_olderLimit, onTimeout: () => const []);
+        if (stale()) return await _drop(own);
+      }
+      _log.add('opening ${target.label}');
+      final link = await ref.read(radioConnectorProvider).open(target);
+      own.link = link;
+      if (stale()) return await _drop(own);
+      // Watch for the drop straight away, so one during setup isn't missed.
+      unawaited(link.done.then((_) => _onLinkDropped(link)));
+      final session = own.session = RadioSession(link);
+      final sync = own.sync = MeshSync(
+        session,
+        ref.read(storeProvider),
+        judge: ref.read(messageFiltersProvider).judge,
+      );
+      final radio = await sync.start();
+      if (stale()) return await _drop(own);
+      _lastName = radio.self.name;
+      _lastKey = radio.key;
+      state = Connected(radio: radio, sync: sync, target: target);
+    } on Object {
+      if (identical(_current, own)) _current = null;
+      try {
+        await own.end();
+      } on Object catch (error) {
+        _log.add('closing after a failed try: $error');
+      }
+      rethrow;
+    }
+    try {
+      await _saveLast(
+        autoConnect: true,
+        target: target,
+        generation: generation,
+      );
     } on Object catch (error) {
       _log.add('could not save the last radio: $error');
     }
   }
 
+  /// Closes what an attempt nobody waits for any more has opened.
+  Future<void> _drop(_Attempt attempt) async {
+    _log.add('no longer wanted; closing');
+    await attempt.end();
+  }
+
   Future<void> _onLinkDropped(RadioLink link) async {
-    if (!ref.mounted || link != _link) return; // already replaced or closed
+    // Already replaced or closed.
+    if (!ref.mounted || link != _current?.link) return;
     final current = state;
     _log.add('link dropped while ${_describeState(current)}');
     if (current is! Connected) return; // setup fails and retries on its own
@@ -360,7 +451,7 @@ class ConnectionController extends Notifier<RadioConnectionState> {
     } on Object catch (error) {
       _log.add('closing the old link failed: $error');
     }
-    if (!ref.mounted || generation != _generation) return;
+    if (_stale(generation)) return;
     _schedule(reconnecting, generation);
   }
 
@@ -373,13 +464,12 @@ class ConnectionController extends Notifier<RadioConnectionState> {
   }
 
   Future<void> _tryReconnect(Reconnecting from, int generation) async {
-    if (!ref.mounted || generation != _generation) return;
+    if (_stale(generation)) return;
     try {
       await _open(from.target, generation);
     } on Object catch (error) {
       _log.add('reconnect failed: $error');
-      await _teardown();
-      if (!ref.mounted || generation != _generation) return;
+      if (_stale(generation)) return;
       final next = Reconnecting(
         target: from.target,
         radioKey: from.radioKey,
@@ -392,18 +482,16 @@ class ConnectionController extends Notifier<RadioConnectionState> {
     }
   }
 
+  /// Gives up the connection in use or being made.
   Future<void> _teardown() async {
-    final sync = _sync, session = _session, link = _link;
-    _sync = null;
-    _session = null;
-    _link = null;
-    await sync?.stop();
-    await session?.close();
-    await link?.close();
+    final attempt = _current;
+    _current = null;
+    await attempt?.giveUp();
   }
 
   Future<void> _saveLast({
     required bool autoConnect,
+    required int generation,
     RadioTarget? target,
   }) async {
     final store = ref.read(storeProvider);
@@ -412,6 +500,7 @@ class ConnectionController extends Notifier<RadioConnectionState> {
     final key = _lastKey ?? saved?.radioKey;
     final name = _lastName ?? saved?.radioName;
     if (chosen == null || key == null || name == null) return;
+    if (_stale(generation)) return;
     await store.saveSetting(
       lastRadioSetting,
       jsonEncode({
@@ -473,6 +562,83 @@ String connectionErrorText(AppLocalizations l10n, String error) =>
       ),
       _ => error,
     };
+
+/// One try at a connection, from opening the link on, with all it opened.
+final class _Attempt {
+  _Attempt(RadioTarget target)
+    : address = switch (target) {
+        BleTarget(:final deviceId) => 'ble $deviceId',
+        UsbTarget(:final id) => 'usb $id',
+        TcpTarget(:final host, :final port) => 'tcp $host:$port',
+        DemoTarget() => 'demo',
+      };
+
+  /// What it connects to, whatever that is called.
+  final String address;
+
+  RadioLink? link;
+  RadioSession? session;
+  MeshSync? sync;
+
+  bool givenUp = false;
+  Future<void>? _closing;
+  final _over = Completer<void>();
+
+  /// Done once nothing of it is open any more.
+  Future<void> get over => _over.future;
+
+  /// Closes what is open. A link that is still being opened can't be: the
+  /// attempt closes it when it comes, with [end].
+  Future<void> giveUp() {
+    givenUp = true;
+    return link == null ? Future.value() : end();
+  }
+
+  Future<void> end() {
+    givenUp = true;
+    return _closing ??= _close();
+  }
+
+  Future<void> _close() async {
+    try {
+      await sync?.stop();
+    } finally {
+      try {
+        await session?.close();
+      } finally {
+        try {
+          await link?.close();
+        } finally {
+          _over.complete();
+        }
+      }
+    }
+  }
+}
+
+/// A switch to the radio called [name] that didn't work out, with the app
+/// going back to the one called [back].
+typedef SwitchFailure = ({String name, String back, String error});
+
+/// The last switch that failed this run, or null.
+final switchFailureProvider = NotifierProvider<SwitchFailures, SwitchFailure?>(
+  SwitchFailures.new,
+);
+
+class SwitchFailures extends Notifier<SwitchFailure?> {
+  @override
+  SwitchFailure? build() => null;
+
+  // Two alike are still two.
+  @override
+  bool updateShouldNotify(SwitchFailure? previous, SwitchFailure? next) => true;
+
+  void report({
+    required String name,
+    required String back,
+    required String error,
+  }) => state = (name: name, back: back, error: error);
+}
 
 typedef _SavedRadio = ({
   RadioTarget target,

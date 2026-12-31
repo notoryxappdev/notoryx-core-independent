@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/mqtt_bridge.dart';
 import '../l10n/l10n.dart';
+import '../app/demo_mode.dart';
+import 'demo_gate.dart';
 
 /// Sets up the MQTT bridge.
 class MqttScreen extends ConsumerStatefulWidget {
@@ -81,6 +83,7 @@ class _MqttScreenState extends ConsumerState<MqttScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(demoModeProvider)) return const DemoGate();
     final config = ref.watch(mqttSettingsProvider).value;
     if (config != null && !_loaded) _load(config);
     final status = ref.watch(mqttStatusProvider);

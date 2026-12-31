@@ -11,6 +11,7 @@ import '../app/getting_started.dart';
 import '../l10n/l10n.dart';
 import 'connect_screen.dart';
 import 'connection_log_screen.dart';
+import 'demo_gate.dart';
 
 /// Helps with a first radio: picks a way to connect, says what to check
 /// when that doesn't work, and leads on to the Get started list. It only
@@ -25,6 +26,7 @@ class SetupGuideScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(demoModeProvider)) return const DemoGate();
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final state = ref.watch(connectionProvider);

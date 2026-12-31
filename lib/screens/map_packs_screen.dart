@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/map_packs.dart';
 import '../l10n/l10n.dart';
+import '../app/demo_mode.dart';
+import 'demo_gate.dart';
 
 /// Import raster MBTiles map packs and pick which one the map uses
 /// offline.
@@ -18,6 +20,7 @@ class _MapPacksScreenState extends ConsumerState<MapPacksScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(demoModeProvider)) return const DemoGate();
     final l10n = context.l10n;
     final packs = ref.watch(mapPacksProvider);
     final active = ref.watch(activeMapPackProvider).value;
