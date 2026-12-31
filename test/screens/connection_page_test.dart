@@ -1,13 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Radio;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/cover_mode.dart';
 import 'package:notoryx_core/app/radio_connector.dart';
 import 'package:notoryx_core/app/wifi_radios.dart';
+import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/l10n/l10n.dart';
 import 'package:notoryx_core/radio/radio.dart' show RadioLink;
 import 'package:notoryx_core/screens/connect_screen.dart';
@@ -96,11 +97,24 @@ void main() {
       tester,
       home: (_) => const ConnectScreen(),
       before: save,
-      overrides: [radioConnectorProvider.overrideWithValue(_Radios())],
+      overrides: [
+        radioConnectorProvider.overrideWithValue(_Radios()),
+        savedRadiosProvider.overrideWith(
+          (ref) => Stream.value([
+            Radio(
+              publicKey: 'cd' * 32,
+              name: 'Hut Base',
+              lastConnectedAt: 1,
+              contactsSince: 0,
+            ),
+          ]),
+        ),
+      ],
     );
     await app.setConnected(false);
     expect(find.text('Ridge Relay'), findsOneWidget);
     expect(find.textContaining('10.0.0.2'), findsOneWidget);
+    expect(find.textContaining('Hut Base'), findsOneWidget);
     ProviderScope.containerOf(tester.element(find.byType(ConnectScreen)))
         .read(coverModeProvider.notifier)
         .raise();
@@ -109,7 +123,7 @@ void main() {
     expect(find.textContaining('10.0.0.2'), findsNothing);
     expect(byKey('connection-card'), findsNothing);
     // Nor the names of radios with chats on this phone.
-    expect(find.byIcon(Icons.forum_outlined), findsNothing);
+    expect(find.textContaining('Hut Base'), findsNothing);
     await app.close();
   });
 
