@@ -273,7 +273,10 @@ class RuokController {
   final String _radioKey;
 
   MeshStore get _store => _ref.read(storeProvider);
-  DateTime _now() => _ref.read(safetyClockProvider)();
+  /// The time to the millisecond, which is how exactly it is stored.
+  DateTime _now() => DateTime.fromMillisecondsSinceEpoch(
+    _ref.read(safetyClockProvider)().millisecondsSinceEpoch,
+  );
 
   /// Sends the question to every trip contact and starts a new round in
   /// place of the last. Returns how many the radio took it for. Throws a

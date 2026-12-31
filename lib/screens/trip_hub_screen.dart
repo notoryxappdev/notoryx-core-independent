@@ -670,8 +670,7 @@ class _RuokCardState extends ConsumerState<_RuokCard> {
               runSpacing: Gap.xs,
               children: [
                 // Only people still on the trip are asked again.
-                if (round != null &&
-                    round.toAskAgain(now).any(roster.contains))
+                if (round != null && round.toAskAgain(now).any(roster.contains))
                   FilledButton.tonal(
                     key: const ValueKey('ruok-again'),
                     onPressed: canAsk ? () => _ask(again: true) : null,

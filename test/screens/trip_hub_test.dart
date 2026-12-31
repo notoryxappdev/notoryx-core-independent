@@ -572,18 +572,19 @@ void main() {
 
     await go(
       app,
-      () => containerOf(
-        tester,
-      ).read(safetyProvider.notifier).removeTripContact(alice),
+      () =>
+          containerOf(tester)
+              .read(safetyProvider.notifier)
+              .removeTripContact(alice),
     );
     // Nobody left to ask again, so the button goes.
     expect(find.byKey(const ValueKey('ruok-again')), findsNothing);
     // And asked for anyway, nothing goes out and they leave the tally.
     late int count;
     await go(app, () async {
-      count = await containerOf(
-        tester,
-      ).read(ruokControllerProvider(app.radioKey)).askAgain();
+      count = await containerOf(tester)
+          .read(ruokControllerProvider(app.radioKey))
+          .askAgain();
     });
     expect(count, 0);
     expect(app.radio.sentTexts.length, asked);

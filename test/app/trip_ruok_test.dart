@@ -101,11 +101,12 @@ void main() {
       expect(answered.people.first.text, 'OK here');
       expect(answered.people.first.answeredAt, after);
       expect(answered.people.first.stateAt(after), RuokState.ok);
-      // A second message doesn't change the answer.
+      // A second message doesn't change the answer, unless it calls for
+      // help.
       expect(
         answered.withAnswer(
           'a1',
-          'HELP',
+          'Back at 6',
           after.add(const Duration(minutes: 1)),
         ),
         isNull,
