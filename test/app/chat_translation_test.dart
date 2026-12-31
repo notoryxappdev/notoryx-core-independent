@@ -195,7 +195,7 @@ void main() {
         reason: 'alerts show the original',
       );
       await rig.post('Bob: SOS das Bein ist gebrochen, bitte kommt');
-      expect(voice.said.last, contains('S O S das Bein'));
+      expect(voice.said.last, startsWith('Bob in trail says: S O S das Bein'));
       final mark = await chatMark(rig.store, rig.key, rig.trail);
       await choices.setReadsIn(mark!, on: false);
       await rig.post('Bob: $_german morgen');
