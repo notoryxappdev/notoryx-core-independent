@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 
+import '../app/text_folding.dart';
 import '../radio/protocol/colour_photo.dart';
 import '../radio/protocol/mesh_photo.dart';
 import '../radio/protocol/photo_sets.dart';
@@ -1561,30 +1562,50 @@ SELECT k FROM asked WHERE short IN (
           .map((rows) => {for (final r in rows) r.thread: _alerts(r)});
 
   /// Chat messages containing [query] (case-insensitive), newest first.
-  /// Console text is left out.
+  /// Console text is left out. A query in another alphabet also finds words
+  /// whose letters were swapped for Latin ones that look the same.
   Future<List<Message>> searchMessages(
     String radioKey,
     String query, {
     int limit = 100,
-  }) {
+  }) async {
     final words = query.trim();
-    if (words.isEmpty) return Future.value(const []);
+    if (words.isEmpty) return const [];
+    // SQLite only knows capitals of plain letters, and no look-alikes. So
+    // letters can be anything at first, and are compared here after that.
+    final folds = _otherLetter.hasMatch(words);
     // Escape LIKE wildcards so "50%" matches literally.
-    final pattern =
-        '%${words.replaceAll(r'\', r'\\').replaceAll('%', r'\%').replaceAll('_', r'\_')}%';
-    return (_db.select(_db.messages)
-          ..where(
-            (m) =>
-                m.radioKey.equals(radioKey) &
-                m.textType.equals(TextType.cliData.value).not() &
-                CustomExpression<bool>(shownSql('')) &
-                (m.body.like(pattern, escapeChar: r'\') |
-                    m.senderName.like(pattern, escapeChar: r'\')),
-          )
-          ..orderBy([(m) => OrderingTerm.desc(m.id)])
-          ..limit(limit))
-        .get();
+    final pattern = folds
+        ? '%${words.replaceAll(_anyLetter, '_')}%'
+        : '%${words.replaceAll(r'\', r'\\').replaceAll('%', r'\%').replaceAll('_', r'\_')}%';
+    final found =
+        (_db.select(_db.messages)
+              ..where(
+                (m) =>
+                    m.radioKey.equals(radioKey) &
+                    m.textType.equals(TextType.cliData.value).not() &
+                    CustomExpression<bool>(shownSql('')) &
+                    (m.body.like(pattern, escapeChar: r'\') |
+                        m.senderName.like(pattern, escapeChar: r'\')),
+              )
+              ..orderBy([(m) => OrderingTerm.desc(m.id)])
+              ..limit(folds ? _searchedAtMost : limit))
+            .get();
+    if (!folds) return found;
+    final wanted = foldText(words);
+    return [
+      for (final m in await found)
+        if (foldText(m.body).contains(wanted) ||
+            foldText(m.senderName ?? '').contains(wanted))
+          m,
+    ].take(limit).toList();
   }
+
+  static final _otherLetter = RegExp(r'[^\x00-\x7F]');
+  static final _anyLetter = RegExp(r'[^0-9\s]', unicode: true);
+
+  /// How many messages a search in another alphabet looks through.
+  static const _searchedAtMost = 5000;
 
   /// Every chat message since [since], newest first, leaving out blocked
   /// senders and command-line traffic. Capped at [limit].

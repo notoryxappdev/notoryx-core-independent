@@ -98,4 +98,7 @@ const demoHiddenSettings = {
   'sentinel',
   'coverage-share',
   'updates',
+  'read-new',
+  'translate-read',
+  'translate-write',
 };

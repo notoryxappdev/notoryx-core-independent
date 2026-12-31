@@ -16,6 +16,7 @@ import '../radio/protocol/colour_photo.dart';
 import '../radio/radio.dart' show TextType;
 import 'app_lock.dart';
 import 'calls_for_help.dart';
+import 'chat_translation.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
 import 'demo.dart';
@@ -29,6 +30,7 @@ import 'reactions.dart';
 import 'read_aloud.dart';
 import 'safety.dart';
 import 'shared_items.dart';
+import 'short_letters.dart';
 
 const readNewSetting = 'read_new_aloud';
 
@@ -65,9 +67,10 @@ const readNewLength = 300;
 final _mention = RegExp(r'@\[([^\]]{1,32})\]');
 final _sos = RegExp(r'\bSOS\b', caseSensitive: false);
 
-/// [body] as it is said: links and positions by what they are, names without
+/// What was [written] as it is said: links and positions by what they are, names without
 /// their brackets, and SOS as its letters.
-String spokenBody(String body, AppLocalizations l10n) {
+String spokenBody(String written, AppLocalizations l10n) {
+  final body = withFullLetters(written);
   final text = StringBuffer();
   var from = 0;
   for (final (:start, :link) in webLinks(body)) {
@@ -304,8 +307,14 @@ final newMessageReaderProvider =
             message.thread,
           );
           if (!ref.mounted) return;
+          final call = callsForHelp(message.body);
+          // A call for help doesn't wait for a translation.
+          final translated = call
+              ? null
+              : await translationToRead(ref, message);
+          if (!ref.mounted) return;
           final text = spokenMessage(
-            message,
+            translated == null ? message : message.copyWith(body: translated),
             chat.title,
             ref.read(appL10nProvider),
           );
@@ -329,9 +338,7 @@ final newMessageReaderProvider =
             }
             if (read.length > 200) read.remove(read.first);
           }
-          ref
-              .read(readingAloudProvider.notifier)
-              .add(text, call: callsForHelp(message.body));
+          ref.read(readingAloudProvider.notifier).add(text, call: call);
         } on Object catch (e) {
           if (ref.mounted) {
             ref.read(connectionLogProvider).add('read aloud: $e');

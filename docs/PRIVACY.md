@@ -28,7 +28,7 @@ Messages, contacts, channels, telemetry, recorded tracks, settings, and any phot
 - **Observer reach:** off unless you turn it on. While it is on, the app sends your radio's public key to analyzer.on8ar.eu, or to another server you enter, to ask which listening stations heard it.
 - **Other coverage maps:** only to maps you add yourself. Each has its own switch and privacy choice, and gets the readings described under Coverage map in the way that map takes them.
 - **TAK:** off unless you turn it on. While it is on, the names and positions of your radio and of the nodes it heard go to your local network, or to the address you enter, every 30 seconds. They are not encrypted.
-- **Translation:** text is translated on your phone. The first time you use a language, after asking you, the app downloads its model from Google, about 30 MB. Google receives your IP address and which language it was.
+- **Translation:** text is translated on your phone. The first time you use a language, after asking you, the app downloads its model from Google, about 30 MB. Google receives your IP address and which language it was. That also goes for messages translated as they come and for translating what you write: both use only languages already on your phone, and ask before getting another.
 - **Support file:** made on your phone from the connection log and facts about the app and the radio. Names, keys, places, addresses, passwords and message text are taken out as well as the app can, and you can read it first. It leaves the app only when you save or copy it.
 - **Sharing and export:** files and text leave the app only when you share or save them yourself.
 

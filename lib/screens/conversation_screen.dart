@@ -38,6 +38,9 @@ import '../app/radios.dart';
 import '../app/read_aloud.dart';
 import '../app/read_new.dart';
 import '../app/reactions.dart';
+import '../app/short_letters.dart';
+import '../app/chat_mark.dart';
+import '../app/chat_translation.dart';
 import '../app/translate.dart';
 import '../app/shared_items.dart';
 import '../app/team_tracking.dart' show parseTeamPost;
@@ -72,7 +75,9 @@ import '../l10n/l10n.dart';
 import '../widgets/chat_zoom.dart';
 import '../widgets/linked_text.dart';
 import '../widgets/notice.dart';
+import 'chat_text_sheet.dart';
 import 'link_preview_card.dart';
+import 'translation_views.dart';
 import 'mesh_photo_view.dart';
 import 'photo_composer_screen.dart';
 import 'sarneg/sarneg.dart';
@@ -432,9 +437,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   /// as it is, leaving the box alone. With no radio connected it's kept, to
   /// go out when that radio is back.
   Future<void> _send([String? quick]) async {
-    final text = quick?.trim() ?? _outgoing(_text.text.trim());
+    final written = quick?.trim() ?? _outgoing(_text.text.trim());
     final radioKey = ref.read(radioKeyProvider);
-    if (text.isEmpty || radioKey == null || _sending) return;
+    if (written.isEmpty || radioKey == null || _sending) return;
     final state = ref.read(connectionProvider);
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
@@ -453,13 +458,14 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         : null;
     // What it costs to wait: the area limit would be lost, and nothing in
     // the chat would show that a reaction hasn't gone out.
-    final canWait = area == null && parseReaction(text) == null;
+    final canWait = area == null && parseReaction(written) == null;
     setState(() => _sending = true);
     try {
+      final text = await asSentIn(_store, radioKey, widget.thread, written);
       if (state is! Connected) {
         if (_limited) {
           // It would go out later without its limit.
-          showNotice(context, l10n.connectToTheRadioFirst);
+          if (mounted) showNotice(context, l10n.connectToTheRadioFirst);
           return;
         }
         if (!await fitsOneMessage(
@@ -528,34 +534,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final l10n = context.l10n;
     final to = Localizations.localeOf(context).languageCode;
     try {
-      final from = await translator.detect(text);
+      final from = await translator.detect(withFullLetters(text));
       var plan = await planTranslation(translator, from: from, to: to);
       if (!mounted) return;
       if (plan is NeedsModels) {
-        final ok = await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text(l10n.downloadModelsTitle),
-            content: Text(
-              l10n.downloadModelsBody(
-                plan is NeedsModels
-                    ? plan.codes.map((c) => c.toUpperCase()).join(', ')
-                    : '',
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(l10n.cancel),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: Text(l10n.download),
-              ),
-            ],
-          ),
-        );
-        if (ok != true) return;
+        final ok = await askForLanguages(context, plan.codes);
+        if (!ok) return;
         messenger.showSnackBar(SnackBar(content: Text(l10n.translating)));
         for (final code in plan.codes) {
           if (!await translator.download(code)) throw StateError('download');
@@ -572,7 +556,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         case NeedsModels():
           break;
         case Ready():
-          final result = await translator.translate(text, from: from!, to: to);
+          final result = await translateKeeping(
+            translator,
+            withFullLetters(text),
+            from: from!,
+            to: to,
+          );
           if (!mounted) return;
           await showDialog<void>(
             context: context,
@@ -767,7 +756,11 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         await sendToThread(state, _store, thread, text, waitIfGone: true);
         said = l10n.forwardedTo(title);
       } else {
-        await _store.saveWaiting(key, thread: thread, body: text);
+        await _store.saveWaiting(
+          key,
+          thread: thread,
+          body: await asSentIn(_store, key, thread, text),
+        );
         said = l10n.goesOutWhenBack;
       }
     } on RadioAway {
@@ -1357,6 +1350,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
             .value
             ?.contains(widget.thread) ??
         false;
+    final mark = radioKey == null
+        ? null
+        : ref.watch(
+            chatMarkProvider((radioKey: radioKey, thread: widget.thread)),
+          );
+    final short = ref.watch(shortLettersProvider(mark));
     // Signed channel posts go out as written.
     final squeezed =
         compressed &&
@@ -1422,12 +1421,22 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
               onPressed: _schedule,
             ),
             IconButton(
-              tooltip: compressed
+              tooltip: hasTextChoices(ref, mark, '')
+                  ? context.l10n.clangChatText
+                  : compressed
                   ? context.l10n.compressionOn
                   : context.l10n.compressionOff,
-              isSelected: compressed,
+              isSelected: compressed || short,
               icon: const Icon(Icons.compress),
-              onPressed: () => _toggleCompression(!compressed),
+              onPressed: () => hasTextChoices(ref, mark, _text.text)
+                  ? showChatTextSheet(
+                      context,
+                      ref,
+                      chat: (radioKey: radioKey!, thread: widget.thread),
+                      mark: mark!,
+                      typed: _text.text,
+                    )
+                  : _toggleCompression(!compressed),
             ),
             if (radioKey != null)
               IconButton(
@@ -1623,6 +1632,19 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                     if (c.type == NodeType.chat.value) c.name,
                 ],
               ),
+            LanguageOffer(mark: mark),
+            if (canWrite)
+              TranslateStrip(
+                controller: _text,
+                mark: mark,
+                fits: (text) => fitsOneMessage(
+                  _store,
+                  widget.thread,
+                  _outgoing(text),
+                  radioKey: radioKey,
+                  radioName: ref.read(radioNameProvider) ?? '',
+                ),
+              ),
             if (_replyTo case final reply? when canWrite)
               _ReplyBanner(
                 name: reply.name,
@@ -1657,7 +1679,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                     Expanded(
                       child: MessageBox(
                         controller: _text,
-                        outgoing: _outgoing,
+                        outgoing: (typed) => short
+                            ? withShortLetters(_outgoing(typed))
+                            : _outgoing(typed),
                         onSend: _send,
                         enabled: canWrite,
                         isChannel: widget.isChannel,
@@ -1852,6 +1876,7 @@ class _Bubble extends StatelessWidget {
                           TeamPositionLine(body: body)
                         else
                           LinkedText(body),
+                        TranslationUnder(message: message),
                         if (!mine) OpenCheckInLabel(body),
                         if (isSarnegMessage(body))
                           SarnegDecodeLine(

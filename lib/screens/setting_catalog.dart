@@ -270,6 +270,20 @@ final List<SettingEntry> allSettings = [
     (l) => l.clangRead,
     () => const MessageOptionsScreen(),
   ),
+  SettingEntry.row(
+    'translate-read',
+    SettingGroup.chats,
+    Icons.translate,
+    (l) => l.clangTrRead,
+    () => const MessageOptionsScreen(),
+  ),
+  SettingEntry.row(
+    'translate-write',
+    SettingGroup.chats,
+    Icons.edit_note,
+    (l) => l.clangTrWrite,
+    () => const MessageOptionsScreen(),
+  ),
   SettingEntry.tile(
     'channel-cleanup',
     SettingGroup.chats,

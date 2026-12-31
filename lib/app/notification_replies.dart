@@ -26,6 +26,7 @@ import 'notifications.dart';
 import 'radios.dart';
 import 'reactions.dart';
 import 'safety.dart';
+import 'short_letters.dart';
 
 /// The buttons on a message's notification.
 const replyAction = 'reply';
@@ -213,7 +214,12 @@ class NotificationReplies {
         draft: text,
       );
     }
-    final body = _asSent(payload, text);
+    final body = await asSentIn(
+      _store,
+      radioKey,
+      chat.thread,
+      _asSent(payload, text),
+    );
     if (_ref.read(chatLimitedProvider(chat.thread))) {
       // From here it would go to everyone. In the chat it can be limited.
       await _ref.read(chatDraftsProvider).add(radioKey, chat.thread, body);

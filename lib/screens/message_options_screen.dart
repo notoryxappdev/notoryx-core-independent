@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/demo_mode.dart';
 import '../app/try_counts.dart';
 import '../l10n/l10n.dart';
 import '../theme/core_palette.dart';
@@ -13,15 +14,16 @@ import '../widgets/core_nav_bar.dart';
 import '../widgets/core_widgets.dart';
 import 'background_layer.dart';
 import 'read_new_tiles.dart';
+import 'translation_tiles.dart';
 
 const _cardMargin = EdgeInsets.fromLTRB(Gap.lg, 0, Gap.lg, Gap.sm);
 
 /// How messages are sent, read out and translated.
-class MessageOptionsScreen extends StatelessWidget {
+class MessageOptionsScreen extends ConsumerWidget {
   const MessageOptionsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     return BackgroundLayer(
       scene: BackdropScene.more,
@@ -36,8 +38,16 @@ class MessageOptionsScreen extends StatelessWidget {
               children: [
                 SectionLabel(l10n.clangTries),
                 const GlassCard(margin: _cardMargin, child: TryCountTiles()),
-                SectionLabel(l10n.clangRead),
-                const GlassCard(margin: _cardMargin, child: ReadNewTiles()),
+                // Neither works in the demo.
+                if (!ref.watch(demoModeProvider)) ...[
+                  SectionLabel(l10n.clangRead),
+                  const GlassCard(margin: _cardMargin, child: ReadNewTiles()),
+                  SectionLabel(l10n.clangTr),
+                  const GlassCard(
+                    margin: _cardMargin,
+                    child: TranslationTiles(),
+                  ),
+                ],
               ],
             ),
           ),
