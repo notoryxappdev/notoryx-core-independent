@@ -32,6 +32,17 @@ const internetPostsKeep = Duration(days: 14);
 
 String _setting(String radioKey) => 'inetposts:$radioKey';
 
+/// The most a packet can carry, in bytes. A server can claim anything.
+const _maxPayload = 255;
+
+/// The most a compressed post may come to, in bytes.
+const _maxExpanded = 1024;
+
+/// What a post says, from [raw] as it was on the air: expanded when it was
+/// compressed, as the radio's own copy is, and only then tidied and cut.
+String _bodyOf(String raw) =>
+    tidyStranger(smazUnwrap(raw, maxBytes: _maxExpanded) ?? raw, 200);
+
 /// A channel post heard over the internet.
 final class InternetPost {
   const InternetPost({
@@ -73,7 +84,8 @@ final class InternetPost {
       InternetPost(
         channel: channel,
         sender: sender,
-        body: body,
+        // Earlier versions kept a compressed post as it came.
+        body: _bodyOf(body),
         sentAt: sentAt,
         gotAt: gotAt,
       ),
@@ -105,6 +117,7 @@ String channelMark(List<int> secret) =>
   // Channel ID, a 2 byte check, then whole blocks.
   final size = payload.length - 3;
   if (secret.length < 16 || size < 16 || size % 16 != 0) return null;
+  if (payload.length > _maxPayload) return null;
   if (payload[0] != sha256.convert(secret).bytes.first) return null;
   final cipher = Uint8List.sublistView(payload, 3);
   final check = Hmac(sha256, secret).convert(cipher).bytes;
@@ -129,7 +142,7 @@ String channelMark(List<int> secret) =>
   final colon = text.indexOf(': ');
   if (colon < 1) return null;
   final sender = tidyStranger(text.substring(0, colon), 32);
-  final body = tidyStranger(text.substring(colon + 2), 200);
+  final body = _bodyOf(text.substring(colon + 2));
   if (sender.isEmpty || body.isEmpty) return null;
   return (
     sender: sender,
