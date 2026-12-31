@@ -783,15 +783,21 @@ class Safety extends AsyncNotifier<SafetyState> {
   });
 
   bool _sendingAgain = false;
+  bool _onceMore = false;
 
   /// Sends what may have gone out on another network once more, now that
   /// the radio is on its own. What can't be sent stays for the next time.
   Future<void> sendAgain() async {
+    // Asked while it is busy, perhaps with another radio: once more, then.
+    _onceMore = true;
     if (_sendingAgain) return;
     _sendingAgain = true;
     try {
       await future;
-      await _calling.sending(_sendAgain);
+      while (_onceMore) {
+        _onceMore = false;
+        await _sendAgain();
+      }
     } on Object catch (e) {
       if (ref.mounted) ref.read(connectionLogProvider).add('sent again: $e');
     } finally {
@@ -821,13 +827,15 @@ class Safety extends AsyncNotifier<SafetyState> {
         if (_current.sosRepeating) await sendSos();
       } else if (late < const Duration(days: 1)) {
         final when = again.at.toLocal();
-        final sends = await _send(
-          // Nobody should take an old position for a new one.
-          late < const Duration(minutes: 10)
-              ? again.text
-              : '${again.text} (from ${_clock(when)})',
-          only: call == SafetyCall.allClear ? null : again.only?.toSet(),
-          exactly: call == SafetyCall.allClear ? again.only : null,
+        final sends = await _calling.sending(
+          () => _send(
+            // Nobody should take an old position for a new one.
+            late < const Duration(minutes: 10)
+                ? again.text
+                : '${again.text} (from ${_clock(when)})',
+            only: call == SafetyCall.allClear ? null : again.only?.toSet(),
+            exactly: call == SafetyCall.allClear ? again.only : null,
+          ),
         );
         if (call == SafetyCall.checkIn) await _noteSends(sends);
       }

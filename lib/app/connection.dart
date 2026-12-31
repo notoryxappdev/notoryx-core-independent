@@ -12,7 +12,6 @@ import 'connection_log.dart';
 import 'cover_mode.dart';
 import 'heard_twice.dart';
 import 'message_filters.dart';
-import 'notifications.dart';
 import 'radio_connector.dart';
 import 'channel_conflicts.dart';
 import 'slot_settings.dart';
@@ -598,7 +597,7 @@ class ConnectionController extends Notifier<RadioConnectionState> {
       _lastName = radio.self.name;
       _lastKey = radio.key;
       state = Connected(radio: radio, sync: sync, target: target);
-      _handOverCollected(sync);
+      ref.read(collectedProvider).add(sync);
     } on Object {
       if (identical(_current, own)) _current = null;
       try {
@@ -617,13 +616,6 @@ class ConnectionController extends Notifier<RadioConnectionState> {
     } on Object catch (error) {
       _log.add('could not save the last radio: $error');
     }
-  }
-
-  /// What follows the connection follows this radio now, so that nothing
-  /// falls between what it had kept and what it hears.
-  void _handOverCollected(MeshSync sync) {
-    if (ref.exists(messageAlertsProvider)) ref.read(messageAlertsProvider);
-    ref.read(collectedProvider).add(sync);
   }
 
   /// Closes what an attempt nobody waits for any more has opened.

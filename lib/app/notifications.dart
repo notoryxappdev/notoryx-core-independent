@@ -502,13 +502,24 @@ final foregroundCheckProvider = Provider<ForegroundCheck>(
 
 /// Notifies about new messages while a radio is connected.
 final messageAlertsProvider = Provider<void>((ref) {
-  final state = ref.watch(connectionProvider);
-  if (state is! Connected) return;
   final alerts = ref.read(_alertsProvider);
-  final sub = state.sync.incoming.listen(
-    (message) => alerts.onMessage(message, myName: state.radio.self.name),
-  );
-  ref.onDispose(sub.cancel);
+  StreamSubscription<Message>? sub;
+  MeshSync? heard;
+  ref.onDispose(() => unawaited(sub?.cancel()));
+  // Follows at once, so that nothing falls between what a radio had kept and
+  // what it hears next.
+  ref.listen(connectionProvider, fireImmediately: true, (_, state) {
+    final sync = state is Connected ? state.sync : null;
+    if (sync == heard) return;
+    heard = sync;
+    unawaited(sub?.cancel());
+    sub = sync?.incoming.listen((message) {
+      final now = ref.read(connectionProvider);
+      final radio = now is Connected && now.sync == sync ? now.radio : null;
+      final name = (radio ?? sync.radio)?.self.name;
+      if (name != null) unawaited(alerts.onMessage(message, myName: name));
+    });
+  });
 });
 
 /// Notifies about [message], heard by a radio called [myName] that isn't the
@@ -606,7 +617,7 @@ class _MessageAlerts {
       );
     }
     if (others.every(
-      (m) => sentWhen(m, now: now, before: null) == SentWhen.longAgo,
+      (m) => sentWhen(m, now: now, before: from.before) == SentWhen.longAgo,
     )) {
       return;
     }

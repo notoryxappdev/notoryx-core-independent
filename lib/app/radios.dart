@@ -1044,9 +1044,6 @@ class RadiosController implements OtherRadios {
       _publish();
       // The followers of the radio in use move over now, not at the next
       // frame, so nothing that comes in between is missed.
-      if (_ref.exists(messageAlertsProvider)) {
-        _ref.read(messageAlertsProvider);
-      }
       if (_ref.exists(outboxSenderProvider)) _ref.read(outboxSenderProvider);
       for (final other in _places) {
         if (other.state is Connected) _attach(other);

@@ -16,8 +16,11 @@ import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/l10n/l10n.dart';
 import 'package:notoryx_core/main.dart';
 import 'package:notoryx_core/presets/area_presets_provider.dart';
+import 'package:notoryx_core/screens/connect_screen.dart';
+import 'package:notoryx_core/screens/home_screen.dart';
 import 'package:notoryx_core/screens/map_tab.dart';
 import 'package:notoryx_core/screens/radios_screen.dart';
+import 'package:notoryx_core/screens/safety_screen.dart';
 
 import '../support/fake_notifier.dart';
 import '../support/open_connect.dart';
@@ -256,6 +259,61 @@ void main() {
     expect(find.textContaining('Your SOS is still on'), findsOneWidget);
     unawaited(safety.endSos());
     await settle(tester);
+    await cleanUp(tester);
+  });
+
+  testWidgets('an SOS can go on on the other radio when this one is gone', (
+    tester,
+  ) async {
+    await withTwo(tester);
+    final safety = app.read(safetyProvider.notifier);
+    await settle(tester);
+    unawaited(safety.setTarget('c:1').then((_) => safety.sendSos()));
+    await settle(tester);
+    final offer = find.text('Use Ridge Relay');
+    expect(offer, findsNothing); // Camp is there
+    camp.outOfReach = true;
+    camp.drop();
+    await settle(tester);
+    expect(offer, findsOneWidget);
+    app.read(coverModeProvider.notifier).raise();
+    await settle(tester);
+    expect(offer, findsNothing);
+    app.read(coverModeProvider.notifier).drop();
+    await settle(tester);
+    await tap(tester, find.byType(SosBanner));
+    expect(find.widgetWithText(AppBar, 'Safety'), findsOneWidget);
+    expect(offer, findsOneWidget);
+    await tap(tester, offer);
+    expect(app.read(radioKeyProvider), ridge.hexKey);
+    expect(ridge.sentTexts.single, startsWith('SOS'));
+    expect(offer, findsNothing);
+    // With nobody to call there, the Safety page says so.
+    await tap(tester, find.byType(SosBanner));
+    unawaited(safety.setTarget('c:0'));
+    await settle(tester);
+    final nobody = find.textContaining('Choose who to call');
+    expect(nobody, findsNothing);
+    unawaited(safety.setTarget(null));
+    await settle(tester);
+    expect(nobody, findsOneWidget);
+    unawaited(safety.endSos(allClear: false));
+    await settle(tester);
+    await cleanUp(tester);
+  });
+
+  testWidgets('no radio takes over while one is being chosen', (tester) async {
+    await pumpApp(tester);
+    expect(app.read(choosingRadioProvider), isFalse);
+    unawaited(
+      Navigator.of(tester.element(find.byType(HomeScreen)))
+          .push(MaterialPageRoute<void>(builder: (_) => const ConnectScreen())),
+    );
+    await settle(tester);
+    expect(app.read(choosingRadioProvider), isTrue);
+    await tester.pageBack();
+    await settle(tester);
+    expect(app.read(choosingRadioProvider), isFalse);
     await cleanUp(tester);
   });
 

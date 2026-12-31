@@ -421,7 +421,9 @@ void main() {
       ridge.outOfReach = false;
       await until(() => others().first.connected);
       await until(
-        () => notifier.shown.any((n) => n.body == 'while you were gone'),
+        () => notifier.shown.any(
+          (n) => n.title == 'Ridge Relay' && n.body.startsWith('1 message'),
+        ),
         'told of what came meanwhile',
       );
     });
