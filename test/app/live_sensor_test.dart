@@ -387,8 +387,8 @@ void main() {
       await wait(100);
       final stopping = live().stop();
       expect(state().active, isFalse);
-      // The answer to the extension arrives after the stop.
-      link.emit([PushCode.binaryResponse, 0, ...u32(0xD0), 100, 0]);
+      // The answer to the extension, the second request, arrives after it.
+      link.emit([PushCode.binaryResponse, 0, ...u32(0xD1), 100, 0]);
       await extending;
       await stopping;
       expect(state().active, isFalse);
@@ -403,6 +403,7 @@ void main() {
       await extending;
       await stopping;
       expect(state().active, isFalse);
+      expect(state().problem, isNull, reason: 'nobody waits for it');
     });
 
     test('updates that arrive are kept, and it still waits', () async {
