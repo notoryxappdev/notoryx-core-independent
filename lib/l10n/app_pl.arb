@@ -4057,5 +4057,12 @@
   "statSnrByMinute": "Średni SNR na minutę",
   "statSaved": "Plik zapisany",
   "cphotoCalling": "Gdy ten telefon wzywa pomocy, zdjęcia nie są wysyłane.",
-  "cphotoStopped": "Zdjęcie nie zostało wysłane w całości. Resztę możesz wysłać z jego menu na czacie."
+  "cphotoStopped": "Zdjęcie nie zostało wysłane w całości. Resztę możesz wysłać z jego menu na czacie.",
+  "mradioCollected": "{count, plural, one{Przyszła {count} wiadomość, gdy to radio nie było połączone} few{Przyszły {count} wiadomości, gdy to radio nie było połączone} many{Przyszło {count} wiadomości, gdy to radio nie było połączone} other{Przyszło {count} wiadomości, gdy to radio nie było połączone}}",
+  "mradioSentAt": "Wysłano o {time}",
+  "mradioSentUnknown": "Nie wiadomo, kiedy to wysłano",
+  "mradioSosOffer": "Używane radio jest poza zasięgiem. Użyj innego, aby Twoje SOS trwało dalej.",
+  "mradioSosUse": "Użyj {name}",
+  "mradioSosNobody": "To radio nie ma żadnej z osób ani żadnego z kanałów, do których poszło Twoje SOS, więc tutaj nie może ono trwać dalej. Wybierz, kogo wezwać.",
+  "mradioSosElsewhere": "Twoje SOS trwa dalej przez to radio, ale nie do wszystkich tych samych osób. Dotknij, aby sprawdzić."
 }

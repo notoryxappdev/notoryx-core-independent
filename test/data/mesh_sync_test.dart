@@ -201,25 +201,31 @@ void main() {
       await sync.sendChannel(1, text, now: now);
       expect(onAir(), contains(text));
 
-      await store.saveSetting(smazSetting(Threads.channel(1)), 'on');
+      await store.saveSetting(smazSetting(key, Threads.channel(1)), 'on');
       await sync.sendChannel(1, text, now: now);
       expect(onAir(), contains(smazWrap(text)));
       final stored = await store.watchThread(key, Threads.channel(1)).first;
       expect(stored.map((m) => m.body), everyElement(text));
 
       final alice = PublicKey(List.filled(32, 1));
-      await store.saveSetting(smazSetting(Threads.direct(alice.hex)), 'on');
+      await store.saveSetting(
+        smazSetting(key, Threads.direct(alice.hex)),
+        'on',
+      );
       await sync.sendDirect(alice, text, now: now);
       expect(onAir(), contains(smazWrap(text)));
     });
 
     test('SOS and check-in sends stay plain', () async {
-      await sync.start(now: now);
-      await store.saveSetting(smazSetting(Threads.channel(1)), 'on');
+      final key = (await sync.start(now: now)).key;
+      await store.saveSetting(smazSetting(key, Threads.channel(1)), 'on');
       await sync.sendChannel(1, text, now: now, compress: false);
       expect(onAir(), contains(text));
       final alice = PublicKey(List.filled(32, 1));
-      await store.saveSetting(smazSetting(Threads.direct(alice.hex)), 'on');
+      await store.saveSetting(
+        smazSetting(key, Threads.direct(alice.hex)),
+        'on',
+      );
       await sync.sendDirect(alice, text, now: now, compress: false);
       expect(onAir(), contains(text));
     });

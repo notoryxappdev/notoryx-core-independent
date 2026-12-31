@@ -7,6 +7,7 @@ import '../app/connection.dart';
 import '../app/cover_mode.dart';
 import '../app/demo.dart';
 import '../app/radio_connector.dart';
+import '../app/radios.dart';
 import '../app/saved_radio.dart';
 import '../app/troubleshooting.dart' show Trouble;
 import 'appearance_screen.dart';
@@ -43,9 +44,15 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
   bool _scanned = false;
   String? _scanError;
 
+  /// While this page is open, no other radio takes the place of the one in
+  /// use by itself: the person is choosing.
+  late final _choosing = ref.read(choosingRadioProvider.notifier);
+
   @override
   void initState() {
     super.initState();
+    // Not while the page is being built.
+    scheduleMicrotask(() => _choosing.show(true));
     // Searching while a radio is in use can disturb it, so then only when
     // asked.
     if (_live(ref.read(connectionProvider))) return;
@@ -56,6 +63,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
   @override
   void dispose() {
     _scan?.cancel();
+    scheduleMicrotask(() => _choosing.show(false));
     super.dispose();
   }
 

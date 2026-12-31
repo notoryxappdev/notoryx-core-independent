@@ -206,6 +206,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           child: Column(
             children: [
               const SosBanner(),
+              const SosRadioOffer(),
               const SafetyMovedBanner(),
               if (connection case Reconnecting(:final attempt, :final error))
                 _ReconnectBanner(attempt: attempt, error: error),

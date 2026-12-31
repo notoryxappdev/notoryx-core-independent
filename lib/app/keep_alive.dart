@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'connection.dart';
+import 'cover_mode.dart';
 import 'language.dart';
 import 'radios.dart';
 import '../l10n/l10n.dart';
@@ -103,6 +104,16 @@ String? keepAliveTextForAll(
   return l10n.mradioKeepAlive(connected.length, all.length);
 }
 
+/// [keepAliveTextForAll] under the cover: what one radio alone would say, as
+/// nobody may see that there are others.
+String? keepAliveTextCovered(
+  RadioConnectionState state,
+  List<OtherRadio> others,
+  AppLocalizations l10n,
+) =>
+    keepAliveText(state, l10n) ??
+    (others.any((r) => r.live) ? l10n.mradioConnected : null);
+
 /// Holds the app in the background while a radio is connected or being
 /// got back, and lets it go once the person disconnects.
 final keepAliveWatcherProvider = Provider<void>((ref) {
@@ -110,7 +121,10 @@ final keepAliveWatcherProvider = Provider<void>((ref) {
   final log = ref.read(connectionLogProvider);
   String? shown;
   void apply(RadioConnectionState state) {
-    final text = keepAliveTextForAll(
+    final say = ref.read(coverModeProvider)
+        ? keepAliveTextCovered
+        : keepAliveTextForAll;
+    final text = say(
       state,
       ref.read(otherRadiosProvider),
       ref.read(appL10nProvider),
@@ -126,10 +140,10 @@ final keepAliveWatcherProvider = Provider<void>((ref) {
 
   apply(ref.read(connectionProvider));
   ref.listen(connectionProvider, (_, next) => apply(next));
-  ref.listen(
-    otherRadiosProvider,
-    (_, _) => apply(ref.read(connectionProvider)),
-  );
+  void again(Object? _, Object? _) => apply(ref.read(connectionProvider));
+  ref
+    ..listen(otherRadiosProvider, again)
+    ..listen(coverModeProvider, again);
 });
 
 /// Whether the battery saver may stop the app in the background, checked

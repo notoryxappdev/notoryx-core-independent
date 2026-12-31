@@ -4057,5 +4057,12 @@
   "statSnrByMinute": "每分钟平均 SNR",
   "statSaved": "文件已保存",
   "cphotoCalling": "此手机正在求救时不会发送照片。",
-  "cphotoStopped": "照片没有全部发出。您可以在聊天中通过照片的菜单发送其余部分。"
+  "cphotoStopped": "照片没有全部发出。您可以在聊天中通过照片的菜单发送其余部分。",
+  "mradioCollected": "{count, plural, other{这台电台未连接期间收到了 {count} 条消息}}",
+  "mradioSentAt": "发送于 {time}",
+  "mradioSentUnknown": "发送时间未知",
+  "mradioSosOffer": "正在使用的电台无法连接。请使用另一台，让您的 SOS 继续。",
+  "mradioSosUse": "使用 {name}",
+  "mradioSosNobody": "这台电台没有您的 SOS 发送过的任何人或频道，因此无法在这里继续。请选择向谁求助。",
+  "mradioSosElsewhere": "您的 SOS 通过这台电台继续，但不会发给所有原来的人。点按查看。"
 }

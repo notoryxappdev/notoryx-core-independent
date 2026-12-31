@@ -4057,5 +4057,12 @@
   "statSnrByMinute": "1 分ごとの平均 SNR",
   "statSaved": "ファイルを保存しました",
   "cphotoCalling": "この電話が助けを求めている間は、写真は送信されません。",
-  "cphotoStopped": "写真をすべて送信できませんでした。残りはチャットの写真のメニューから送信できます。"
+  "cphotoStopped": "写真をすべて送信できませんでした。残りはチャットの写真のメニューから送信できます。",
+  "mradioCollected": "{count, plural, other{この無線機が接続されていない間に{count}件のメッセージが届きました}}",
+  "mradioSentAt": "{time}に送信",
+  "mradioSentUnknown": "送信された時刻は不明です",
+  "mradioSosOffer": "使用中の無線機に届きません。SOSを続けるには別の無線機を使ってください。",
+  "mradioSosUse": "{name}を使う",
+  "mradioSosNobody": "この無線機には、SOSを送った相手もチャンネルもないため、ここでは続けられません。呼ぶ相手を選んでください。",
+  "mradioSosElsewhere": "SOSはこの無線機で続きますが、同じ相手全員には届きません。タップして確認してください。"
 }

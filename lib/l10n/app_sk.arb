@@ -4057,5 +4057,12 @@
   "statSnrByMinute": "Priemerný SNR po minútach",
   "statSaved": "Súbor uložený",
   "cphotoCalling": "Kým tento telefón volá o pomoc, fotky sa neodosielajú.",
-  "cphotoStopped": "Fotka sa neodoslala celá. Zvyšok môžete odoslať z jej ponuky v čete."
+  "cphotoStopped": "Fotka sa neodoslala celá. Zvyšok môžete odoslať z jej ponuky v čete.",
+  "mradioCollected": "{count, plural, one{Prišla {count} správa, kým toto rádio nebolo pripojené} few{Prišli {count} správy, kým toto rádio nebolo pripojené} many{Prišlo {count} správy, kým toto rádio nebolo pripojené} other{Prišlo {count} správ, kým toto rádio nebolo pripojené}}",
+  "mradioSentAt": "Odoslané o {time}",
+  "mradioSentUnknown": "Nie je známe, kedy to bolo odoslané",
+  "mradioSosOffer": "Používané rádio je mimo dosahu. Použite iné, aby vaše SOS pokračovalo.",
+  "mradioSosUse": "Použiť {name}",
+  "mradioSosNobody": "Toto rádio nemá nikoho z ľudí ani žiadny z kanálov, kam išlo vaše SOS, preto tu nemôže pokračovať. Vyberte, koho zavolať.",
+  "mradioSosElsewhere": "Vaše SOS pokračuje cez toto rádio, ale nie ku všetkým tým istým ľuďom. Ťuknutím to skontrolujete."
 }

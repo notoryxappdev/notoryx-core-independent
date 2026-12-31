@@ -4057,5 +4057,12 @@
   "statSnrByMinute": "Gemiddelde SNR per minuut",
   "statSaved": "Bestand opgeslagen",
   "cphotoCalling": "Zolang deze telefoon om hulp roept, worden er geen foto’s verstuurd.",
-  "cphotoStopped": "De foto is niet helemaal verstuurd. De rest kun je versturen via het menu van de foto in de chat."
+  "cphotoStopped": "De foto is niet helemaal verstuurd. De rest kun je versturen via het menu van de foto in de chat.",
+  "mradioCollected": "{count, plural, one{Er kwam {count} bericht binnen terwijl deze radio niet verbonden was} other{Er kwamen {count} berichten binnen terwijl deze radio niet verbonden was}}",
+  "mradioSentAt": "Verzonden om {time}",
+  "mradioSentUnknown": "Wanneer het verzonden is, is niet bekend",
+  "mradioSosOffer": "De radio in gebruik is buiten bereik. Gebruik een andere zodat je SOS doorgaat.",
+  "mradioSosUse": "{name} gebruiken",
+  "mradioSosNobody": "Deze radio heeft niemand en geen kanaal waar je SOS naartoe ging, dus hier kan die niet doorgaan. Kies wie je roept.",
+  "mradioSosElsewhere": "Je SOS gaat door met deze radio, maar niet naar al dezelfde mensen. Tik om te controleren."
 }

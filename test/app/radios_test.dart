@@ -79,6 +79,7 @@ void main() {
         takeOverDelaysProvider.overrideWithValue((
           usual: const Duration(milliseconds: 30),
           failed: const Duration(milliseconds: 60),
+          choosing: const Duration(milliseconds: 400),
         )),
         outboxGapProvider.overrideWithValue(Duration.zero),
         if (updating) updatingFirmwareProvider.overrideWith(_Updating.new),
@@ -420,7 +421,9 @@ void main() {
       ridge.outOfReach = false;
       await until(() => others().first.connected);
       await until(
-        () => notifier.shown.any((n) => n.body == 'while you were gone'),
+        () => notifier.shown.any(
+          (n) => n.title == 'Ridge Relay' && n.body.startsWith('1 message'),
+        ),
         'told of what came meanwhile',
       );
     });

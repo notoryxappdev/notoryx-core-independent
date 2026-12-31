@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/data.dart';
 import '../radio/radio.dart';
 import 'automated_text.dart';
+import 'collected.dart';
 import 'connection.dart';
 import 'language.dart';
 import 'notifications.dart';
@@ -413,14 +414,19 @@ class RuokController {
 final ruokWatcherProvider = Provider<void>((ref) {
   StreamSubscription<Message>? incoming;
 
-  Future<void> heard(Message m) async {
+  // An answer that a radio had kept counts from when it was written.
+  Future<void> heard(Message m, {DateTime? at}) async {
     if (m.outgoing || m.kind != MessageKind.direct) return;
     if (m.textType == TextType.cliData.value) return;
     final key = m.thread.substring(2);
     try {
       final reply = await ref
           .read(ruokControllerProvider(m.radioKey))
-          .heard(key, m.body, DateTime.fromMillisecondsSinceEpoch(m.storedAt));
+          .heard(
+            key,
+            m.body,
+            at ?? DateTime.fromMillisecondsSinceEpoch(m.storedAt),
+          );
       if (reply != RuokReply.help) return;
       final store = ref.read(storeProvider);
       final chat = await chatLinkFor(store, m.radioKey, m.thread);
@@ -453,10 +459,16 @@ final ruokWatcherProvider = Provider<void>((ref) {
   final elsewhere = ref
       .read(otherRadiosIncomingProvider)
       .listen((m) => unawaited(heard(m)));
+  final collected = ref.read(collectedProvider).stream.listen((from) {
+    for (final m in from.messages) {
+      unawaited(heard(m, at: writtenAt(m)));
+    }
+  });
 
   ref.onDispose(() {
     unawaited(incoming?.cancel());
     unawaited(elsewhere.cancel());
+    unawaited(collected.cancel());
   });
   listenTo(ref.read(connectionProvider));
   ref.listen(connectionProvider, (_, next) => listenTo(next));

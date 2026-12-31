@@ -17,6 +17,7 @@ import '../l10n/l10n.dart';
 import '../radio/radio.dart';
 import 'automated_text.dart';
 import 'battery_level.dart';
+import 'collected.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
 import 'notifications.dart';
@@ -857,17 +858,11 @@ final tripRecorderProvider = Provider<void>((ref) {
     String? who,
   }) async {
     if (radioKey == null) return;
+    final at = ref.read(safetyClockProvider)();
     try {
       final trips = ref.read(tripStoreProvider(radioKey));
       if (!(await trips.plan()).started) return;
-      await trips.add(
-        TripLogEntry(
-          at: ref.read(safetyClockProvider)(),
-          kind: kind,
-          text: text,
-          who: who,
-        ),
-      );
+      await trips.add(TripLogEntry(at: at, kind: kind, text: text, who: who));
     } on Object catch (e) {
       if (ref.mounted) ref.read(connectionLogProvider).add('trip log: $e');
     }
@@ -903,7 +898,18 @@ final tripRecorderProvider = Provider<void>((ref) {
   String? keyOf(RadioConnectionState? state) =>
       state is Connected ? state.radio.key : null;
 
-  ref.onDispose(() => unawaited(incoming?.cancel()));
+  // What the radio had kept was received too, when it came.
+  final collected = ref.read(collectedProvider).stream.listen((from) {
+    if (from.radioKey != ref.read(radioKeyProvider)) return;
+    for (final m in from.messages) {
+      unawaited(heard(m));
+    }
+  });
+
+  ref.onDispose(() {
+    unawaited(incoming?.cancel());
+    unawaited(collected.cancel());
+  });
   listenTo(ref.read(connectionProvider));
   ref.listen(connectionProvider, (before, now) {
     listenTo(now);

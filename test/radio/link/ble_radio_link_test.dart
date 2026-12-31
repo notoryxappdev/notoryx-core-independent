@@ -96,8 +96,10 @@ class _FakeBle extends UniversalBlePlatform {
     PlatformConfig? platformConfig,
   }) async => lastScanFilter = scanFilter;
 
+  int scansStopped = 0;
+
   @override
-  Future<void> stopScan() async {}
+  Future<void> stopScan() async => scansStopped++;
 
   @override
   Future<bool> isScanning() async => false;
@@ -273,6 +275,20 @@ void main() {
       ('Headphones', false),
       ('MeshCore-Base', true),
     ]);
+  });
+
+  test('one scan that ends leaves the other one going', () async {
+    final found = <BleRadioCandidate>[];
+    final first = BleRadioScanner.scan().listen((_) {});
+    final second = BleRadioScanner.scan().listen(found.add);
+    await pumpEventQueue();
+    await first.cancel();
+    expect(ble.scansStopped, 0);
+    ble.advertise(_id, 'MeshCore-Base', -70);
+    await pumpEventQueue();
+    expect(found, hasLength(1));
+    await second.cancel();
+    expect(ble.scansStopped, 1);
   });
 
   test('a MeshCore advert is recognised by service or by name', () {

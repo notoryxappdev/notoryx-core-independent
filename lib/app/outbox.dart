@@ -82,6 +82,8 @@ final outboxSenderProvider = Provider<void>((ref) {
   final radioKey = sync?.radio?.key;
   final away = ref.watch(awayFromHomeNetworkProvider.select((a) => a != null));
   if (sync == null || radioKey == null || away) return;
+  // Under the cover nothing goes out by itself. It waits until that is off.
+  if (ref.watch(coverModeProvider)) return;
   ref.onDispose(startOutbox(ref, sync, radioKey));
 });
 

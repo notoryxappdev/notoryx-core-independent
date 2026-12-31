@@ -22,6 +22,8 @@ import '../l10n/l10n.dart';
 import '../theme/core_palette.dart';
 import '../app/sos_relay.dart';
 import '../app/post_signing.dart';
+import '../app/radios.dart';
+import 'radios_screen.dart';
 
 /// SOS, "I'm OK" check-ins, and the check-in timer.
 class SafetyScreen extends ConsumerStatefulWidget {
@@ -239,6 +241,18 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
               ],
             ),
             const SizedBox(height: 24),
+            const SosRadioOffer(),
+            if (safety.sosActive &&
+                ref.watch(otherRadiosProvider).isNotEmpty &&
+                !ref.watch(coverModeProvider) &&
+                !ref.watch(callsReachSomeoneProvider))
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  context.l10n.mradioSosNobody,
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              ),
             if (safety.sosActive)
               _SosActiveCard(
                 safety: safety,

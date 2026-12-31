@@ -4057,5 +4057,12 @@
   "statSnrByMinute": "Átlagos SNR percenként",
   "statSaved": "A fájl elmentve",
   "cphotoCalling": "Amíg ez a telefon segítséget kér, nem megy ki fénykép.",
-  "cphotoStopped": "A fénykép nem ment ki teljesen. A többit a csevegésben, a fénykép menüjéből küldheted el."
+  "cphotoStopped": "A fénykép nem ment ki teljesen. A többit a csevegésben, a fénykép menüjéből küldheted el.",
+  "mradioCollected": "{count, plural, one{{count} üzenet érkezett, amíg ez a rádió nem volt csatlakoztatva} other{{count} üzenet érkezett, amíg ez a rádió nem volt csatlakoztatva}}",
+  "mradioSentAt": "Elküldve: {time}",
+  "mradioSentUnknown": "Nem tudni, mikor küldték",
+  "mradioSosOffer": "A használt rádió nem érhető el. Használj másikat, hogy az SOS folytatódjon.",
+  "mradioSosUse": "{name} használata",
+  "mradioSosNobody": "Ezen a rádión nincs meg senki és egyik csatorna sem, ahová az SOS ment, ezért itt nem folytatódhat. Válaszd ki, kit hívsz.",
+  "mradioSosElsewhere": "Az SOS ezzel a rádióval folytatódik, de nem mindenkihez, akihez eddig. Koppints az ellenőrzéshez."
 }

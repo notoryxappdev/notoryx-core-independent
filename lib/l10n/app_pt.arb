@@ -4057,5 +4057,12 @@
   "statSnrByMinute": "SNR médio por minuto",
   "statSaved": "Arquivo salvo",
   "cphotoCalling": "Nenhuma foto é enviada enquanto este telefone pede ajuda.",
-  "cphotoStopped": "A foto não foi enviada por completo. Pode enviar o resto a partir do menu dela na conversa."
+  "cphotoStopped": "A foto não foi enviada por completo. Pode enviar o resto a partir do menu dela na conversa.",
+  "mradioCollected": "{count, plural, one{Chegou {count} mensagem enquanto este rádio não estava conectado} other{Chegaram {count} mensagens enquanto este rádio não estava conectado}}",
+  "mradioSentAt": "Enviada às {time}",
+  "mradioSentUnknown": "Não se sabe quando foi enviada",
+  "mradioSosOffer": "O rádio em uso está fora de alcance. Use outro para que seu SOS continue.",
+  "mradioSosUse": "Usar {name}",
+  "mradioSosNobody": "Este rádio não tem nenhuma das pessoas nem dos canais para onde foi seu SOS, então ele não pode continuar aqui. Escolha quem chamar.",
+  "mradioSosElsewhere": "Seu SOS continua com este rádio, mas não para todas as mesmas pessoas. Toque para conferir."
 }

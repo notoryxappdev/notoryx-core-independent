@@ -4057,5 +4057,12 @@
   "statSnrByMinute": "Durchschnittlicher SNR pro Minute",
   "statSaved": "Datei gespeichert",
   "cphotoCalling": "Solange dieses Handy um Hilfe ruft, werden keine Fotos gesendet.",
-  "cphotoStopped": "Das Foto wurde nicht vollständig gesendet. Den Rest kannst du über sein Menü im Chat senden."
+  "cphotoStopped": "Das Foto wurde nicht vollständig gesendet. Den Rest kannst du über sein Menü im Chat senden.",
+  "mradioCollected": "{count, plural, one{{count} Nachricht kam, während dieses Funkgerät nicht verbunden war} other{{count} Nachrichten kamen, während dieses Funkgerät nicht verbunden war}}",
+  "mradioSentAt": "Gesendet um {time}",
+  "mradioSentUnknown": "Wann es gesendet wurde, ist nicht bekannt",
+  "mradioSosOffer": "Das benutzte Funkgerät ist außer Reichweite. Benutze ein anderes, damit dein SOS weitergeht.",
+  "mradioSosUse": "{name} benutzen",
+  "mradioSosNobody": "Dieses Funkgerät hat niemanden und keinen Kanal, an den dein SOS ging, darum kann es hier nicht weitergehen. Wähle, wen du rufst.",
+  "mradioSosElsewhere": "Dein SOS geht mit diesem Funkgerät weiter, aber nicht an alle dieselben Leute. Tippe zum Prüfen."
 }

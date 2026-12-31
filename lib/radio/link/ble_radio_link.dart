@@ -52,6 +52,10 @@ abstract final class BleRadioScanner {
   /// Names MeshCore companion firmware gives its Bluetooth radio.
   static const namePrefixes = ['MeshCore'];
 
+  /// How many scans are listened to. The phone does one for all of them, so
+  /// only the last to end stops it.
+  static int _scans = 0;
+
   /// Scans for [duration] and emits each device the first time it's seen.
   /// Asks for Bluetooth permission if needed.
   ///
@@ -67,20 +71,27 @@ abstract final class BleRadioScanner {
     StreamSubscription<BleDevice>? results;
     Timer? stopTimer;
     final seen = <String>{};
+    var counted = false;
 
     Future<void> stop() async {
       stopTimer?.cancel();
+      final last = counted && --_scans == 0;
+      counted = false;
       await results?.cancel();
-      try {
-        await UniversalBle.stopScan();
-      } on Object {
-        // Bluetooth may already be off; nothing left to stop.
+      if (last && _scans == 0) {
+        try {
+          await UniversalBle.stopScan();
+        } on Object {
+          // Bluetooth may already be off; nothing left to stop.
+        }
       }
       if (!out.isClosed) await out.close();
     }
 
     out = StreamController<BleRadioCandidate>(
       onListen: () async {
+        _scans++;
+        counted = true;
         results = UniversalBle.scanStream.listen((device) {
           final isMeshCore = isMeshCoreAdvert(device.name, device.services);
           if (!all && !isMeshCore) return;

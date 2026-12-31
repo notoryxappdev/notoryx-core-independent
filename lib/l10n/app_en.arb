@@ -6394,5 +6394,15 @@
   "statSnrByMinute": "Average SNR by minute",
   "statSaved": "File saved",
   "cphotoCalling": "No photos go out while this phone is calling for help.",
-  "cphotoStopped": "The photo didn’t go out completely. You can send the rest from its menu in the chat."
+  "cphotoStopped": "The photo didn’t go out completely. You can send the rest from its menu in the chat.",
+  "mradioCollected": "{count, plural, =1{1 message came in while this radio wasn’t connected} other{{count} messages came in while this radio wasn’t connected}}",
+  "@mradioCollected": {"placeholders": {"count": {"type": "int"}}},
+  "mradioSentAt": "Sent {time}",
+  "@mradioSentAt": {"placeholders": {"time": {"type": "String"}}},
+  "mradioSentUnknown": "When it was sent isn’t known",
+  "mradioSosOffer": "The radio in use is out of reach. Use another one so your SOS goes on.",
+  "mradioSosUse": "Use {name}",
+  "@mradioSosUse": {"placeholders": {"name": {"type": "Object"}}},
+  "mradioSosNobody": "This radio has none of the people or channels your SOS went to, so it can’t go on here. Choose who to call.",
+  "mradioSosElsewhere": "Your SOS goes on with this radio, but not to all the same people. Tap to check."
 }
