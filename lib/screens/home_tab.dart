@@ -21,7 +21,6 @@ import '../widgets/core_widgets.dart';
 import '../widgets/radio_hero_card.dart';
 import 'chats_tab.dart';
 import 'connect_screen.dart';
-import 'connection_log_screen.dart';
 import 'coverage_page.dart';
 import 'getting_started_card.dart';
 import 'manage_actions.dart';
@@ -158,20 +157,25 @@ class _Header extends ConsumerWidget {
             icon: const Icon(Icons.tune),
             onPressed: () => _open(context, const RadioSettingsScreen()),
           ),
-          const ConnectionLogButton(),
           if (saved)
             IconButton(
               tooltip: l10n.connectARadio,
               icon: const Icon(Icons.link),
               onPressed: () => _open(context, const ConnectScreen()),
             )
-          else
+          else ...[
+            IconButton(
+              tooltip: l10n.connTitle,
+              icon: const Icon(Icons.settings_input_antenna),
+              onPressed: () => _open(context, const ConnectScreen()),
+            ),
             IconButton(
               tooltip: l10n.disconnect,
               icon: const Icon(Icons.link_off),
               onPressed: () =>
                   ref.read(connectionProvider.notifier).disconnect(),
             ),
+          ],
         ],
       ),
     );
@@ -241,6 +245,7 @@ class _Hero extends ConsumerWidget {
     BleTarget() => 'BLE',
     UsbTarget() => 'USB',
     TcpTarget() => 'TCP',
+    DemoTarget() => 'DEMO',
   };
 }
 

@@ -713,6 +713,7 @@ class CoverageCapture extends Notifier<CaptureRun?> {
             BleTarget() => 'bluetooth',
             UsbTarget() => 'usb',
             TcpTarget() => 'tcp',
+            DemoTarget() => 'demo',
           },
         ),
       ],

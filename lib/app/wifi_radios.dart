@@ -225,8 +225,10 @@ final class WifiRadioFinder {
     final text = raw
         .replaceAll(
           // Control characters, and the ones that turn text around.
-          RegExp('[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028-\u202E'
-              '\u2060-\u2069\uFEFF]'),
+          RegExp(
+            '[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028-\u202E'
+            '\u2060-\u2069\uFEFF]',
+          ),
           '',
         )
         .trim();
@@ -381,10 +383,7 @@ final wifiSearchSupportedProvider = Provider<bool>(
 enum WifiSearchPhase { idle, searching, done, failed }
 
 final class WifiSearch {
-  const WifiSearch({
-    this.phase = WifiSearchPhase.idle,
-    this.radios = const [],
-  });
+  const WifiSearch({this.phase = WifiSearchPhase.idle, this.radios = const []});
 
   final WifiSearchPhase phase;
 

@@ -6,6 +6,7 @@ import 'package:quick_actions/quick_actions.dart';
 
 import '../app/connection.dart';
 import '../app/deep_link_handler.dart';
+import '../app/demo.dart';
 import '../app/getting_started.dart';
 import '../app/mesh_links.dart';
 import '../l10n/l10n.dart';
@@ -55,7 +56,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Titles need the app's language, which isn't known until now.
-    if (!_shortcutsSet && Platform.isAndroid) {
+    if (!_shortcutsSet && Platform.isAndroid && !ref.read(demoModeProvider)) {
       _shortcutsSet = true;
       _setUpShortcuts();
     }
@@ -67,6 +68,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     const actions = QuickActions();
     actions.initialize((type) {
       if (!mounted) return;
+      ref.read(demoProvider.notifier).stop();
       switch (type) {
         case 'safety':
           Navigator.of(

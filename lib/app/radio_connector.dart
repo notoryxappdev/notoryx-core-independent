@@ -84,6 +84,18 @@ final class TcpTarget extends RadioTarget {
   Map<String, Object?> toJson() => {'kind': 'tcp', 'host': host, 'port': port};
 }
 
+/// The pretend radio of the demo. Never restored by [RadioTarget.fromJson],
+/// so it can't become the radio the app goes back to.
+final class DemoTarget extends RadioTarget {
+  const DemoTarget();
+
+  @override
+  String get label => 'Demo';
+
+  @override
+  Map<String, Object?> toJson() => {'kind': 'demo'};
+}
+
 /// Finds radios and opens links to them. The app uses [DeviceRadioConnector];
 /// tests swap in a fake.
 abstract interface class RadioConnector {
@@ -131,6 +143,8 @@ final class DeviceRadioConnector implements RadioConnector {
       host,
       port: port,
     ),
+    // Only the demo's own connector opens it.
+    DemoTarget() => throw const LinkClosedException('the demo is not running'),
   };
 
   /// Connects straight away when the system still knows the radio. After a

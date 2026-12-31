@@ -27,11 +27,7 @@ String radioLinkName(AppLocalizations l10n, RadioTarget target) =>
 class RadioConnectionCard extends ConsumerWidget {
   const RadioConnectionCard({super.key});
 
-  Future<void> _forget(
-    BuildContext context,
-    WidgetRef ref,
-    String name,
-  ) async {
+  Future<void> _forget(BuildContext context, WidgetRef ref, String name) async {
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     final sure = await showDialog<bool>(
@@ -220,9 +216,9 @@ class _LiveDetails extends ConsumerWidget {
     final stats = ref.watch(radioStatsHistoryProvider(key)).value?.lastOrNull;
     final snr = packet?.snr ?? stats?.lastSnr;
     final rssi = packet?.rssi ?? stats?.lastRssi;
-    final id = [
-      for (var i = 0; i < 12; i += 2) key.substring(i, i + 2),
-    ].join(' ').toUpperCase();
+    final id = [for (var i = 0; i < 12; i += 2) key.substring(i, i + 2)]
+        .join(' ')
+        .toUpperCase();
     return Column(
       children: [
         if (volts != null)

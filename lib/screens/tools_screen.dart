@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app/area_messages.dart' show areaOfferedProvider;
 import '../app/connection.dart';
 import '../app/cover_mode.dart';
+import '../app/demo_mode.dart';
 import '../app/getting_started.dart';
 import '../l10n/l10n.dart';
 import '../theme/core_palette.dart';
@@ -30,6 +31,7 @@ import 'channel_directory_screen.dart';
 import 'checklists_screen.dart';
 import 'communities_screen.dart';
 import 'community_presets_screen.dart';
+import 'connect_screen.dart';
 import 'connection_log_screen.dart';
 import 'coverage_page.dart';
 import 'coverage_screen.dart';
@@ -66,6 +68,7 @@ import 'scheduled_screen.dart';
 import 'tak_screen.dart';
 import 'team_setup_screen.dart';
 import 'team_tracking_screen.dart';
+import 'setup_guide_screen.dart';
 import 'terrain_coverage_screen.dart';
 import 'timeline_screen.dart';
 import 'track_log_screen.dart';
@@ -513,6 +516,22 @@ final List<ToolEntry> allTools = [
     minFirmware: cliMinVersionCode,
   ),
   ToolEntry(
+    id: 'connection',
+    section: ToolSection.network,
+    icon: Icons.settings_input_antenna,
+    title: (l) => l.connTitle,
+    subtitle: (l) => l.connToolSubtitle,
+    page: () => const ConnectScreen(),
+  ),
+  ToolEntry(
+    id: 'setup-guide',
+    section: ToolSection.network,
+    icon: Icons.flag_outlined,
+    title: (l) => l.setupTitle,
+    subtitle: (l) => l.setupToolSubtitle,
+    page: () => const SetupGuideScreen(),
+  ),
+  ToolEntry(
     id: 'connection-log',
     section: ToolSection.network,
     icon: Icons.receipt_long_outlined,
@@ -693,13 +712,15 @@ class _ToolsListState extends ConsumerState<ToolsList> {
       final min => firmware != null && firmware >= min,
     };
     final cover = ref.watch(coverModeProvider);
+    final demo = ref.watch(demoModeProvider);
     final areaLimits = ref.watch(areaOfferedProvider);
     final shown = [
       for (final t in allTools)
         if (t.matches(l10n, _query) &&
             runsOn(t) &&
             (areaLimits || !t.needsAreaLimits) &&
-            !(cover && coverHiddenTools.contains(t.id)))
+            !(cover && coverHiddenTools.contains(t.id)) &&
+            !(demo && demoHiddenTools.contains(t.id)))
           t,
     ];
     return Center(

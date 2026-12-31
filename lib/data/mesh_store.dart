@@ -1018,6 +1018,24 @@ SELECT k FROM asked WHERE short IN (
 
   Future<void> markFailed(int id) => _setStatus(id, MessageStatus.failed);
 
+  /// Whether [radioKey] has sent a chat message, to a person or a channel.
+  Stream<bool> watchHasSent(String radioKey) =>
+      (_db.select(_db.messages)
+            ..where(
+              (m) =>
+                  m.radioKey.equals(radioKey) &
+                  m.outgoing.equals(true) &
+                  m.textType.equals(TextType.plain.value) &
+                  m.status.isInValues(const [
+                    MessageStatus.sent,
+                    MessageStatus.delivered,
+                  ]),
+            )
+            ..limit(1))
+          .watch()
+          .map((rows) => rows.isNotEmpty)
+          .distinct();
+
   /// The newest message in each conversation, newest conversation first.
   Stream<List<Message>> watchConversations(String radioKey) {
     final latest = _db.messages.id.max();

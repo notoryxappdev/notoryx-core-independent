@@ -9,6 +9,7 @@ import 'app/bots.dart';
 import 'app/channel_cleanup.dart';
 import 'app/check_in_alarm.dart';
 import 'app/cover_mode.dart';
+import 'app/demo.dart';
 import 'app/coverage_gaps.dart';
 import 'app/coverage_sharing.dart';
 import 'app/home_widget.dart';
@@ -42,6 +43,7 @@ import 'app/outbox.dart';
 import 'l10n/l10n.dart';
 import 'screens/app_lock_screen.dart';
 import 'screens/conversation_screen.dart';
+import 'screens/demo_layer.dart';
 import 'screens/home_screen.dart';
 import 'screens/safety_screen.dart';
 import 'app/telemetry_alerts.dart';
@@ -78,6 +80,12 @@ class NotoryxApp extends ConsumerWidget {
     ref.listen(coverModeProvider, (_, up) {
       if (up) _navigator.currentState?.popUntil((route) => route.isFirst);
     });
+    // So Back works in the demo, and leaving it ends on the first screen.
+    ref.listen(demoProvider, (before, now) {
+      if (before == null && now != null) {
+        _navigator.currentState?.popUntil((route) => route.isFirst);
+      }
+    });
     return MaterialApp(
       title: 'NOTORYX Core',
       navigatorKey: _navigator,
@@ -87,7 +95,7 @@ class NotoryxApp extends ConsumerWidget {
       locale: ref.watch(languageProvider).value,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      builder: (_, child) => AppLockGate(child: child!),
+      builder: (_, child) => AppLockGate(child: DemoLayer(child: child!)),
       home: const _RadioGate(),
     );
   }
@@ -121,6 +129,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
 
   void _openSafety() {
     if (!mounted) return;
+    ref.read(demoProvider.notifier).stop();
     _navigator.currentState?.popUntil((route) => route.isFirst);
     _navigator.currentState?.push(
       MaterialPageRoute<void>(builder: (_) => const SafetyScreen()),
@@ -129,6 +138,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
 
   Future<void> _openChat(NotificationPayload tapped) async {
     if (!mounted) return;
+    ref.read(demoProvider.notifier).stop();
     // Under the cover a notification opens no chat and leaves no draft.
     if (ref.read(coverModeProvider)) {
       _pending = null;

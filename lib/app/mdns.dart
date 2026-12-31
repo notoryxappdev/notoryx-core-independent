@@ -92,7 +92,10 @@ Uint8List mdnsQuestion(List<(String, int)> asked) {
 List<String> _labels(String name) {
   final service = name.indexOf('._');
   if (service <= 0) return name.split('.');
-  return [name.substring(0, service), ...name.substring(service + 1).split('.')];
+  return [
+    name.substring(0, service),
+    ...name.substring(service + 1).split('.'),
+  ];
 }
 
 /// The records in one datagram that are of a known type. Empty for a

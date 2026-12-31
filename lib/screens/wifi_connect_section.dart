@@ -119,12 +119,7 @@ class _WifiConnectSectionState extends ConsumerState<WifiConnectSection> {
             key: ValueKey('wifi-radio-${radio.id}'),
             leading: const Icon(Icons.wifi),
             title: Text(radio.name),
-            subtitle: Text(
-              [
-                radio.target.label,
-                if (radio.firmware case final firmware?) firmware,
-              ].join(' · '),
-            ),
+            subtitle: Text([radio.target.label, ?radio.firmware].join(' · ')),
             enabled: widget.enabled,
             onTap: () => _pick(radio),
           ),

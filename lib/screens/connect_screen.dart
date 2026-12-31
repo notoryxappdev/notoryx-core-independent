@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart' hide Radio;
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
@@ -8,7 +8,6 @@ import '../app/cover_mode.dart';
 import '../app/demo.dart';
 import '../app/radio_connector.dart';
 import '../app/saved_radio.dart';
-import '../data/data.dart' show Radio;
 import 'appearance_screen.dart';
 import 'backup_screen.dart';
 import 'connection_card.dart';
@@ -16,6 +15,8 @@ import 'connection_log_screen.dart';
 import 'field_guide_screen.dart';
 import '../l10n/l10n.dart';
 import 'about_screen.dart';
+import 'demo_layer.dart';
+import 'radios_section.dart';
 import 'setup_guide_screen.dart';
 import 'wifi_connect_section.dart';
 
@@ -139,28 +140,13 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     await controller.connect(target);
   }
 
-  /// What to say under a saved radio. Two radios can have the same name (a
-  /// reset radio comes back with a new key), so those show which is which.
-  String _savedDetail(Radio radio, List<Radio> saved) {
-    if (saved.where((r) => r.name == radio.name).length < 2) {
-      return context.l10n.readChatsContactsAndTheMap;
-    }
-    return context.l10n.savedRadioDetail(
-      radio.publicKey.substring(0, 8),
-      MaterialLocalizations.of(context).formatShortDate(
-        DateTime.fromMillisecondsSinceEpoch(radio.lastConnectedAt),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(demoModeProvider)) return const DemoConnectionPage();
     final state = ref.watch(connectionProvider);
     final connecting = state is Connecting;
     final theme = Theme.of(context);
-    final saved = ref.watch(savedRadiosProvider).value ?? const [];
-    final hasCard =
-        _live(state) || ref.watch(savedRadioProvider).value != null;
+    final hasCard = _live(state) || ref.watch(savedRadioProvider).value != null;
 
     return Scaffold(
       appBar: AppBar(
@@ -196,28 +182,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
               ),
           ] else
             const RadioConnectionCard(),
-          // The person's radios: for now, those with chats saved on this
-          // phone. A list of several radios in use belongs here.
-          for (final radio in saved.where(
-            (r) =>
-                !_live(state) &&
-                (state is! ViewingSaved || state.radioKey != r.publicKey),
-          ))
-            ListTile(
-              leading: const Icon(Icons.forum_outlined),
-              title: Text(context.l10n.openSavedChats(radio.name)),
-              subtitle: Text(_savedDetail(radio, saved)),
-              enabled: !connecting,
-              onTap: () {
-                ref
-                    .read(connectionProvider.notifier)
-                    .viewSaved(
-                      radioKey: radio.publicKey,
-                      radioName: radio.name,
-                    );
-                Navigator.of(context).maybePop();
-              },
-            ),
+          const RadiosSection(),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Wrap(
