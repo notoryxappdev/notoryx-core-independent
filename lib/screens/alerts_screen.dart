@@ -136,12 +136,6 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                   ),
                 ),
                 SectionLabel(l10n.alertMore),
-                ActionRow(
-                  title: l10n.chgTitle,
-                  note: l10n.chgSubtitle,
-                  icon: Icons.cell_tower,
-                  onTap: () => _open(const RepeaterChangesScreen()),
-                ),
                 if (radioKey != null)
                   ActionRow(
                     title: l10n.alertSensors,
@@ -174,6 +168,11 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                     icon: Icons.battery_charging_full,
                     onTap: () => _open(const BatteryWatchScreen()),
                   ),
+                ActionRow(
+                  title: l10n.chgTitle,
+                  icon: Icons.cell_tower,
+                  onTap: () => _open(const RepeaterChangesScreen()),
+                ),
               ],
             ),
           ),
