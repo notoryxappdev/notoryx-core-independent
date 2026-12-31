@@ -108,17 +108,22 @@ final class LosCheck {
   final ElevationProblem? problem;
 }
 
+/// The two ends of a path, null where none is picked.
+typedef LosEnds = ({LosPoint? a, LosPoint? b});
+
+LosEnds _endsOf(LosCheck check, List<LosPoint> points) {
+  if (!check.chosen) {
+    return (a: points.firstOrNull, b: points.elementAtOrNull(1));
+  }
+  LosPoint? find(String? id) => points.where((p) => p.id == id).firstOrNull;
+  return (a: find(check.a), b: find(check.b));
+}
+
 /// The two ends as they are now; null where none is picked, or where the
 /// one that was has gone.
-final losEndsProvider = Provider<({LosPoint? a, LosPoint? b})>((ref) {
-  final points = ref.watch(losPointsProvider);
-  final (a, b, chosen) = ref.watch(
-    losCheckProvider.select((c) => (c.a, c.b, c.chosen)),
-  );
-  if (!chosen) return (a: points.firstOrNull, b: points.elementAtOrNull(1));
-  LosPoint? find(String? id) => points.where((p) => p.id == id).firstOrNull;
-  return (a: find(a), b: find(b));
-});
+final losEndsProvider = Provider<LosEnds>(
+  (ref) => _endsOf(ref.watch(losCheckProvider), ref.watch(losPointsProvider)),
+);
 
 /// Whether two ends can be checked, and why not.
 enum LosDistance { fine, tooClose, tooFar }
@@ -202,6 +207,8 @@ class LosController extends Notifier<LosCheck> {
     return const LosCheck();
   }
 
+  LosEnds get _ends => _endsOf(state, ref.read(losPointsProvider));
+
   void _halt() {
     _stop?.cancel();
     _stop = null;
@@ -210,7 +217,7 @@ class LosController extends Notifier<LosCheck> {
   /// A tap on a point: the first is one end, the second the other, and a
   /// third starts a new pair. The path is checked once there are two.
   Future<void> tap(String id) {
-    final ends = ref.read(losEndsProvider);
+    final ends = _ends;
     if (!state.chosen || ends.a == null || ends.b != null) {
       return _use(id, null);
     }
@@ -219,7 +226,7 @@ class LosController extends Notifier<LosCheck> {
 
   /// Picks one end from a list. Picking the other end's point swaps them.
   Future<void> choose(String id, {required bool first}) {
-    final ends = ref.read(losEndsProvider);
+    final ends = _ends;
     final a = ends.a?.id, b = ends.b?.id;
     if (first) return _use(id, id == b ? a : b);
     return _use(id == a ? b : a, id);
@@ -244,7 +251,7 @@ class LosController extends Notifier<LosCheck> {
 
   /// Fetches the ground between the two ends.
   Future<void> check() async {
-    final (:a, :b) = ref.read(losEndsProvider);
+    final (:a, :b) = _ends;
     if (a == null || b == null) return;
     _halt();
     LosCheck next({

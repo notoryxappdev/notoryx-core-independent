@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:latlong2/latlong.dart';
+import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/elevation.dart';
 
 /// A reply as the elevation service writes it.
@@ -18,3 +19,9 @@ final ElevationFetch flatGround = groundLike((_) => 0);
 /// A phone without a connection.
 Future<ElevationReply> noInternet(List<LatLng> points, ElevationCancel stop) =>
     throw const SocketException('No connection');
+
+/// An app that has never seen a radio, and doesn't look for one.
+class NoRadio extends ConnectionController {
+  @override
+  RadioConnectionState build() => const Disconnected();
+}

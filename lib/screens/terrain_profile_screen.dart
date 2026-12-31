@@ -242,7 +242,9 @@ class ProfileLegend extends StatelessWidget {
       spacing: 6,
       children: [
         ExcludeSemantics(child: SizedBox(width: 24, height: 12, child: swatch)),
-        Text(label, style: Theme.of(context).textTheme.bodySmall),
+        Flexible(
+          child: Text(label, style: Theme.of(context).textTheme.bodySmall),
+        ),
       ],
     );
     return Wrap(

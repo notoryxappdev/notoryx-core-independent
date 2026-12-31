@@ -33,6 +33,7 @@ void main() {
     final c = ProviderContainer(
       overrides: [
         databaseProvider.overrideWithValue(db),
+        connectionProvider.overrideWith(NoRadio.new),
         elevationFetchProvider.overrideWithValue((p, s) => fetch(p, s)),
         elevationWaitProvider.overrideWithValue((_) async {}),
         coverageWorkerProvider.overrideWithValue(

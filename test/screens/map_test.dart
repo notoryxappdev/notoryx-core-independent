@@ -14,6 +14,7 @@ import 'package:notoryx_core/app/traffic.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/main.dart';
 import 'package:notoryx_core/radio/radio.dart';
+import 'package:notoryx_core/screens/line_of_sight_screen.dart';
 import 'package:notoryx_core/screens/map_tab.dart';
 import 'package:notoryx_core/screens/node_details.dart';
 import 'package:notoryx_core/screens/range_rings_layer.dart';
@@ -209,6 +210,17 @@ void main() {
     await tester.tap(find.byKey(const Key('map-traffic')));
     await settle(tester);
     expect(find.byKey(const Key('traffic-card')), findsNothing);
+    await cleanUp(tester);
+  });
+
+  testWidgets('line of sight opens from the options menu', (tester) async {
+    await openMap(tester);
+    await tester.tap(find.byKey(const Key('map-options')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('map-line-of-sight')));
+    await settle(tester);
+    expect(find.byType(LineOfSightScreen), findsOneWidget);
+    expect(find.byKey(const ValueKey('los-check')), findsOneWidget);
     await cleanUp(tester);
   });
 

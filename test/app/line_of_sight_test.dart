@@ -77,6 +77,7 @@ void main() {
       c = ProviderContainer(
         overrides: [
           databaseProvider.overrideWithValue(db),
+          connectionProvider.overrideWith(NoRadio.new),
           elevationFetchProvider.overrideWithValue((points, stop) {
             requests++;
             return fetch(points, stop);

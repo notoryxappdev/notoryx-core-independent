@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:notoryx_core/app/range_rings.dart' show metresBetween;
@@ -173,6 +174,20 @@ void main() {
       estimate(ring(15, 12), radio: budget).score,
       greaterThan(estimate(ring(15, 12)).score),
     );
+  });
+
+  test('the work can be done on another thread', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final e = await container.read(coverageWorkerProvider)((
+      ground: ring(15, 500),
+      radius: 3000,
+      antennaHeight: 10,
+      earthFactor: standardEarthFactor,
+      budget: null,
+    ));
+    expect(e.share(CoverageGrade.strong), closeTo(0.25, 1e-9));
+    expect(e.farthest, 1500);
   });
 
   test('only spots with the same radius are ranked together', () {
