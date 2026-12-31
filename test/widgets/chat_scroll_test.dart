@@ -162,6 +162,19 @@ void main() {
     expect(bottomOf(tester, shown[1]), closeTo(at, 1));
   });
 
+  for (final (from, to) in [(6000.0, 300.0), (300.0, 6000.0)]) {
+    testWidgets('a jump from $from to $to isn’t taken back', (tester) async {
+      final chat = await open(tester, range(0, 200));
+      scroll.jumpTo(from);
+      await tester.pump();
+      // The rows there aren't built yet when older ones come in.
+      scroll.jumpTo(to);
+      chat.show(range(-200, 200));
+      await tester.pump();
+      expect(scroll.offset, to);
+    });
+  }
+
   testWidgets('going far back gets there while rows keep coming', (
     tester,
   ) async {
