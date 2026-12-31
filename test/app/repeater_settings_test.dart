@@ -324,6 +324,18 @@ void main() {
       expect(RepeaterSetting.advertInterval.sameValue('120', '120.0'), isTrue);
     });
 
+    test('positions to six decimals, and a little rounding when read back', () {
+      const lat = RepeaterSetting.latitude;
+      expect(lat.sameValue('40.12345', '40.12350'), isFalse);
+      expect(lat.sameValue('40.123456', '40.123457'), isFalse);
+      expect(lat.sameValue('40.12345', '40.1234500'), isTrue);
+      expect(lat.confirms('40.12346', '40.123456'), isTrue);
+      expect(lat.confirms('-120.12345', '-120.12346'), isTrue);
+      expect(lat.confirms('40.12350', '40.12345'), isFalse);
+      expect(RepeaterSetting.longitude.confirms('7.5', '7.50005'), isFalse);
+      expect(RepeaterSetting.txPower.confirms('22', '20'), isFalse);
+    });
+
     test('on, 1 and true are equal', () {
       expect(RepeaterSetting.repeat.sameValue('on', '1'), isTrue);
       expect(RepeaterSetting.repeat.sameValue('on', 'true'), isTrue);

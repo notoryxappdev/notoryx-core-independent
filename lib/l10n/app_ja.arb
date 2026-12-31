@@ -2903,5 +2903,8 @@
   "fleetBulkUnsure": "応答がなく、読み直しもできませんでした。変更された可能性があります。",
   "fleetBulkLeaveTitle": "停止して閉じますか？",
   "fleetBulkLeaveBody": "問い合わせ中のリピーターは最後まで処理されます。残りは送信されず、結果と「元に戻す」は失われます。",
-  "fleetBulkLeave": "停止して閉じる"
+  "fleetBulkLeave": "停止して閉じる",
+  "rsetStillSaving": "まだ保存中です。終わってからページを離れてください。",
+  "rgnHeldBack": "追加または許可できないリージョンがあったため、何も保存されず、リージョンなしの投稿も止めていません。成功した変更はリピーターの再起動まで有効です。",
+  "rloginSavedFor": "「{page}」ページで使用"
 }

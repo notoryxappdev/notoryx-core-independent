@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notoryx_core/app/region_tag.dart';
 import 'package:notoryx_core/app/channel_regions.dart';
 import 'package:notoryx_core/app/outbox.dart';
 import 'package:notoryx_core/data/data.dart';
@@ -107,6 +108,55 @@ void main() {
     final id = await store.saveWaiting(key, thread: 'c:1', body: 'later');
     await sendStoredMessage(sync, store, id);
     expect(radio.postScopes, [regionKey('ny')]);
+  });
+
+  group('a slot that gets another channel', () {
+    Future<String?> stored(int slot) =>
+        store.setting(channelRegionSetting(key, slot));
+
+    test('does not hand its region on', () async {
+      await setChannelRegion(store, key, 1, 'ny');
+      expect(await stored(1), isNot(contains('11' * 16)));
+      await sync.leaveChannel(1);
+      expect(await sendRegionFor(store, key, 1), isNull);
+      expect(await sync.addChannel('#hills', List.filled(16, 0x22)), 1);
+      final region = await sendRegionForThread(store, key, 'c:1');
+      expect(region, isNull);
+      expect(await stored(1), isNull, reason: 'the old choice is gone');
+      await sync.sendChannel(1, 'hello', region: region);
+      expect(radio.postScopes, [null]);
+    });
+
+    test('a new name for the same channel keeps the region', () async {
+      await setChannelRegion(store, key, 1, 'ny');
+      await sync.renameChannel(1, 'Trail news');
+      expect(await sendRegionFor(store, key, 1), 'ny');
+    });
+
+    test('a whole mesh choice is not handed on either', () async {
+      await store.saveSetting('region_send', 'ct');
+      await setChannelRegion(store, key, 1, null);
+      expect(await sendRegionFor(store, key, 1), isNull);
+      await sync.leaveChannel(1);
+      await sync.addChannel('#hills', List.filled(16, 0x22));
+      expect(await sendRegionFor(store, key, 1), 'ct');
+    });
+
+    test('a choice from before counts for the channel there now', () async {
+      await store.saveSetting(channelRegionSetting(key, 1), 'ny');
+      expect(await sendRegionFor(store, key, 1), 'ny');
+      await sync.leaveChannel(1);
+      await sync.addChannel('#hills', List.filled(16, 0x22));
+      expect(await sendRegionFor(store, key, 1), isNull);
+    });
+
+    test('deleting a region still finds the channels using it', () async {
+      await addMyRegion(store, 'ny');
+      await setChannelRegion(store, key, 1, 'ny');
+      expect(await channelsUsingRegion(store, 'ny'), 1);
+      await removeMyRegion(store, 'ny');
+      expect(await stored(1), isNull);
+    });
   });
 
   group('receiving', () {

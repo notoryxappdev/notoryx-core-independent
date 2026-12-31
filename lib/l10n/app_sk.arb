@@ -2903,5 +2903,8 @@
   "fleetBulkUnsure": "Žiadna odpoveď a hodnotu sa nepodarilo znova načítať. Možno sa zmenila.",
   "fleetBulkLeaveTitle": "Zastaviť a odísť?",
   "fleetBulkLeaveBody": "Opakovač, ktorého sa rádio práve pýta, sa najprv dokončí. Ostatné sa vynechajú a výsledky aj možnosť vrátiť zmeny sa stratia.",
-  "fleetBulkLeave": "Zastaviť a odísť"
+  "fleetBulkLeave": "Zastaviť a odísť",
+  "rsetStillSaving": "Ešte sa ukladá. Pred odchodom počkajte, kým sa to dokončí.",
+  "rgnHeldBack": "Niektorý región sa nepodarilo pridať alebo povoliť, preto sa nič neuložilo a príspevky bez regiónu sa nezastavili. Čo sa podarilo, platí do reštartu opakovača.",
+  "rloginSavedFor": "Používa sa na stránke „{page}“"
 }

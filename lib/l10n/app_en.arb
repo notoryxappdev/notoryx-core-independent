@@ -5006,5 +5006,9 @@
   "fleetBulkUnsure": "No answer, and it could not be read back. It may have changed.",
   "fleetBulkLeaveTitle": "Stop and leave?",
   "fleetBulkLeaveBody": "The repeater being asked now is finished first. The others are left out, and the results and Undo are lost.",
-  "fleetBulkLeave": "Stop and leave"
+  "fleetBulkLeave": "Stop and leave",
+  "rsetStillSaving": "Still saving. Wait until it is done before you leave.",
+  "rgnHeldBack": "A region could not be added or allowed, so nothing was saved and posts with no region were not stopped. What did work lasts until the repeater restarts.",
+  "rloginSavedFor": "Used on the page “{page}”",
+  "@rloginSavedFor": {"placeholders": {"page": {"type": "Object"}}}
 }

@@ -2903,5 +2903,8 @@
   "fleetBulkUnsure": "没有应答，也无法重新读取。值可能已经改变。",
   "fleetBulkLeaveTitle": "停止并离开？",
   "fleetBulkLeaveBody": "当前正在查询的中继器会先完成。其余的将被跳过，结果和撤销功能都会丢失。",
-  "fleetBulkLeave": "停止并离开"
+  "fleetBulkLeave": "停止并离开",
+  "rsetStillSaving": "仍在保存，请等保存完成后再离开。",
+  "rgnHeldBack": "有区域无法添加或允许，因此没有保存任何内容，也没有停止转发不带区域的帖子。已成功的更改在中继器重启前有效。",
+  "rloginSavedFor": "用于“{page}”页面"
 }

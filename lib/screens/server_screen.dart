@@ -5,6 +5,7 @@ import 'region_setup_screen.dart';
 import 'repeater_region_switches_card.dart';
 
 import '../app/connection.dart';
+import '../app/repeater_command_line.dart';
 import '../app/repeater_logins.dart';
 import '../app/repeater_report.dart';
 import '../app/risky_commands.dart';
@@ -119,10 +120,35 @@ class _ServerScreenState extends ConsumerState<ServerScreen> {
     if (commandLosesKey(text)) {
       if (!await confirmRemoteKeyLoss(context, widget.node.name)) return;
       if (!mounted) return;
+    } else if (isDestructiveCommand(text)) {
+      final sure = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(l10n.cliDestructiveTitle),
+          content: Text(l10n.cliDestructiveBody(riskyCommandName(text))),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l10n.cancel),
+            ),
+            TextButton(
+              key: const ValueKey('console-risky-confirm'),
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(l10n.cliRunIt),
+            ),
+          ],
+        ),
+      );
+      if (sure != true || !mounted) return;
     }
     setState(() => _sending = true);
     try {
-      await sync.sendCommand(_key, text);
+      await sendTypedCommand(
+        sync,
+        ref.read(loginDoubtProvider(widget.node.publicKey).notifier),
+        _key,
+        text,
+      );
       _command.clear();
     } on ArgumentError {
       messenger.showSnackBar(
@@ -477,7 +503,8 @@ class _Console extends ConsumerWidget {
         itemBuilder: (context, i) {
           final m = lines[lines.length - 1 - i];
           return SelectableText(
-            m.outgoing ? '> ${m.body}' : m.body,
+            // The tag in front only pairs an answer with its command.
+            '${m.outgoing ? '> ' : ''}${splitTag(m.body).text}',
             style: TextStyle(
               fontFamily: 'monospace',
               fontSize: 12,

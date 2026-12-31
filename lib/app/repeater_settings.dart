@@ -308,8 +308,22 @@ enum RepeaterSetting {
     }
   }
 
-  /// Whether [a] and [b] mean the same value: numbers by value, switches
-  /// by meaning (`on`, `1` and `true` are equal), text as written.
+  bool get _isPosition => this == latitude || this == longitude;
+
+  /// Whether [read] back from the repeater confirms that [sent] was saved.
+  /// Like [sameValue], except that a repeater may round a position a
+  /// little: up to 0.00001 degrees, about a meter, is fine.
+  bool confirms(String read, String sent) {
+    if (_isPosition) {
+      final x = double.tryParse(read), y = double.tryParse(sent);
+      if (x != null && y != null) return (x - y).abs() <= 0.0000101;
+    }
+    return sameValue(read, sent);
+  }
+
+  /// Whether [a] and [b] mean the same value: numbers by value (positions
+  /// to six decimals), switches by meaning (`on`, `1` and `true` are
+  /// equal), text as written.
   bool sameValue(String a, String b) {
     switch (kind) {
       case SettingKind.toggle:
@@ -318,7 +332,11 @@ enum RepeaterSetting {
       case SettingKind.whole || SettingKind.decimal || SettingKind.choice:
         final x = double.tryParse(a.trim().replaceAll(',', '.'));
         final y = double.tryParse(b.trim().replaceAll(',', '.'));
-        if (x != null && y != null) return (x - y).abs() <= 0.0001;
+        if (x != null && y != null) {
+          return _isPosition
+              ? (x * 1e6).round() == (y * 1e6).round()
+              : (x - y).abs() <= 0.0001;
+        }
         return a.trim().toLowerCase() == b.trim().toLowerCase();
       case SettingKind.radio:
         final x = normalRadio(a), y = normalRadio(b);

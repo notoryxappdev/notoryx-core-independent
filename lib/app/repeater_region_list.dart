@@ -309,17 +309,38 @@ String regionFloodCommand(String name, {required bool allow}) =>
     allow ? 'region allowf $name' : 'region denyf $name';
 
 /// The commands that take [before] to [after]: one per switch that moved.
+/// What is let through comes first and posts with no region are stopped
+/// last, so a run that breaks off never leaves less getting through than
+/// asked for.
 List<String> regionChangeCommands(
   List<RepeaterRegion> before,
   List<RepeaterRegion> after,
 ) {
   final was = {for (final r in before) r.name: r.allowed};
-  return [
+  final moved = [
     for (final r in after)
-      if (was[r.name] != null && was[r.name] != r.allowed)
-        regionFloodCommand(r.name, allow: r.allowed),
+      if (was[r.name] != null && was[r.name] != r.allowed) r,
+  ];
+  return [
+    for (final r in moved)
+      if (r.allowed) regionFloodCommand(r.name, allow: true),
+    for (final r in moved)
+      if (!r.allowed && !r.isNoRegion) regionFloodCommand(r.name, allow: false),
+    for (final r in moved)
+      if (!r.allowed && r.isNoRegion) regionFloodCommand(r.name, allow: false),
   ];
 }
+
+/// Whether [lines] hold a region that could not be added or allowed. Then
+/// posts with no region must not be stopped, and nothing may be saved: the
+/// repeater could end up passing on next to nothing for good.
+bool regionRunHeldBack(Iterable<CommandLineResult> lines) => lines.any(
+  (l) =>
+      l.outcome != null &&
+      l.outcome != CommandOutcome.ok &&
+      (l.command.startsWith('region put ') ||
+          l.command.startsWith('region allowf ')),
+);
 
 /// How applying switches went.
 typedef RegionApplyResult = ({
@@ -335,7 +356,8 @@ typedef RegionApplyResult = ({
 });
 
 /// Sends [changes] one by one and stops at the first that fails. Whatever
-/// did change is still saved. [onProgress] hears each result as it comes.
+/// did change is still saved, unless [regionRunHeldBack]. [onProgress]
+/// hears each result as it comes.
 Future<RegionApplyResult> applyRegionChanges(
   RepeaterCommandLine line,
   List<String> changes, {
@@ -361,7 +383,7 @@ Future<RegionApplyResult> applyRegionChanges(
     }
   }
   var saved = false;
-  if (changed > 0) {
+  if (changed > 0 && !regionRunHeldBack(lines)) {
     await Future<void>.delayed(gap);
     final save = await runRegionCommand(line, regionSaveCommand);
     lines.add(save);
@@ -373,7 +395,8 @@ Future<RegionApplyResult> applyRegionChanges(
 
 /// Sends every command of a region setup and keeps each answer. A failed
 /// line doesn't stop the rest: the repeater's own answers show what took.
-/// The save at the end is skipped when nothing before it worked.
+/// The save at the end is skipped when nothing before it worked, and so are
+/// it and stopping posts with no region when [regionRunHeldBack].
 Future<List<CommandLineResult>> runRegionSetup(
   RepeaterCommandLine line,
   List<String> commands, {
@@ -383,7 +406,9 @@ Future<List<CommandLineResult>> runRegionSetup(
   final lines = <CommandLineResult>[];
   for (final command in commands) {
     final isSave = command == regionSaveCommand;
-    if (isSave && !lines.any((l) => l.outcome == CommandOutcome.ok)) {
+    if (isSave && !lines.any((l) => l.outcome == CommandOutcome.ok) ||
+        (isSave || command == denyNoRegionCommand) &&
+            regionRunHeldBack(lines)) {
       lines.add((command: command, outcome: null, reply: ''));
       continue;
     }

@@ -161,6 +161,19 @@ class SavedLogins extends AsyncNotifier<List<SavedLogin>> {
   }
 }
 
+/// A repeater's admin password that was just changed from this phone.
+typedef PasswordChange = ({String publicKey, String password});
+
+/// Tells open pages about a changed admin password. Nothing is kept: a page
+/// that is not listening at that moment does not need to know.
+final passwordChangesProvider = Provider<StreamController<PasswordChange>>((
+  ref,
+) {
+  final changes = StreamController<PasswordChange>.broadcast();
+  ref.onDispose(changes.close);
+  return changes;
+});
+
 // Trying to log in
 
 /// Why a login did not work, for the help shown under it.
@@ -543,8 +556,23 @@ class LoginDoubtNotifier extends Notifier<bool> {
   final String publicKey;
   final _doubt = LoginDoubt();
 
+  /// Tags of commands typed in the console. Answers to other tags are
+  /// judged where the question was asked, so none counts twice.
+  final _typed = <String>{};
+
   @override
   bool build() => false;
+
+  /// A command went out from the console under [tag].
+  void typed(String tag) => _typed.add(tag);
+
+  /// Whether a console line under [tag] answers something typed there.
+  /// Each tag counts once; old firmware sends none back.
+  bool takeTyped(String? tag) => tag == null || _typed.remove(tag);
+
+  /// A question got [reply], or silence when null.
+  void asked(String? reply) =>
+      reply == null || looksLoggedOut(reply) ? missed() : answered();
 
   void loggedIn() {
     _doubt.loggedIn();

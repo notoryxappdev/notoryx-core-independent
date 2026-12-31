@@ -125,7 +125,9 @@ class _RegionSetupScreenState extends ConsumerState<RegionSetupScreen> {
       _sending = false;
       _lines = lines;
     });
-    final failed = lines.where((l) => l.outcome != CommandOutcome.ok).length;
+    final failed = lines
+        .where((l) => l.outcome != null && l.outcome != CommandOutcome.ok)
+        .length;
     messenger.showSnackBar(
       SnackBar(
         content: Text(
@@ -149,8 +151,10 @@ class _RegionSetupScreenState extends ConsumerState<RegionSetupScreen> {
     final home = all.contains(_home) ? _home : null;
     final defaultRegion = all.contains(_default) ? _default : null;
     final problem = regionSetupProblem(all);
+    final heldBack = !_sending && regionRunHeldBack(_lines);
     final saveFailed =
         !_sending &&
+        !heldBack &&
         _lines.any((l) => l.outcome == CommandOutcome.ok) &&
         _lines.lastOrNull?.outcome != CommandOutcome.ok;
     return Scaffold(
@@ -283,6 +287,15 @@ class _RegionSetupScreenState extends ConsumerState<RegionSetupScreen> {
             CommandResultLines(lines: _lines),
             const SizedBox(height: 8),
           ],
+          if (heldBack)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                l10n.rgnHeldBack,
+                key: const ValueKey('region-held-back'),
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+            ),
           if (saveFailed)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),

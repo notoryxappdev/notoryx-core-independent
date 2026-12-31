@@ -188,8 +188,8 @@ void main() {
     ) async {
       repeater.answers.addAll({
         'region': tree,
-        'region denyf usa': 'OK',
-        'region allowf ct': 'Err - unknown region',
+        'region allowf ct': 'OK',
+        'region denyf usa': 'Err - unknown region',
         'region save': 'OK',
       });
       final app = await open(tester, home: card);
@@ -201,12 +201,13 @@ void main() {
       await apply(tester, app);
       await until(app, () => idle(tester, 'command-line-region save'));
       expect(repeater.commands, [
-        'region denyf usa',
         'region allowf ct',
+        'region denyf usa',
         'region save',
       ]);
-      expect(lineIcon(tester, 'region denyf usa'), Icons.check_circle_outline);
-      expect(lineIcon(tester, 'region allowf ct'), Icons.cancel_outlined);
+      expect(lineIcon(tester, 'region allowf ct'), Icons.check_circle_outline);
+      expect(lineIcon(tester, 'region denyf usa'), Icons.cancel_outlined);
+      expect(find.byKey(const ValueKey('region-held-back')), findsNothing);
       expect(find.text('Err - unknown region'), findsOneWidget);
       expect(lineIcon(tester, 'region denyf canada'), Icons.remove);
       expect(find.text('Not sent'), findsOneWidget);
@@ -218,6 +219,33 @@ void main() {
             )
             .onPressed,
         isNotNull,
+      );
+      await app.close();
+    });
+
+    testWidgets('a region that cannot be allowed leaves the rest alone', (
+      tester,
+    ) async {
+      repeater.answers.addAll({
+        'region': '* F\n nc',
+        'region allowf nc': 'Err - unknown region',
+        'region denyf *': 'OK',
+        'region save': 'OK',
+      });
+      final app = await open(tester, home: card);
+      await read(tester, app);
+      repeater.commands.clear();
+      await flip(tester, app, '*');
+      await flip(tester, app, 'nc');
+      await apply(tester, app);
+      await tester.tap(find.byKey(const ValueKey('region-star-off-confirm')));
+      await app.settle(2);
+      await until(app, () => idle(tester, 'region-held-back'));
+      expect(repeater.commands, ['region allowf nc']);
+      expect(find.textContaining('so nothing was saved'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('region-admin-save-failed')),
+        findsNothing,
       );
       await app.close();
     });
@@ -498,6 +526,8 @@ void main() {
       expect(lineIcon(tester, 'region put usa'), Icons.check_circle_outline);
       expect(lineIcon(tester, 'region put ny usa'), Icons.cancel_outlined);
       expect(find.text('Err - table full'), findsOneWidget);
+      expect(find.byKey(const ValueKey('region-held-back')), findsOneWidget);
+      expect(repeater.commands, isNot(contains('region save')));
       expect(
         find.text('One command did not work. See the list.'),
         findsOneWidget,

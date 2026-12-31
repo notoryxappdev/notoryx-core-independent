@@ -2903,5 +2903,8 @@
   "fleetBulkUnsure": "Keine Antwort, und der Wert ließ sich nicht zurücklesen. Er hat sich vielleicht geändert.",
   "fleetBulkLeaveTitle": "Anhalten und verlassen?",
   "fleetBulkLeaveBody": "Der Repeater, der gerade gefragt wird, wird noch fertig. Die übrigen werden ausgelassen, und die Ergebnisse und das Rückgängigmachen gehen verloren.",
-  "fleetBulkLeave": "Anhalten und verlassen"
+  "fleetBulkLeave": "Anhalten und verlassen",
+  "rsetStillSaving": "Es wird noch gespeichert. Warte, bis es fertig ist, bevor du die Seite verlässt.",
+  "rgnHeldBack": "Eine Region konnte nicht hinzugefügt oder erlaubt werden. Deshalb wurde nichts gespeichert, und Beiträge ohne Region wurden nicht gestoppt. Was geklappt hat, gilt bis zum Neustart des Repeaters.",
+  "rloginSavedFor": "Verwendet auf der Seite „{page}“"
 }

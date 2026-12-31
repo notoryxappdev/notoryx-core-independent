@@ -226,10 +226,20 @@ void main() {
           },
       ];
       expect(regionChangeCommands(before, after), [
-        'region denyf usa',
         'region allowf ct',
+        'region denyf usa',
       ]);
       expect(regionChangeCommands(before, before), isEmpty);
+    });
+
+    test('allowing comes first and stopping no region last', () {
+      final open = parseRegionTree('* F\n usa F\n nc')!;
+      expect(
+        regionChangeCommands(open, [
+          for (final r in open) r.copyWith(allowed: !r.allowed),
+        ]),
+        ['region allowf nc', 'region denyf usa', 'region denyf *'],
+      );
     });
 
     test('the line for no region is switched by its star', () {
@@ -302,6 +312,21 @@ void main() {
       expect(result.lines[1].reply, 'Err - unknown region');
     });
 
+    test('a region that cannot be allowed stops the save too', () async {
+      final repeater = ok(['region allowf ct', 'region denyf *', 'region save'])
+        ..silent.add('region allowf nc');
+      final line = repeater.line(wait: const Duration(milliseconds: 20));
+      addTearDown(line.dispose);
+      final result = await applyRegionChanges(line, [
+        'region allowf ct',
+        'region allowf nc',
+        'region denyf *',
+      ]);
+      expect(repeater.commands, ['region allowf ct', 'region allowf nc']);
+      expect(regionRunHeldBack(result.lines), isTrue);
+      expect(result.saved, isFalse);
+    });
+
     test('nothing changed means nothing to save', () async {
       final repeater = FakeRepeater()
         ..answers['region allowf ct'] = 'Err - unknown region';
@@ -335,29 +360,57 @@ void main() {
   });
 
   group('region setup run', () {
-    test('an error reply is a failure, and the rest still goes out', () async {
-      final repeater = FakeRepeater()
-        ..answers['region put usa'] = 'OK'
-        ..answers['region put ny usa'] = 'Err - table full'
-        ..answers['region put ct usa'] = 'OK'
-        ..answers['region save'] = 'OK';
-      final line = repeater.line();
-      addTearDown(line.dispose);
-      final lines = await runRegionSetup(line, [
-        'region put usa',
-        'region put ny usa',
-        'region put ct usa',
-        'region save',
-      ]);
-      expect(lines.map((l) => l.outcome), [
-        CommandOutcome.ok,
-        CommandOutcome.refused,
-        CommandOutcome.ok,
-        CommandOutcome.ok,
-      ]);
-      expect(lines[1].reply, 'Err - table full');
-      expect(repeater.commands, hasLength(4));
+    test('never stops no region after a region that failed', () async {
+      for (final failing in ['region put nc', 'region allowf nc']) {
+        final repeater = FakeRepeater();
+        for (final c in [
+          'region put nc',
+          'region allowf nc',
+          'region denyf *',
+          'region save',
+        ]) {
+          repeater.answers[c] = 'OK';
+        }
+        repeater.answers[failing] = 'Err - unknown region';
+        final line = repeater.line();
+        addTearDown(line.dispose);
+        final lines = await runRegionSetup(line, [
+          'region put nc',
+          'region allowf nc',
+          'region denyf *',
+          'region save',
+        ]);
+        expect(repeater.commands, ['region put nc', 'region allowf nc']);
+        expect(lines.map((l) => l.outcome).skip(2), [null, null]);
+      }
     });
+
+    test(
+      'an error reply is a failure, and the other regions still go out',
+      () async {
+        final repeater = FakeRepeater()
+          ..answers['region put usa'] = 'OK'
+          ..answers['region put ny usa'] = 'Err - table full'
+          ..answers['region put ct usa'] = 'OK'
+          ..answers['region save'] = 'OK';
+        final line = repeater.line();
+        addTearDown(line.dispose);
+        final lines = await runRegionSetup(line, [
+          'region put usa',
+          'region put ny usa',
+          'region put ct usa',
+          'region save',
+        ]);
+        expect(lines.map((l) => l.outcome), [
+          CommandOutcome.ok,
+          CommandOutcome.refused,
+          CommandOutcome.ok,
+          null,
+        ]);
+        expect(lines[1].reply, 'Err - table full');
+        expect(repeater.commands, hasLength(3));
+      },
+    );
 
     test('any reply that does not start with OK is a failure', () async {
       final repeater = FakeRepeater()..answers['region put usa'] = 'v1.18.0';

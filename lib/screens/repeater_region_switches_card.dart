@@ -35,6 +35,7 @@ class _RepeaterRegionSwitchesCardState
   List<RepeaterRegion> _shown = const [];
   List<CommandLineResult> _lines = const [];
   bool _saveFailed = false;
+  bool _heldBack = false;
 
   @override
   bool get wantKeepAlive => true;
@@ -63,6 +64,7 @@ class _RepeaterRegionSwitchesCardState
           _shown = list.regions;
           _lines = const [];
           _saveFailed = false;
+          _heldBack = false;
         case RegionReadRefused(:final reply):
           _note = l10n.rgnAdminRefused(reply.trim());
         case RegionReadFailed(:final sent):
@@ -108,6 +110,7 @@ class _RepeaterRegionSwitchesCardState
       _note = null;
       _lines = const [];
       _saveFailed = false;
+      _heldBack = false;
     });
     final result = await applyRegionChanges(
       line,
@@ -133,7 +136,8 @@ class _RepeaterRegionSwitchesCardState
       _busy = false;
       _lines = result.lines;
       _read = (regions: now, incomplete: read.incomplete);
-      _saveFailed = result.changed > 0 && !result.saved;
+      _heldBack = regionRunHeldBack(result.lines);
+      _saveFailed = result.changed > 0 && !result.saved && !_heldBack;
     });
   }
 
@@ -192,6 +196,18 @@ class _RepeaterRegionSwitchesCardState
                 ),
               const SizedBox(height: 8),
               if (_lines.isNotEmpty) CommandResultLines(lines: _lines),
+              if (_heldBack)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      l10n.rgnHeldBack,
+                      key: const ValueKey('region-held-back'),
+                      style: TextStyle(color: theme.colorScheme.error),
+                    ),
+                  ),
+                ),
               if (_saveFailed)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),

@@ -2903,5 +2903,8 @@
   "fleetBulkUnsure": "Ni odgovora in vrednosti ni bilo mogoče znova prebrati. Morda se je spremenila.",
   "fleetBulkLeaveTitle": "Ustavim in zapustim stran?",
   "fleetBulkLeaveBody": "Najprej se dokonča repetitor, ki ga radio zdaj sprašuje. Drugi se izpustijo, rezultati in možnost razveljavitve pa se izgubijo.",
-  "fleetBulkLeave": "Ustavi in zapusti"
+  "fleetBulkLeave": "Ustavi in zapusti",
+  "rsetStillSaving": "Shranjevanje še poteka. Pred izhodom počakajte, da se konča.",
+  "rgnHeldBack": "Ene od regij ni bilo mogoče dodati ali dovoliti, zato ni nič shranjeno in objave brez regije niso ustavljene. Kar je uspelo, velja do ponovnega zagona repetitorja.",
+  "rloginSavedFor": "V uporabi na strani »{page}«"
 }

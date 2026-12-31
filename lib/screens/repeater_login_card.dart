@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/repeater_command_line.dart' show splitTag;
 import '../app/repeater_logins.dart';
 import '../app/repeater_report.dart' show spanText;
 import '../app/safety.dart' show safetyClockProvider;
@@ -47,6 +48,7 @@ class _RepeaterLoginCardState extends ConsumerState<RepeaterLoginCard>
   /// pointing out.
   Duration? _clockOff;
   int _consoleSeen = -1;
+  late final StreamSubscription<PasswordChange> _passwordChanges;
 
   String get _hex => widget.node.publicKey;
   PublicKey get _key => PublicKey.fromHex(_hex);
@@ -56,7 +58,21 @@ class _RepeaterLoginCardState extends ConsumerState<RepeaterLoginCard>
   @override
   void initState() {
     super.initState();
+    // The settings page over this one may change the password.
+    _passwordChanges = ref.read(passwordChangesProvider).stream.listen((
+      change,
+    ) {
+      if (_loggedInHere && change.publicKey == _hex.toLowerCase()) {
+        _password = change.password;
+      }
+    });
     _loadSwitch();
+  }
+
+  @override
+  void dispose() {
+    _passwordChanges.cancel();
+    super.dispose();
   }
 
   Future<void> _loadSwitch() async {
@@ -201,6 +217,14 @@ class _RepeaterLoginCardState extends ConsumerState<RepeaterLoginCard>
       wait: ref.read(clockReplyWaitProvider),
     );
     if (!mounted) return;
+    switch (result) {
+      case ClockSyncResult.noReply:
+        _doubt.missed();
+      case ClockSyncResult.set || ClockSyncResult.backwards:
+        _doubt.answered();
+      case ClockSyncResult.failed || ClockSyncResult.notSent:
+        break;
+    }
     setState(() {
       _clockBusy = false;
       if (result == ClockSyncResult.set) _clockOff = null;
@@ -229,7 +253,10 @@ class _RepeaterLoginCardState extends ConsumerState<RepeaterLoginCard>
     }
     final fresh = [
       for (final m in lines)
-        if (m.id > _consoleSeen && !m.outgoing) looksLoggedOut(m.body),
+        if (m.id > _consoleSeen &&
+            !m.outgoing &&
+            _doubt.takeTyped(splitTag(m.body).tag))
+          looksLoggedOut(m.body),
     ];
     _consoleSeen = newest;
     if (fresh.isEmpty) return;

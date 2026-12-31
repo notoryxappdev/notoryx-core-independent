@@ -2903,5 +2903,8 @@
   "fleetBulkUnsure": "Inget svar, och det gick inte att läsa tillbaka värdet. Det kan ha ändrats.",
   "fleetBulkLeaveTitle": "Stoppa och lämna?",
   "fleetBulkLeaveBody": "Repeatern som tillfrågas just nu blir klar först. De andra hoppas över, och resultaten och möjligheten att ångra går förlorade.",
-  "fleetBulkLeave": "Stoppa och lämna"
+  "fleetBulkLeave": "Stoppa och lämna",
+  "rsetStillSaving": "Det sparas fortfarande. Vänta tills det är klart innan du lämnar sidan.",
+  "rgnHeldBack": "En region kunde inte läggas till eller tillåtas, så inget sparades och inlägg utan region stoppades inte. Det som fungerade gäller tills repeatern startar om.",
+  "rloginSavedFor": "Används på sidan ”{page}”"
 }

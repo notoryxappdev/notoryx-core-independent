@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
 import '../app/region_tag.dart';
+import '../app/repeater_command_line.dart';
+import '../app/repeater_logins.dart' show loginDoubtProvider;
 import '../app/repeater_report.dart';
 import '../app/repeater_tools.dart';
 import '../data/data.dart';
@@ -309,7 +311,9 @@ class _AccessListCardState extends ConsumerState<AccessListCard>
     }
     String done;
     try {
-      await state.sync.sendCommand(
+      await sendTypedCommand(
+        state.sync,
+        ref.read(loginDoubtProvider(widget.server.hex).notifier),
         widget.server,
         setPermissionCommand(key, permission),
       );

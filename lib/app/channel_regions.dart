@@ -73,7 +73,9 @@ Future<void> removeMyRegion(MeshStore store, String name) async {
       .watchSettingsWithPrefix(channelRegionPrefix)
       .first;
   for (final MapEntry(:key, :value) in channels.entries) {
-    if (value == clean) await store.removeSetting('$channelRegionPrefix$key');
+    if (decodeChannelRegion(value).region == clean) {
+      await store.removeSetting('$channelRegionPrefix$key');
+    }
   }
 }
 
@@ -83,7 +85,9 @@ Future<int> channelsUsingRegion(MeshStore store, String name) async {
   final channels = await store
       .watchSettingsWithPrefix(channelRegionPrefix)
       .first;
-  return channels.values.where((v) => v == clean).length;
+  return channels.values
+      .where((v) => decodeChannelRegion(v).region == clean)
+      .length;
 }
 
 /// The region picked for channel [slot] itself, or null when it follows
@@ -98,6 +102,33 @@ String? effectiveRegion({required String? channel, required String? general}) {
   return cleanRegionName(channel) ?? cleanRegionName(general);
 }
 
+/// The mark of the channel in [slot], or null when the slot is empty.
+Future<String?> _markOf(MeshStore store, String radioKey, int slot) async {
+  final channel = (await store.channels(radioKey))
+      .where((c) => c.slot == slot)
+      .firstOrNull;
+  return channel == null ? null : channelMark(channel.secret);
+}
+
+/// What was picked for the channel now in [slot]. A choice made for another
+/// channel that was in the slot before is dropped; one from before the
+/// channel was noted is taken to be for this one.
+Future<String?> _ownChoice(MeshStore store, String radioKey, int slot) async {
+  final key = channelRegionSetting(radioKey, slot);
+  final raw = await store.setting(key);
+  if (raw == null) return null;
+  final stored = decodeChannelRegion(raw);
+  final mark = await _markOf(store, radioKey, slot);
+  if (mark == null) return stored.mark == null ? stored.region : null;
+  if (stored.mark == mark) return stored.region;
+  final next = stored.mark == null
+      ? encodeChannelRegion(stored.region, mark)
+      : null;
+  // Only if nobody picked again meanwhile.
+  await store.changeSetting(key, (now) => now == raw ? next : now);
+  return next == null ? null : stored.region;
+}
+
 /// The region posts to channel [slot] on [radioKey] go out in, or null for
 /// the whole mesh.
 Future<String?> sendRegionFor(
@@ -105,7 +136,7 @@ Future<String?> sendRegionFor(
   String radioKey,
   int slot,
 ) async => effectiveRegion(
-  channel: await store.setting(channelRegionSetting(radioKey, slot)),
+  channel: await _ownChoice(store, radioKey, slot),
   general: await store.setting(regionSendSetting),
 );
 
@@ -135,8 +166,9 @@ Future<void> setChannelRegion(
 ) async {
   final key = channelRegionSetting(radioKey, slot);
   final clean = region == null ? null : cleanMyRegionName(region);
+  final mark = await _markOf(store, radioKey, slot);
   if (clean != null && clean.isNotEmpty) {
-    await store.saveSetting(key, clean);
+    await store.saveSetting(key, encodeChannelRegion(clean, mark));
     return;
   }
   // With a general region set, the whole mesh has to be said out loud.
@@ -144,9 +176,18 @@ Future<void> setChannelRegion(
   if (general == null) {
     await store.removeSetting(key);
   } else {
-    await store.saveSetting(key, wholeMeshMark);
+    await store.saveSetting(key, encodeChannelRegion(wholeMeshMark, mark));
   }
 }
+
+/// The mark of the channel in one slot, as it changes.
+final _channelMarkProvider = StreamProvider.family<String?, ChannelRegionKey>(
+  (ref, key) =>
+      ref.watch(storeProvider).watchChannels(key.radioKey).map((channels) {
+        final channel = channels.where((c) => c.slot == key.slot).firstOrNull;
+        return channel == null ? null : channelMark(channel.secret);
+      }),
+);
 
 /// The region a channel sends in as it stands now, or null for the whole
 /// mesh.
@@ -155,13 +196,10 @@ final channelRegionProvider = StreamProvider.family<String?, ChannelRegionKey>((
   key,
 ) {
   final store = ref.watch(storeProvider);
+  // Another channel in the slot has its own answer.
+  ref.watch(_channelMarkProvider(key).select((mark) => mark.value));
   // Either setting changing gives a new answer.
   return store
       .watchSettingsWithPrefix('rgn_channel:${key.radioKey}:${key.slot}')
-      .asyncMap(
-        (own) async => effectiveRegion(
-          channel: own[''],
-          general: await store.setting(regionSendSetting),
-        ),
-      );
+      .asyncMap((_) => sendRegionFor(store, key.radioKey, key.slot));
 });

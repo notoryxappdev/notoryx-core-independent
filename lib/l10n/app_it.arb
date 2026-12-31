@@ -2903,5 +2903,8 @@
   "fleetBulkUnsure": "Nessuna risposta, e non è stato possibile rileggere il valore. Potrebbe essere cambiato.",
   "fleetBulkLeaveTitle": "Fermare e uscire?",
   "fleetBulkLeaveBody": "Prima si finisce con il ripetitore interrogato adesso. Gli altri vengono esclusi, e i risultati e la possibilità di annullare vanno persi.",
-  "fleetBulkLeave": "Ferma ed esci"
+  "fleetBulkLeave": "Ferma ed esci",
+  "rsetStillSaving": "Salvataggio ancora in corso. Aspetta che finisca prima di uscire.",
+  "rgnHeldBack": "Non è stato possibile aggiungere o consentire una regione, quindi non è stato salvato nulla e i messaggi senza regione non sono stati fermati. Ciò che ha funzionato vale fino al riavvio del ripetitore.",
+  "rloginSavedFor": "Usata nella pagina “{page}”"
 }

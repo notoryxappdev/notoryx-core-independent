@@ -2903,5 +2903,8 @@
   "fleetBulkUnsure": "Pas de réponse, et la relecture n’a pas abouti. La valeur a peut-être changé.",
   "fleetBulkLeaveTitle": "Arrêter et quitter ?",
   "fleetBulkLeaveBody": "Le répéteur en cours d’interrogation est d’abord terminé. Les autres sont laissés de côté, et les résultats ainsi que l’annulation sont perdus.",
-  "fleetBulkLeave": "Arrêter et quitter"
+  "fleetBulkLeave": "Arrêter et quitter",
+  "rsetStillSaving": "Enregistrement en cours. Attendez la fin avant de quitter.",
+  "rgnHeldBack": "Une région n’a pas pu être ajoutée ou autorisée. Rien n’a donc été enregistré et les messages sans région n’ont pas été bloqués. Ce qui a fonctionné dure jusqu’au redémarrage du répéteur.",
+  "rloginSavedFor": "Utilisé sur la page « {page} »"
 }

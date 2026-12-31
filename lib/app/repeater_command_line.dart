@@ -6,6 +6,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +15,8 @@ import '../data/data.dart';
 import '../radio/protocol/airtime.dart';
 import '../radio/radio.dart';
 import 'connection.dart';
+import 'repeater_logins.dart' show LoginDoubtNotifier, loginDoubtProvider;
+import 'repeater_settings.dart' show maxCommandBytes;
 
 /// What came of asking a repeater something.
 sealed class CommandReply {
@@ -50,6 +53,31 @@ typedef LateAnswer = ({String command, String text});
 /// [number] as a tag: two uppercase hex digits.
 String commandTag(int number) =>
     (number & 0xFF).toRadixString(16).toUpperCase().padLeft(2, '0');
+
+/// [command] as somebody typed it, with a tag in front so its answer can't
+/// be taken for the answer to something else the app is asking. Left alone
+/// when it has a tag already or there is no room for one.
+String tagTyped(String command, {math.Random? random}) {
+  if (RegExp(r'^..\|').hasMatch(command) ||
+      utf8.encode(command).length + 3 > maxCommandBytes) {
+    return command;
+  }
+  final tag = commandTag((random ?? math.Random()).nextInt(256));
+  return '$tag|$command';
+}
+
+/// Sends a command the person typed or tapped, whose answer is only shown
+/// in the console. [doubt] is told which answer to look out for.
+Future<void> sendTypedCommand(
+  MeshSync sync,
+  LoginDoubtNotifier doubt,
+  PublicKey server,
+  String command,
+) async {
+  final tagged = tagTyped(command);
+  if (splitTag(tagged).tag case final tag?) doubt.typed(tag);
+  await sync.sendCommand(server, tagged);
+}
 
 /// How long to wait for an answer: time on air for the question and the
 /// answer over every hop, with room for each repeater's own delays. Never
@@ -95,6 +123,7 @@ final class RepeaterCommandLine {
     int? firstTag,
     this._ready,
     this.lateWindow = lateReplyWindow,
+    this._onOutcome,
   }) : _nextTag = firstTag ?? math.Random().nextInt(256) {
     _sub = replies.listen(_onReply);
   }
@@ -110,6 +139,10 @@ final class RepeaterCommandLine {
 
   /// How long after giving up an answer is still passed on as late.
   final Duration lateWindow;
+
+  /// Hears how each question that went out ended.
+  final void Function(CommandReply outcome)? _onOutcome;
+  final _closed = Completer<void>();
   int _nextTag;
   late final StreamSubscription<String> _sub;
   final _waiting = <_Waiting>[];
@@ -122,7 +155,19 @@ final class RepeaterCommandLine {
   /// [attempts] goes out under a new tag, and an answer to any of them
   /// counts.
   Future<CommandReply> ask(String command, {int attempts = 1}) async {
-    await _ready;
+    final reply = await _ask(command, attempts);
+    if (reply is! CommandNotSent) _onOutcome?.call(reply);
+    return reply;
+  }
+
+  /// Waits until answers are being listened for. False once disposed.
+  Future<bool> _listening() async {
+    if (_ready case final ready?) await Future.any([ready, _closed.future]);
+    return !_closed.isCompleted;
+  }
+
+  Future<CommandReply> _ask(String command, int attempts) async {
+    if (!await _listening()) return const CommandNotSent();
     _forgetOld();
     final entry = _Waiting(command, _clock());
     _waiting.add(entry);
@@ -154,7 +199,7 @@ final class RepeaterCommandLine {
   /// Sends [command] without waiting for an answer, as for a reboot, which
   /// can't answer. False when the radio could not send it.
   Future<bool> sendOnly(String command) async {
-    await _ready;
+    if (!await _listening()) return false;
     try {
       await _send('${commandTag(_nextTag++)}|$command');
       return true;
@@ -172,7 +217,9 @@ final class RepeaterCommandLine {
       entry = _waiting.where((w) => w.tags.contains(tag)).firstOrNull;
     } else {
       // Firmware that doesn't echo tags answers in the order it was asked.
-      entry = _waiting.firstOrNull;
+      // A question already given up on no longer counts: its answer was
+      // most likely lost, and this one belongs to a newer question.
+      entry = _waiting.where((w) => w.gaveUp == null).firstOrNull;
     }
     if (entry == null) return;
     _waiting.remove(entry);
@@ -192,6 +239,7 @@ final class RepeaterCommandLine {
 
   /// Stops listening. Questions still waiting get no answer.
   void dispose() {
+    if (!_closed.isCompleted) _closed.complete();
     _sub.cancel();
     _late.close();
   }
@@ -263,6 +311,15 @@ final repeaterCommandLineProvider = Provider.autoDispose
         ),
         wait: () => wait ?? maxReplyWait,
         ready: ready,
+        onOutcome: (outcome) {
+          if (!ref.mounted) return;
+          ref.read(loginDoubtProvider(serverHex).notifier).asked(
+            switch (outcome) {
+              CommandAnswered(:final text) => text,
+              _ => null,
+            },
+          );
+        },
       );
       ref.onDispose(line.dispose);
       return line;

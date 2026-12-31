@@ -22,8 +22,8 @@ final onAdminPasswordChangedProvider =
           (server, password) => followAdminPassword(ref, server, password),
     );
 
-/// Whether a console line gives a password away: a password command this
-/// form sent (they carry a tag), or the repeater spelling out the new
+/// Whether a console line gives a password away: a password command the app
+/// sent (they carry a tag), or the repeater spelling out the new
 /// admin password.
 bool revealsPassword(String body, {required bool outgoing}) {
   final (:tag, :text) = splitTag(body);
@@ -34,25 +34,54 @@ bool revealsPassword(String body, {required bool outgoing}) {
           text.startsWith('set ro.password '));
 }
 
-/// Takes the lines that give a password away out of the console history
-/// kept for the repeater with this public key (hex).
+/// Takes the lines that give a password away out of the console history.
+/// With `watchLate` it goes on doing so for as long as a late answer may
+/// still come, since that can spell the password out.
+typedef ForgetPasswordLines = Future<void> Function({required bool watchLate});
+
+/// Gets [ForgetPasswordLines] ready for the repeater with this public key
+/// (hex). Asked for before a password is sent, it still works when the page
+/// is closed or the radio is gone by the time it is needed.
 final forgetPasswordLinesProvider =
-    Provider<Future<void> Function(String serverHex)>(
-      (ref) => (serverHex) async {
+    Provider<ForgetPasswordLines Function(String serverHex)>((ref) {
+      final watches = <void Function()>{};
+      ref.onDispose(() {
+        for (final stop in [...watches]) {
+          stop();
+        }
+      });
+      return (serverHex) {
         final radioKey = ref.read(radioKeyProvider);
-        if (radioKey == null) return;
         final store = ref.read(storeProvider);
-        final lines = await store.threadSnapshot(
-          radioKey,
-          Threads.direct(serverHex),
-          console: true,
-        );
-        await store.deleteMessages([
-          for (final m in lines)
-            if (revealsPassword(m.body, outgoing: m.outgoing)) m.id,
-        ]);
-      },
-    );
+        return ({required watchLate}) async {
+          if (radioKey == null) return;
+          final thread = Threads.direct(serverHex);
+          Future<void> clean(List<Message> lines) async {
+            final ids = [
+              for (final m in lines)
+                if (revealsPassword(m.body, outgoing: m.outgoing)) m.id,
+            ];
+            if (ids.isNotEmpty) await store.deleteMessages(ids);
+          }
+
+          await clean(
+            await store.threadSnapshot(radioKey, thread, console: true),
+          );
+          if (!watchLate || !ref.mounted) return;
+          final sub = store
+              .watchThread(radioKey, thread, console: true, newest: 30)
+              .listen((lines) => unawaited(clean(lines)));
+          late final void Function() stop;
+          final timer = Timer(lateReplyWindow, () => stop());
+          stop = () {
+            timer.cancel();
+            unawaited(sub.cancel());
+            watches.remove(stop);
+          };
+          watches.add(stop);
+        };
+      };
+    });
 
 /// The pause between two commands of a save, to keep the airtime clear.
 final repeaterSaveGapProvider = Provider<Duration>(
@@ -391,16 +420,33 @@ class RepeaterSettingsForm extends Notifier<RepeaterSettingsState> {
       _set(s, (f) => f._with(failure: () => failure));
     }
 
-    for (final (i, setting) in changes.indexed) {
-      if (!ref.mounted) return null;
-      if (i > 0) await Future<void>.delayed(gap);
-      final draft = state.field(setting).draft!;
+    Future<CommandReply> send(RepeaterSetting setting, String draft) async {
+      final command = setting.setCommand(draft);
+      if (setting.kind != SettingKind.secret) return line.ask(command);
+      // Passwords don't belong in the console history, whatever happens to
+      // this page or the radio while the answer is awaited.
+      final forget = ref.read(forgetPasswordLinesProvider)(serverHex);
+      var answered = false;
+      try {
+        final reply = await line.ask(command);
+        answered = reply is CommandAnswered;
+        return reply;
+      } finally {
+        await forget(watchLate: !answered);
+      }
+    }
+
+    Future<void> saveOne(RepeaterSetting setting) async {
+      final draft = state.field(setting).draft;
+      if (draft == null) return;
       final shown = setting.kind == SettingKind.secret
           ? null
           : setting.parseGet('> ${_wireValue(setting, draft)}');
       final kept = shown is GotValue ? shown.value : null;
       await _inTurn(() async {
-        switch (await line.ask(setting.setCommand(draft))) {
+        final reply = await send(setting, draft);
+        if (!ref.mounted) return;
+        switch (reply) {
           case CommandNotSent():
             failed(setting, SaveFailureKind.notSent);
           case CommandNoReply():
@@ -424,7 +470,7 @@ class RepeaterSettingsForm extends Notifier<RepeaterSettingsState> {
                   ? setting.parseGet(back.text)
                   : null;
               if (got is GotValue) {
-                if (!setting.sameValue(got.value, kept ?? draft)) {
+                if (!setting.confirms(got.value, kept ?? draft)) {
                   _set(
                     setting,
                     (f) => f._with(
@@ -452,23 +498,27 @@ class RepeaterSettingsForm extends Notifier<RepeaterSettingsState> {
             );
         }
       });
-      if (!ref.mounted) return null;
-      state = state._with(saving: () => (done: i + 1, total: changes.length));
     }
-    if (!ref.mounted) return null;
-    if (changes.any((s) => s.kind == SettingKind.secret)) {
-      // Passwords don't belong in the console history.
-      await Future<void>.delayed(gap);
-      if (!ref.mounted) return null;
-      await ref.read(forgetPasswordLinesProvider)(serverHex);
-      if (!ref.mounted) return null;
+
+    try {
+      for (final (i, setting) in changes.indexed) {
+        if (i > 0) await Future<void>.delayed(gap);
+        if (!ref.mounted) return null;
+        await saveOne(setting);
+        if (!ref.mounted) return null;
+        state = state._with(saving: () => (done: i + 1, total: changes.length));
+      }
+    } finally {
+      // Whatever went wrong, the page must not stay stuck on saving.
+      if (ref.mounted) {
+        state = state._with(
+          saving: () => null,
+          adminAgain: state.isChanged(RepeaterSetting.adminPassword)
+              ? state.adminAgain
+              : '',
+        );
+      }
     }
-    state = state._with(
-      saving: () => null,
-      adminAgain: state.isChanged(RepeaterSetting.adminPassword)
-          ? state.adminAgain
-          : '',
-    );
     return SaveSummary(
       saved: saved,
       unconfirmed: unconfirmed,

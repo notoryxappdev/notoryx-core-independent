@@ -110,6 +110,10 @@ class _RepeaterSettingsScreenState
 
   Future<void> _leave() async {
     final l10n = context.l10n;
+    if (ref.read(repeaterSettingsProvider(_hex)).saving != null) {
+      _say(l10n.rsetStillSaving);
+      return;
+    }
     final leave = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -217,7 +221,7 @@ class _RepeaterSettingsScreenState
           settingTitle(l10n, s),
     ];
     return PopScope(
-      canPop: changed.isEmpty,
+      canPop: changed.isEmpty && state.saving == null,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _leave();
       },
