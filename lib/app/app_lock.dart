@@ -67,6 +67,9 @@ Future<AuthResult> _askPhone() async {
     };
   } on PlatformException {
     return AuthResult.failed;
+  } on MissingPluginException {
+    // Linux has no unlock to ask for. The app's own PIN still works there.
+    return AuthResult.unavailable;
   }
 }
 

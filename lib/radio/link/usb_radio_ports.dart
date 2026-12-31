@@ -172,6 +172,21 @@ List<String> sttyArgs(String path, {required bool macOS}) => [
   '0',
 ];
 
+/// This account may not open serial ports, which most Linux systems allow
+/// only for one group of accounts.
+final class SerialPortNotAllowed implements Exception {
+  const SerialPortNotAllowed(this.path);
+
+  final String path;
+
+  @override
+  String toString() => 'Not allowed to open $path';
+}
+
+/// Whether [message], from the system, says that a port may not be opened.
+bool isPortRefusal(String message) =>
+    message.toLowerCase().contains('permission denied');
+
 /// A serial port on macOS or Linux, through its device file.
 final class _TtyChannel implements SerialByteChannel {
   _TtyChannel(this._writer, Stream<List<int>> reads) {
@@ -186,8 +201,11 @@ final class _TtyChannel implements SerialByteChannel {
     final stty = await Process.run(
       'stty',
       sttyArgs(path, macOS: Platform.isMacOS),
+      // Its messages in English, whatever the system's language.
+      environment: const {'LC_ALL': 'C'},
     );
     if (stty.exitCode != 0) {
+      if (isPortRefusal('${stty.stderr}')) throw SerialPortNotAllowed(path);
       throw FileSystemException(
         'Could not set up the port: ${stty.stderr}',
         path,
