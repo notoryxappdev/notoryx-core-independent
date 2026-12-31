@@ -3,6 +3,9 @@ library;
 
 import 'dart:convert';
 
+// Flutter re-exports package:characters.
+import 'package:flutter/widgets.dart' show StringCharacters;
+
 import '../data/data.dart';
 import '../radio/radio.dart';
 import 'channel_regions.dart';
@@ -58,6 +61,35 @@ Future<bool> fitsOneMessage(
       await store.setting(signAllSetting) != '1';
   return utf8.encode(squeezed ? smazWrap(text) : text).length <=
       MeshSync.channelTextRoom(radioName);
+}
+
+/// What [build] makes of as much of [text] as one message to [thread] has
+/// room for, or null when it's too long even without. Cut between whole
+/// characters, so an emoji is never broken.
+Future<String?> shortenedToFit(
+  MeshStore store,
+  String thread,
+  String text,
+  String Function(String text) build, {
+  required String radioName,
+}) async {
+  Future<bool> fits(String message) =>
+      fitsOneMessage(store, thread, message, radioName: radioName);
+  final whole = build(text);
+  if (await fits(whole)) return whole;
+  final chars = text.characters.toList();
+  String cut(int length) => build('${chars.take(length).join()}…');
+  var low = 0, high = chars.length;
+  if (!await fits(cut(0))) return null;
+  while (high - low > 1) {
+    final middle = (low + high) ~/ 2;
+    if (await fits(cut(middle))) {
+      low = middle;
+    } else {
+      high = middle;
+    }
+  }
+  return cut(low);
 }
 
 /// [body] from [sender] as a forward, cut to fit in [bytes].

@@ -3,6 +3,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -26,6 +27,7 @@ import 'mesh_links.dart' show hashtagName, hashtagSecret;
 import 'message_filters.dart' show hiddenReason;
 import 'node_journal.dart' show advertIn, loggedNodes;
 import 'notifications.dart';
+import 'own_position.dart';
 import 'reactions.dart' show parseReaction;
 import 'region_tag.dart' show channelMark;
 import 'rule_engine.dart';
@@ -92,6 +94,7 @@ final class RulePlan {
     this.text,
     this.held,
     this.thread,
+    this.sync,
     this.battery,
   });
 
@@ -105,6 +108,9 @@ final class RulePlan {
 
   /// Where a message goes, on the connected radio.
   final String? thread;
+
+  /// The connection it was worked out for.
+  final MeshSync? sync;
 
   /// The radio's battery, for a web request.
   final int? battery;
@@ -152,6 +158,7 @@ class RuleRunner {
       check();
     });
     _ref.listen(storedRulesProvider, (_, _) => check());
+    _ref.listen(ownPositionProvider, (_, _) => check());
     _follow(_ref.read(connectionProvider));
     _timer = Timer.periodic(_ref.read(ruleCheckEveryProvider), (_) => check());
     check();
@@ -209,6 +216,7 @@ class RuleRunner {
         radioKey,
         logged: logged,
         now: now,
+        bySender: true,
       );
       for (final MapEntry(:key, :value) in times.entries) {
         final known = _heard[key];
@@ -269,7 +277,7 @@ class RuleRunner {
             )
             ? await _battery()
             : null,
-        position: _position(),
+        position: _ref.read(ownPositionProvider),
         heard: _heard,
       ),
       at: now,
@@ -286,18 +294,6 @@ class RuleRunner {
       for (final MapEntry(:key, :value) in _usedRadio.entries)
         '$_usedPrefix$key': value,
     });
-  }
-
-  ({double lat, double lon})? _position() {
-    final state = _ref.read(connectionProvider);
-    if (state is! Connected) return null;
-    return switch ((state.radio.self.latitude, state.radio.self.longitude)) {
-      (final double lat, final double lon) when lat != 0 || lon != 0 => (
-        lat: lat,
-        lon: lon,
-      ),
-      _ => null,
-    };
   }
 
   /// The connected radio's battery, from its newest stored reading.
@@ -344,7 +340,7 @@ class RuleRunner {
 
   Future<void> _onMessage(Message m) async {
     final isDirect = m.kind == MessageKind.direct;
-    if (isDirect && !m.outgoing) _heard[m.thread.substring(2)] = _now();
+    if (isDirect && !m.outgoing && !isAutomated(m.body)) _noteWritten(m);
     final rules = _ref.read(storedRulesProvider).value;
     if (rules == null || !rules.any((r) => r.on)) return;
     await _tick(rules);
@@ -368,6 +364,26 @@ class RuleRunner {
       ),
       _now(),
     );
+  }
+
+  /// Notes that someone wrote [m]. One that comes late says when they were
+  /// there, not that they are there now.
+  void _noteWritten(Message m) {
+    final now = _now();
+    final sent = DateTime.fromMillisecondsSinceEpoch(m.sentAt * 1000);
+    final at = now.difference(sent) > botMaxAge ? sent : now;
+    final key = m.thread.substring(2);
+    final known = _heard[key];
+    if (known == null || known.isBefore(at)) _heard[key] = at;
+  }
+
+  /// Whether [rule] is still on, just as it was when it was set off.
+  Future<bool> _isCurrent(AutomationRule rule) async {
+    final stored = decodeRules(await _store.setting(rulesSetting));
+    final now = stored.where((r) => r.id == rule.id).firstOrNull;
+    return now != null &&
+        now.on &&
+        jsonEncode(now.toJson()) == jsonEncode(rule.toJson());
   }
 
   Future<Channel?> _channelIn(String radioKey, String thread) async {
@@ -442,6 +458,8 @@ class RuleRunner {
     var notified = false;
     final results = <Future<({String action, RuleOutcome outcome})>>[];
     for (final action in f.rule.actions) {
+      // The one before may have taken a while.
+      if (!byHand && !await _isCurrent(f.rule)) break;
       Future<RuleOutcome> outcome;
       if (action.usesRadio ? resting : !phoneOk) {
         outcome = Future.value(
@@ -462,9 +480,17 @@ class RuleRunner {
         } else if (action is WebAction) {
           outcome = _callWeb(action, f, plan, now);
         } else {
-          final done = await _do(plan, f, now, notified: notified);
-          if (action is SendAction || done == RuleOutcome.done) {
-            usedRadio |= action.usesRadio;
+          final RuleOutcome done;
+          if (action.usesRadio) {
+            if (!byHand && !await _isCurrent(f.rule)) break;
+            final why = await _heldAtLast(plan, f);
+            if (_covered) break;
+            done = why ?? await _do(plan, f, now, notified: notified);
+            usedRadio |=
+                why == null &&
+                (action is SendAction || done == RuleOutcome.done);
+          } else {
+            done = await _do(plan, f, now, notified: notified);
           }
           notified |= action is NotifyAction && done.ok;
           outcome = Future.value(done);
@@ -476,6 +502,8 @@ class RuleRunner {
       _usedRadio['${f.rule.id}'] = now;
       await _saveTimes();
     }
+    // Turned off or changed before it did anything.
+    if (results.isEmpty) return;
     unawaited(
       Future.wait(results)
           .then((done) async {
@@ -502,7 +530,8 @@ class RuleRunner {
 
   /// Whether another message fits in what rules may send, after [more]
   /// others that are planned.
-  bool _hasRoom(DateTime now, [int more = 0]) {
+  bool _hasRoom([int more = 0]) {
+    final now = _now();
     final budget = _ref.read(autoSendBudgetProvider);
     return budget.sentIn(ruleBurstTime, now) + more < ruleBurstLimit &&
         budget.sentIn(const Duration(hours: 1), now) + more <
@@ -517,6 +546,7 @@ class RuleRunner {
     DateTime now, {
     int planned = 0,
   }) async {
+    await _ref.read(autoSendBudgetProvider).loaded;
     final battery = await _battery();
     String fill(String template, [String? text]) => fillRuleText(
       template,
@@ -552,7 +582,15 @@ class RuleRunner {
               : null,
         );
       case JoinAction():
-        return RulePlan(action, held: await _radioHeld(f));
+        final held = await _radioHeld(f);
+        return RulePlan(
+          action,
+          held: held,
+          sync: switch (_ref.read(connectionProvider)) {
+            Connected(:final sync) => sync,
+            _ => null,
+          },
+        );
       case SendAction():
         final text = taggedAutomatic(fill(action.text));
         RulePlan held(RuleOutcome why) =>
@@ -562,68 +600,72 @@ class RuleRunner {
         if (isSafetyTraffic(fill(action.text))) return held(RuleOutcome.safety);
         final state = _ref.read(connectionProvider);
         if (state is! Connected) return held(RuleOutcome.notConnected);
-        final radioKey = state.radio.key;
-        final to = action.to!;
-        String? thread;
-        if (to.isChannel) {
-          for (final c in await _store.channels(radioKey)) {
-            if (channelMark(c.secret) == to.key) {
-              thread = Threads.channel(c.slot);
-            }
-          }
-        } else if (await _store.contact(radioKey, to.key) != null) {
-          if ((await readBlockList(_store)).keys.contains(to.key)) {
-            return held(RuleOutcome.blocked);
-          }
-          thread = Threads.direct(to.key);
-        }
-        if (thread == null) return held(RuleOutcome.missing);
+        final (:thread, held: noChat) = await _chatFor(
+          action.to!,
+          state.radio.key,
+        );
+        if (thread == null) return held(noChat!);
         if (_ref.read(chatLimitedProvider(thread))) {
           return held(RuleOutcome.areaLimit);
         }
-        final fitting = await _fitting(
+        final fitting = await shortenedToFit(
+          _store,
           thread,
           f.text ?? '',
           (text) => taggedAutomatic(fill(action.text, text)),
-          state.radio.self.name,
+          radioName: state.radio.self.name,
         );
         if (fitting == null) return held(RuleOutcome.tooLong);
         return RulePlan(
           action,
           text: fitting,
           thread: thread,
-          held: _hasRoom(now, planned) ? null : RuleOutcome.limit,
+          sync: state.sync,
+          held: _hasRoom(planned) ? null : RuleOutcome.limit,
         );
     }
   }
 
-  /// [build] with as much of [text] as one message to [thread] has room
-  /// for, or null when it's too long even without.
-  Future<String?> _fitting(
-    String thread,
-    String text,
-    String Function(String text) build,
-    String radioName,
+  /// The chat [to] is on the radio [radioKey] now, or why there is none.
+  Future<({String? thread, RuleOutcome? held})> _chatFor(
+    RuleTarget to,
+    String radioKey,
   ) async {
-    Future<bool> fits(String message) =>
-        fitsOneMessage(_store, thread, message, radioName: radioName);
-    final whole = build(text);
-    if (await fits(whole)) return whole;
-    // By whole characters, so an emoji is never cut in half.
-    final runes = text.runes.toList();
-    String cut(int length) =>
-        build('${String.fromCharCodes(runes.take(length))}…');
-    var low = 0, high = runes.length;
-    if (!await fits(cut(0))) return null;
-    while (high - low > 1) {
-      final middle = (low + high) ~/ 2;
-      if (await fits(cut(middle))) {
-        low = middle;
-      } else {
-        high = middle;
+    if (to.isChannel) {
+      for (final c in await _store.channels(radioKey)) {
+        if (channelMark(c.secret) == to.key) {
+          return (thread: Threads.channel(c.slot), held: null);
+        }
       }
+    } else if (await _store.contact(radioKey, to.key) != null) {
+      return (await readBlockList(_store)).keys.contains(to.key)
+          ? (thread: null, held: RuleOutcome.blocked)
+          : (thread: Threads.direct(to.key), held: null);
     }
-    return cut(low);
+    return (thread: null, held: RuleOutcome.missing);
+  }
+
+  /// Why [plan] can't go to the radio after all. Working it out took time,
+  /// and anything can have changed since. The last look waits for nothing.
+  Future<RuleOutcome?> _heldAtLast(RulePlan plan, RuleFiring f) async {
+    final sync = plan.sync;
+    final radioKey = sync?.radio?.key;
+    if (sync == null || radioKey == null) return RuleOutcome.notConnected;
+    if (plan.action case SendAction(:final to?)) {
+      final (:thread, :held) = await _chatFor(to, radioKey);
+      if (held != null) return held;
+      if (thread != plan.thread) return RuleOutcome.missing;
+    }
+    if (await _radioHeld(f) case final why?) return why;
+    final state = _ref.read(connectionProvider);
+    if (state is! Connected || !identical(state.sync, sync)) {
+      return RuleOutcome.notConnected;
+    }
+    if (plan.thread case final thread?) {
+      if (_ref.read(chatLimitedProvider(thread))) return RuleOutcome.areaLimit;
+      if (!_hasRoom()) return RuleOutcome.limit;
+    }
+    return null;
   }
 
   Future<RuleOutcome?> _radioHeld(RuleFiring f) async {
@@ -672,7 +714,7 @@ class RuleRunner {
           final state = _ref.read(connectionProvider);
           if (state is! Connected) return RuleOutcome.notConnected;
           // Counted first: a message the radio loses may have gone out.
-          _ref.read(autoSendBudgetProvider).note(now);
+          _ref.read(autoSendBudgetProvider).note(_now());
           await sendToThread(state, _store, plan.thread!, plan.text!);
         case JoinAction(:final name):
           final state = _ref.read(connectionProvider);

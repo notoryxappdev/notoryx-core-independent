@@ -7,6 +7,7 @@ import '../app/automated_text.dart';
 import '../app/connection.dart';
 import '../app/cover_mode.dart';
 import '../app/mesh_alerts.dart' show alertTime;
+import '../app/own_position.dart';
 import '../app/rule_engine.dart' show rulePlaceholders;
 import '../app/rule_text.dart';
 import '../app/rule_web.dart';
@@ -752,20 +753,7 @@ class _AreaFieldsState extends ConsumerState<_AreaFields> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final connection = ref.watch(connectionProvider);
-    final here = switch (connection) {
-      Connected(:final radio) => switch ((
-        radio.self.latitude,
-        radio.self.longitude,
-      )) {
-        (final double lat, final double lon) when lat != 0 || lon != 0 => (
-          lat,
-          lon,
-        ),
-        _ => null,
-      },
-      _ => null,
-    };
+    final here = ref.watch(ownPositionProvider);
     const number = TextInputType.numberWithOptions(signed: true, decimal: true);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -803,8 +791,8 @@ class _AreaFieldsState extends ConsumerState<_AreaFields> {
             onPressed: here == null
                 ? null
                 : () {
-                    _lat.text = here.$1.toStringAsFixed(6);
-                    _lon.text = here.$2.toStringAsFixed(6);
+                    _lat.text = here.lat.toStringAsFixed(6);
+                    _lon.text = here.lon.toStringAsFixed(6);
                     _changed();
                   },
             icon: const Icon(Icons.my_location),

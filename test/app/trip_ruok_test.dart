@@ -139,6 +139,15 @@ void main() {
       );
     });
 
+    test('what a phone sends by itself is no answer', () {
+      final at = asked.add(const Duration(minutes: 1));
+      const echo = '[auto] You wrote: Are you OK? Reply OK or HELP.';
+      expect(round().withAnswer('a1', echo, at), isNull);
+      expect(round().withAnswer('a1', '[bot] ok', at), isNull);
+      final answered = round().withAnswer('a1', 'OK', at)!;
+      expect(answered.withAnswer('a1', echo, at), isNull);
+    });
+
     test('a reaction to a message does not use up the answer', () {
       final at = asked.add(const Duration(minutes: 1));
       const heart = '❤️ re "Are you OK? Reply OK or …"';
