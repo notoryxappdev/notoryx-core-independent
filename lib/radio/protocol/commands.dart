@@ -383,8 +383,8 @@ final class SendChannelText extends RadioCommand {
   }
 }
 
-/// Sends text to a channel slot limited to [circles] (flood-corridor
-/// firmware only). The radio replies OK, or "unsupported" on stock firmware.
+/// Sends text to a channel slot limited to [circles] (corridor
+/// capable firmware only). The radio replies OK, or "unsupported" on stock firmware.
 final class SendChannelTextInArea extends RadioCommand {
   SendChannelTextInArea({
     required this.channel,
@@ -424,7 +424,7 @@ final class SendChannelTextInArea extends RadioCommand {
 }
 
 /// Asks for the region name area-limited posts use. Answered only by
-/// flood-corridor firmware.
+/// corridor capable firmware.
 final class GetAreaRegion extends RadioCommand {
   const GetAreaRegion();
 
@@ -910,7 +910,7 @@ final class SetPathHashSize extends RadioCommand {
 }
 
 /// Asks the radio for circles that lead from here to a place, for an
-/// area-limited message (flood-corridor firmware only). Answered with
+/// area-limited message (corridor capable firmware only). Answered with
 /// [AreaRoute].
 final class PlanAreaRoute extends RadioCommand {
   const PlanAreaRoute({
@@ -935,8 +935,8 @@ final class PlanAreaRoute extends RadioCommand {
   }
 }
 
-/// Sets the region name area-limited messages go out in (flood-corridor
-/// firmware only). An empty name goes back to the firmware's own.
+/// Sets the region name area-limited messages go out in (corridor
+/// capable firmware only). An empty name goes back to the firmware's own.
 final class SetAreaRegion extends RadioCommand {
   SetAreaRegion(String name)
     : name = name.startsWith('#') ? name.substring(1) : name {

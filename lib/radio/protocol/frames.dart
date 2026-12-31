@@ -262,6 +262,16 @@ final class AreaRoute extends ReplyFrame {
 
   final int reason;
   final List<AreaCircle> circles;
+
+  /// Whether the circles follow repeaters the radio knows. Otherwise they
+  /// lie along a straight line.
+  bool get followsRepeaters => reason & 0x07 != 0;
+
+  /// Whether part of the way has few repeaters.
+  bool get isThin => reason & 0x08 != 0;
+
+  /// Whether the way goes past the last repeater the radio knows.
+  bool get isBeyondRepeaters => reason & 0x80 != 0;
 }
 
 /// The radio's auto-add settings, the reply to [CommandCode.getAutoAddConfig].

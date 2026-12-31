@@ -13,6 +13,7 @@ import 'dart:typed_data';
 import '../data/data.dart';
 import '../radio/radio.dart';
 import 'path_graph.dart';
+import 'route_history.dart';
 
 /// How usable a link is, from its signal-to-noise ratio in dB. Above 0 dB
 /// is comfortable; below −10 dB is close to what LoRa can still decode.
@@ -77,6 +78,12 @@ bool _passesTraces(Contact c) {
 /// [to] heard [from]; [back] is how well [from] heard [to] on the way
 /// back. Either is null when it hasn't been measured.
 typedef RouteLeg = ({String from, String to, double? out, double? back});
+
+/// The weaker of two measured signals, or null when there are none.
+double? weakerSnr(double? a, double? b) => switch ((a, b)) {
+  (final x?, final y?) => math.min(x, y),
+  _ => a ?? b,
+};
 
 extension RouteLegQuality on RouteLeg {
   LinkQuality get quality =>
@@ -145,14 +152,48 @@ typedef RouteOption = ({
   /// packet or measured by a trace), out of [links].
   int seenLinks,
   int links,
+
+  /// What the score is made of.
+  RouteReasons reasons,
 });
 
-/// Points off for each hop: every relay is another chance to lose it.
-const _hopCost = 8;
+/// Why a route scores as it does. The points add up to the score.
+typedef RouteReasons = ({
+  /// Out of 40: how strong the weakest measured link is.
+  int linkPoints,
+
+  /// The weakest measured link in dB, or null when none was measured.
+  double? weakestSnr,
+
+  /// Links nobody measured, not counting the last one to a person's radio,
+  /// which can't be.
+  int unmeasured,
+
+  /// Out of 30: how often messages got through this way.
+  int deliveryPoints,
+  int tries,
+  int worked,
+
+  /// Out of 20: fewer repeaters is better.
+  int lengthPoints,
+
+  /// Out of 10: whether it worked lately.
+  int recencyPoints,
+  DateTime? lastWorked,
+});
+
+/// What flooding counts as next to a route. It usually arrives, but costs
+/// everyone airtime, so any fair route comes before it.
+const _floodScore = 30;
+
+/// A route is given up for flooding only after this many tries without one
+/// that got through.
+const _triesBeforeFlood = 3;
 
 /// Rates and ranks the ways to reach [contact]: its current route, routes
 /// built from [heard] paths, and flooding. Best first. [trace] is a trace
-/// of the current route, if one was taken.
+/// of the current route, if one was just taken, and [history] what this
+/// phone remembers of routes.
 ///
 /// Heard paths run from where a packet started to this radio, so reversed
 /// they're a way out. They're used when they pass through [contact] itself
@@ -162,7 +203,10 @@ List<RouteOption> routeOptions(
   Contact contact,
   List<HeardPathRow> heard, {
   TraceData? trace,
+  RouteHistory history = const RouteHistory(),
+  DateTime? now,
 }) {
+  final time = now ?? DateTime.now();
   final current = routeHops(contact);
   final size = routeHashBytes(contact);
   final links = _linkEvidence(heard);
@@ -175,9 +219,16 @@ List<RouteOption> routeOptions(
       : routeLegs(contact, you: '', name: (h) => h, trace: trace);
 
   final candidates = <String, (List<String>, int, RouteSource)>{};
-  void add(List<String> hops, int hashBytes, RouteSource source) {
+  final heardAt = <String, int>{};
+  void add(
+    List<String> hops,
+    int hashBytes,
+    RouteSource source, [
+    int lastAt = 0,
+  ]) {
     final key = '$hashBytes:${pathKey(hops)}';
     candidates.putIfAbsent(key, () => (hops, hashBytes, source));
+    heardAt[key] = math.max(lastAt, heardAt[key] ?? 0);
   }
 
   if (current != null) add(current, size, RouteSource.current);
@@ -194,6 +245,7 @@ List<RouteOption> routeOptions(
           hops.sublist(at + 1).reversed.toList(),
           p.hashBytes,
           RouteSource.heard,
+          p.lastAt,
         );
       }
     }
@@ -206,13 +258,16 @@ List<RouteOption> routeOptions(
           [...hops.sublist(at + 1).reversed, anchor],
           p.hashBytes,
           RouteSource.heard,
+          p.lastAt,
         );
       }
     }
   }
 
+  final floodRecord = history.routes[floodKey(contact.publicKey)];
   final options = <RouteOption>[
-    for (final (hops, hashBytes, source) in candidates.values)
+    for (final MapEntry(:key, value: (hops, hashBytes, source))
+        in candidates.entries)
       _rate(
         hops,
         hashBytes,
@@ -221,17 +276,30 @@ List<RouteOption> routeOptions(
         firstHop: firstHop,
         measured: source == RouteSource.current ? measured : const [],
         target: _passesTraces(contact) ? nodeHash(contact, hashBytes) : null,
+        history: history,
+        record: history.routes[routeKey(contact.publicKey, hops, hashBytes)],
+        heardAt: heardAt[key] ?? 0,
+        now: time,
       ),
     (
       hops: const [],
       hashBytes: size,
       source: RouteSource.flood,
-      // Flooding nearly always arrives but costs the whole mesh airtime
-      // and takes longer, so a good direct route beats it.
-      score: 55,
+      score: _floodScore,
       weakest: LinkQuality.unknown,
       seenLinks: 0,
       links: 0,
+      reasons: (
+        linkPoints: 0,
+        weakestSnr: null,
+        unmeasured: 0,
+        deliveryPoints: 0,
+        tries: floodRecord?.tries ?? 0,
+        worked: floodRecord?.worked ?? 0,
+        lengthPoints: 0,
+        recencyPoints: 0,
+        lastWorked: floodRecord?.lastWorked,
+      ),
     ),
   ];
   options.sort((a, b) {
@@ -244,15 +312,25 @@ List<RouteOption> routeOptions(
 
 /// The option worth switching to, or null when the current route (or
 /// flooding, when there's no route) is already as good as anything else.
+/// Flooding is only suggested when the route in use never gets through.
 RouteOption? suggestedRoute(List<RouteOption> options) {
   if (options.isEmpty) return null;
-  final best = options.first;
-  final now = options.firstWhere(
-    (o) => o.source == RouteSource.current,
-    orElse: () => options.firstWhere((o) => o.source == RouteSource.flood),
-  );
-  if (identical(best, now) || best.score < now.score + 10) return null;
-  return best;
+  final flood = options.where((o) => o.source == RouteSource.flood).firstOrNull;
+  final current = options
+      .where((o) => o.source == RouteSource.current)
+      .firstOrNull;
+  final now = current ?? flood;
+  if (now == null) return null;
+  final best = options.where((o) => o.source != RouteSource.flood).firstOrNull;
+  if (best != null && !identical(best, now) && best.score >= now.score + 10) {
+    return best;
+  }
+  if (current != null &&
+      current.reasons.worked == 0 &&
+      current.reasons.tries >= _triesBeforeFlood) {
+    return flood;
+  }
+  return null;
 }
 
 /// How often each link (from one hop to the next, both lowercase hex) was
@@ -263,15 +341,15 @@ Map<String, int> _linkEvidence(List<HeardPathRow> heard) {
     final hops = [for (final h in pathHops(p.hops)) h.toLowerCase()];
     for (var i = 0; i + 1 < hops.length; i++) {
       // Links work both ways often enough to count either direction.
-      final key = _linkKey(hops[i], hops[i + 1]);
+      final key = linkKey(hops[i], hops[i + 1]);
       out[key] = (out[key] ?? 0) + p.count;
     }
   }
   return out;
 }
 
-String _linkKey(String a, String b) => a.compareTo(b) <= 0 ? '$a|$b' : '$b|$a';
-
+/// Scores one route from 0 to 100: its links (40), deliveries (30), length
+/// (20) and how lately it worked (10).
 RouteOption _rate(
   List<String> hops,
   int hashBytes,
@@ -279,24 +357,43 @@ RouteOption _rate(
   required Map<String, int> links,
   required Map<String, double> firstHop,
   required List<RouteLeg> measured,
+  required RouteHistory history,
+  required RouteRecord? record,
+  required int heardAt,
+  required DateTime now,
   String? target,
 }) {
-  var score = 100 - _hopCost * hops.length;
   var weakest = LinkQuality.unknown;
   var seen = 0;
+  double? weakestSnr;
+  var unmeasured = 0;
+  var measuredAt = 0;
   // The links this app can judge: you → first hop, then hop to hop, and on
   // to the contact when it's a repeater or room (a person's radio never
   // shows up on a repeater's path, so that last link can't be judged).
   final chain = [...hops, ?target];
   for (var i = 0; i < chain.length; i++) {
     final traced = i < measured.length ? measured[i] : null;
-    LinkQuality q;
-    if (traced != null && traced.quality != LinkQuality.unknown) {
-      q = traced.quality;
-    } else if (i == 0) {
-      q = LinkQuality.fromSnr(firstHop[chain[0]]);
+    final before = i == 0 ? '' : chain[i - 1];
+    final kept = history.link(
+      linkKey(before.toLowerCase(), chain[i].toLowerCase()),
+      now,
+    );
+    final just = weakerSnr(traced?.out, traced?.back);
+    final snr =
+        just ?? kept?.snr ?? (i == 0 ? firstHop[chain[0].toLowerCase()] : null);
+    if (just != null) measuredAt = now.millisecondsSinceEpoch;
+    if (kept != null) {
+      measuredAt = math.max(measuredAt, kept.at.millisecondsSinceEpoch);
+    }
+    final LinkQuality q;
+    if (snr != null) {
+      weakestSnr = weakerSnr(weakestSnr, snr);
+      q = LinkQuality.fromSnr(snr);
     } else {
-      q = switch (links[_linkKey(chain[i - 1], chain[i])] ?? 0) {
+      unmeasured++;
+      // Seen carrying packets, though nobody knows how well.
+      q = switch (i == 0 ? 0 : links[linkKey(before, chain[i])] ?? 0) {
         0 => LinkQuality.unknown,
         1 => LinkQuality.fair,
         _ => LinkQuality.good,
@@ -304,21 +401,48 @@ RouteOption _rate(
     }
     if (q != LinkQuality.unknown) seen++;
     weakest = weakest.worse(q);
-    score -= switch (q) {
-      LinkQuality.good => 0,
-      LinkQuality.fair => 10,
-      LinkQuality.poor => 30,
-      LinkQuality.unknown => 15,
-    };
   }
+  final strength = weakestSnr == null
+      ? 20
+      : ((weakestSnr + 15) / 25 * 40).round().clamp(0, 40);
+  final linkPoints = math.max(0, strength - 3 * unmeasured);
+  final tries = record?.tries ?? 0;
+  final worked = record?.worked ?? 0;
+  final deliveryPoints = tries == 0 ? 15 : (30 * worked / tries).round();
+  final lengthPoints = math.max(0, 20 - 3 * hops.length);
+  final last = [
+    heardAt,
+    measuredAt,
+    record?.lastWorked?.millisecondsSinceEpoch ?? 0,
+  ].reduce(math.max);
+  final lastWorked = last == 0
+      ? null
+      : DateTime.fromMillisecondsSinceEpoch(last);
+  final recencyPoints = switch (lastWorked) {
+    null => 0,
+    final at when now.difference(at) <= const Duration(days: 1) => 10,
+    final at when now.difference(at) <= const Duration(days: 7) => 5,
+    _ => 0,
+  };
   return (
     hops: hops,
     hashBytes: hashBytes,
     source: source,
-    score: score.clamp(0, 100),
+    score: linkPoints + deliveryPoints + lengthPoints + recencyPoints,
     weakest: weakest,
     seenLinks: seen,
     links: chain.length,
+    reasons: (
+      linkPoints: linkPoints,
+      weakestSnr: weakestSnr,
+      unmeasured: unmeasured,
+      deliveryPoints: deliveryPoints,
+      tries: tries,
+      worked: worked,
+      lengthPoints: lengthPoints,
+      recencyPoints: recencyPoints,
+      lastWorked: lastWorked,
+    ),
   );
 }
 

@@ -1002,9 +1002,12 @@ class MeshSync {
 
   /// Sends a trace along [hops] and waits for it to come back. Null if it
   /// doesn't return in time, which usually means a hop is out of reach.
+  ///
+  /// [acceptWithin] is how long the radio may take to say it sent it.
   Future<TraceData?> trace(
     List<List<int>> hops, {
     required int hashBytes,
+    Duration? acceptWithin,
   }) async {
     final tag = math.Random().nextInt(0x7FFFFFFF) + 1;
     final reply = _session.pushes
@@ -1013,6 +1016,7 @@ class MeshSync {
     reply.ignore();
     final sent = await _session.request<SentReply>(
       SendTracePath(tag: tag, hops: hops, hashBytes: hashBytes),
+      timeout: acceptWithin,
     );
     try {
       return await reply.timeout(_replyWait(sent)) as TraceData;
@@ -1167,12 +1171,12 @@ class MeshSync {
     final wire = compress && !signed
         ? await _onAir(Threads.channel(slot), text)
         : text;
-    if (utf8.encode(wire).length > maxChannelTextBytes) {
-      throw ArgumentError.value(
-        text,
-        'text',
-        'longer than $maxChannelTextBytes bytes',
-      );
+    // Circles go out with the text, so they take room from it.
+    final room =
+        maxChannelTextBytes -
+        (area == null || area.isEmpty ? 0 : areaTextCost(area.length));
+    if (utf8.encode(wire).length > room) {
+      throw ArgumentError.value(text, 'text', 'longer than $room bytes');
     }
     final plain = SendChannelText(channel: slot, text: wire, timestamp: sentAt);
     final limited = area == null || area.isEmpty
@@ -1285,6 +1289,23 @@ class MeshSync {
 
   Future<void> setAreaRegion(String name) => _session.run(SetAreaRegion(name));
 
+  /// The circles that lead from this radio to a place, as the radio plans
+  /// them. Nothing goes on the air. Null when it can't: the firmware doesn't
+  /// know how, or didn't answer.
+  Future<AreaRoute?> planCorridor({
+    required double latitude,
+    required double longitude,
+    bool wide = false,
+  }) async {
+    try {
+      return await _session.request<AreaRoute>(
+        PlanAreaRoute(latitude: latitude, longitude: longitude, wide: wide),
+      );
+    } on RadioRequestException {
+      return null;
+    }
+  }
+
   /// Circles that lead from this radio to a place, or null when the radio
   /// can't plan them.
   Future<List<AreaCircle>?> planAreaRoute({
@@ -1292,14 +1313,12 @@ class MeshSync {
     required double longitude,
     bool wide = false,
   }) async {
-    try {
-      final route = await _session.request<AreaRoute>(
-        PlanAreaRoute(latitude: latitude, longitude: longitude, wide: wide),
-      );
-      return route.circles.isEmpty ? null : route.circles;
-    } on RadioRequestException {
-      return null;
-    }
+    final route = await planCorridor(
+      latitude: latitude,
+      longitude: longitude,
+      wide: wide,
+    );
+    return route == null || route.circles.isEmpty ? null : route.circles;
   }
 
   /// Stops syncing. No ack can arrive without the radio, so direct messages

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:ed25519_edwards/ed25519_edwards.dart' as ed;
+
 import 'bytes.dart';
 
 /// What a node says about itself in an advert, read from the packet as
@@ -51,4 +53,24 @@ AdvertData? parseAdvertPayload(Uint8List payload) {
     longitude: lon,
     name: name,
   );
+}
+
+/// Whether the node that [payload] names really signed it. The signature
+/// covers the key, the time and everything after the signature.
+bool advertSignatureValid(Uint8List payload) {
+  const start = 32 + 4;
+  const end = start + 64;
+  if (payload.length <= end) return false;
+  try {
+    return ed.verify(
+      ed.PublicKey(payload.sublist(0, 32)),
+      Uint8List.fromList([
+        ...payload.sublist(0, start),
+        ...payload.sublist(end),
+      ]),
+      payload.sublist(start, end),
+    );
+  } on Object {
+    return false; // not a key at all
+  }
 }
