@@ -123,6 +123,11 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
 
   Future<void> _openChat(NotificationPayload tapped) async {
     if (!mounted) return;
+    // Under the cover a notification opens no chat and leaves no draft.
+    if (ref.read(coverModeProvider)) {
+      _pending = null;
+      return;
+    }
     final replies = ref.read(notificationRepliesProvider);
     await replies.takeDraft(tapped);
     // Alerts about no one chat (your own radio) just bring the app up.

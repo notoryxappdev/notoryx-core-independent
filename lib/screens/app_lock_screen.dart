@@ -104,8 +104,11 @@ class _LockedScreenState extends ConsumerState<_LockedScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final method = ref.watch(appLockProvider.select((l) => l.method));
-    final setup = ref.watch(appPinProvider).value;
-    final usesPin = method != LockMethod.phone && (setup?.hasPin ?? false);
+    final pins = ref.watch(appPinProvider);
+    final setup = pins.value;
+    // PINs that can't be read keep the PIN pad: see [AppLock.pinInUse].
+    final usesPin =
+        method != LockMethod.phone && (setup?.hasPin ?? pins.hasError);
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -126,7 +129,7 @@ class _LockedScreenState extends ConsumerState<_LockedScreen> {
                   Text(l10n.thatDidnTUnlockItTry, textAlign: TextAlign.center),
                 ],
                 const SizedBox(height: 24),
-                if (setup == null)
+                if (setup == null && !pins.hasError)
                   const SizedBox.shrink()
                 else if (usesPin)
                   PinCheckPane(
@@ -172,7 +175,13 @@ String _label(AppLocalizations l10n, Duration d) => d == Duration.zero
 /// nothing to check against yet, which counts as the phone.
 Future<OwnerProof?> confirmOwner(BuildContext context, WidgetRef ref) async {
   final lock = ref.read(appLockProvider);
-  final setup = await ref.read(appPinProvider.future);
+  final PinSetup setup;
+  try {
+    setup = await ref.read(appPinProvider.future);
+  } on Object {
+    // PINs that can't be read prove nothing, so nothing changes.
+    return null;
+  }
   if (!context.mounted) return null;
   if (setup.hasPin) {
     return Navigator.of(context).push<OwnerProof>(

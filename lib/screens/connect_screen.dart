@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' hide Radio;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/cover_mode.dart';
 import '../app/radio_connector.dart';
 import '../data/data.dart' show Radio;
 import 'appearance_screen.dart';
@@ -194,15 +195,17 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                     ),
                   ),
                 ),
-                ActionChip(
-                  avatar: const Icon(Icons.backup_outlined, size: 18),
-                  label: Text(context.l10n.backupAndRestore),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const BackupScreen(),
+                // Left out under the cover: it would ask for the PIN.
+                if (!ref.watch(coverModeProvider))
+                  ActionChip(
+                    avatar: const Icon(Icons.backup_outlined, size: 18),
+                    label: Text(context.l10n.backupAndRestore),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const BackupScreen(),
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
           ),

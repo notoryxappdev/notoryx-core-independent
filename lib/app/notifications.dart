@@ -355,9 +355,89 @@ final class LocalMessageNotifier implements MessageNotifier {
   }
 }
 
-final messageNotifierProvider = Provider<MessageNotifier>(
+/// The phone's own notifications, with nothing held back.
+final phoneNotifierProvider = Provider<MessageNotifier>(
   (ref) => LocalMessageNotifier(() => ref.read(appL10nProvider)),
 );
+
+/// Keeps what notifications say out of sight while the cover is up.
+///
+/// Every notification still comes, on its own kind so a call for help
+/// still sounds like one. But it carries no name, no text and no chat to
+/// open: only the line a locked app shows for a new message. Nothing can
+/// be answered from it, and tapping it just brings the app up.
+final class CoverNotifier implements MessageNotifier {
+  CoverNotifier(this._phone, {required this.covered, required this.l10n});
+
+  final MessageNotifier _phone;
+
+  /// Whether the cover is up now.
+  final bool Function() covered;
+
+  /// The app's texts in its current language.
+  final AppLocalizations Function() l10n;
+
+  @override
+  Future<void> init(void Function(NotificationPayload tapped) onOpen) =>
+      _phone.init(onOpen);
+
+  @override
+  Future<void> show({
+    required int id,
+    required String title,
+    required String body,
+    required ChatLink chat,
+    required AlertKind kind,
+    String? radioKey,
+    bool canReply = false,
+    String? sender,
+    String? draft,
+  }) => covered()
+      ? _phone.show(
+          id: id,
+          title: 'NOTORYX Core',
+          body: l10n().newMessageHidden,
+          chat: (thread: '', title: '', isChannel: false),
+          kind: kind,
+        )
+      : _phone.show(
+          id: id,
+          title: title,
+          body: body,
+          chat: chat,
+          kind: kind,
+          radioKey: radioKey,
+          canReply: canReply,
+          sender: sender,
+          draft: draft,
+        );
+
+  @override
+  Future<Set<int>> showing() => _phone.showing();
+
+  @override
+  Future<void> cancel(Iterable<int> ids) => _phone.cancel(ids);
+}
+
+/// Where the app's notifications go. When the cover goes up, the ones
+/// already showing are taken away: they name chats and could be tapped or
+/// answered.
+final messageNotifierProvider = Provider<MessageNotifier>((ref) {
+  final phone = ref.watch(phoneNotifierProvider);
+  ref.listen(coverModeProvider, (_, up) async {
+    if (!up) return;
+    try {
+      await phone.cancel(await phone.showing());
+    } on Object catch (e) {
+      if (ref.mounted) ref.read(connectionLogProvider).add('cover: $e');
+    }
+  });
+  return CoverNotifier(
+    phone,
+    covered: () => ref.read(coverModeProvider),
+    l10n: () => ref.read(appL10nProvider),
+  );
+});
 
 /// Whether the phone lets this app notify. Only looks, never asks, and says
 /// yes where the phone doesn't tell.
@@ -521,8 +601,6 @@ class _MessageAlerts {
     bool mentioned = false,
     int? count,
   }) async {
-    // While the cover is up a new message must not give the chats away.
-    if (_ref.read(coverModeProvider)) return;
     final chat = await chatLinkFor(_store, message.radioKey, message.thread);
     // A locked app shouldn't show its messages on the lock screen.
     final locked = parseAppLock(await _store.setting(appLockSetting)).enabled;

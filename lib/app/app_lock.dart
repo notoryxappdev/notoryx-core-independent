@@ -196,9 +196,16 @@ class AppLock extends Notifier<AppLockState> {
   /// a PIN exists. A PIN can go missing without the setting changing, for
   /// example after a backup is restored on another phone. The lock then
   /// uses the phone's unlock, or the person would be shut out for good.
-  Future<bool> pinInUse() async =>
-      state.method != LockMethod.phone &&
-      (await ref.read(appPinProvider.future)).hasPin;
+  /// Secure storage that can't be read is not a missing PIN: the PIN pad
+  /// stays, so a storage hiccup can't swap a PIN lock for the phone's.
+  Future<bool> pinInUse() async {
+    if (state.method == LockMethod.phone) return false;
+    try {
+      return (await ref.read(appPinProvider.future)).hasPin;
+    } on Object {
+      return true;
+    }
+  }
 
   /// Asks the phone, and unlocks on success. A phone with no lock set any
   /// more unlocks too, or the person would be shut out of their own data,

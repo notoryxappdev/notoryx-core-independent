@@ -103,7 +103,7 @@ void main() {
         storeProvider.overrideWithValue(store),
         safetyClockProvider.overrideWithValue(() => now),
         appLockClockProvider.overrideWithValue(() => now),
-        messageNotifierProvider.overrideWithValue(notifier),
+        phoneNotifierProvider.overrideWithValue(notifier),
         foregroundCheckProvider.overrideWithValue(() => false),
         connectionProvider.overrideWith(
           () => _Connection(
@@ -278,14 +278,30 @@ void main() {
     },
   );
 
-  test('new messages are stored but not announced under the cover', () async {
+  test('under the cover a new message is announced without saying anything '
+      'about it', () async {
     await direct('First');
     final before = notifier.shown.length;
     expect(before, greaterThan(0));
+    expect(notifier.shown.last.chat.thread, alice);
     container.read(coverModeProvider.notifier).raise();
+    await pumpEventQueue(times: 20);
     await direct('Second');
     await receive([channelMessageFrame('Ridge: @[Base] SOS', channel: 1)]);
-    expect(notifier.shown, hasLength(before));
+    // Nothing is dropped: both came, and the call for help still sounds
+    // like one.
+    final under = notifier.shown.sublist(before);
+    expect(under, hasLength(2));
+    expect(under.last.kind, AlertKind.safety);
+    for (final n in under) {
+      expect(n.title, 'NOTORYX Core');
+      expect(n.body, 'New message');
+      expect(n.chat, (thread: '', title: '', isChannel: false));
+      expect(n.radioKey, isNull);
+      expect(n.canReply, isFalse);
+      expect(n.sender, isNull);
+      expect(n.draft, isNull);
+    }
     expect(
       (await db.select(db.messages).get()).map((m) => m.body),
       containsAll(['Second', '@[Base] SOS']),
@@ -293,7 +309,58 @@ void main() {
 
     container.read(coverModeProvider.notifier).drop();
     await direct('Third');
-    expect(notifier.shown, hasLength(before + 1));
+    expect(notifier.shown, hasLength(before + 3));
+    expect(notifier.shown.last.chat.thread, alice);
+  });
+
+  test('under the cover no other alert names anyone either', () async {
+    final alerts = container.read(messageNotifierProvider);
+    container.read(coverModeProvider.notifier).raise();
+    await alerts.show(
+      id: 41,
+      title: 'Sam needs help',
+      body: 'Sam says: twisted my ankle at the ford',
+      chat: (thread: alice, title: 'Sam', isChannel: false),
+      kind: AlertKind.safety,
+      radioKey: key,
+      canReply: true,
+      sender: 'Sam',
+      draft: 'On my way',
+    );
+    expect(notifier.shown.last, (
+      id: 41,
+      title: 'NOTORYX Core',
+      body: 'New message',
+      chat: (thread: '', title: '', isChannel: false),
+      kind: AlertKind.safety,
+      radioKey: null,
+      canReply: false,
+      sender: null,
+      draft: null,
+    ));
+
+    container.read(coverModeProvider.notifier).drop();
+    await alerts.show(
+      id: 42,
+      title: 'Sam needs help',
+      body: 'twisted my ankle',
+      chat: (thread: alice, title: 'Sam', isChannel: false),
+      kind: AlertKind.safety,
+      radioKey: key,
+    );
+    expect(notifier.shown.last.title, 'Sam needs help');
+    expect(notifier.shown.last.chat.thread, alice);
+  });
+
+  test('when the cover goes up, notifications already showing are taken '
+      'away', () async {
+    await direct('First');
+    final showing = await notifier.showing();
+    expect(showing, isNotEmpty);
+    container.read(coverModeProvider.notifier).raise();
+    await pumpEventQueue(times: 20);
+    expect(notifier.gone, showing);
+    expect(await notifier.showing(), isEmpty);
   });
 
   group('at the lock', () {
@@ -403,6 +470,42 @@ void main() {
     final lock = other.read(appLockProvider.notifier);
     expect(await lock.pinInUse(), isFalse);
     expect(await lock.unlock(), isTrue);
+  });
+
+  test('a PIN lock whose PINs can not be read keeps its PIN pad', () async {
+    final flaky = FlakyPinVault();
+    final asked = <int>[];
+    final other = ProviderContainer(
+      overrides: [
+        ...pinTestOverrides(flaky),
+        databaseProvider.overrideWithValue(db),
+        storeProvider.overrideWithValue(store),
+        // A phone with no screen lock: the fallback would open with no
+        // check at all.
+        appAuthenticatorProvider.overrideWithValue(() async {
+          asked.add(1);
+          return AuthResult.unavailable;
+        }),
+      ],
+      retry: (_, _) => null,
+    );
+    addTearDown(other.dispose);
+    await other.read(appPinProvider.notifier).setPin('2580');
+    other.invalidate(appPinProvider);
+    flaky.broken = true;
+    other.listen(appLockProvider, (_, _) {});
+    await pumpEventQueue(times: 50);
+    final lock = other.read(appLockProvider.notifier);
+    expect(await lock.pinInUse(), isTrue);
+    expect(await lock.unlock(), isFalse);
+    expect(asked, isEmpty);
+    expect(other.read(appLockProvider).locked, isTrue);
+    expect((await lock.unlockWithPin('2580')).match, PinMatch.wrong);
+    expect(other.read(appLockProvider).locked, isTrue);
+
+    flaky.broken = false;
+    expect((await lock.unlockWithPin('2580')).match, PinMatch.real);
+    expect(other.read(appLockProvider).locked, isFalse);
   });
 
   test('the method is kept with the lock setting', () {

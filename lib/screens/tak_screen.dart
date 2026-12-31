@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/cover_mode.dart';
 import '../app/tak_feed.dart';
 import '../l10n/l10n.dart';
 
@@ -108,7 +109,8 @@ class _TakScreenState extends ConsumerState<TakScreen> {
     if (heard.error case final error?) return l10n.takListenError(error);
     final listening = l10n.takListenStatus(
       config.listenPort,
-      heard.contacts.length,
+      // Under the cover, how many people were heard stays out of sight.
+      ref.watch(coverModeProvider) ? 0 : heard.contacts.length,
     );
     return heard.groupFailed
         ? '$listening\n${l10n.takGroupFailed(takGroup)}'

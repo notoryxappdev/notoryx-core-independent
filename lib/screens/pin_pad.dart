@@ -430,13 +430,10 @@ class ConfirmPinScreen extends ConsumerWidget {
   }
 }
 
-/// One try where only the app PIN will do: the duress PIN reads as wrong.
-Future<PinAnswer> checkRealPin(WidgetRef ref, String pin) async {
-  final answer = await ref.read(appPinProvider.notifier).check(pin);
-  return answer.match == PinMatch.duress
-      ? (match: PinMatch.wrong, wait: answer.wait)
-      : answer;
-}
+/// One try where only the app PIN will do: the duress PIN is a wrong try
+/// here, counted like any other.
+Future<PinAnswer> checkRealPin(WidgetRef ref, String pin) =>
+    ref.read(appPinProvider.notifier).check(pin, realOnly: true);
 
 /// A PIN pad page that scrolls when the text is large or the screen small.
 class _PinPage extends StatelessWidget {
