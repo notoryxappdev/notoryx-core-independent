@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/cover_mode.dart';
 import '../app/network_scan.dart';
 import '../app/saved_networks.dart';
 import '../l10n/l10n.dart';
 import '../presets/area_presets_provider.dart';
 import '../presets/community_presets.dart';
+import '../radio/radio.dart' show AwayReason;
 import '../widgets/choice_tile.dart';
 import 'area_screen.dart';
+import 'away_banner.dart';
 import 'network_sightings_screen.dart';
 import 'saved_networks_screen.dart';
 
@@ -69,7 +72,11 @@ class _NetworkScanScreenState extends ConsumerState<NetworkScanScreen> {
     // About 10 seconds each to ask: settle, ping, listen.
     final each = _thorough ? _listen.inSeconds + 2 : 10;
     final minutes = (chosen.length * each / 60).ceil().clamp(1, 999);
-    final results = [...scan.results]
+    final notBack =
+        ref.watch(awayFromHomeNetworkProvider) == AwayReason.notBack;
+    // They name who is around, and so where the person was.
+    final covered = ref.watch(coverModeProvider);
+    final results = [if (!covered) ...scan.results]
       ..sort((a, b) {
         final byHits = b.hits.length.compareTo(a.hits.length);
         return byHits != 0 ? byHits : b.packets.compareTo(a.packets);
@@ -146,16 +153,14 @@ class _NetworkScanScreenState extends ConsumerState<NetworkScanScreen> {
               leading: const Icon(Icons.info_outline),
               title: Text(scanProblemText(l10n, blocked)),
             ),
-          if (scan.problem case final problem? when problem != blocked)
+          // Here it has its own button to cancel.
+          if (notBack && !scan.running) const AwayBanner(),
+          if (scan.problem case final problem?
+              when problem != blocked &&
+                  !(notBack && problem == ScanProblem.notRestored))
             ListTile(
               leading: const Icon(Icons.error_outline),
               title: Text(scanProblemText(l10n, problem, scan.detail)),
-              trailing: problem == ScanProblem.notRestored
-                  ? TextButton(
-                      onPressed: scanner.restoreNow,
-                      child: Text(l10n.netPutBack),
-                    )
-                  : null,
             ),
           for (final r in results) _ResultTile(result: r, busy: scan.running),
           if (targets.isNotEmpty)

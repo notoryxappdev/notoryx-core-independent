@@ -106,6 +106,8 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
       await ref.read(connectionProvider.notifier).changeRadio(commands);
       if (done != null) messenger.showSnackBar(SnackBar(content: Text(done)));
       return true;
+    } on RadioAway {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.netNotDuringScan)));
     } on RadioRejected {
       messenger.showSnackBar(
         SnackBar(content: Text(l10n.theRadioRefusedThatSetting)),

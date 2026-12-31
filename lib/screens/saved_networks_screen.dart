@@ -43,6 +43,8 @@ Future<void> joinNetwork(
             ),
           );
       said = l10n.radioSetToSettings(name);
+    } on RadioAway {
+      said = l10n.netNotDuringScan;
     } on Object catch (e) {
       said = l10n.couldNotChangeTheRadio(e);
     }

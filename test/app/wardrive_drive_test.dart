@@ -6,7 +6,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show AsyncData;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:notoryx_core/app/network_scan.dart';
+import 'package:notoryx_core/app/cover_mode.dart';
+import 'package:notoryx_core/app/mesh_links.dart';
 import 'package:notoryx_core/app/safety.dart';
 import 'package:notoryx_core/app/wardrive.dart';
 import 'package:notoryx_core/data/data.dart' hide WardriveHit;
@@ -15,6 +16,16 @@ import 'package:pointycastle/export.dart';
 
 import '../support/offscreen_app.dart';
 import '../support/radio_frames.dart';
+
+/// Having agreed to post in the channel the tests put on the radio.
+final _agreed = pingAgreement(
+  Channel(
+    radioKey: '',
+    slot: 2,
+    name: wardriveChannelName,
+    secret: Uint8List.fromList(List.filled(16, 0x22)),
+  ),
+);
 
 String _key(int byte) => toHex(List.filled(32, byte));
 
@@ -227,6 +238,23 @@ void main() {
     expect(r.replies.single.rssi, isNull);
   });
 
+  test('an old position isn’t trusted once GPS goes silent', () async {
+    await open();
+    await drive().start();
+    at(35, -83, speed: 0);
+    await settle(150);
+    app.now = app.now.add(const Duration(minutes: 5));
+    at(35, -83, speed: 0, accuracy: 400); // indoors, but still there
+    await ping(now: true);
+    expect(await records(), hasLength(2));
+    app.now = app.now.add(const Duration(minutes: 5));
+    await ping(now: true);
+    expect(await records(), hasLength(2), reason: 'nothing came in since');
+    at(35.05, -83, accuracy: 400);
+    await ping(now: true);
+    expect(await records(), hasLength(2), reason: 'it is somewhere else');
+  });
+
   test('trace needs a repeater', () async {
     await open(settings: const WardriveSettings(mode: WardriveMode.trace));
     expect(await drive().start(), WardriveStart.noRepeater);
@@ -237,10 +265,7 @@ void main() {
     await open(settings: const WardriveSettings(mode: WardriveMode.channel));
     expect(await drive().start(), WardriveStart.askChannel);
     expect(app.radio.sentTexts, isEmpty);
-    final settings = app.container.read(wardriveSettingsProvider).value!;
-    await app.container
-        .read(wardriveSettingsProvider.notifier)
-        .save(settings.copyWith(agreedChannel: wardriveChannelName));
+    await drive().agreeToChannel();
     expect(await drive().start(), WardriveStart.started);
 
     // Its echoes: straight from one repeater, and over another.
@@ -284,13 +309,77 @@ void main() {
 
   test('channel: agreeing to one channel doesn’t cover another', () async {
     await open(
-      settings: const WardriveSettings(
+      settings: WardriveSettings(
         mode: WardriveMode.hybrid,
         channel: '#trail',
-        agreedChannel: wardriveChannelName,
+        agreedChannel: _agreed,
       ),
+      prepare: (app) =>
+          app.radio.channels[3] = ('#trail', List.filled(16, 0x33)),
     );
     expect(await drive().start(), WardriveStart.askChannel);
+  });
+
+  test('channel: the same name with another key asks again', () async {
+    await open(
+      settings: WardriveSettings(
+        mode: WardriveMode.channel,
+        agreedChannel: _agreed,
+      ),
+      prepare: (app) =>
+          app.radio.channels[2] = (wardriveChannelName, List.filled(16, 0x44)),
+    );
+    expect(await drive().start(), WardriveStart.askChannel);
+    await drive().agreeToChannel();
+    expect(await drive().start(), WardriveStart.started);
+  });
+
+  test('channel: the public key is refused under any name', () async {
+    await open(
+      settings: const WardriveSettings(
+        mode: WardriveMode.channel,
+        channel: '#mine',
+      ),
+      prepare: (app) => app.radio.channels[3] = ('#mine', publicChannelSecret),
+    );
+    expect(await drive().start(), WardriveStart.noChannel);
+  });
+
+  test('a lost link while listening leaves no mark', () async {
+    await open();
+    await drive().start();
+    at(35, -83);
+    await settle(20); // still listening for answers
+    expect(app.radio.discoverPings, 1);
+    app.link.drop();
+    await settle(150);
+    expect(await records(), isEmpty);
+    expect(drive().lastResult, 'The ping could not be sent.');
+  });
+
+  test('under the cover a drive runs, and nothing is stored', () async {
+    await open(settings: const WardriveSettings(mode: WardriveMode.channel));
+    for (var i = 0; i < maxDrives; i++) {
+      await app.db
+          .into(app.db.wardrives)
+          .insert(WardrivesCompanion.insert(name: 'd$i', startedAt: i));
+    }
+    app.container.read(coverModeProvider.notifier).raise();
+    expect(await drive().start(), WardriveStart.started);
+    expect(drive().going, isTrue);
+    expect(await drive().start(), WardriveStart.running);
+    at(35, -83);
+    await settle(150);
+    expect(app.radio.discoverPings, 1);
+    expect(app.radio.sentTexts, isEmpty);
+    expect(drive().lastResult, startsWith('1 repeater'));
+    await drive().stop();
+    expect(drive().going, isFalse);
+    final names = [
+      for (final d in await app.db.select(app.db.wardrives).get()) d.name,
+    ];
+    expect(names, [for (var i = 0; i < maxDrives; i++) 'd$i']);
+    expect(await app.db.select(app.db.wardrivePings).get(), isEmpty);
   });
 
   test('channel: never the public one, and says when there is none', () async {
@@ -307,9 +396,9 @@ void main() {
 
   test('mixed takes turns', () async {
     await open(
-      settings: const WardriveSettings(
+      settings: WardriveSettings(
         mode: WardriveMode.hybrid,
-        agreedChannel: wardriveChannelName,
+        agreedChannel: _agreed,
       ),
     );
     await drive().start();
@@ -365,7 +454,7 @@ void main() {
 
   test('not while a scan has the radio elsewhere', () async {
     await open();
-    await app.store.saveSetting(scanRestoreSetting(app.radioKey), '{}');
+    app.sync.session.away = AwayReason.notBack;
     expect(await drive().start(), WardriveStart.scanning);
     app.disconnect();
     expect(await drive().start(), WardriveStart.noRadio);
@@ -411,18 +500,28 @@ void main() {
         at: now.subtract(age),
         speed: speed,
       );
-      bool? fromRadio(WardriveFix? f, {bool runs = true, LatLng? radio}) =>
-          wardrivePlace(
-            fix: f,
-            gpsRuns: runs,
-            now: now,
-            radio: radio,
-          )?.fromRadio;
+      bool? fromRadio(
+        WardriveFix? f, {
+        bool runs = true,
+        Duration came = Duration.zero,
+        bool moved = false,
+        LatLng? radio,
+      }) => wardrivePlace(
+        fix: f,
+        gpsRuns: runs,
+        lastCame: now.subtract(came),
+        moved: moved,
+        now: now,
+        radio: radio,
+      )?.fromRadio;
       const hour = Duration(hours: 1);
       const radio = LatLng(1, 1);
       final parked = fix(speed: 0, age: hour);
       expect(fromRadio(parked, radio: radio), isFalse);
       expect(fromRadio(parked, runs: false, radio: radio), isTrue);
+      expect(fromRadio(parked, came: hour, radio: radio), isTrue);
+      expect(fromRadio(parked, came: hour), isNull);
+      expect(fromRadio(parked, moved: true, radio: radio), isTrue);
       expect(fromRadio(fix(speed: 20, age: hour), radio: radio), isTrue);
       expect(fromRadio(fix(speed: 20, age: hour)), isNull);
       expect(
@@ -430,6 +529,52 @@ void main() {
         isFalse,
       );
       expect(fromRadio(null), isNull);
+    });
+
+    test('a rough position shows movement only beyond its own error', () {
+      WardriveFix fix(double latitude, double accuracy) => (
+        latitude: latitude,
+        longitude: -83,
+        accuracy: accuracy,
+        at: now,
+        speed: 0,
+      );
+      expect(showsMovement(fix(35, 10), fix(35.001, 500)), isFalse);
+      expect(showsMovement(fix(35, 10), fix(35.02, 500)), isTrue);
+    });
+
+    test('known squares come from own drives, and never from later', () {
+      DriveData drive(int id, DateTime at, {bool imported = false}) => (
+        row: WardriveRow(id: id, name: 'd', startedAt: 0),
+        records: [
+          WardriveRecord(
+            kind: WardriveKind.discovery,
+            at: at.millisecondsSinceEpoch,
+            latitude: 35,
+            longitude: -83,
+            replies: const [WardriveReply(repeater: 'ab', here: 1)],
+          ),
+        ],
+        noise: const [],
+        meta: WardriveMeta(id: 'x', imported: imported),
+      );
+      HoldReason? hold(List<DriveData> drives, {DateTime? at}) =>
+          HoldingRules.from(
+            drives,
+            now: now,
+          ).hold(here, at ?? now, quietDays: 14);
+      final before = now.subtract(const Duration(days: 1));
+      final later = now.add(const Duration(days: 400));
+      expect(hold([drive(1, before)]), HoldReason.knownSquare);
+      expect(hold([drive(1, before, imported: true)]), isNull);
+      expect(hold([drive(1, later)]), isNull);
+      expect(hold([drive(1, later), drive(2, before)]), HoldReason.knownSquare);
+      final rules = HoldingRules()..pinged(here, later, answered: true);
+      expect(
+        rules.hold(const LatLng(35.0004, -83), now, quietDays: 14),
+        isNull,
+        reason: 'the clock was put right since',
+      );
     });
 
     test('0 days never holds a known square', () {

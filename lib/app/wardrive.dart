@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,7 +24,8 @@ import 'channel_regions.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
 import 'language.dart';
-import 'network_scan.dart' show networkScanProvider, scanRestoreSetting;
+import 'mesh_links.dart' show publicChannelSecret;
+import 'network_scan.dart' show networkScanProvider;
 import 'network_stats_share.dart' show OwnRadio, isOwnPacket, readHeard;
 import 'node_journal.dart' show advertIn;
 import 'safety.dart';
@@ -254,8 +256,9 @@ final class WardriveSettings {
   /// The channel for channel pings, by name.
   final String channel;
 
-  /// The channel the person agreed to post in, after being told that
-  /// everyone in it hears it. Another channel asks again.
+  /// The channel the person agreed to post in, as [pingAgreement] writes
+  /// it, after being told that everyone in it hears it. Another channel, or
+  /// one of the same name with another key, asks again.
   final String? agreedChannel;
 
   /// A square a repeater was heard in within this many days isn't pinged
@@ -391,7 +394,15 @@ Channel? wardriveChannel(List<Channel> channels, String name) =>
 
 /// Whether pings may go to [c] when the person picks it.
 bool channelForPings(Channel c) =>
-    c.slot != 0 && c.name.isNotEmpty && c.name.toLowerCase() != 'public';
+    c.slot != 0 &&
+    c.name.isNotEmpty &&
+    c.name.toLowerCase() != 'public' &&
+    !listEquals(c.secret, publicChannelSecret);
+
+/// How agreeing to pings in [c] is kept: its name and a hash of its key,
+/// since anyone can call a channel anything.
+String pingAgreement(Channel c) =>
+    '${c.name}|${sha256.convert(c.secret).toString().substring(0, 16)}';
 
 // ---------------------------------------------------------------------------
 // Rules for when to ping and what to leave out.
@@ -403,12 +414,21 @@ enum HoldReason { notMoved, knownSquare }
 class HoldingRules {
   HoldingRules({Map<MapSquare, int>? heardAt}) : _heardAt = {...?heardAt};
 
-  /// Starts from when each square was last heard in on [drives].
-  factory HoldingRules.from(Iterable<DriveData> drives) {
+  /// Starts from when each square was last heard in on [drives]. Someone
+  /// else's drives don't count, nor what is later than [now]: the clock was
+  /// wrong then.
+  factory HoldingRules.from(
+    Iterable<DriveData> drives, {
+    required DateTime now,
+  }) {
     final rules = HoldingRules();
+    final latest = now.millisecondsSinceEpoch;
     for (final d in drives) {
+      if (d.meta?.imported ?? false) continue;
       for (final r in d.records) {
-        if (r.kind.sent && r.replies.isNotEmpty) rules._note(r.place, r.at);
+        if (r.kind.sent && r.replies.isNotEmpty && r.at <= latest) {
+          rules._note(r.place, r.at);
+        }
       }
     }
     return rules;
@@ -434,7 +454,7 @@ class HoldingRules {
     final heard = _heardAt[squareOf(here, wardriveSquare)];
     if (quietDays > 0 && heard != null) {
       final age = now.millisecondsSinceEpoch - heard;
-      if (age < Duration(days: quietDays).inMilliseconds) {
+      if (age >= 0 && age < Duration(days: quietDays).inMilliseconds) {
         return HoldReason.knownSquare;
       }
     }
@@ -444,7 +464,9 @@ class HoldingRules {
   /// Notes a ping sent at [here], and whether anyone answered.
   void pinged(LatLng here, DateTime now, {required bool answered}) {
     _lastPing = here;
-    if (answered) _note(here, now.millisecondsSinceEpoch);
+    if (answered) {
+      _heardAt[squareOf(here, wardriveSquare)] = now.millisecondsSinceEpoch;
+    }
   }
 
   /// Whether to leave a skipped mark at [here]: only one per
@@ -539,17 +561,26 @@ final class WardriveNoLocation implements Exception {
 const _movingSpeed = 1.5;
 
 /// The place to give a point: the phone's if [fix] is recent, or when it
-/// stood still then and GPS still runs. Otherwise the radio's own, marked
-/// as such.
+/// stood still then and GPS still says so. That takes a position, however
+/// rough, that came in lately ([lastCame]), and none since [fix] that shows
+/// it [moved]. Otherwise the radio's own, marked as such.
 ({LatLng at, double? accuracy, bool fromRadio})? wardrivePlace({
   required WardriveFix? fix,
   required bool gpsRuns,
   required DateTime now,
   required LatLng? radio,
+  DateTime? lastCame,
+  bool moved = false,
 }) {
   if (fix != null) {
-    final recent = now.difference(fix.at).abs() <= wardriveMaxFixAge;
-    if (recent || (gpsRuns && fix.speed < _movingSpeed)) {
+    bool recent(DateTime at) => now.difference(at).abs() <= wardriveMaxFixAge;
+    final still =
+        gpsRuns &&
+        !moved &&
+        fix.speed < _movingSpeed &&
+        lastCame != null &&
+        recent(lastCame);
+    if (recent(fix.at) || still) {
       return (
         at: LatLng(fix.latitude, fix.longitude),
         accuracy: fix.accuracy,
@@ -559,6 +590,15 @@ const _movingSpeed = 1.5;
   }
   return radio == null ? null : (at: radio, accuracy: null, fromRadio: true);
 }
+
+/// Whether [rough] can't be where [good] was, even with both off by as much
+/// as they say they may be.
+bool showsMovement(WardriveFix good, WardriveFix rough) =>
+    const Distance(roundResult: false)(
+      LatLng(good.latitude, good.longitude),
+      LatLng(rough.latitude, rough.longitude),
+    ) >
+    good.accuracy + rough.accuracy;
 
 // ---------------------------------------------------------------------------
 // Recording.
@@ -609,6 +649,12 @@ class Wardrive extends Notifier<int?> {
   StreamSubscription<RxLog>? _heard;
   ProviderSubscription<RadioConnectionState>? _connection;
   WardriveFix? _fix;
+
+  /// When the last position came in, a rough one too, and whether one has
+  /// shown since [_fix] that the phone is somewhere else.
+  DateTime? _fixCame;
+  bool _moved = false;
+
   bool _placedAny = false;
   NoiseReading? _noise;
   bool _askingNoise = false;
@@ -616,6 +662,19 @@ class Wardrive extends Notifier<int?> {
 
   /// What the last ping found, for the screen.
   String? lastResult;
+
+  /// A drive under the cover: it runs like any other, but there is no saved
+  /// drive for it, so the state stays null.
+  bool _unsaved = false;
+
+  /// Whether a drive is going on, a saved one or not.
+  bool get going => state != null || _unsaved;
+
+  /// The channel the person was last asked about, as [pingAgreement].
+  String? _asked;
+
+  /// Where to save, or null under the cover.
+  WardriveLogWriter? get _saveTo => ref.read(coverModeProvider) ? null : _log;
 
   @override
   int? build() {
@@ -646,20 +705,24 @@ class Wardrive extends Notifier<int?> {
 
   /// Starts recording with the person's settings. With [makeRoom] the
   /// oldest drives are deleted when as many as fit are saved; ask first.
+  ///
+  /// Under the cover nothing is saved or deleted, and it only asks nearby
+  /// repeaters, so no channel or repeater gets named.
   Future<WardriveStart> start({bool makeRoom = false}) async {
-    if (state != null || _starting) return WardriveStart.running;
+    if (going || _starting) return WardriveStart.running;
     _starting = true;
     try {
       await _recovered;
       await ref.read(safetyProvider.future);
-      final settings = await ref.read(wardriveSettingsProvider.future);
+      final chosen = await ref.read(wardriveSettingsProvider.future);
+      final covered = ref.read(coverModeProvider);
+      final settings = covered
+          ? chosen.copyWith(mode: WardriveMode.discovery)
+          : chosen;
       final connection = ref.read(connectionProvider);
       if (connection is! Connected) return WardriveStart.noRadio;
       if (ref.read(networkScanProvider).running ||
-          await ref
-                  .read(storeProvider)
-                  .setting(scanRestoreSetting(connection.radio.key)) !=
-              null) {
+          connection.sync.session.away != null) {
         return WardriveStart.scanning;
       }
       if (settings.mode == WardriveMode.trace && settings.traceKey == null) {
@@ -669,9 +732,17 @@ class Wardrive extends Notifier<int?> {
           settings.mode == WardriveMode.hybrid) {
         final channel = await _channel(connection, settings.channel);
         if (channel == null) return WardriveStart.noChannel;
-        if (settings.agreedChannel != channel.name) {
+        if (settings.agreedChannel != pingAgreement(channel)) {
+          _asked = pingAgreement(channel);
           return WardriveStart.askChannel;
         }
+      }
+      if (covered) {
+        _log = null;
+        _rules = HoldingRules();
+        _unsaved = true;
+        _begin(settings);
+        return WardriveStart.started;
       }
       final saved = await loadDrives(_db);
       final over = saved.length - (maxDrives - 1);
@@ -695,39 +766,61 @@ class Wardrive extends Notifier<int?> {
         wardriveMetaSetting(id),
         WardriveMeta(id: newDriveId()).encode(),
       );
-      _settings = settings;
       _log = WardriveLogWriter(store, id);
-      _rules = HoldingRules.from(saved);
-      _passiveSeen.clear();
-      _pings = _passive = _skipped = _noiseCount = 0;
-      _channelTurn = settings.mode == WardriveMode.channel;
-      _fix = null;
-      _noise = null;
-      _placedAny = false;
-      lastResult = _l10n.wdWaitingForGps;
+      _rules = HoldingRules.from(saved, now: now);
       state = id;
-      _connection = ref.listen(
-        connectionProvider,
-        (_, next) => _follow(next),
-        fireImmediately: true,
-      );
-      _openGps(ask: true);
-      _timer = Timer.periodic(settings.every, (_) => unawaited(ping()));
-      if (settings.noise) {
-        _noiseTimer = Timer.periodic(
-          wardriveNoiseEvery,
-          (_) => unawaited(_readNoise()),
-        );
-        unawaited(_readNoise());
-      }
+      _begin(settings);
       return WardriveStart.started;
     } finally {
       _starting = false;
     }
   }
 
+  /// The person agrees to post in the channel [start] asked about.
+  Future<void> agreeToChannel() async {
+    final asked = _asked;
+    if (asked == null) return;
+    final settings = await ref.read(wardriveSettingsProvider.future);
+    await ref
+        .read(wardriveSettingsProvider.notifier)
+        .save(settings.copyWith(agreedChannel: asked));
+  }
+
+  /// Starts looking for the place and pinging, from nothing.
+  void _begin(WardriveSettings settings) {
+    _settings = settings;
+    _passiveSeen.clear();
+    _pings = _passive = _skipped = _noiseCount = 0;
+    _channelTurn = settings.mode == WardriveMode.channel;
+    _fix = null;
+    _fixCame = null;
+    _moved = false;
+    _noise = null;
+    _placedAny = false;
+    _say(_l10n.wdWaitingForGps);
+    _connection = ref.listen(
+      connectionProvider,
+      (_, next) => _follow(next),
+      fireImmediately: true,
+    );
+    _openGps(ask: true);
+    _timer = Timer.periodic(settings.every, (_) => unawaited(ping()));
+    if (settings.noise) {
+      _noiseTimer = Timer.periodic(
+        wardriveNoiseEvery,
+        (_) => unawaited(_readNoise()),
+      );
+      unawaited(_readNoise());
+    }
+  }
+
   Future<void> stop() async {
     _stopListening();
+    if (_unsaved) {
+      _unsaved = false;
+      _say(null);
+      return;
+    }
     final id = state;
     if (id == null) return;
     state = null;
@@ -766,9 +859,17 @@ class Wardrive extends Notifier<int?> {
         .read(wardriveFixesProvider)(ask: ask, screenOff: _settings.screenOff)
         .listen(
           (fix) {
-            // A rough fix doesn't take the place of a good one.
-            if (fix.accuracy > wardriveMaxAccuracy) return;
+            _fixCame = _now();
+            // A rough fix doesn't take the place of a good one, but it can
+            // show that the good one is no longer true.
+            if (fix.accuracy > wardriveMaxAccuracy) {
+              if (_fix case final good? when showsMovement(good, fix)) {
+                _moved = true;
+              }
+              return;
+            }
             _fix = fix;
+            _moved = false;
             if (!_placedAny) unawaited(ping());
           },
           onError: (Object e) {
@@ -789,6 +890,8 @@ class Wardrive extends Notifier<int?> {
     return wardrivePlace(
       fix: _fix,
       gpsRuns: _fixes != null,
+      lastCame: _fixCame,
+      moved: _moved,
       now: _now(),
       radio: lat == null || lon == null || (lat == 0 && lon == 0)
           ? null
@@ -832,15 +935,13 @@ class Wardrive extends Notifier<int?> {
   /// [now] always goes out.
   Future<void> ping({bool now = false}) async {
     final drive = state;
-    final log = _log;
     final connection = ref.read(connectionProvider);
-    if (drive == null || log == null || _busy || connection is! Connected) {
-      return;
-    }
+    if (!going || _busy || connection is! Connected) return;
     // The radio's airtime belongs to the SOS, and pings on another network
     // would mean nothing.
     if ((ref.read(safetyProvider).value?.sosActive ?? false) ||
-        ref.read(networkScanProvider).running) {
+        ref.read(networkScanProvider).running ||
+        connection.sync.session.away != null) {
       _say(_l10n.wdPaused);
       return;
     }
@@ -859,7 +960,7 @@ class Wardrive extends Notifier<int?> {
         if (hold != null) {
           if (_rules.markSkipped(here.at) && _skipped < maxDriveSkipped) {
             _skipped++;
-            await log.addRecord(_record(WardriveKind.skipped, here, at));
+            await _saveTo?.addRecord(_record(WardriveKind.skipped, here, at));
           }
           _say(switch (hold) {
             HoldReason.notMoved => _l10n.wdHeldNotMoved,
@@ -869,13 +970,18 @@ class Wardrive extends Notifier<int?> {
         }
       }
       final (kind, heard) = await _send(connection);
+      // With the link gone nobody could be heard, which says nothing about
+      // this place.
+      if (connection.sync.session.isClosed) throw const RadioDisconnected();
       final replies = [
         for (final r in heard)
           if (keepReply(r, _settings)) r,
       ];
-      if (!ref.mounted || state != drive) return;
+      if (!ref.mounted || !going || state != drive) return;
       _rules.pinged(here.at, at, answered: replies.isNotEmpty);
-      await saveWardriveRecord(_db, log, _record(kind, here, at, replies));
+      if (_saveTo case final log?) {
+        await saveWardriveRecord(_db, log, _record(kind, here, at, replies));
+      }
       _pings++;
       _say(
         replies.isEmpty
@@ -910,7 +1016,8 @@ class Wardrive extends Notifier<int?> {
     if (_channelTurn) {
       final channel = await _channel(connection, _settings.channel);
       // Never without having agreed to this very channel.
-      if (channel != null && _settings.agreedChannel == channel.name) {
+      if (channel != null &&
+          _settings.agreedChannel == pingAgreement(channel)) {
         _channelTurn = _settings.mode == WardriveMode.channel;
         return (
           WardriveKind.channel,
@@ -979,7 +1086,7 @@ class Wardrive extends Notifier<int?> {
   }
 
   void _onHeard(RxLog rx) {
-    final log = _log;
+    final log = _saveTo;
     final connection = ref.read(connectionProvider);
     if (state == null || log == null || connection is! Connected) return;
     if (_passive >= maxDrivePassive) return;
@@ -1005,8 +1112,7 @@ class Wardrive extends Notifier<int?> {
 
   Future<void> _readNoise() async {
     final connection = ref.read(connectionProvider);
-    final log = _log;
-    if (state == null || log == null || connection is! Connected) return;
+    if (!going || connection is! Connected) return;
     if (_askingNoise || _noiseCount >= maxDriveNoise) return;
     if (ref.read(networkScanProvider).running) return;
     _askingNoise = true;
@@ -1014,7 +1120,7 @@ class Wardrive extends Notifier<int?> {
       final stats = await connection.sync.session.request<RadioStats>(
         const GetRadioStats(),
       );
-      if (!ref.mounted || state == null) return;
+      if (!ref.mounted || !going) return;
       final at = _now().millisecondsSinceEpoch;
       if (_noise case final last?
           when at - last.at < wardriveNoiseApart.inMilliseconds) {
@@ -1023,7 +1129,7 @@ class Wardrive extends Notifier<int?> {
       final reading = (at: at, dbm: stats.noiseFloor);
       _noise = reading;
       _noiseCount++;
-      await log.addNoise(reading);
+      await _saveTo?.addNoise(reading);
     } on RadioRejected {
       // Firmware that can't tell.
       _noiseTimer?.cancel();

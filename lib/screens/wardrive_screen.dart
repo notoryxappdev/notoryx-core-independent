@@ -95,10 +95,7 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> {
           yes: l10n.wdChannelAgree,
         );
         if (!yes || !mounted) return;
-        final settings = await ref.read(wardriveSettingsProvider.future);
-        await ref
-            .read(wardriveSettingsProvider.notifier)
-            .save(settings.copyWith(agreedChannel: channel));
+        await ref.read(wardriveProvider.notifier).agreeToChannel();
         if (mounted) await _start(makeRoom: makeRoom);
       case WardriveStart.full:
         final yes = await askFirst(
@@ -196,6 +193,7 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> {
     final l10n = context.l10n;
     final active = ref.watch(wardriveProvider);
     final recorder = ref.read(wardriveProvider.notifier);
+    final going = recorder.going;
     final connected = ref.watch(connectionProvider) is Connected;
     final covered = ref.watch(coverModeProvider);
     final drives = ref.watch(wardrivesProvider).value ?? const [];
@@ -235,11 +233,10 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> {
           child: Text(l10n.wardriveIntro),
         ),
         const CoverageShareTile(),
-        if (active == null && saved != null)
-          _WardriveOptions(settings: settings),
+        if (!going && saved != null) _WardriveOptions(settings: settings),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: active != null
+          child: going
               ? Row(
                   spacing: 8,
                   children: [
@@ -267,7 +264,7 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> {
                   onPressed: connected ? _start : null,
                 ),
         ),
-        if (!connected && active == null)
+        if (!connected && !going)
           Padding(
             padding: const EdgeInsets.all(16),
             child: Text(l10n.connectToStartWardrive),

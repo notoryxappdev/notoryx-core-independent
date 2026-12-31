@@ -510,9 +510,8 @@ class Safety extends AsyncNotifier<SafetyState> {
   /// Sends a trip brief to the main chat and trip contacts. Returns how
   /// many it went to. It isn't urgent, so on another network it isn't sent.
   Future<int> sendTripBrief(String text) async {
-    if (ref.read(connectionProvider) case Connected(
-      :final sync,
-    ) when sync.session.away != null) {
+    if (ref.read(connectionProvider) case Connected(:final sync)
+        when sync.session.away != null) {
       throw SafetyException(ref.read(appL10nProvider).netNotSentAway);
     }
     final sends = await _send(text);
@@ -707,10 +706,7 @@ Map<SafetyCall, _Again> _decodeAgain(String? raw) {
     final j = jsonDecode(raw) as Map<String, Object?>;
     return {
       for (final call in SafetyCall.values)
-        if (j[call.name] case {
-          'text': final String text,
-          'at': final int at,
-        })
+        if (j[call.name] case {'text': final String text, 'at': final int at})
           call: (
             text: text,
             at: DateTime.fromMillisecondsSinceEpoch(at),

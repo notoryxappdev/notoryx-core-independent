@@ -16,6 +16,7 @@ import '../radio/radio.dart';
 import 'database.dart';
 import 'mesh_store.dart';
 import 'node_queries.dart';
+import 'scan_leftovers.dart';
 
 /// How hard to try before a direct message counts as failed.
 final class RetryPolicy {

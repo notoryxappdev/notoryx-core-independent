@@ -378,14 +378,15 @@ class _SafetyBlock extends ConsumerWidget {
   Future<void> _send(
     BuildContext context,
     WidgetRef ref,
-    Future<void> Function(Safety safety) action,
+    Future<bool> Function(Safety safety) action,
     String done,
   ) async {
     final messenger = ScaffoldMessenger.of(context);
     final failed = context.l10n.theRadioCouldNotSendIt;
+    final away = context.l10n.netHelpAwayBody;
     var said = done;
     try {
-      await action(ref.read(safetyProvider.notifier));
+      if (!await action(ref.read(safetyProvider.notifier))) said = away;
     } on SafetyException catch (e) {
       said = e.message;
     } on RadioRequestException {

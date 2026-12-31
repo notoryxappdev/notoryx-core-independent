@@ -5,6 +5,7 @@ import '../presets/area_preset.dart';
 import '../presets/area_presets_provider.dart';
 import 'community_presets_screen.dart';
 import '../l10n/l10n.dart';
+import '../radio/radio.dart' show RadioAway;
 import 'network_scan_screen.dart';
 
 /// "Phoenix, Arizona uses…" with Not now and Review, shown when the radio
@@ -127,6 +128,8 @@ Future<void> reviewArea(
     messenger.showSnackBar(
       SnackBar(content: Text(l10n.radioSetToSettings(area.name))),
     );
+  } on RadioAway {
+    messenger.showSnackBar(SnackBar(content: Text(l10n.netNotDuringScan)));
   } on Object catch (e) {
     messenger.showSnackBar(
       SnackBar(content: Text(l10n.couldNotChangeTheRadio(e))),

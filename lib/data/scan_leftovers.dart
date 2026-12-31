@@ -54,7 +54,8 @@ String? afterChoice(
   SetAutoAddConfig() => _without(raw, const ['flags', 'hops']),
   // The rest of these preferences can be changed too, with this one sent
   // along as the scan left it.
-  SetOtherParams(:final manualAddContacts) when manualAddContacts != manualNow =>
+  SetOtherParams(:final manualAddContacts)
+      when manualAddContacts != manualNow =>
     _without(raw, const ['manual']),
   _ => raw,
 };

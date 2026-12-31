@@ -20,6 +20,7 @@ import '../data/data.dart' hide WardriveHit;
 import '../presets/area_preset.dart';
 import '../radio/radio.dart';
 import 'connection.dart';
+import 'cover_mode.dart';
 import 'node_journal.dart' show advertIn;
 import 'position.dart';
 import 'safety.dart';
@@ -494,8 +495,9 @@ class NetworkScan extends Notifier<ScanState> {
   /// Puts the connected radio back to what a scan saved for it, if
   /// anything, and forgets that only once the radio says it's there. A
   /// second call while one is under way waits for that one.
-  Future<bool> putBack(String radioKey) => _puttingBack ??= _putBack(radioKey)
-      .whenComplete(() => _puttingBack = null);
+  Future<bool> putBack(String radioKey) =>
+      _puttingBack ??= _putBack(radioKey)
+          .whenComplete(() => _puttingBack = null);
 
   Future<bool> _putBack(String radioKey) async {
     final store = ref.read(storeProvider);
@@ -681,6 +683,7 @@ class NetworkScan extends Notifier<ScanState> {
   }
 
   Future<void> _saveSighting(MeshStore store, ScanResult r) async {
+    if (ref.read(coverModeProvider)) return; // it says where the person was
     LatLng? here;
     try {
       // Cancelling ends this wait too: the radio has to go back.

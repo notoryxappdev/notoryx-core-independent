@@ -4,6 +4,7 @@ import 'package:notoryx_core/app/network_scan.dart';
 import 'package:notoryx_core/app/position.dart';
 import 'package:notoryx_core/app/saved_networks.dart';
 import 'package:notoryx_core/app/wardrive.dart';
+import 'package:notoryx_core/data/data.dart' show scanRestoreSetting;
 import 'package:notoryx_core/presets/area_preset.dart';
 import 'package:notoryx_core/radio/radio.dart';
 

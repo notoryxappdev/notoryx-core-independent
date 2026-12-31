@@ -12,6 +12,7 @@ import '../l10n/l10n.dart';
 import '../widgets/backdrop.dart';
 import '../widgets/core_nav_bar.dart';
 import 'area_screen.dart';
+import 'away_banner.dart';
 import 'background_layer.dart';
 import 'battery_banner.dart';
 import 'bookmarks_screen.dart';
@@ -208,6 +209,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               const SilentLinkBanner(),
               const BatteryBanner(),
               const ContactsFullBanner(),
+              const AwayBanner(),
               const AreaBanner(),
               Expanded(
                 child: switch (_tab) {

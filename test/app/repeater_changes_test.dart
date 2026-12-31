@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/node_journal.dart';
 import 'package:notoryx_core/app/notifications.dart';
 import 'package:notoryx_core/app/repeater_changes.dart';
+import 'package:notoryx_core/app/wardrive.dart' show pingRepeaters;
 import 'package:notoryx_core/radio/radio.dart';
 
 import '../support/offscreen_app.dart';
@@ -35,12 +36,17 @@ void main() {
     test('silence is told once, and again after it was heard', () {
       const limit = Duration(hours: 24);
       var state = const RepeaterWatchState(checked: true);
-      Map<String, Duration> check(DateTime heard, DateTime at) {
+      Map<String, Duration> check(
+        DateTime heard,
+        DateTime at, {
+        Duration listened = Duration.zero,
+      }) {
         final r = noteQuiet(
           state,
           lastHeard: {'a': heard},
           now: at,
           limit: limit,
+          listened: listened,
         );
         state = r.state;
         return r.quiet;
@@ -49,10 +55,14 @@ void main() {
       final heard = now.subtract(const Duration(hours: 23));
       expect(check(heard, now), isEmpty);
       final later = now.add(const Duration(hours: 2));
-      expect(check(heard, later), {'a': const Duration(hours: 25)});
-      expect(check(heard, later.add(limit)), isEmpty);
-      expect(check(later, later), isEmpty);
-      expect(check(later, later.add(limit)), hasLength(1));
+      expect(check(heard, later), isEmpty, reason: 'nobody listened');
+      expect(check(heard, later, listened: const Duration(hours: 23)), isEmpty);
+      expect(check(heard, later, listened: const Duration(hours: 1)), {
+        'a': const Duration(hours: 25),
+      });
+      expect(check(heard, later.add(limit), listened: limit), isEmpty);
+      expect(check(later, later, listened: limit), isEmpty);
+      expect(check(later, later.add(limit), listened: limit), hasLength(1));
     });
 
     test('what was silent from the start isn’t told', () {
@@ -61,6 +71,7 @@ void main() {
         lastHeard: {'a': DateTime.utc(2025)},
         now: now,
         limit: const Duration(hours: 12),
+        listened: Duration.zero,
       );
       expect(r.quiet, isEmpty);
       expect(r.state.told.keys, ['a']);
@@ -72,6 +83,7 @@ void main() {
         started: true,
         checked: true,
         told: {'a': 5},
+        silent: {'a': (heard: 5, listened: 9)},
       );
       for (var i = 0; i < maxRepeaterAlerts + 5; i++) {
         state = state.noting(
@@ -150,6 +162,15 @@ void main() {
       await app.store.setting(RepeaterWatchState.settingFor(app.radioKey)),
     ).changes;
 
+    /// Lets [time] go by with the checks as often as they come.
+    Future<void> listen(RepeaterChangeWatcher watcher, Duration time) async {
+      final end = app.now.add(time);
+      while (app.now.isBefore(end)) {
+        app.now = app.now.add(repeaterCheckEvery);
+        await watcher.check();
+      }
+    }
+
     test('a repeater near for the first time tells once', () async {
       await open();
       advert(
@@ -199,13 +220,67 @@ void main() {
       await settle();
       await watcher.check();
       expect(app.notifier.shown, isEmpty);
-      app.now = app.now.add(const Duration(hours: 30));
-      await watcher.check();
-      await watcher.check();
+      await listen(watcher, const Duration(hours: 23));
+      expect(app.notifier.shown, isEmpty);
+      await listen(watcher, const Duration(hours: 2));
       final shown = app.notifier.shown.single;
       expect(shown.title, 'Ridge Relay is quiet');
       expect(shown.body, startsWith('Not heard for '));
       expect((await changes()).single.kind, RepeaterChangeKind.quiet);
+    });
+
+    test('time without listening doesn’t count', () async {
+      final watcher = await open(settings: const RepeaterAlertSettings());
+      advert(0xAB);
+      await settle();
+      await watcher.check();
+      app.now = app.now.add(const Duration(days: 3)); // the phone slept
+      await watcher.check();
+      expect(app.notifier.shown, isEmpty);
+      app.sync.session.away = AwayReason.notBack;
+      await settle();
+      await listen(watcher, const Duration(hours: 30));
+      expect(app.notifier.shown, isEmpty, reason: 'on another network');
+      app.sync.session.away = null;
+      await settle();
+      await listen(watcher, const Duration(hours: 24));
+      expect(app.notifier.shown, hasLength(1));
+    });
+
+    test('an answer to who is near counts as hearing it', () async {
+      final watcher = await open(settings: const RepeaterAlertSettings());
+      advert(0xAB);
+      await settle();
+      await watcher.check();
+      await listen(watcher, const Duration(hours: 20));
+      app.radio.nearRepeaters[0xAB] = (there: 5, here: 3, rssi: -95);
+      await pingRepeaters(
+        app.sync.session,
+        listen: const Duration(milliseconds: 20),
+      );
+      await listen(watcher, const Duration(hours: 20));
+      expect(app.notifier.shown, isEmpty);
+      await listen(watcher, const Duration(hours: 5));
+      expect(app.notifier.shown, hasLength(1));
+    });
+
+    test('what a scan hears elsewhere isn’t near', () async {
+      await open();
+      app.sync.session.away = AwayReason.scanning;
+      app.radio.nearRepeaters[0xCF] = (there: 5, here: 3, rssi: -95);
+      advert(0xCD);
+      await RadioSession.whileAway(
+        () => pingRepeaters(
+          app.sync.session,
+          listen: const Duration(milliseconds: 20),
+        ),
+      );
+      await settle();
+      expect(app.notifier.shown, isEmpty);
+      app.sync.session.away = null;
+      advert(0xCD);
+      await settle();
+      expect(app.notifier.shown, hasLength(1), reason: 'not remembered then');
     });
 
     test('off is off', () async {

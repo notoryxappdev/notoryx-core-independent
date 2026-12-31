@@ -451,7 +451,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       // It's in the chat, waiting or with a way to send it again, so don't
       // leave a second copy in the box.
       done();
-      if (e is RadioDisconnected && canWait) return;
+      if (e is RadioDisconnected && canWait) {
+        if (e is RadioAway) {
+          messenger.showSnackBar(SnackBar(content: Text(l10n.netWaitsForHome)));
+        }
+        return;
+      }
       messenger.showSnackBar(
         SnackBar(content: Text(l10n.theRadioCouldNotSendIt2)),
       );
@@ -674,6 +679,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         await _store.saveWaiting(key, thread: thread, body: text);
         said = l10n.goesOutWhenBack;
       }
+    } on RadioAway {
+      said = l10n.netWaitsForHome;
     } on RadioDisconnected {
       said = l10n.goesOutWhenBack;
     } on RadioRequestException {
@@ -899,6 +906,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       messenger.showSnackBar(
         SnackBar(content: Text(l10n.thatMessageIsTooLongTo)),
       );
+    } on RadioAway {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.netWaitsForHome)));
     } on RadioDisconnected {
       return; // waits in the chat for the radio to come back
     } on RadioRequestException {
