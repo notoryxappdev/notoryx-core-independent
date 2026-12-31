@@ -378,6 +378,15 @@ void main() {
         blocked: {'Rude'},
       );
       expect([for (final p in shown) p.body], ['one']);
+      expect(
+        internetPostsToShow(
+          [post('one'), post('two', by: 'Flagged')],
+          const [],
+          channel: 'a',
+          hidesName: (name) => name == 'Flagged',
+        ).single.body,
+        'one',
+      );
     });
   });
 }

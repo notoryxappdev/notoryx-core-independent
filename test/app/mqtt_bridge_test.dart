@@ -560,7 +560,9 @@ void main() {
       () async {
         await open(_shares);
         final resent = _post(1);
-        unawaited(app.sync.resendPacket(resent.packet).catchError((_) {}));
+        unawaited(
+          app.sync.resendPacket(resent.packet).then((_) {}, onError: (_) {}),
+        );
         await pump();
         // Back with a hop more, as others passed it on.
         hear(

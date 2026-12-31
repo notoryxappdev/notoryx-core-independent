@@ -155,11 +155,11 @@ void main() {
       ..say('b/c/packets', 'still here');
     await wait();
     await wait();
-    expect(heard, [
+    // An empty one stands for each that was skipped, as soon as that is known.
+    expect(heard.where((m) => m.$1.isEmpty), [('', 0), ('', 0)]);
+    expect(heard.where((m) => m.$1.isNotEmpty), [
       ('b/c/packets', 2),
-      ('', 0),
       ('b/c/packets', 4096),
-      ('', 0),
       ('b/c/packets', 10),
     ]);
     // The longest there can be, without an end.

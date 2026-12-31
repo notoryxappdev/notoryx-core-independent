@@ -802,7 +802,7 @@ void main() {
       expect(find.byType(IconButton), findsWidgets);
       expect(find.byTooltip('Connection log'), findsOneWidget);
       expect(find.byType(CoverGate), findsNothing);
-      await raise(tester, app, Scaffold);
+      await raise(tester, app, ConnectionLogScreen);
       expect(find.byTooltip('Connection log'), findsNothing);
       expect(find.byType(CoverGate), findsOneWidget);
       await app.close();
