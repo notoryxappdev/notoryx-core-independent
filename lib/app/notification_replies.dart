@@ -203,6 +203,7 @@ class NotificationReplies {
       _store,
       chat.thread,
       body,
+      radioKey: radioKey,
       radioName: radioName,
     )) {
       await _ref.read(chatDraftsProvider).add(radioKey, chat.thread, body);

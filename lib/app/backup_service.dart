@@ -19,6 +19,7 @@ import 'quick_messages.dart';
 import 'radios.dart';
 import 'safety.dart';
 import 'safety_radios.dart';
+import 'slot_settings.dart';
 
 /// Saving and picking backup files. The app uses the system file dialogs;
 /// tests swap in a fake.
@@ -160,6 +161,7 @@ class BackupService {
     );
     // These hold settings they read once.
     _ref
+      ..invalidate(slotSettingsMovedProvider)
       ..invalidate(safetyProvider)
       ..invalidate(quickMessagesProvider)
       ..invalidate(sosOnAllProvider);

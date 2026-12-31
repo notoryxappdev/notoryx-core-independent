@@ -461,7 +461,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
           _store,
           widget.thread,
           text,
-          radioName: ref.read(radioNameProvider) ?? '',
+          radioKey: ref.read(radioKeyProvider) ?? '',
+radioName: ref.read(radioNameProvider) ?? '',
         )) {
           return tooLong();
         }
@@ -663,7 +664,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   Future<void> _toggleCompression(bool on) async {
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
-    await setCompressed(ref.read(storeProvider), widget.thread, on);
+    final radioKey = ref.read(radioKeyProvider);
+    if (radioKey == null) return;
+    await setCompressed(ref.read(storeProvider), radioKey, widget.thread, on);
     messenger.showSnackBar(
       SnackBar(
         content: Text(on ? l10n.compressionOnNote : l10n.compressionOffNote),
@@ -762,7 +765,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       _store,
       widget.thread,
       text,
-      radioName: ref.read(radioNameProvider) ?? '',
+      radioKey: ref.read(radioKeyProvider) ?? '',
+radioName: ref.read(radioNameProvider) ?? '',
     )) {
       messenger.showSnackBar(
         SnackBar(content: Text(l10n.thatMessageIsTooLongTo)),
@@ -1282,7 +1286,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         : null;
 
     final compressed =
-        ref.watch(compressedThreadsProvider).value?.contains(widget.thread) ??
+        ref
+            .watch(
+              compressedThreadsProvider(ref.watch(radioKeyProvider) ?? ''),
+            )
+            .value
+            ?.contains(widget.thread) ??
         false;
     // Signed channel posts go out as written.
     final squeezed =

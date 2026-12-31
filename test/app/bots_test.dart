@@ -122,7 +122,14 @@ void main() {
   });
 
   test('commands answer in direct chats, and only ticked channels', () {
-    const on = BotSettings(enabled: true, commands: true, commandChannels: {2});
+    const on = BotSettings(
+      enabled: true,
+      commands: true,
+      commandChannels: {
+        'r': {2},
+        'another radio': {1},
+      },
+    );
     expect(ask(BotEngine(), message('!moon'), s: on), contains('lit'));
     expect(
       ask(
@@ -159,10 +166,14 @@ void main() {
     const s = BotSettings(
       enabled: true,
       commands: true,
-      commandChannels: {3, 5},
+      commandChannels: {
+        'r': {3, 5},
+      },
     );
     final back = BotSettings.fromJson(s.toJson());
     expect(back.commands, isTrue);
-    expect(back.commandChannels, {3, 5});
+    expect(back.commandChannels, {
+      'r': {3, 5},
+    });
   });
 }

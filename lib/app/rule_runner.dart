@@ -619,6 +619,7 @@ class RuleRunner {
           thread,
           f.text ?? '',
           (text) => taggedAutomatic(fill(action.text, text)),
+          radioKey: state.radio.key,
           radioName: state.radio.self.name,
         );
         if (fitting == null) return held(RuleOutcome.tooLong);

@@ -110,6 +110,11 @@ const maxDirectTextBytes = 159;
 /// What the app knows once a radio is connected and synced.
 typedef ConnectedRadio = ({String key, SelfInfo self, DeviceInfo device});
 
+/// What a radio had kept when it connected, in the order it heard it.
+/// [before] is when this phone was last connected to it, or null the first
+/// time.
+typedef Collected = ({List<Message> messages, DateTime? before});
+
 /// Keeps the [MeshStore] in step with one connected radio. On [start] it
 /// downloads contacts, channels and queued messages; afterwards it saves
 /// incoming messages, applies contact pushes and records delivery acks.
@@ -128,6 +133,7 @@ class MeshSync {
     this.serverReplyGrace = const Duration(seconds: 5),
     this.selfTelemetryWait = const Duration(seconds: 5),
     this.judge,
+    this.isOwnPing,
   });
 
   final RadioSession _session;
@@ -150,6 +156,10 @@ class MeshSync {
 
   /// Decides whether a message that just arrived is hidden.
   final MessageJudge? judge;
+
+  /// Whether a post is a ping that another of this person's radios sent.
+  /// Those aren't kept in any chat.
+  final Future<bool> Function(String radioKey, ChannelMessage post)? isOwnPing;
 
   /// Questions to other nodes: neighbours, access lists, regions, paths.
   late final nodes = NodeQueries(
@@ -192,8 +202,25 @@ class MeshSync {
   /// The radio session, for one-off exchanges like discover pings.
   RadioSession get session => _session;
 
-  /// Messages from other people, as each one is stored for the first time.
+  /// Messages from other people, as each one is stored for the first time
+  /// once [start] is done. What came before that is in [collected].
   Stream<Message> get incoming => _incoming.stream;
+
+  /// What the radio had kept while no phone was there. It can be hours old
+  /// and all comes at once, so it is never news one by one.
+  Collected get collected =>
+      (messages: List.unmodifiable(_collected), before: _before);
+  final _collected = <Message>[];
+  DateTime? _before;
+  bool _started = false;
+
+  void _stored(Message message) {
+    if (!_started) {
+      _collected.add(message);
+    } else if (!_incoming.isClosed) {
+      _incoming.add(message);
+    }
+  }
 
   /// Every packet the radio hears over the air, for the packet log.
   Stream<RxLog> get heard =>
@@ -236,6 +263,9 @@ class MeshSync {
     final started = await _session.start(appName: appName, now: now);
     final key = started.self.publicKey.hex;
     if (accept != null) await accept(key);
+    if (await _store.radio(key) case final known?) {
+      _before = DateTime.fromMillisecondsSinceEpoch(known.lastConnectedAt);
+    }
     await _store.rememberRadio(started.self);
     await _store.failStalePending(key);
     _radio = (key: key, self: started.self, device: started.device);
@@ -255,6 +285,7 @@ class MeshSync {
     _early.clear();
     await _session.syncMessages();
     await _work;
+    _started = true;
 
     // Seed the telemetry cache on firmware that supports it.
     if (started.device.firmwareVersionCode >= 14) {
@@ -302,6 +333,7 @@ class MeshSync {
           ? await _session.request<DeviceInfo>(const DeviceQuery())
           : current.device;
       _radio = (key: current.key, self: self, device: device);
+      if (self.name != current.self.name) await _store.rememberRadio(self);
     }
     return _radio!;
   }
@@ -1451,7 +1483,9 @@ class MeshSync {
   /// [text] as it goes on the air in [thread]: SMAZ-compressed when the
   /// chat has compression on and that makes it shorter.
   Future<String> _onAir(String thread, String text) async =>
-      await _store.setting(smazSetting(thread)) == 'on' ? smazWrap(text) : text;
+      await _store.setting(smazSetting(_requireKey(), thread)) == 'on'
+      ? smazWrap(text)
+      : text;
 
   Future<int> _send(
     String thread,
@@ -1642,6 +1676,9 @@ class MeshSync {
         // was kept for it must not wait for a message that never comes.
         _heardRegions.remove('${event.channel}:${event.timestamp}');
         _pendingSignatures.remove('${event.channel}:${event.timestamp}');
+      case ChannelMessage()
+          when isOwnPing != null && await isOwnPing!(key, event):
+        _heardRegions.remove('${event.channel}:${event.timestamp}');
       case ContactMessage() || ChannelMessage():
         final stored = await _store.saveIncoming(
           key,
@@ -1651,7 +1688,7 @@ class MeshSync {
               : null,
           judge: judge,
         );
-        if (stored != null && !_incoming.isClosed) _incoming.add(stored);
+        if (stored != null) _stored(stored);
         if (event is ChannelMessage) {
           final waiting = _pendingSignatures.remove(
             '${event.channel}:${event.timestamp}',
@@ -1671,7 +1708,7 @@ class MeshSync {
         if (s != null) await _checkSignature(key, channel, s);
       case ChannelData(:final dataType) when dataType == openCheckInDataType:
         final stored = await openCheckIns.heard(key, event, judge: judge);
-        if (stored != null && !_incoming.isClosed) _incoming.add(stored);
+        if (stored != null) _stored(stored);
       case final RxLog log:
         await _noteRegion(key, log);
       case NewAdvert(:final contact):

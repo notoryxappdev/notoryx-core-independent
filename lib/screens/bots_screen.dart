@@ -68,9 +68,10 @@ class BotsScreen extends ConsumerWidget {
               if (c.name.isNotEmpty)
                 CheckboxListTile(
                   title: Text(c.name),
-                  value: settings.commandChannels.contains(c.slot),
+                  value: settings.commandChannels[radioKey]?.contains(c.slot) ??
+                      false,
                   onChanged: (on) =>
-                      notifier.setCommandChannel(c.slot, on ?? false),
+                      notifier.setCommandChannel(radioKey, c.slot, on ?? false),
                 ),
           ],
           const Divider(),

@@ -8,10 +8,12 @@ import '../radio/radio.dart';
 import 'core_import.dart';
 import 'database.dart';
 
-/// Thread ids group messages into conversations.
-/// The settings key that turns SMAZ compression on for [thread]'s sends.
-String smazSetting(String thread) => 'smaz.$thread';
+/// The settings key that turns SMAZ compression on for [thread]'s sends. A
+/// person is the same on every radio, but a channel slot is that radio's own.
+String smazSetting(String radioKey, String thread) =>
+    thread.startsWith('c:') ? 'smaz.$radioKey.$thread' : 'smaz.$thread';
 
+/// Thread ids group messages into conversations.
 abstract final class Threads {
   /// A direct conversation, by the contact's full key or, when the sender
   /// isn't a known contact yet, the 6-byte prefix the radio reported.
