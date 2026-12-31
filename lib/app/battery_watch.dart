@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
+import 'battery_curve.dart';
 import 'connection.dart';
 import 'language.dart';
 import 'notifications.dart';
@@ -24,26 +25,7 @@ import 'server_history.dart';
 import 'telemetry.dart';
 import 'zone_alerts.dart' show alertStrings;
 
-/// What a battery is made of, which decides the volts of one cell when
-/// empty and when full.
-enum BatteryChemistry {
-  nmc('nmc', 3.00, 4.20),
-  lipo('lipo', 3.00, 4.20),
-  lipoHv('lipo_hv', 3.00, 4.35),
-  lifepo4('lifepo4', 2.60, 3.65);
-
-  const BatteryChemistry(this.id, this.empty, this.full);
-
-  /// How it is saved. Never change one.
-  final String id;
-
-  /// Volts of one cell when empty and when full.
-  final double empty;
-  final double full;
-
-  static BatteryChemistry from(Object? id) =>
-      values.firstWhere((c) => c.id == id, orElse: () => nmc);
-}
+export 'battery_curve.dart' show BatteryChemistry;
 
 /// One battery voltage at a moment.
 typedef BatteryReading = ({DateTime at, double volts});
@@ -120,13 +102,16 @@ List<BatteryReading> thinBatteryReadings(List<BatteryReading> sorted) {
       : kept;
 }
 
-/// How full a battery of [cells] cells in series is at [volts], 0 to 100,
-/// on a straight line between empty and full.
+/// How full a battery of [cells] cells in series is at [volts], 0 to 100.
+/// With [typed], [chemistry] was picked by the person and its curve is
+/// used. Until then it is a plain straight line between empty and full.
 double batteryPercent(
   double volts, {
   BatteryChemistry chemistry = BatteryChemistry.nmc,
   int cells = 1,
+  bool typed = false,
 }) {
+  if (typed) return chargeOnCurve(volts / cells, chemistry.curve);
   final empty = chemistry.empty * cells;
   final full = chemistry.full * cells;
   return ((volts - empty) / (full - empty) * 100).clamp(0, 100).toDouble();
@@ -268,6 +253,7 @@ BatterySummary summarizeBattery(
   required DateTime now,
   BatteryChemistry chemistry = BatteryChemistry.nmc,
   int cells = 1,
+  bool typed = false,
 }) {
   if (readings.isEmpty) {
     return const BatterySummary(readings: [], status: BatteryStatus.unknown);
@@ -277,10 +263,31 @@ BatterySummary summarizeBattery(
     latest.volts,
     chemistry: chemistry,
     cells: cells,
+    typed: typed,
   );
   final trend = batteryTrend(readings);
   double? days;
-  if (trend != null && trend.falling) {
+  if (trend != null && trend.falling && typed) {
+    // Volts fall slowly and then all at once, so the days come from how
+    // fast the percent goes down.
+    final charge = batteryTrend([
+      for (final r in readings)
+        (
+          at: r.at,
+          volts: batteryPercent(
+            r.volts,
+            chemistry: chemistry,
+            cells: cells,
+            typed: true,
+          ),
+        ),
+    ]);
+    if (percent <= 0) {
+      days = 0;
+    } else if (charge != null && charge.voltsPerDay < 0) {
+      days = percent / -charge.voltsPerDay;
+    }
+  } else if (trend != null && trend.falling) {
     final left = latest.volts - chemistry.empty * cells;
     days = left <= 0 ? 0 : left / -trend.voltsPerDay;
   }
@@ -420,6 +427,7 @@ const batterySilentAfter = 3;
 final class BatteryEntry {
   const BatteryEntry({
     this.chemistry = BatteryChemistry.nmc,
+    this.typed = false,
     this.cells,
     this.watched = false,
     this.lastCheck,
@@ -429,6 +437,10 @@ final class BatteryEntry {
   });
 
   final BatteryChemistry chemistry;
+
+  /// Whether the person picked [chemistry]. Without that it only stands in,
+  /// and the percent is worked out the simple way.
+  final bool typed;
 
   /// Cells in series, 1 to 4. Null until the person picks, which counts
   /// as 1.
@@ -452,6 +464,7 @@ final class BatteryEntry {
 
   BatteryEntry copyWith({
     BatteryChemistry? chemistry,
+    bool? typed,
     int? cells,
     bool? watched,
     DateTime? lastCheck,
@@ -460,6 +473,7 @@ final class BatteryEntry {
     DateTime? clearedAt,
   }) => BatteryEntry(
     chemistry: chemistry ?? this.chemistry,
+    typed: typed ?? (chemistry != null || this.typed),
     cells: cells ?? this.cells,
     watched: watched ?? this.watched,
     lastCheck: lastCheck ?? this.lastCheck,
@@ -470,6 +484,7 @@ final class BatteryEntry {
 
   String encode() => jsonEncode({
     'chem': chemistry.id,
+    if (typed) 'typed': true,
     'cells': ?cells,
     'watch': watched,
     'last': ?lastCheck?.millisecondsSinceEpoch,
@@ -490,6 +505,11 @@ final class BatteryEntry {
       final alerted = m['alerted'];
       return BatteryEntry(
         chemistry: BatteryChemistry.from(m['chem']),
+        // Earlier versions always wrote a type, the first one when nobody
+        // picked. Any other was picked.
+        typed:
+            m['typed'] == true ||
+            BatteryChemistry.from(m['chem']) != BatteryChemistry.nmc,
         cells: cells is int ? cells.clamp(1, 4) : null,
         watched: m['watch'] == true,
         lastCheck: time(m['last']),
@@ -714,6 +734,7 @@ final batterySummaryProvider =
         now: now,
         chemistry: entry.chemistry,
         cells: entry.cellCount,
+        typed: entry.typed,
       );
     });
 
@@ -908,6 +929,7 @@ final class BatteryWatchRunner {
       now: now,
       chemistry: before.chemistry,
       cells: before.cellCount,
+      typed: before.typed,
     );
     final step = batteryAlertStep(
       active: before.alerted,

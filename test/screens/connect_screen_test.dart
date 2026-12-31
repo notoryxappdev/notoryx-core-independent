@@ -73,5 +73,8 @@ void main() {
       findsOneWidget,
       reason: 'a name used once needs no key',
     );
+    // The store tidies up its watchers a moment after the page is gone.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
   });
 }

@@ -11,14 +11,13 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, kIsWeb;
-import 'package:flutter/services.dart' show MethodChannel;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/data.dart';
 import '../radio/radio.dart';
 import 'connection.dart';
+import 'multicast_lock.dart';
 import 'node_sort.dart';
 import 'safety.dart' show safetyClockProvider;
 import 'tak_cot.dart';
@@ -327,20 +326,10 @@ final takDelayProvider = Provider<TakDelay>((ref) => Timer.new);
 /// nothing. Tests replace it.
 typedef TakGroupLock = void Function(bool hold);
 
-final takGroupLockProvider = Provider<TakGroupLock>(
-  (ref) => (hold) {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
-    try {
-      const MethodChannel('notoryx/multicast')
-          .invokeMethod<void>(hold ? 'hold' : 'release')
-          .catchError((Object _) {
-            // No handler here (tests): the group may stay silent.
-          });
-    } on Object {
-      // No platform to ask.
-    }
-  },
-);
+final takGroupLockProvider = Provider<TakGroupLock>((ref) {
+  final lock = ref.watch(multicastLockProvider);
+  return (hold) => lock.set('tak', hold: hold);
+});
 
 /// How sending is going.
 final class TakSendStatus {

@@ -269,7 +269,7 @@ void main() {
     expect(sent, isEmpty);
     app.sync.session.away = null;
     await settle(100);
-    expect(sent, [(_home, 'pong')]);
+    expect(sent, [(_home, '[auto] pong')]);
   });
 
   test('waiting for the radio has an end', () async {

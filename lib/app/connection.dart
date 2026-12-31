@@ -138,10 +138,12 @@ class ConnectionController extends Notifier<RadioConnectionState> {
   /// its result is no longer wanted.
   int _generation = 0;
 
-  ConnectionLog get _log => ref.read(connectionLogProvider);
+  // Kept, so that work cut short by the end of the app can still say so.
+  late final ConnectionLog _log = ref.read(connectionLogProvider);
 
   @override
   RadioConnectionState build() {
+    _log;
     ref.onDispose(() {
       _retry?.cancel();
       _generation++;
