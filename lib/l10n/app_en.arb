@@ -5752,5 +5752,12 @@
   "netWaitsForHome": "Your radio is on another network for a scan. This goes out when it is back.",
   "netNotSentAway": "Not sent. Your radio is on another network for a scan. Try again when it is back.",
   "netHelpAwayTitle": "Your message may not have arrived",
-  "netHelpAwayBody": "Your radio was on another network for a scan and could not get back in time, so your message may have gone out there. It is sent again as soon as the radio is back on its own network."
+  "netHelpAwayBody": "Your radio was on another network for a scan and could not get back in time, so your message may have gone out there. It is sent again as soon as the radio is back on its own network.",
+  "areaCantLimit": "This can’t be limited to an area. To send it to everyone, first take the limit off with the × above the message box.",
+  "areaResendLost": "This message was limited to an area. That limit can’t be kept now, so it wasn’t sent again. To send it to everyone, copy its text.",
+  "notifyAreaLimit": "Messages in this chat are limited to an area. Your reply is in its message box for you to send.",
+  "animUnproven": "Probably this one, but it came from a file and isn’t verified",
+  "mapdlDamaged": "Damaged map",
+  "mapdlDamagedNote": "It can’t be opened. Delete it to free {size} MB.",
+  "@mapdlDamagedNote": {"placeholders": {"size": {"type": "Object"}}}
 }

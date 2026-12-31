@@ -19,6 +19,7 @@ import 'coverage_sharing.dart';
 import 'node_journal.dart' show advertIn;
 import 'radio_connector.dart';
 import 'safety.dart';
+import 'range_rings.dart' show metresBetween;
 
 /// The settings key of the list of sessions, and the start of the key each
 /// session's observations are under.
@@ -392,7 +393,7 @@ CaptureComparison compareCaptures(
     ]..sort(byName),
     apart: middleA == null || middleB == null
         ? null
-        : const Distance()(middleA, middleB),
+        : metresBetween(middleA, middleB),
   );
 }
 

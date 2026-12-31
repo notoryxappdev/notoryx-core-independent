@@ -3504,5 +3504,11 @@
   "netWaitsForHome": "Je radio zit voor een scan op een ander netwerk. Dit wordt verstuurd zodra hij terug is.",
   "netNotSentAway": "Niet verstuurd. Je radio zit voor een scan op een ander netwerk. Probeer het opnieuw als hij terug is.",
   "netHelpAwayTitle": "Je bericht is misschien niet aangekomen",
-  "netHelpAwayBody": "Je radio zat voor een scan op een ander netwerk en kon niet op tijd terug, dus je bericht is misschien daar verstuurd. Het wordt opnieuw verstuurd zodra de radio terug is op zijn eigen netwerk."
+  "netHelpAwayBody": "Je radio zat voor een scan op een ander netwerk en kon niet op tijd terug, dus je bericht is misschien daar verstuurd. Het wordt opnieuw verstuurd zodra de radio terug is op zijn eigen netwerk.",
+  "areaCantLimit": "Dit kan niet tot een gebied worden beperkt. Om het naar iedereen te sturen, haal je eerst de beperking weg met de × boven het berichtvak.",
+  "areaResendLost": "Dit bericht was beperkt tot een gebied. Die beperking is nu niet mogelijk, dus het is niet opnieuw verzonden. Kopieer de tekst om het naar iedereen te sturen.",
+  "notifyAreaLimit": "Berichten in deze chat zijn beperkt tot een gebied. Je antwoord staat in het berichtvak van de chat, zodat je het kunt versturen.",
+  "animUnproven": "Waarschijnlijk deze, maar hij komt uit een bestand en is niet geverifieerd",
+  "mapdlDamaged": "Beschadigde kaart",
+  "mapdlDamagedNote": "Hij kan niet worden geopend. Verwijder hem om {size} MB vrij te maken."
 }

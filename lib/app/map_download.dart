@@ -243,15 +243,66 @@ MapArea? readMapArea(String path) {
   }
 }
 
+/// Opens the file at [path] for writing once. When the app was closed in the
+/// middle of saving, that undoes the unfinished part, which a file opened
+/// only for reading can't.
+void _recover(String path) {
+  Database? db;
+  try {
+    db = sqlite3.open(path, mode: OpenMode.readWrite)
+      ..select('SELECT COUNT(*) FROM sqlite_master');
+  } on SqliteException {
+    // Beyond repair.
+  } finally {
+    db?.close();
+  }
+}
+
+/// A file in the areas' folder that can't be used, even after trying to
+/// repair it.
+typedef DamagedMapArea = ({String fileName, int bytes});
+
+final _mapAreaFilesProvider =
+    FutureProvider<({List<MapArea> areas, List<DamagedMapArea> damaged})>((
+      ref,
+    ) async {
+      final dir = await ref.watch(mapAreaDirProvider.future);
+      final areas = <MapArea>[];
+      final damaged = <DamagedMapArea>[];
+      for (final file in dir.listSync().whereType<File>()) {
+        final path = file.path;
+        if (!path.endsWith('.mbtiles')) continue;
+        var area = readMapArea(path);
+        if (area == null) {
+          _recover(path);
+          area = readMapArea(path);
+        }
+        if (area != null) {
+          areas.add(area);
+        } else {
+          damaged.add((fileName: p.basename(path), bytes: file.lengthSync()));
+        }
+      }
+      return (
+        areas: areas..sort((a, b) => a.pack.name.compareTo(b.pack.name)),
+        damaged: damaged,
+      );
+    });
+
 /// The downloaded areas, by name.
-final mapAreasProvider = FutureProvider<List<MapArea>>((ref) async {
-  final dir = await ref.watch(mapAreaDirProvider.future);
-  final out = [
-    for (final file in dir.listSync().whereType<File>())
-      if (file.path.endsWith('.mbtiles')) ?readMapArea(file.path),
-  ];
-  return out..sort((a, b) => a.pack.name.compareTo(b.pack.name));
-});
+final mapAreasProvider = FutureProvider<List<MapArea>>(
+  (ref) async => (await ref.watch(_mapAreaFilesProvider.future)).areas,
+);
+
+/// The files that can only be deleted: none while the cover is up, or while
+/// a download is filling one of them.
+final damagedMapAreasProvider = FutureProvider<List<DamagedMapArea>>(
+  (ref) async =>
+      ref.watch(coverModeProvider) ||
+          ref.watch(mapDownloadProvider.select((d) => d != null))
+      ? const []
+      : (await ref.watch(_mapAreaFilesProvider.future)).damaged,
+);
 
 /// The files of the downloaded areas, for the map to draw from.
 final mapAreaPathsProvider = FutureProvider<List<String>>((ref) async {
@@ -271,9 +322,11 @@ final listedMapAreasProvider = FutureProvider<List<MapArea>>(
 /// Deletes the area in [fileName].
 Future<void> deleteMapArea(WidgetRef ref, String fileName) async {
   final dir = await ref.read(mapAreaDirProvider.future);
-  final file = File(p.join(dir.path, p.basename(fileName)));
-  if (file.existsSync()) await file.delete();
-  ref.invalidate(mapAreasProvider);
+  final path = p.join(dir.path, p.basename(fileName));
+  for (final file in [File(path), File('$path-journal')]) {
+    if (file.existsSync()) await file.delete();
+  }
+  ref.invalidate(_mapAreaFilesProvider);
 }
 
 // Downloading
@@ -361,7 +414,7 @@ class MapDownloader extends Notifier<MapDownload?> {
       _cancel = null;
       if (ref.mounted) {
         state = null;
-        ref.invalidate(mapAreasProvider);
+        ref.invalidate(_mapAreaFilesProvider);
       }
     }
   }
@@ -378,6 +431,10 @@ class MapDownloader extends Notifier<MapDownload?> {
     final spots = tilesOf(plan).iterator;
     var done = 0, failed = 0, failedInARow = 0, bytes = 0, waits = 0;
     MapDownloadEnd? stop;
+    // The rest that every worker takes when the service asks for one, and
+    // how many there have been.
+    Future<void>? resting;
+    var rests = 0;
     void show() {
       if (!ref.mounted) return;
       state = (
@@ -394,7 +451,12 @@ class MapDownloader extends Notifier<MapDownload?> {
     }
 
     Future<void> one(TileSpot spot) async {
-      while (stop == null && !cancel.isCancelled) {
+      while (true) {
+        while (resting != null) {
+          await resting;
+        }
+        if (stop != null || cancel.isCancelled) return;
+        final before = rests;
         final Fetched reply;
         try {
           reply = await fetchCapped(
@@ -419,6 +481,7 @@ class MapDownloader extends Notifier<MapDownload?> {
           case 200 when _isPicture(reply.bytes):
             file.add(spot, reply.bytes);
             failedInARow = 0;
+            waits = 0;
             done++;
             bytes += reply.bytes.length;
             if (bytes > room) stop ??= MapDownloadEnd.full;
@@ -427,16 +490,20 @@ class MapDownloader extends Notifier<MapDownload?> {
             stop ??= MapDownloadEnd.badKey;
             return;
           case 429:
-            // Asked too fast. Wait as long as it says, a few times at most.
+            // Another worker's answer already started the rest that this
+            // one asks for.
+            if (before != rests) continue;
+            // Asked too fast. Everyone waits as long as it says, a few times
+            // at most without a single tile in between.
             if (++waits > 5) {
               stop ??= MapDownloadEnd.limit;
               return;
             }
+            rests++;
             final seconds = int.tryParse(reply.headers['retry-after'] ?? '');
-            await Future.any([
-              pause(Duration(seconds: (seconds ?? 5).clamp(1, 60))),
-              cancel.whenCancelled,
-            ]);
+            resting = cancel
+                .cutShort(pause(Duration(seconds: (seconds ?? 5).clamp(1, 60))))
+                .whenComplete(() => resting = null);
           default:
             missed();
             return;
@@ -490,7 +557,19 @@ bool _isPicture(Uint8List bytes) {
 /// The MBTiles file being filled.
 class _AreaFile {
   _AreaFile(this._path, MapAreaPlan plan) : _db = sqlite3.open(_path) {
+    try {
+      _describe(plan);
+    } on Object {
+      _db.close(); // which undoes what wasn't finished
+      rethrow;
+    }
+  }
+
+  /// Writes what the file holds, all of it or nothing: a file that lost its
+  /// description can't be read any more.
+  void _describe(MapAreaPlan plan) {
     _db
+      ..execute('BEGIN')
       ..execute('CREATE TABLE IF NOT EXISTS metadata (name TEXT, value TEXT)')
       ..execute(
         'CREATE TABLE IF NOT EXISTS tiles (zoom_level INTEGER, '
@@ -513,6 +592,7 @@ class _AreaFile {
     for (final MapEntry(:key, :value) in meta.entries) {
       _db.execute('INSERT INTO metadata VALUES (?, ?)', [key, value]);
     }
+    _db.execute('COMMIT');
   }
 
   final String _path;

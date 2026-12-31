@@ -3504,5 +3504,11 @@
   "netWaitsForHome": "Radion är på ett annat nät för en sökning. Det här skickas när den är tillbaka.",
   "netNotSentAway": "Inte skickat. Radion är på ett annat nät för en sökning. Försök igen när den är tillbaka.",
   "netHelpAwayTitle": "Ditt meddelande kanske inte kom fram",
-  "netHelpAwayBody": "Radion var på ett annat nät för en sökning och hann inte tillbaka i tid, så ditt meddelande kan ha skickats där. Det skickas igen så snart radion är tillbaka på sitt eget nät."
+  "netHelpAwayBody": "Radion var på ett annat nät för en sökning och hann inte tillbaka i tid, så ditt meddelande kan ha skickats där. Det skickas igen så snart radion är tillbaka på sitt eget nät.",
+  "areaCantLimit": "Det här kan inte begränsas till ett område. Ta först bort gränsen med × ovanför meddelanderutan om du vill skicka till alla.",
+  "areaResendLost": "Det här meddelandet var begränsat till ett område. Den gränsen kan inte hållas nu, så det skickades inte igen. Kopiera texten om du vill skicka det till alla.",
+  "notifyAreaLimit": "Meddelanden i den här chatten är begränsade till ett område. Ditt svar ligger i chattens meddelanderuta så att du kan skicka det.",
+  "animUnproven": "Troligen den här, men den kommer från en fil och är inte verifierad",
+  "mapdlDamaged": "Skadad karta",
+  "mapdlDamagedNote": "Den går inte att öppna. Ta bort den för att frigöra {size} MB."
 }

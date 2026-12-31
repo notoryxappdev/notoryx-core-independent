@@ -3504,5 +3504,11 @@
   "netWaitsForHome": "Radio je zaradi iskanja v drugem omrežju. To bo poslano, ko se vrne.",
   "netNotSentAway": "Ni poslano. Radio je zaradi iskanja v drugem omrežju. Poskusite znova, ko se vrne.",
   "netHelpAwayTitle": "Vaše sporočilo morda ni prispelo",
-  "netHelpAwayBody": "Radio je bil zaradi iskanja v drugem omrežju in se ni pravočasno vrnil, zato je vaše sporočilo morda odšlo tja. Poslano bo znova, takoj ko se radio vrne v svoje omrežje."
+  "netHelpAwayBody": "Radio je bil zaradi iskanja v drugem omrežju in se ni pravočasno vrnil, zato je vaše sporočilo morda odšlo tja. Poslano bo znova, takoj ko se radio vrne v svoje omrežje.",
+  "areaCantLimit": "Tega ni mogoče omejiti na območje. Če želite poslati vsem, najprej odstranite omejitev z znakom × nad poljem za sporočilo.",
+  "areaResendLost": "To sporočilo je bilo omejeno na območje. Te omejitve zdaj ni mogoče upoštevati, zato ni bilo znova poslano. Če ga želite poslati vsem, kopirajte besedilo.",
+  "notifyAreaLimit": "Sporočila v tem klepetu so omejena na območje. Vaš odgovor je v polju za sporočilo tega klepeta, da ga lahko pošljete.",
+  "animUnproven": "Verjetno ta, vendar je iz datoteke in ni preverjen",
+  "mapdlDamaged": "Poškodovan zemljevid",
+  "mapdlDamagedNote": "Ni ga mogoče odpreti. Izbrišite ga, da sprostite {size} MB."
 }

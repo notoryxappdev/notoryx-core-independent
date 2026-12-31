@@ -191,7 +191,8 @@ final class _Found {
 }
 
 /// The same node twice in one file: the signed one wins, then the newer,
-/// and the other fills its gaps.
+/// and the other fills its gaps. The node didn't sign what an unsigned one
+/// fills in, so then the whole no longer counts as signed.
 ImportedNode _combine(ImportedNode a, ImportedNode b) {
   final bool second;
   if ((a.proof == NodeProof.signed) != (b.proof == NodeProof.signed)) {
@@ -200,6 +201,11 @@ ImportedNode _combine(ImportedNode a, ImportedNode b) {
     second = (b.lastSeen ?? DateTime(0)).isAfter(a.lastSeen ?? DateTime(0));
   }
   final (best, other) = second ? (b, a) : (a, b);
+  final filled =
+      (best.name == null && other.name != null) ||
+      (best.type == null && other.type != null) ||
+      (best.latitude == null && other.latitude != null) ||
+      (best.lastSeen == null && other.lastSeen != null);
   return (
     publicKey: best.publicKey,
     name: best.name ?? other.name,
@@ -207,7 +213,12 @@ ImportedNode _combine(ImportedNode a, ImportedNode b) {
     latitude: best.latitude ?? other.latitude,
     longitude: best.latitude == null ? other.longitude : best.longitude,
     lastSeen: best.lastSeen ?? other.lastSeen,
-    proof: best.proof,
+    proof: filled && best.proof == NodeProof.signed
+        ? switch (other.proof) {
+            NodeProof.signed => NodeProof.signed,
+            _ => NodeProof.missing,
+          }
+        : best.proof,
   );
 }
 
@@ -471,7 +482,7 @@ typedef NodeImportPlan = ({
   /// In the list already, with nothing new to say.
   int unchanged,
 
-  /// Of [added], the ones no signature vouches for.
+  /// The ones in [rows] that hold something no signature vouches for.
   List<String> unproven,
 
   /// Of [unproven], the ones whose signature is wrong.
@@ -540,6 +551,15 @@ NodeImportPlan planNodeImport(
       unchanged++;
     } else {
       updated++;
+      // A later time alone says nothing about who it is or where.
+      final filled =
+          next.name != old.name ||
+          next.type != old.type ||
+          next.latitude != old.latitude;
+      if (filled && n.proof != NodeProof.signed) {
+        unproven.add(next.publicKey);
+        if (n.proof == NodeProof.wrong) wrong++;
+      }
       rows.add(next);
     }
   }
@@ -556,7 +576,8 @@ NodeImportPlan planNodeImport(
 
 const _unproven = 'unproven_nodes:';
 
-/// Imported nodes no signature vouches for: the first 16 digits of the key,
+/// Nodes holding something from a file that no signature vouches for: the
+/// first 16 digits of the key,
 /// and the time the list held then. Once the radio hears one itself, that
 /// time changes and the mark no longer counts.
 Map<String, int> _decodeUnproven(String? raw) {
@@ -599,29 +620,52 @@ final unprovenNodeProvider =
       return (node) => marks[_short(node.publicKey)] == node.heardAt;
     });
 
-/// Writes [plan] into the list of nodes heard nearby.
-Future<void> applyNodeImport(
+/// The full keys of the nodes in the list that [unprovenNodeProvider] marks.
+final unprovenKeysProvider = Provider.family<Set<String>, String>((
+  ref,
+  radioKey,
+) {
+  final unproven = ref.watch(unprovenNodeProvider(radioKey));
+  return {
+    for (final d in ref.watch(discoveredProvider(radioKey)).value ?? const [])
+      if (unproven(d)) d.publicKey,
+  };
+});
+
+/// Writes [nodes] into the list of nodes heard nearby, and says what it did.
+///
+/// What to do is worked out again here, from the list as it is now: the
+/// radio may have heard some of them since the person was shown a plan, and
+/// what it heard must not be written over.
+Future<NodeImportPlan> applyNodeImport(
   MeshStore store,
   String radioKey,
-  NodeImportPlan plan,
-) async {
+  List<ImportedNode> nodes,
+) => store.inOneStep(() async {
+  final plan = planNodeImport(
+    nodes,
+    radioKey: radioKey,
+    contactKeys: {
+      for (final c in await store.contacts(radioKey)) c.publicKey.toLowerCase(),
+    },
+    known: await store.discoveredNow(radioKey),
+  );
   final doubtful = plan.unproven.toSet();
-  final marks = {
-    for (final row in plan.rows)
-      if (doubtful.contains(row.publicKey)) _short(row.publicKey): row.heardAt,
-  };
-  if (marks.isNotEmpty) {
-    // Marked first, so none is ever shown without its mark.
-    await store.changeSetting('$_unproven$radioKey', (raw) {
-      final all = {..._decodeUnproven(raw), ...marks};
-      while (all.length > maxHeardNodes) {
-        all.remove(all.keys.first);
-      }
-      return jsonEncode(all);
-    });
-  }
   await store.mergeDiscovered(radioKey, plan.rows, keep: maxHeardNodes);
-}
+  final listed = await store.discoveredNow(radioKey);
+  await store.changeSetting('$_unproven$radioKey', (raw) {
+    final before = _decodeUnproven(raw);
+    // Exactly the ones still in the list, however old the mark is.
+    final marks = {
+      for (final d in listed)
+        if (doubtful.contains(d.publicKey) ||
+            before[_short(d.publicKey)] == d.heardAt)
+          _short(d.publicKey): d.heardAt,
+    };
+    return marks.isEmpty ? null : jsonEncode(marks);
+  });
+  return plan;
+});
 
 /// Asks for a file to read nodes from and gives its bytes, or null if the
 /// person backed out. One that is too big comes back as one byte too many,

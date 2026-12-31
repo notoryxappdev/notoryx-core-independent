@@ -6,6 +6,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../app/area_messages.dart';
 import '../app/chat_send.dart';
 import '../app/connection.dart';
 import '../app/places.dart';
@@ -382,6 +383,10 @@ class _WaypointSheet extends ConsumerWidget {
     final state = ref.read(connectionProvider);
     navigator.pop();
     final (thread, title) = picked;
+    if (ref.read(chatLimitedProvider(thread))) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.areaCantLimit)));
+      return;
+    }
     // The place goes as the same 📍 text a shared position does, so every
     // app reads it, with the name after it.
     final text = '${positionText(waypoint.at)} ${waypoint.name}';

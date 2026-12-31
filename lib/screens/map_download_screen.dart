@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../app/cover_mode.dart';
 import '../app/map_download.dart';
 import '../app/trail_data.dart' show TrailBox;
 import '../l10n/l10n.dart';
@@ -116,11 +117,14 @@ class _MapDownloadScreenState extends ConsumerState<MapDownloadScreen> {
 
   Future<void> _run(MapAreaPlan plan, {String? into}) async {
     final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
     final l10n = context.l10n;
     final end = await ref
         .read(mapDownloadProvider.notifier)
         .download(plan, into: into);
-    if (end == null) return;
+    // The person may have left this screen, and the area's name must not
+    // show under the cover.
+    if (end == null || container.read(coverModeProvider)) return;
     messenger.clearSnackBars();
     messenger.showSnackBar(
       SnackBar(
@@ -147,10 +151,20 @@ class _MapDownloadScreenState extends ConsumerState<MapDownloadScreen> {
     if (sure && mounted) await deleteMapArea(ref, area.pack.fileName);
   }
 
+  Future<void> _deleteDamaged(DamagedMapArea file) async {
+    final sure = await confirmAreaDelete(
+      context,
+      name: context.l10n.mapdlDamaged,
+      body: context.l10n.mapdlDeleteBody,
+    );
+    if (sure && mounted) await deleteMapArea(ref, file.fileName);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
+    final damaged = ref.watch(damagedMapAreasProvider).value ?? const [];
     final hasKey = ref.watch(hasMapKeyProvider).value ?? false;
     final now = ref.watch(mapDownloadProvider);
     final areas = ref.watch(listedMapAreasProvider).value ?? const [];
@@ -290,6 +304,22 @@ class _MapDownloadScreenState extends ConsumerState<MapDownloadScreen> {
                         ? null
                         : () => _run(area.plan, into: area.pack.fileName),
                     onDelete: now != null ? null : () => _delete(area),
+                  ),
+                for (final file in damaged)
+                  ListTile(
+                    key: ValueKey('map-damaged-${file.fileName}'),
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.broken_image_outlined),
+                    title: Text(l10n.mapdlDamaged),
+                    subtitle: Text(
+                      l10n.mapdlDamagedNote(megabytes(file.bytes)),
+                    ),
+                    trailing: IconButton(
+                      key: ValueKey('map-area-delete-${file.fileName}'),
+                      tooltip: l10n.trailDeleteTitle(l10n.mapdlDamaged),
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () => _deleteDamaged(file),
+                    ),
                   ),
               ],
             ),

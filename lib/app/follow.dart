@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 import '../data/data.dart';
 import '../radio/radio.dart';
 import 'connection.dart';
+import 'range_rings.dart' show metresBetween;
 
 /// How long a follow runs before it stops by itself.
 const followLength = Duration(minutes: 15);
@@ -176,7 +177,7 @@ class FollowController extends Notifier<FollowSession?> {
     final point = (at: _now, where: where, asked: asked);
     if (trail.isNotEmpty) {
       final last = trail.last;
-      final metres = const Distance().as(LengthUnit.Meter, last.where, where);
+      final metres = metresBetween(last.where, where).roundToDouble();
       if (metres < minMoveMetres) {
         trail[trail.length - 1] = point;
       } else {

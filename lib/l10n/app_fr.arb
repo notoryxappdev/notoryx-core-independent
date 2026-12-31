@@ -3504,5 +3504,11 @@
   "netWaitsForHome": "Votre radio est sur un autre réseau pour une recherche. Ceci partira à son retour.",
   "netNotSentAway": "Non envoyé. Votre radio est sur un autre réseau pour une recherche. Réessayez à son retour.",
   "netHelpAwayTitle": "Votre message n’est peut-être pas arrivé",
-  "netHelpAwayBody": "Votre radio était sur un autre réseau pour une recherche et n’a pas pu revenir à temps. Votre message est donc peut-être parti là. Il sera renvoyé dès que la radio sera revenue sur son propre réseau."
+  "netHelpAwayBody": "Votre radio était sur un autre réseau pour une recherche et n’a pas pu revenir à temps. Votre message est donc peut-être parti là. Il sera renvoyé dès que la radio sera revenue sur son propre réseau.",
+  "areaCantLimit": "Ceci ne peut pas être limité à une zone. Pour l’envoyer à tout le monde, retirez d’abord la limite avec le × au-dessus de la zone de message.",
+  "areaResendLost": "Ce message était limité à une zone. Cette limite ne peut pas être respectée pour l’instant, il n’a donc pas été renvoyé. Pour l’envoyer à tout le monde, copiez son texte.",
+  "notifyAreaLimit": "Les messages de cette discussion sont limités à une zone. Votre réponse est dans sa zone de message, prête à être envoyée.",
+  "animUnproven": "Probablement celui-ci, mais il vient d’un fichier et n’est pas vérifié",
+  "mapdlDamaged": "Carte endommagée",
+  "mapdlDamagedNote": "Elle ne peut pas être ouverte. Supprimez-la pour libérer {size} Mo."
 }

@@ -3504,5 +3504,11 @@
   "netWaitsForHome": "A rádió egy keresés miatt másik hálózaton van. Ez akkor megy ki, amikor visszatér.",
   "netNotSentAway": "Nincs elküldve. A rádió egy keresés miatt másik hálózaton van. Próbáld újra, amikor visszatért.",
   "netHelpAwayTitle": "Lehet, hogy az üzeneted nem érkezett meg",
-  "netHelpAwayBody": "A rádió egy keresés miatt másik hálózaton volt, és nem tért vissza időben, ezért az üzeneted lehet, hogy ott ment ki. Újra elküldjük, amint a rádió visszatér a saját hálózatára."
+  "netHelpAwayBody": "A rádió egy keresés miatt másik hálózaton volt, és nem tért vissza időben, ezért az üzeneted lehet, hogy ott ment ki. Újra elküldjük, amint a rádió visszatér a saját hálózatára.",
+  "areaCantLimit": "Ezt nem lehet területre korlátozni. Ha mindenkinek el akarod küldeni, előbb vedd le a korlátot az üzenetmező feletti × gombbal.",
+  "areaResendLost": "Ez az üzenet egy területre volt korlátozva. Ez a korlát most nem tartható be, ezért nem lett újra elküldve. Ha mindenkinek el akarod küldeni, másold ki a szövegét.",
+  "notifyAreaLimit": "Ebben a csevegésben az üzenetek egy területre vannak korlátozva. A válaszod a csevegés üzenetmezőjében van, onnan elküldheted.",
+  "animUnproven": "Valószínűleg ez, de fájlból származik, és nem ellenőrzött",
+  "mapdlDamaged": "Sérült térkép",
+  "mapdlDamagedNote": "Nem lehet megnyitni. Töröld, hogy felszabadíts {size} MB helyet."
 }

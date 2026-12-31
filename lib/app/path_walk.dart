@@ -14,6 +14,7 @@ import '../radio/radio.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
 import 'hop_names.dart' show hopRangeMetres;
+import 'range_rings.dart' show metresBetween;
 import 'route_planner.dart' show routeHops;
 
 /// How long the dot takes over one leg, and how long it rests at each stop,
@@ -32,7 +33,8 @@ enum StopMatch {
   /// One known node has this ID, and it shares its position.
   confirmed,
 
-  /// Several known nodes share this ID, and this one is the likeliest.
+  /// Several known nodes share this ID, and this one is the likeliest. Or
+  /// only this one has it, but nothing proves it's who it says.
   likely,
 
   /// One known node has this ID, but it shares no position.
@@ -42,8 +44,9 @@ enum StopMatch {
   unknown,
 }
 
-/// A node hops are matched against.
-typedef WalkNode = ({String publicKey, String name, LatLng? at});
+/// A node hops are matched against. One that is [unproven] came from a file
+/// without a valid signature, and the radio never heard it.
+typedef WalkNode = ({String publicKey, String name, LatLng? at, bool unproven});
 
 /// One stop on a path.
 final class WalkStop {
@@ -53,6 +56,7 @@ final class WalkStop {
     required this.match,
     this.at,
     this.estimated = false,
+    this.unproven = false,
   });
 
   /// The hop's ID in lower case hex, or empty for the start and the end.
@@ -66,6 +70,9 @@ final class WalkStop {
   /// Whether [at] is worked out from the nodes behind this stop, because it
   /// shares no position itself.
   final bool estimated;
+
+  /// Whether nothing proves the node is who it says it is.
+  final bool unproven;
 
   /// Whether [at] is where the node says it is.
   bool get isSure => at != null && !estimated && match != StopMatch.likely;
@@ -209,6 +216,7 @@ PathWalk buildWalk({
           match: stop.match,
           at: at,
           estimated: true,
+          unproven: stop.unproven,
         );
       }
     }
@@ -237,34 +245,48 @@ WalkStop _match(
     label: named[id] ?? id.toUpperCase(),
     match: StopMatch.unknown,
   );
-  double away(WalkNode n) =>
-      near == null ? 0 : const Distance()(near, n.at!).toDouble();
+  double away(WalkNode n) => near == null ? 0 : metresBetween(near, n.at!);
   if (matches.length == 1) {
     final node = matches.single;
     if (node.at == null) {
-      return WalkStop(id: id, label: node.name, match: StopMatch.noPosition);
+      return WalkStop(
+        id: id,
+        label: node.name,
+        match: StopMatch.noPosition,
+        unproven: node.unproven,
+      );
     }
     // Too far off to be the one that passed it on.
     if (away(node) > hopRangeMetres) return unknown();
     return WalkStop(
       id: id,
       label: node.name,
-      match: StopMatch.confirmed,
+      match: node.unproven ? StopMatch.likely : StopMatch.confirmed,
       at: node.at,
+      unproven: node.unproven,
     );
   }
   // With nothing to measure from, several can't be told apart.
   if (near == null) return unknown();
-  final placed = [
-    for (final n in matches)
-      if (n.at != null && away(n) <= hopRangeMetres) n,
-  ]..sort((a, b) => away(a).compareTo(away(b)));
+  final placed =
+      [
+        for (final n in matches)
+          if (n.at != null && away(n) <= hopRangeMetres) n,
+      ]..sort(
+        // What the radio heard itself goes before what only a file says.
+        (a, b) => a.unproven == b.unproven
+            ? away(a).compareTo(away(b))
+            : a.unproven
+            ? 1
+            : -1,
+      );
   if (placed.isEmpty) return unknown();
   return WalkStop(
     id: id,
     label: named[id] ?? placed.first.name,
     match: StopMatch.likely,
     at: placed.first.at,
+    unproven: placed.first.unproven,
   );
 }
 
@@ -298,10 +320,12 @@ LatLng? usablePosition(double? lat, double? lon) =>
     : LatLng(lat, lon);
 
 /// The repeaters and rooms among what a radio knows, for [buildWalk].
+/// [unproven] holds the keys of imported nodes nothing vouches for.
 List<WalkNode> walkNodes(
   List<Contact> contacts,
-  List<DiscoveredData> discovered,
-) {
+  List<DiscoveredData> discovered, {
+  required Set<String> unproven,
+}) {
   bool relays(int type) =>
       type == NodeType.repeater.value || type == NodeType.room.value;
   return [
@@ -311,6 +335,7 @@ List<WalkNode> walkNodes(
           publicKey: c.publicKey,
           name: c.name,
           at: usablePosition(c.latitude, c.longitude),
+          unproven: false,
         ),
     for (final d in discovered)
       if (relays(d.type))
@@ -318,6 +343,7 @@ List<WalkNode> walkNodes(
           publicKey: d.publicKey,
           name: d.name,
           at: usablePosition(d.latitude, d.longitude),
+          unproven: unproven.contains(d.publicKey),
         ),
   ];
 }

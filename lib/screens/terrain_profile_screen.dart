@@ -9,6 +9,7 @@ import '../app/terrain_profile.dart';
 import '../l10n/l10n.dart';
 import '../presets/area_presets_provider.dart';
 import 'node_details.dart' show distanceText;
+import '../app/range_rings.dart' show metresBetween;
 
 /// The ground between your radio and a node, the direct line between the
 /// antennas, and its first Fresnel zone.
@@ -83,11 +84,7 @@ class _TerrainProfileScreenState extends ConsumerState<TerrainProfileScreen> {
     final mhz = reported == null || reported <= 0
         ? defaultFresnelMhz
         : reported;
-    final metres = const Distance().as(
-      LengthUnit.Meter,
-      widget.from,
-      widget.to,
-    );
+    final metres = metresBetween(widget.from, widget.to).roundToDouble();
     final ground = _ground;
     final profile = ground == null
         ? null

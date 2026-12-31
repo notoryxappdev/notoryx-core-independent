@@ -7,6 +7,7 @@ import '../app/connection.dart';
 import '../app/distance_text.dart';
 import '../app/favourites_view.dart';
 import '../app/contact_room.dart' show isFavourite;
+import '../app/node_import.dart' show unprovenKeysProvider;
 import '../app/places.dart';
 import '../app/position.dart';
 import '../app/range_rings.dart' show DistanceUnit, metresBetween;
@@ -82,6 +83,7 @@ class _MapListScreenState extends ConsumerState<MapListScreen> {
     final heard = favouritesOnly
         ? const <Never>[]
         : ref.watch(discoveredProvider(widget.radioKey)).value ?? const [];
+    final unproven = ref.watch(unprovenKeysProvider(widget.radioKey));
     final radio = ref.watch(radioPositionProvider);
     final me = radio == null ? _phone : LatLng(radio.lat, radio.lon);
     final nodes = nearestFirst<NodeSummary>(
@@ -143,6 +145,7 @@ class _MapListScreenState extends ConsumerState<MapListScreen> {
                   item.isContact
                       ? routeText(item.outPathLength, l10n)
                       : l10n.kindHeardNotAdded(nodeKind(item.type, l10n)),
+                  if (unproven.contains(item.publicKey)) l10n.nodeioMark,
                 ].join(' · '),
               ),
               onTap: () => showNodeDetails(context, ref, item, from: me),

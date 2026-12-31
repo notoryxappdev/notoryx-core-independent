@@ -19,6 +19,7 @@ import '../radio/radio.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
 import 'safety.dart';
+import 'range_rings.dart' show metresBetween;
 
 /// Sightings kept per node; older ones are dropped.
 const journalSightingsPerNode = 300;
@@ -527,14 +528,13 @@ int _dayNumber(DateTime t) =>
 double _clamp(num v) => v.toDouble().clamp(0.0, 1.0);
 
 double _spreadKm(List<LatLng> places) {
-  const distance = Distance();
   final sample = places.length > 60
       ? [for (var i = 0; i < places.length; i += places.length ~/ 60) places[i]]
       : places;
   var best = 0.0;
   for (var i = 0; i < sample.length; i++) {
     for (var j = i + 1; j < sample.length; j++) {
-      best = math.max(best, distance(sample[i], sample[j]));
+      best = math.max(best, metresBetween(sample[i], sample[j]));
     }
   }
   return best / 1000;

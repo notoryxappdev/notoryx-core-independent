@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../app/connection.dart';
 import '../app/corridor.dart';
+import '../app/node_import.dart' show unprovenKeysProvider;
 import '../app/path_walk.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
@@ -70,8 +71,9 @@ class _CorridorPreviewScreenState extends ConsumerState<CorridorPreviewScreen> {
     final contacts = ref.watch(contactsProvider(radioKey)).value ?? const [];
     final discovered =
         ref.watch(discoveredProvider(radioKey)).value ?? const [];
+    final unproven = ref.watch(unprovenKeysProvider(radioKey));
     final repeaters = {
-      for (final n in walkNodes(contacts, discovered))
+      for (final n in walkNodes(contacts, discovered, unproven: unproven))
         if (n.at != null) n.publicKey: n,
     }.values.toList();
     final me = radioSpot(connection);

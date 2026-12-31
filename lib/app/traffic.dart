@@ -14,6 +14,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../radio/radio.dart';
 import 'connection.dart';
+import 'range_rings.dart' show metresBetween;
 
 /// The six colours packets are drawn in.
 enum TrafficKind {
@@ -277,10 +278,9 @@ TrafficStop _resolve(String id, List<TrafficNode> nodes, {LatLng? near}) {
     if (placed.isNotEmpty) {
       pick = placed.first;
       if (near != null) {
-        const distance = Distance();
         var best = double.infinity;
         for (final m in placed) {
-          final d = distance(near, m.at!);
+          final d = metresBetween(near, m.at!);
           if (d < best) {
             best = d;
             pick = m;

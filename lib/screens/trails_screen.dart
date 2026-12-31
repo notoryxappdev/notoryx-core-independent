@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../app/connection.dart';
+import '../app/cover_mode.dart';
 import '../app/distance_text.dart';
 import '../app/places.dart';
 import '../app/range_rings.dart' show DistanceUnit;
@@ -119,6 +120,7 @@ class _TrailsScreenState extends ConsumerState<TrailsScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     final downloader = ref.read(trailDownloadProvider.notifier);
+    final container = ProviderScope.containerOf(context, listen: false);
     final name = await showDialog<String>(
       context: context,
       builder: (_) => AreaNameDialog(
@@ -133,6 +135,9 @@ class _TrailsScreenState extends ConsumerState<TrailsScreen> {
     );
     if (name == null) return;
     final problem = await downloader.download(box, name);
+    // The person may have left this screen, and the area's name must not
+    // show under the cover.
+    if (container.read(coverModeProvider)) return;
     messenger.clearSnackBars();
     messenger.showSnackBar(
       SnackBar(

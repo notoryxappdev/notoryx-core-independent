@@ -13,6 +13,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../radio/radio.dart' show NodeType;
 import 'connection.dart';
+import 'range_rings.dart' show metresBetween;
 
 const hopNamesSetting = 'hop_names';
 const defaultHopServer = 'https://analyzer.on8ar.eu';
@@ -183,7 +184,7 @@ String hopName(
       if (you != null)
         for (final key in byKey.keys)
           if (hints.positions[key] case final at?)
-            (key: key, metres: const Distance()(you, at)),
+            (key: key, metres: metresBetween(you, at)),
     ]..sort((a, b) => a.metres.compareTo(b.metres));
     final inRange = [
       for (final m in measured)
@@ -238,7 +239,7 @@ String? onlineHopName(Object? reply, String id, {LatLng? you}) {
             'lon': final num lon,
           }
           when name.trim().isNotEmpty) {
-        final metres = const Distance()(
+        final metres = metresBetween(
           you,
           LatLng(lat.toDouble(), lon.toDouble()),
         );

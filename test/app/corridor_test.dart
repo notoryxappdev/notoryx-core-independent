@@ -23,6 +23,13 @@ void main() {
     expect(insideCorridor(const LatLng(35.13, -80), circles), isTrue);
     expect(insideCorridor(const LatLng(35.2, -80), circles), isFalse);
     expect(insideCorridor(const LatLng(35, -80), const []), isFalse);
+    // The other side of the world, where an exact sum finds no answer.
+    expect(
+      insideCorridor(const LatLng(0.5, 179.7), const [
+        AreaCircle(latitude: 0, longitude: 0),
+      ]),
+      isFalse,
+    );
     expect(
       insideCorridor(const LatLng(-40, 10), const [
         AreaCircle(latitude: 0, longitude: 0, radiusCode: unlimitedRadiusCode),

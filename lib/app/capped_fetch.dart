@@ -22,14 +22,44 @@ class FetchException implements Exception {
 
 /// Lets a person stop a download.
 class CancelSwitch {
-  final _pressed = Completer<void>();
+  final _listeners = <void Function()>{};
+  bool _pressed = false;
 
-  bool get isCancelled => _pressed.isCompleted;
+  bool get isCancelled => _pressed;
 
-  Future<void> get whenCancelled => _pressed.future;
+  /// How many are waiting for it to be pressed. Only tests ask.
+  int get listeners => _listeners.length;
+
+  /// Calls [then] when it is pressed, until the function this gives back is
+  /// called. Whoever is done must call that: a download can last for
+  /// thousands of requests, and each would hold on to its answer.
+  void Function() onCancel(void Function() then) {
+    // Each its own entry, even when the same function comes twice.
+    void listener() => then();
+    _listeners.add(listener);
+    return () => _listeners.remove(listener);
+  }
+
+  /// Done when [wait] is, or as soon as this is pressed.
+  Future<void> cutShort(Future<void> wait) async {
+    if (_pressed) return;
+    final pressed = Completer<void>();
+    final remove = onCancel(pressed.complete);
+    try {
+      await Future.any([wait, pressed.future]);
+    } finally {
+      remove();
+    }
+  }
 
   void cancel() {
-    if (!_pressed.isCompleted) _pressed.complete();
+    if (_pressed) return;
+    _pressed = true;
+    final listeners = _listeners.toList();
+    _listeners.clear();
+    for (final listener in listeners) {
+      listener();
+    }
   }
 
   /// Throws when it was pressed.
@@ -60,7 +90,7 @@ Future<Fetched> fetchCapped(
   }
 
   final clock = Timer(timeout, () => fail(FetchProblem.tooSlow));
-  unawaited(cancel.whenCancelled.then((_) => fail(FetchProblem.cancelled)));
+  final forget = cancel.onCancel(() => fail(FetchProblem.cancelled));
 
   Future<void> run() async {
     try {
@@ -105,6 +135,7 @@ Future<Fetched> fetchCapped(
   try {
     return await done.future;
   } finally {
+    forget();
     clock.cancel();
     unawaited(reading?.cancel());
   }

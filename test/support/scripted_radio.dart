@@ -92,6 +92,9 @@ class ScriptedRadio {
   /// Stock firmware, the default, answers those commands "unsupported".
   bool areaLimits = false;
 
+  /// The error area-limited posts get from firmware that knows them.
+  RadioErrorCode? refuseArea;
+
   /// Ack code for attempt 0; each attempt adds its attempt number.
   int ack = 0x1234;
 
@@ -252,7 +255,12 @@ class ScriptedRadio {
         ],
       ];
     }(),
-    _ => [okFrame()],
+    _ => [
+      switch (refuseArea) {
+        final error? => errorFrame(error),
+        null => okFrame(),
+      },
+    ],
   };
 
   /// Contacts passed on, by first key byte.

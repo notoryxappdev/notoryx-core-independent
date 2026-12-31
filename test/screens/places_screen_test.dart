@@ -5,9 +5,11 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:notoryx_core/app/area_messages.dart';
 import 'package:notoryx_core/app/places.dart';
 import 'package:notoryx_core/app/places_io.dart';
 import 'package:notoryx_core/app/position.dart';
@@ -275,6 +277,28 @@ void main() {
     await app.tap(find.text('#trail'));
     expect(app.radio.sentTexts, ['📍 46.50000,8.25000 Ridge camp']);
     expect(find.text('Sent to #trail.'), findsOneWidget);
+    await app.close();
+  });
+
+  testWidgets('no place goes into a chat that is limited to an area', (
+    tester,
+  ) async {
+    final app = await open(
+      tester,
+      kept: some,
+      before: (app) =>
+          app.store.saveSetting(areaMessagesSetting, '{"on":true,"radius":8}'),
+    );
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(PlacesScreen)),
+    )..read(areaMessagesProvider);
+    await app.settle();
+    container.read(limitedChatsProvider.notifier).setLimited('screen', 'c:1');
+    await app.tap(find.text('Ridge camp'));
+    await app.tap(find.byKey(const ValueKey('waypoint-send')));
+    await app.tap(find.text('#trail'));
+    expect(app.radio.sentTexts, isEmpty);
+    expect(find.textContaining('can’t be limited to an area'), findsOneWidget);
     await app.close();
   });
 

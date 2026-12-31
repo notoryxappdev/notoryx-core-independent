@@ -3504,5 +3504,11 @@
   "netWaitsForHome": "Tu radio está en otra red por una búsqueda. Esto se enviará cuando vuelva.",
   "netNotSentAway": "No enviado. Tu radio está en otra red por una búsqueda. Inténtalo de nuevo cuando vuelva.",
   "netHelpAwayTitle": "Puede que tu mensaje no haya llegado",
-  "netHelpAwayBody": "Tu radio estaba en otra red por una búsqueda y no pudo volver a tiempo, así que tu mensaje puede haber salido por allí. Se enviará de nuevo en cuanto la radio vuelva a su propia red."
+  "netHelpAwayBody": "Tu radio estaba en otra red por una búsqueda y no pudo volver a tiempo, así que tu mensaje puede haber salido por allí. Se enviará de nuevo en cuanto la radio vuelva a su propia red.",
+  "areaCantLimit": "Esto no se puede limitar a una zona. Para enviarlo a todos, quita primero el límite con la × que hay encima del cuadro de mensaje.",
+  "areaResendLost": "Este mensaje estaba limitado a una zona. Ahora no se puede mantener ese límite, así que no se ha vuelto a enviar. Para enviarlo a todos, copia el texto.",
+  "notifyAreaLimit": "Los mensajes de este chat están limitados a una zona. Tu respuesta está en su cuadro de mensaje para que la envíes.",
+  "animUnproven": "Probablemente este, pero viene de un archivo y está sin verificar",
+  "mapdlDamaged": "Mapa dañado",
+  "mapdlDamagedNote": "No se puede abrir. Bórralo para liberar {size} MB."
 }

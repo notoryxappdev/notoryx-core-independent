@@ -193,6 +193,28 @@ void main() {
     );
   });
 
+  test('a stop button holds on to nothing that is done', () async {
+    final cancel = CancelSwitch();
+    for (var i = 0; i < 50; i++) {
+      await fetchCapped(
+        MockClient((_) async => http.Response('tile', 200)),
+        http.Request('GET', Uri.https('maps.test', '/')),
+        maxBytes: 1000,
+        timeout: const Duration(seconds: 30),
+        cancel: cancel,
+      );
+      await cancel.cutShort(Future.value());
+    }
+    expect(cancel.listeners, 0);
+
+    final waiting = cancel.cutShort(Completer<void>().future);
+    expect(cancel.listeners, 1);
+    cancel.cancel();
+    await waiting;
+    await cancel.cutShort(Completer<void>().future);
+    expect(cancel.listeners, 0);
+  });
+
   test('a route runs across two areas, and saving keeps its ends', () async {
     server = (_, _) async => answer(reply);
     expect(await download(), isNull);

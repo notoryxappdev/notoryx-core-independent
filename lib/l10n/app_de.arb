@@ -3504,5 +3504,11 @@
   "netWaitsForHome": "Dein Funkgerät ist für eine Suche in einem anderen Netz. Dies wird gesendet, sobald es zurück ist.",
   "netNotSentAway": "Nicht gesendet. Dein Funkgerät ist für eine Suche in einem anderen Netz. Versuche es erneut, wenn es zurück ist.",
   "netHelpAwayTitle": "Deine Nachricht kam vielleicht nicht an",
-  "netHelpAwayBody": "Dein Funkgerät war für eine Suche in einem anderen Netz und kam nicht rechtzeitig zurück. Deine Nachricht ging deshalb vielleicht dort hinaus. Sie wird erneut gesendet, sobald das Funkgerät wieder in seinem eigenen Netz ist."
+  "netHelpAwayBody": "Dein Funkgerät war für eine Suche in einem anderen Netz und kam nicht rechtzeitig zurück. Deine Nachricht ging deshalb vielleicht dort hinaus. Sie wird erneut gesendet, sobald das Funkgerät wieder in seinem eigenen Netz ist.",
+  "areaCantLimit": "Das lässt sich nicht auf ein Gebiet begrenzen. Um es an alle zu senden, entferne zuerst die Grenze mit dem × über dem Nachrichtenfeld.",
+  "areaResendLost": "Diese Nachricht war auf ein Gebiet begrenzt. Die Grenze lässt sich jetzt nicht einhalten, darum wurde sie nicht noch einmal gesendet. Um sie an alle zu senden, kopiere den Text.",
+  "notifyAreaLimit": "Nachrichten in diesem Chat sind auf ein Gebiet begrenzt. Deine Antwort steht im Nachrichtenfeld des Chats, damit du sie senden kannst.",
+  "animUnproven": "Wahrscheinlich dieser, aber er stammt aus einer Datei und ist nicht geprüft",
+  "mapdlDamaged": "Beschädigte Karte",
+  "mapdlDamagedNote": "Sie lässt sich nicht öffnen. Lösche sie, um {size} MB freizugeben."
 }

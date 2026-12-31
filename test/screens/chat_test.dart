@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/area_messages.dart';
 import 'package:notoryx_core/app/scheduled_messages.dart';
 import 'package:notoryx_core/data/data.dart';
+import 'package:notoryx_core/radio/radio.dart';
 import 'package:notoryx_core/screens/chats_tab.dart';
 import 'package:notoryx_core/screens/conversation_screen.dart';
 import 'package:notoryx_core/screens/gif_view.dart';
@@ -343,6 +344,103 @@ void main() {
     expect((await stored(app)).single.status, MessageStatus.waiting);
     expect(find.text('Goes out when the radio is back'), findsOneWidget);
     await app.close();
+  });
+
+  group('while a limit to an area is on', () {
+    Future<ConnectedApp> limited(
+      WidgetTester tester, {
+      List<String> texts = const [],
+    }) async {
+      final app = await openChat(
+        tester,
+        prepare: (radio) => radio
+          ..areaLimits = true
+          ..latitude = 47.6
+          ..longitude = -122.3,
+        before: (app) async {
+          await posts(texts)(app);
+          await app.store.saveSetting(
+            areaMessagesSetting,
+            '{"on":true,"radius":8}',
+          );
+        },
+      );
+      await app.tap(find.byKey(const ValueKey('area-toggle')));
+      await app.tap(find.byKey(const ValueKey('corridor-km-30')));
+      return app;
+    }
+
+    final refused = find.textContaining('can’t be limited to an area');
+
+    testWidgets('no photo is sent and nothing is scheduled', (tester) async {
+      final app = await limited(tester);
+      await app.tap(find.byTooltip('Share position or contact'));
+      await app.tap(find.text('Photo'));
+      expect(refused, findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await app.settle();
+
+      await tester.enterText(find.byType(TextField), 'back at six');
+      await app.tap(find.byTooltip('Schedule message'));
+      expect(find.text('In 1 hour'), findsNothing);
+      expect(refused, findsOneWidget);
+      expect(find.text('back at six'), findsOneWidget, reason: 'in the box');
+      expect(app.radio.sentTexts, isEmpty);
+      await app.close();
+    });
+
+    testWidgets('nothing is forwarded into the same chat', (tester) async {
+      final app = await limited(tester, texts: ['Ridge: hi']);
+      await hold(tester, app, 'hi');
+      await pick(tester, app, 'Forward');
+      await app.tap(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.widgetWithText(ListTile, '#trail'),
+        ),
+      );
+      expect(refused, findsOneWidget);
+      expect(app.radio.sentTexts, isEmpty);
+      await app.close();
+    });
+
+    testWidgets('others can ask, until the chat is left', (tester) async {
+      final app = await limited(tester);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ConversationScreen)),
+      );
+      expect(container.read(chatLimitedProvider(trail)), isTrue);
+      expect(container.read(chatLimitedProvider('c:0')), isFalse);
+      Navigator.of(tester.element(find.byType(ConversationScreen))).pop();
+      await app.settle(12);
+      expect(container.read(chatLimitedProvider(trail)), isFalse);
+      await app.close();
+    });
+
+    testWidgets('a failed post says why it can’t be sent again', (
+      tester,
+    ) async {
+      final app = await limited(tester);
+      app.radio.refuseArea = RadioErrorCode.tableFull;
+      await tester.enterText(find.byType(TextField), 'trail closed');
+      await app.tap(find.byTooltip('Send'));
+      expect((await stored(app)).single.status, MessageStatus.failed);
+      await tester.pump(const Duration(seconds: 5));
+      await app.settle();
+      await app.run(() async {
+        final id = (await app.store.threadSnapshot(
+          app.radioKey,
+          trail,
+        )).single.id;
+        await app.store.saveSetting('area_posts', '{"$id":[]}');
+      });
+      await hold(tester, app, 'trail closed');
+      await pick(tester, app, 'Send again');
+      expect(find.textContaining('That limit can’t be kept now'), findsOne);
+      expect((await stored(app)).single.status, MessageStatus.failed);
+      expect(app.radio.sentTexts, isEmpty);
+      await app.close();
+    });
   });
 
   testWidgets('copying takes the whole text', (tester) async {
