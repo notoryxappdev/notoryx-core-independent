@@ -204,52 +204,55 @@ void main() {
       expect(setup.hasPin || setup.hasDuress, isFalse);
     });
 
-    test('5 wrong tries start a wait that doubles and is counted down', () async {
-      final pin = start().read(appPinProvider.notifier);
-      await pin.setPin('2580');
-      for (var i = 0; i < 4; i++) {
+    test(
+      '5 wrong tries start a wait that doubles and is counted down',
+      () async {
+        final pin = start().read(appPinProvider.notifier);
+        await pin.setPin('2580');
+        for (var i = 0; i < 4; i++) {
+          expect(await pin.check('0000'), (
+            match: PinMatch.wrong,
+            wait: Duration.zero,
+          ));
+        }
+        expect(await pin.check('0000'), (
+          match: PinMatch.wrong,
+          wait: const Duration(seconds: 30),
+        ));
+
+        // Even the right PIN isn't looked at while the wait runs.
+        final before = count.calls;
+        now = now.add(const Duration(seconds: 10));
+        expect(await pin.check('2580'), (
+          match: PinMatch.waiting,
+          wait: const Duration(seconds: 20),
+        ));
+        expect(count.calls, before);
+        expect(await pin.waitLeft(), const Duration(seconds: 20));
+
+        now = now.add(const Duration(seconds: 20));
+        expect(await pin.waitLeft(), Duration.zero);
+        expect((await pin.check('0000')).wait, const Duration(minutes: 1));
+        now = now.add(const Duration(minutes: 1));
+        expect((await pin.check('0000')).wait, const Duration(minutes: 2));
+        now = now.add(const Duration(minutes: 2));
+        expect((await pin.check('0000')).wait, const Duration(minutes: 4));
+        now = now.add(const Duration(minutes: 4));
+        expect((await pin.check('0000')).wait, const Duration(minutes: 8));
+        now = now.add(const Duration(minutes: 8));
+        expect((await pin.check('0000')).wait, const Duration(minutes: 15));
+        now = now.add(const Duration(minutes: 15));
+        expect((await pin.check('0000')).wait, const Duration(minutes: 15));
+
+        // Nothing was wiped along the way, and the right PIN clears the count.
+        now = now.add(const Duration(minutes: 15));
+        expect((await pin.check('2580')).match, PinMatch.real);
         expect(await pin.check('0000'), (
           match: PinMatch.wrong,
           wait: Duration.zero,
         ));
-      }
-      expect(await pin.check('0000'), (
-        match: PinMatch.wrong,
-        wait: const Duration(seconds: 30),
-      ));
-
-      // Even the right PIN isn't looked at while the wait runs.
-      final before = count.calls;
-      now = now.add(const Duration(seconds: 10));
-      expect(await pin.check('2580'), (
-        match: PinMatch.waiting,
-        wait: const Duration(seconds: 20),
-      ));
-      expect(count.calls, before);
-      expect(await pin.waitLeft(), const Duration(seconds: 20));
-
-      now = now.add(const Duration(seconds: 20));
-      expect(await pin.waitLeft(), Duration.zero);
-      expect((await pin.check('0000')).wait, const Duration(minutes: 1));
-      now = now.add(const Duration(minutes: 1));
-      expect((await pin.check('0000')).wait, const Duration(minutes: 2));
-      now = now.add(const Duration(minutes: 2));
-      expect((await pin.check('0000')).wait, const Duration(minutes: 4));
-      now = now.add(const Duration(minutes: 4));
-      expect((await pin.check('0000')).wait, const Duration(minutes: 8));
-      now = now.add(const Duration(minutes: 8));
-      expect((await pin.check('0000')).wait, const Duration(minutes: 15));
-      now = now.add(const Duration(minutes: 15));
-      expect((await pin.check('0000')).wait, const Duration(minutes: 15));
-
-      // Nothing was wiped along the way, and the right PIN clears the count.
-      now = now.add(const Duration(minutes: 15));
-      expect((await pin.check('2580')).match, PinMatch.real);
-      expect(await pin.check('0000'), (
-        match: PinMatch.wrong,
-        wait: Duration.zero,
-      ));
-    });
+      },
+    );
 
     test('the count and the wait outlive the app being closed', () async {
       final first = start();

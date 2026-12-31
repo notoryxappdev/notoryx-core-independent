@@ -258,12 +258,19 @@ class AppPin extends AsyncNotifier<PinSetup> {
   @override
   Future<PinSetup> build() => _read();
 
+  /// Which PINs exist. Secure storage that can't be read counts as none,
+  /// the same as a PIN that has gone missing: the lock then falls back to
+  /// the phone's unlock.
   Future<PinSetup> _read() async {
     final vault = ref.read(pinVaultProvider);
-    return PinSetup(
-      hasPin: PinRecord.decode(await vault.read(appPinName)) != null,
-      hasDuress: PinRecord.decode(await vault.read(duressPinName)) != null,
-    );
+    try {
+      return PinSetup(
+        hasPin: PinRecord.decode(await vault.read(appPinName)) != null,
+        hasDuress: PinRecord.decode(await vault.read(duressPinName)) != null,
+      );
+    } on Object {
+      return const PinSetup();
+    }
   }
 
   Future<void> _refresh() async {

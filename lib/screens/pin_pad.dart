@@ -116,7 +116,7 @@ class _PinPadState extends State<PinPad> {
                   child: onPhone == null
                       ? const SizedBox.shrink()
                       : _IconKey(
-                          key: const ValueKey('pin-phone'),
+                          name: 'phone',
                           icon: Icons.fingerprint,
                           label: l10n.pinUsePhone,
                           onPressed: widget.enabled ? onPhone : null,
@@ -130,7 +130,7 @@ class _PinPadState extends State<PinPad> {
                 ),
                 Expanded(
                   child: _IconKey(
-                    key: const ValueKey('pin-delete'),
+                    name: 'delete',
                     icon: Icons.backspace_outlined,
                     label: l10n.pinDelete,
                     onPressed: _digits.isEmpty ? null : _back,
@@ -220,12 +220,14 @@ class _DigitKey extends StatelessWidget {
 
 class _IconKey extends StatelessWidget {
   const _IconKey({
+    required this.name,
     required this.icon,
     required this.label,
     required this.onPressed,
-    super.key,
   });
 
+  /// Names the button's key, for tests.
+  final String name;
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
@@ -234,6 +236,7 @@ class _IconKey extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.all(4),
     child: IconButton(
+      key: ValueKey('pin-$name'),
       constraints: const BoxConstraints(minWidth: 56, minHeight: 56),
       icon: Icon(icon),
       tooltip: label,

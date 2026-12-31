@@ -241,7 +241,9 @@ class AppLockSettingsScreen extends ConsumerWidget {
           if (lock.enabled)
             ListTile(
               title: Text(l10n.lockWhenAway),
-              trailing: DropdownButton<Duration>(
+              // Under the title, so a long choice fits at any text size.
+              subtitle: DropdownButton<Duration>(
+                isExpanded: true,
                 value: lock.timeout,
                 items: [
                   for (final d in appLockChoices)

@@ -135,18 +135,41 @@ void main() {
     await settle(tester);
   }
 
-  Future<void> tapTile(WidgetTester tester, String name) async {
-    await tester.ensureVisible(padKey(name));
+  /// Scrolls the settings list, from its top, until [finder] can be tapped.
+  /// The list builds only what is near the screen.
+  Future<void> reach(WidgetTester tester, Finder finder) async {
+    final list = find.byType(Scrollable).first;
+    await tester.drag(list, const Offset(0, 20000));
     await tester.pump();
-    await tester.tap(padKey(name));
+    await tester.scrollUntilVisible(finder, 100, scrollable: list);
+    await tester.pump();
+    await tester.ensureVisible(finder);
+    await tester.pump();
+  }
+
+  Future<void> tapTile(WidgetTester tester, String name) async {
+    await reach(tester, padKey(name));
+    // With very large text a tile can be taller than the screen, so tap
+    // the part of it that shows.
+    final screen =
+        Offset.zero & tester.view.physicalSize / tester.view.devicePixelRatio;
+    await tester.tapAt(tester.getRect(padKey(name)).intersect(screen).center);
+    await settle(tester);
+  }
+
+  final lockSwitch = find.byType(Switch).first;
+
+  Future<void> tapSwitch(WidgetTester tester) async {
+    await reach(tester, lockSwitch);
+    await tester.tap(lockSwitch);
     await settle(tester);
   }
 
   bool enabled(WidgetTester tester, String name) =>
       tester.widget<ButtonStyleButton>(padKey(name)).onPressed != null;
 
-  Future<String?> savedLock(WidgetTester tester) async =>
-      await tester.runAsync(() => MeshStore(db).setting(appLockSetting));
+  Future<String?> savedLock(WidgetTester tester) async => await tester
+      .runAsync<String?>(() => MeshStore(db).setting(appLockSetting));
 
   group('the PIN pad', () {
     Future<List<String>> pad(
@@ -511,24 +534,24 @@ void main() {
       expect(containerOf(tester).read(appLockProvider).method, LockMethod.pin);
 
       // Turning it on asks for the PIN, not the phone.
-      await tester.tap(find.byType(Switch).first);
-      await settle(tester);
+      await tapSwitch(tester);
       expect(find.text('Enter your current PIN'), findsOneWidget);
       expect(padKey('phone'), findsNothing);
       await enter(tester, '1111');
       expect(find.text(wrong), findsOneWidget);
       await enter(tester, '2580');
-      expect(tester.widget<Switch>(find.byType(Switch).first).value, isTrue);
+      await reach(tester, lockSwitch);
+      expect(tester.widget<Switch>(lockSwitch).value, isTrue);
       expect(await savedLock(tester), contains('"method":"pin"'));
       expect(await savedLock(tester), contains('"enabled":true'));
       expect(answers, isEmpty);
 
       // Backing out of the PIN check changes nothing.
-      await tester.tap(find.byType(Switch).first);
-      await settle(tester);
+      await tapSwitch(tester);
       await tester.pageBack();
       await settle(tester);
-      expect(tester.widget<Switch>(find.byType(Switch).first).value, isTrue);
+      await reach(tester, lockSwitch);
+      expect(tester.widget<Switch>(lockSwitch).value, isTrue);
       await close(tester);
     });
 
@@ -576,8 +599,7 @@ void main() {
       expect(find.text('Duress PIN saved.'), findsOneWidget);
       expect(vault.values.containsKey(duressPinName), isTrue);
 
-      await tester.ensureVisible(padKey('duress-set'));
-      await tester.pump();
+      await reach(tester, padKey('duress-set'));
       expect(find.text('A duress PIN is set.'), findsOneWidget);
       expect(find.text('Change the duress PIN'), findsOneWidget);
 
@@ -696,8 +718,6 @@ void main() {
         await tester.pump();
         expect(tester.takeException(), isNull);
 
-        await tester.scrollUntilVisible(padKey('set'), -200, scrollable: list);
-        await tester.pump();
         await tapTile(tester, 'set');
         expect(find.text('PIN wählen'), findsOneWidget);
         await enter(tester, '1234');
@@ -729,6 +749,7 @@ void main() {
       await raise(tester, app, ChatsTab);
       expect(find.text('Public'), findsNothing);
       expect(find.text('No chats yet'), findsOneWidget);
+      await app.close();
     });
 
     testWidgets('Nodes shows its ordinary empty state', (tester) async {
@@ -740,6 +761,7 @@ void main() {
       await raise(tester, app, NodesTab);
       expect(find.text('Alice'), findsNothing);
       expect(find.text('No contacts on this radio'), findsOneWidget);
+      await app.close();
     });
 
     testWidgets('search finds nothing', (tester) async {
@@ -763,6 +785,7 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await app.settle();
       expect(find.text('Nothing found for “meet”.'), findsOneWidget);
+      await app.close();
     });
 
     testWidgets('Tools leaves out what would give it away', (tester) async {
@@ -770,38 +793,37 @@ void main() {
         tester,
         home: (app) => const ToolsScreen(),
       );
-      final list = find.byKey(const ValueKey('tools-list'));
-      Future<bool> listed(String title) async {
+      Future<bool> listed(String id, String title) async {
         await tester.enterText(
           find.byKey(const ValueKey('tools-search')),
           title,
         );
         await app.settle(2);
-        return find
-            .descendant(of: list, matching: find.text(title))
-            .evaluate()
-            .isNotEmpty;
+        return find.byKey(ValueKey('tool-$id')).evaluate().isNotEmpty;
       }
 
-      const hidden = [
-        'App lock',
-        'Backup and restore',
-        'Scheduled messages',
-        'Trip brief',
-        'Identity key',
-      ];
-      for (final title in hidden) {
-        expect(await listed(title), isTrue, reason: title);
+      const hidden = {
+        'app-lock': 'App lock',
+        'backup': 'Backup and restore',
+        'scheduled': 'Scheduled messages',
+        'trip-brief': 'Trip brief',
+        'zone-alerts': 'Zone',
+        'identity-key': 'Identity key',
+      };
+      expect(hidden.keys.toSet(), coverHiddenTools);
+      for (final MapEntry(:key, :value) in hidden.entries) {
+        expect(await listed(key, value), isTrue, reason: key);
       }
       await raise(tester, app, ToolsScreen);
-      for (final title in hidden) {
-        expect(await listed(title), isFalse, reason: title);
+      for (final MapEntry(:key, :value) in hidden.entries) {
+        expect(await listed(key, value), isFalse, reason: key);
       }
-      expect(await listed('Quick messages'), isTrue);
+      expect(await listed('quick-messages', 'Quick messages'), isTrue);
       expect(
         coverHiddenTools.difference({for (final t in allTools) t.id}),
         isEmpty,
       );
+      await app.close();
     });
   });
 }
