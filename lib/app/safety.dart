@@ -517,7 +517,11 @@ class Safety extends AsyncNotifier<SafetyState> {
   Future<bool> _sendSos() async {
     final now = _now();
     final s = _current;
-    if (!s.sosActive) await _forgetAllClears();
+    if (!s.sosActive) {
+      // One that never got out leaves nothing to take back.
+      await _set(sosCarriersSetting, null);
+      await _forgetAllClears();
+    }
     final sends = s.sosActive ? s.sosSends + 1 : 1;
     final (:at, :home) = await _ready();
     await _callOnAll(SafetyCall.sos, sosText(at, send: sends), home: home);
