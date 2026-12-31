@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,7 +27,6 @@ class CoverageMap extends ConsumerWidget {
     required this.children,
     this.controller,
     this.onTap,
-    this.height = 320,
     super.key,
   });
 
@@ -34,11 +35,12 @@ class CoverageMap extends ConsumerWidget {
   final List<Widget> children;
   final MapController? controller;
   final void Function(LatLng at)? onTap;
-  final double height;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final apart = fit.any((p) => p != fit.first);
+    // Never most of the screen, or the page around it couldn't be scrolled.
+    final height = math.min(320.0, MediaQuery.sizeOf(context).height * 0.4);
     return SizedBox(
       height: height,
       child: FlutterMap(
