@@ -100,6 +100,7 @@ void main() {
     await addKey(app, tester);
     expect(key.key, 'test-key-0000');
     expect(find.text('A key is saved on this phone.'), findsOneWidget);
+    expect(find.textContaining('couldn’t keep the key'), findsNothing);
     await tester.scrollUntilVisible(
       find.textContaining('OpenStreetMap map servers don’t allow'),
       100,
@@ -120,6 +121,15 @@ void main() {
     await app.tap(find.byKey(const ValueKey('area-delete-ok')));
     expect(dir.listSync(), isEmpty);
     expect(find.byIcon(Icons.delete_outline), findsNothing);
+    await app.close();
+  });
+
+  testWidgets('a key the phone can’t keep safely isn’t used', (tester) async {
+    key.works = false;
+    final app = await open(tester);
+    await addKey(app, tester);
+    expect(find.textContaining('couldn’t keep the key'), findsOneWidget);
+    expect(find.text('No key yet. Add one to download.'), findsOneWidget);
     await app.close();
   });
 
@@ -190,8 +200,10 @@ void main() {
     );
     addTearDown(container.dispose);
     container.listen(mapTilesProvider, (_, _) {});
-    await tester.pump();
-    await tester.pump();
+    await container.read(mapCacheProvider.future);
+    await container.read(activeMapPackPathProvider.future);
+    await container.read(mapAreaPathsProvider.future);
+    await tester.pump(const Duration(milliseconds: 1));
     final tiles = container.read(mapTilesProvider)! as DownloadedMapTiles;
     final layer = tiles.tiles as TileLayer;
     final first = layer.tileProvider as MapPackTileProvider;

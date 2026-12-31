@@ -224,6 +224,23 @@ void main() {
     await cleanUp(tester);
   });
 
+  testWidgets('the options menu opens the list of what is on the map', (
+    tester,
+  ) async {
+    await openMap(tester);
+    await tester.tap(find.byKey(const Key('map-options')));
+    await settle(tester);
+    expect(find.text('Download a map area'), findsOneWidget);
+    await tester.tap(find.text('What’s on the map, as a list'));
+    await settle(tester);
+    expect(
+      find.text('Nearest first, measured from your radio'),
+      findsOneWidget,
+    );
+    expect(find.text('Ridge RPT'), findsOneWidget);
+    await cleanUp(tester);
+  });
+
   testWidgets('the options menu shows and hides waypoints and routes', (
     tester,
   ) async {

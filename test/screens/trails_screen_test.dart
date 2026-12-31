@@ -21,6 +21,9 @@ import 'package:notoryx_core/screens/trails_screen.dart';
 import '../support/connected_app.dart';
 import '../support/trail_reply.dart';
 
+/// Runs heavy work where the test is, so nothing waits for another isolate.
+Future<T> _here<T>(T Function() work) async => work();
+
 void main() {
   late Directory dir;
   late Future<http.StreamedResponse> Function() server;
@@ -54,6 +57,7 @@ void main() {
       mapTilesProvider.overrideWithValue(null),
       distanceUnitProvider.overrideWithValue(unit),
       trailDirProvider.overrideWith((ref) async => dir),
+      trailWorkerProvider.overrideWithValue(_here),
       trailClientProvider.overrideWithValue(
         () => MockClient.streaming((_, _) => server()),
       ),
@@ -70,6 +74,7 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('area-name')), ' Ridge ');
     await tester.pump();
     await app.tap(find.byKey(const ValueKey('area-name-ok')));
+    await app.settle(20);
   }
 
   /// Taps the map [east] pixels right of its middle and [south] below it.

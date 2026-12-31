@@ -490,8 +490,10 @@ List<TrailFind> searchTrailPlaces(
   LatLng end, {
   int most = maxRouteTrailPoints,
 }) {
+  // Inside the square asked for counts too, even far from its trails: then
+  // it's a trail that's missing, not an area.
   bool holds(TrailArea a, LatLng at) =>
-      boxHolds(widerBox(a.reach, trailReach), at);
+      boxHolds(a.box, at) || boxHolds(widerBox(a.reach, trailReach), at);
   final joined = [
     for (final a in all)
       if (holds(a, start)) a,

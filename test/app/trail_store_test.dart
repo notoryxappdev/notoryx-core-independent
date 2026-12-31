@@ -208,6 +208,12 @@ void main() {
       TrailRouteProblem.noArea,
     );
 
+    // Inside the square, but nowhere near its one trail.
+    expect(
+      ((await find(const LatLng(46.51, 8.25), start)) as NoTrailRoute).problem,
+      TrailRouteProblem.startTooFar,
+    );
+
     server = (_, _) async => answer(nextReply);
     expect(await download(nextBox, 'Valley'), isNull);
     await areas();

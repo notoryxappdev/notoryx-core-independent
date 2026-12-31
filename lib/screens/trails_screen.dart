@@ -133,6 +133,7 @@ class _TrailsScreenState extends ConsumerState<TrailsScreen> {
     );
     if (name == null) return;
     final problem = await downloader.download(box, name);
+    messenger.clearSnackBars();
     messenger.showSnackBar(
       SnackBar(
         content: Text(switch (problem) {
@@ -172,6 +173,7 @@ class _TrailsScreenState extends ConsumerState<TrailsScreen> {
       PlaceRoute(name: name, points: trailRoutePoints(route, start, end)),
     );
     final full = !added && (await editor.all()).routes.length >= maxRoutes;
+    messenger.clearSnackBars();
     messenger.showSnackBar(
       SnackBar(
         content: Text(
@@ -261,9 +263,9 @@ class _TrailsScreenState extends ConsumerState<TrailsScreen> {
                   MarkerLayer(
                     markers: [
                       if (start != null)
-                        _end1(start, Icons.trip_origin, l10n.trailStart),
+                        _endMarker(start, Icons.trip_origin, l10n.trailStart),
                       if (end != null)
-                        _end1(end, Icons.flag_circle, l10n.trailEnd),
+                        _endMarker(end, Icons.flag_circle, l10n.trailEnd),
                     ],
                   ),
                 ],
@@ -298,7 +300,7 @@ class _TrailsScreenState extends ConsumerState<TrailsScreen> {
     );
   }
 
-  Marker _end1(LatLng at, IconData icon, String label) => Marker(
+  Marker _endMarker(LatLng at, IconData icon, String label) => Marker(
     point: at,
     width: 36,
     height: 36,
@@ -428,21 +430,21 @@ class _RoutePanel extends ConsumerWidget {
     final unit = ref.watch(distanceUnitProvider);
     if (!hasAreas) return Text(l10n.trailNoAreas);
     if (start == null || end == null) {
-      return Row(
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Semantics(
-              liveRegion: true,
-              child: Text(
-                start == null ? l10n.trailTapStart : l10n.trailTapEnd,
-              ),
-            ),
+          Semantics(
+            liveRegion: true,
+            child: Text(start == null ? l10n.trailTapStart : l10n.trailTapEnd),
           ),
           if (start != null)
-            TextButton(
-              key: const ValueKey('trail-clear'),
-              onPressed: onClear,
-              child: Text(l10n.trailClear),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton(
+                key: const ValueKey('trail-clear'),
+                onPressed: onClear,
+                child: Text(l10n.trailClear),
+              ),
             ),
         ],
       );

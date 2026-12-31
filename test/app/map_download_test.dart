@@ -17,11 +17,15 @@ class FakeMapKey implements MapKeyStore {
 
   String? key;
 
+  /// Whether the phone can keep a key.
+  bool works = true;
+
   @override
   Future<String?> read() async => key;
 
   @override
   Future<bool> write(String? key) async {
+    if (!works) return false;
     this.key = key;
     return true;
   }

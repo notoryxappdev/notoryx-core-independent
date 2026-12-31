@@ -78,7 +78,10 @@ class _MapDownloadScreenState extends ConsumerState<MapDownloadScreen> {
     );
     if (key == null) return;
     final saved = await keys.write(key);
-    if (!saved) messenger.showSnackBar(SnackBar(content: Text(notSaved)));
+    if (!saved) {
+      messenger.clearSnackBars();
+      messenger.showSnackBar(SnackBar(content: Text(notSaved)));
+    }
     if (mounted) ref.invalidate(hasMapKeyProvider);
   }
 
@@ -118,6 +121,7 @@ class _MapDownloadScreenState extends ConsumerState<MapDownloadScreen> {
         .read(mapDownloadProvider.notifier)
         .download(plan, into: into);
     if (end == null) return;
+    messenger.clearSnackBars();
     messenger.showSnackBar(
       SnackBar(
         content: Text(switch (end) {
