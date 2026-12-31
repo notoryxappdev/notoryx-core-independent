@@ -1200,7 +1200,12 @@ class MeshSync {
   /// Posts [text] to channel [slot] without keeping it in the chat, for the
   /// many short pings of a wardrive. Returns the time it carries, by which
   /// its echoes are known. Throws when the radio doesn't take it.
-  Future<int> postPing(int slot, String text, {String? region, DateTime? now}) async {
+  Future<int> postPing(
+    int slot,
+    String text, {
+    String? region,
+    DateTime? now,
+  }) async {
     final sentAt = _seconds(now);
     // In turn with other posts, for the same reason as in [_post].
     final before = _posting;

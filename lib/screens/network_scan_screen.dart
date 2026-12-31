@@ -3,58 +3,133 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
 import '../app/network_scan.dart';
+import '../app/saved_networks.dart';
 import '../l10n/l10n.dart';
 import '../presets/area_presets_provider.dart';
 import '../presets/community_presets.dart';
+import '../widgets/choice_tile.dart';
 import 'area_screen.dart';
+import 'network_sightings_screen.dart';
+import 'saved_networks_screen.dart';
 
-/// Scans the presets in the radio's band for repeaters that answer.
-class NetworkScanScreen extends ConsumerWidget {
+/// What to tell about [problem], with what the radio said as [detail].
+String scanProblemText(
+  AppLocalizations l10n,
+  ScanProblem problem, [
+  String? detail,
+]) => switch (problem) {
+  ScanProblem.noRadio => l10n.netNeedsRadio,
+  ScanProblem.sos => l10n.netNotDuringSos,
+  ScanProblem.trip => l10n.netNotDuringTrip,
+  ScanProblem.drive => l10n.netNotDuringDrive,
+  ScanProblem.stopped => l10n.scanFailed(detail ?? ''),
+  ScanProblem.notRestored => l10n.netNotRestored,
+};
+
+/// Tries one network after another for repeaters and traffic.
+class NetworkScanScreen extends ConsumerStatefulWidget {
   const NetworkScanScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<NetworkScanScreen> createState() => _NetworkScanScreenState();
+}
+
+class _NetworkScanScreenState extends ConsumerState<NetworkScanScreen> {
+  bool _thorough = false;
+  Duration _listen = const Duration(seconds: 45);
+
+  /// The networks unticked, by their settings.
+  final _left = <String>{};
+
+  void _push(Widget page) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final scan = ref.watch(networkScanProvider);
     final scanner = ref.read(networkScanProvider.notifier);
     final current = ref.watch(radioSettingsProvider);
-    final connected = ref.watch(connectionProvider) is Connected;
-    final presets = [
-      ...?ref.watch(communityPresetsProvider).value,
-      ...?ref.watch(areaPresetsProvider).value,
+    final blocked = ref.watch(scanBlockedProvider);
+    final targets = current == null || scan.running
+        ? const <ScanTarget>[]
+        : scanTargets(
+            current: current,
+            heard: ref.watch(sightingsProvider).value ?? const [],
+            saved: ref.watch(savedNetworksProvider).value ?? const [],
+            presets: [
+              ...?ref.watch(communityPresetsProvider).value,
+              ...?ref.watch(areaPresetsProvider).value,
+            ],
+          );
+    final chosen = [
+      for (final t in targets)
+        if (!_left.contains(settingsSummary(t.settings))) t,
     ];
-    final count = current == null ? 0 : scanCandidates(presets, current).length;
-    // About 10 seconds a preset: settle, ping, listen.
-    final minutes = (count * 10 / 60).ceil().clamp(1, 99);
-    final names = <String, String>{
-      for (final c
-          in ref
-                  .watch(contactsProvider(ref.watch(radioKeyProvider) ?? ''))
-                  .value ??
-              const [])
-        c.publicKey: c.name,
-    };
+    // About 10 seconds each to ask: settle, ping, listen.
+    final each = _thorough ? _listen.inSeconds + 2 : 10;
+    final minutes = (chosen.length * each / 60).ceil().clamp(1, 999);
     final results = [...scan.results]
-      ..sort((a, b) => b.hits.length.compareTo(a.hits.length));
+      ..sort((a, b) {
+        final byHits = b.hits.length.compareTo(a.hits.length);
+        return byHits != 0 ? byHits : b.packets.compareTo(a.packets);
+      });
     return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.networkScan)),
+      appBar: AppBar(title: Text(l10n.networkScan)),
       body: ListView(
         children: [
+          ListTile(
+            leading: const Icon(Icons.bookmark_outline),
+            title: Text(l10n.netSaved),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _push(const SavedNetworksScreen()),
+          ),
+          ListTile(
+            leading: const Icon(Icons.history),
+            title: Text(l10n.netSightings),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _push(const NetworkSightingsScreen()),
+          ),
           Padding(
             padding: const EdgeInsets.all(16),
-            child: Text(context.l10n.networkScanIntro(minutes)),
+            child: Text(
+              _thorough
+                  ? l10n.netThoroughIntro(minutes)
+                  : l10n.networkScanIntro(minutes),
+            ),
           ),
+          if (!scan.running) ...[
+            ChoiceTile<bool>(
+              title: l10n.netHow,
+              value: _thorough,
+              choices: {false: l10n.netQuick, true: l10n.netThorough},
+              onChanged: (v) => setState(() => _thorough = v),
+            ),
+            if (_thorough)
+              ChoiceTile<Duration>(
+                title: l10n.netListenFor,
+                value: _listen,
+                choices: {
+                  for (final d in scanListenChoices) d: '${d.inSeconds} s',
+                },
+                onChanged: (d) => setState(() => _listen = d),
+              ),
+          ],
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: scan.running
                 ? OutlinedButton(
                     onPressed: scanner.cancel,
-                    child: Text(context.l10n.cancelScan),
+                    child: Text(l10n.cancelScan),
                   )
                 : FilledButton(
-                    onPressed: connected && current != null
-                        ? scanner.start
+                    onPressed: blocked == null && chosen.isNotEmpty
+                        ? () => scanner.start(
+                            chosen,
+                            listenOnly: _thorough ? _listen : null,
+                          )
                         : null,
-                    child: Text(context.l10n.startScan),
+                    child: Text(l10n.startScan),
                   ),
           ),
           if (scan.running) ...[
@@ -65,31 +140,106 @@ class NetworkScanScreen extends ConsumerWidget {
                 value: scan.total == 0 ? null : scan.done / scan.total,
               ),
             ),
+            ListTile(title: Text(l10n.scanProgress(scan.done, scan.total))),
+          ] else if (blocked != null)
             ListTile(
-              title: Text(context.l10n.scanProgress(scan.done, scan.total)),
+              leading: const Icon(Icons.info_outline),
+              title: Text(scanProblemText(l10n, blocked)),
             ),
-          ],
-          if (scan.error case final error?)
-            ListTile(title: Text(context.l10n.scanFailed(error))),
-          for (final r in results)
+          if (scan.problem case final problem? when problem != blocked)
             ListTile(
-              title: Text(
-                r.preset.id == 'current'
-                    ? context.l10n.yourCurrentSettings
-                    : r.preset.name,
-              ),
-              subtitle: Text(
-                r.hits.isEmpty
-                    ? '${r.preset.summary}\n${context.l10n.noRepeatersHeard}'
-                    : '${r.preset.summary}\n${context.l10n.repeatersHeard(r.hits.length, [for (final h in r.hits) names[h.publicKey] ?? h.publicKey.substring(0, 8).toUpperCase()].join(', '))}',
-              ),
-              isThreeLine: true,
-              onTap: scan.running || r.preset.id == 'current'
-                  ? null
-                  : () => reviewArea(context, ref, r.preset),
+              leading: const Icon(Icons.error_outline),
+              title: Text(scanProblemText(l10n, problem, scan.detail)),
+              trailing: problem == ScanProblem.notRestored
+                  ? TextButton(
+                      onPressed: scanner.restoreNow,
+                      child: Text(l10n.netPutBack),
+                    )
+                  : null,
+            ),
+          for (final r in results) _ResultTile(result: r, busy: scan.running),
+          if (targets.isNotEmpty)
+            ExpansionTile(
+              title: Text(l10n.netWhich(chosen.length, targets.length)),
+              children: [
+                for (final t in targets)
+                  CheckboxListTile(
+                    value: chosen.contains(t),
+                    title: Text(_targetName(l10n, t)),
+                    subtitle: Text(
+                      [
+                        if (t.isCurrent) l10n.netInUse,
+                        if (t.source == ScanSource.heard) l10n.netHeardBefore,
+                        if (t.source == ScanSource.saved) l10n.netIsSaved,
+                        settingsSummary(t.settings),
+                      ].join('\n'),
+                    ),
+                    onChanged: (on) => setState(() {
+                      final id = settingsSummary(t.settings);
+                      on == true ? _left.remove(id) : _left.add(id);
+                    }),
+                  ),
+              ],
             ),
         ],
       ),
+    );
+  }
+}
+
+String _targetName(AppLocalizations l10n, ScanTarget t) =>
+    t.name.isEmpty ? l10n.yourCurrentSettings : t.name;
+
+/// What one network had to offer.
+class _ResultTile extends ConsumerWidget {
+  const _ResultTile({required this.result, required this.busy});
+
+  final ScanResult result;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final names = <String, String>{
+      for (final c
+          in ref
+                  .watch(contactsProvider(ref.watch(radioKeyProvider) ?? ''))
+                  .value ??
+              const [])
+        c.publicKey: c.name,
+    };
+    final target = result.target;
+    final hits = result.hits;
+    return ListTile(
+      title: Text(_targetName(l10n, target)),
+      subtitle: Text(
+        [
+          if (target.isCurrent) l10n.netInUse,
+          settingsSummary(target.settings),
+          if (result.error case final error?)
+            l10n.netRefused(error)
+          else ...[
+            hits.isEmpty
+                ? l10n.noRepeatersHeard
+                : l10n.repeatersHeard(
+                    hits.length,
+                    [
+                      for (final h in hits)
+                        names[h.publicKey] ??
+                            h.publicKey.substring(0, 8).toUpperCase(),
+                    ].join(', '),
+                  ),
+            if (result.packets > 0) l10n.netPackets(result.packets),
+          ],
+        ].join('\n'),
+      ),
+      isThreeLine: true,
+      onTap: busy || target.isCurrent || result.error != null
+          ? null
+          : () => switch (target.preset) {
+              final preset? => reviewArea(context, ref, preset),
+              null => joinNetwork(context, ref, target.name, target.settings),
+            },
     );
   }
 }

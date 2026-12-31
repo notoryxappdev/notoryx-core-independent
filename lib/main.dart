@@ -26,6 +26,7 @@ import 'app/mqtt_bridge.dart';
 import 'app/tak_feed.dart';
 import 'app/network_stats_sharing.dart';
 import 'app/network_scan.dart';
+import 'app/repeater_changes.dart';
 import 'app/zone_alerts.dart';
 import 'app/mesh_alerts.dart';
 import 'app/node_cleanup.dart';
@@ -175,6 +176,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(telemetryAlertWatcherProvider, (_, _) {});
     ref.listen(batteryWatchProvider, (_, _) {});
     ref.listen(meshAlertWatcherProvider, (_, _) {});
+    ref.listen(repeaterChangeWatcherProvider, (_, _) {});
     ref.listen(silentLinkProvider, (_, _) {});
     ref.listen(dbEncryptionDefaultProvider, (_, _) {});
     ref.listen(mqttBridgeProvider, (_, _) {});

@@ -13,17 +13,17 @@ class WardriveGuideScreen extends StatelessWidget {
       (Icons.play_arrow, l10n.wdGuideStart, l10n.wdGuideStartBody),
       (Icons.tune, l10n.wdGuideModes, l10n.wdGuideModesBody),
       (Icons.palette_outlined, l10n.wdGuideColours, l10n.wdGuideColoursBody),
-      (Icons.volume_down_outlined, l10n.wdGuideManners, l10n.wdGuideMannersBody),
+      (
+        Icons.volume_down_outlined,
+        l10n.wdGuideManners,
+        l10n.wdGuideMannersBody,
+      ),
       (
         Icons.settings_input_antenna,
         l10n.wdGuideAntenna,
         l10n.wdGuideAntennaBody,
       ),
-      (
-        Icons.battery_charging_full,
-        l10n.wdGuideScreen,
-        l10n.wdGuideScreenBody,
-      ),
+      (Icons.battery_charging_full, l10n.wdGuideScreen, l10n.wdGuideScreenBody),
       (Icons.ios_share, l10n.wdGuideShare, l10n.wdGuideShareBody),
     ];
     return Scaffold(

@@ -35,10 +35,7 @@ const maxNearRepeaters = 500;
 /// Which of these alerts are on, for every radio.
 @immutable
 final class RepeaterAlertSettings {
-  const RepeaterAlertSettings({
-    this.quietHours = 24,
-    this.newNearby = false,
-  });
+  const RepeaterAlertSettings({this.quietHours = 24, this.newNearby = false});
 
   /// How long a favourite repeater may be silent, in hours; 0 for no alert.
   final int quietHours;
@@ -156,6 +153,7 @@ final class RepeaterChange {
 final class RepeaterWatchState {
   const RepeaterWatchState({
     this.started = false,
+    this.checked = false,
     this.near = const [],
     this.told = const {},
     this.changes = const [],
@@ -163,6 +161,11 @@ final class RepeaterWatchState {
 
   /// Whether the first contact list was taken in.
   final bool started;
+
+  /// Whether silence was looked for before. What was silent already the
+  /// first time is remembered without telling, so there is no flood of
+  /// alerts about old favourites.
+  final bool checked;
 
   /// Repeaters that were heard directly at some time, the newest last.
   final List<String> near;
@@ -178,23 +181,25 @@ final class RepeaterWatchState {
 
   RepeaterWatchState copyWith({
     bool? started,
+    bool? checked,
     List<String>? near,
     Map<String, int>? told,
     List<RepeaterChange>? changes,
   }) => RepeaterWatchState(
     started: started ?? this.started,
+    checked: checked ?? this.checked,
     near: near ?? this.near,
     told: told ?? this.told,
     changes: changes ?? this.changes,
   );
 
   /// With [change] on top of the list.
-  RepeaterWatchState noting(RepeaterChange change) => copyWith(
-    changes: [change, ...changes.take(maxRepeaterAlerts - 1)],
-  );
+  RepeaterWatchState noting(RepeaterChange change) =>
+      copyWith(changes: [change, ...changes.take(maxRepeaterAlerts - 1)]);
 
   String encode() => jsonEncode({
     'started': started,
+    'checked': checked,
     'near': near,
     'told': told,
     'changes': [for (final c in changes) c._json()],
@@ -207,6 +212,7 @@ final class RepeaterWatchState {
       if (j is! Map) return const RepeaterWatchState();
       return RepeaterWatchState(
         started: j['started'] == true,
+        checked: j['checked'] == true,
         near: [
           if (j['near'] case final List<Object?> near)
             ...near.whereType<String>(),
@@ -270,7 +276,8 @@ Future<Set<String>> directlyLogged(MeshDatabase db, String radioKey) async {
 }
 
 /// The favourites in [lastHeard] silent for [limit] or longer at [now] and
-/// not told about since they were last heard.
+/// not told about since they were last heard. The first time ever they are
+/// only remembered.
 ({RepeaterWatchState state, Map<String, Duration> quiet}) noteQuiet(
   RepeaterWatchState before, {
   required Map<String, DateTime> lastHeard,
@@ -287,10 +294,14 @@ Future<Set<String>> directlyLogged(MeshDatabase db, String radioKey) async {
     // A little later than told about is the same silence: the radio and
     // the phone don't note it to the second.
     final earlier = before.told[key];
-    if (earlier == null || ms - earlier > 60000) quiet[key] = silence;
+    if (before.checked && (earlier == null || ms - earlier > 60000)) {
+      quiet[key] = silence;
+    }
   }
   return (
-    state: mapEquals(told, before.told) ? before : before.copyWith(told: told),
+    state: before.checked && mapEquals(told, before.told)
+        ? before
+        : before.copyWith(checked: true, told: told),
     quiet: quiet,
   );
 }
@@ -364,7 +375,10 @@ class RepeaterChangeWatcher {
     ];
     _timers = [
       Timer(repeaterCheckFirst, () => unawaited(check())),
-      Timer.periodic(repeaterCheckEvery, (_) => unawaited(check())),
+      Timer.periodic(repeaterCheckEvery, (_) {
+        unawaited(near(const {}));
+        unawaited(check());
+      }),
     ];
     unawaited(near(const {}));
   }
@@ -423,10 +437,7 @@ class RepeaterChangeWatcher {
       if (!_ref.mounted) return;
       final settings = await _ref.read(repeaterAlertSettingsProvider.future);
       final blocked = await readBlockList(_store);
-      final journal = await loggedNodes(
-        _ref.read(databaseProvider),
-        radioKey,
-      );
+      final journal = await loggedNodes(_ref.read(databaseProvider), radioKey);
       final direct = await directlyLogged(
         _ref.read(databaseProvider),
         radioKey,
@@ -443,12 +454,12 @@ class RepeaterChangeWatcher {
         final before = RepeaterWatchState.decode(raw);
         final noted = noteNear(
           before,
-          keys: keys,
-          baseline: [
+          keys: {
+            ...keys,
             for (final c in contacts)
               if (_direct(c)) c.publicKey.toLowerCase(),
-            ...direct,
-          ],
+          },
+          baseline: direct,
         );
         var state = noted.state;
         for (final key in noted.fresh) {
@@ -495,10 +506,7 @@ class RepeaterChangeWatcher {
       final before = RepeaterWatchState.decode(raw);
       final noted = noteQuiet(
         before,
-        lastHeard: {
-          for (final key in favourites.keys)
-            if (times[key] case final at?) key: at,
-        },
+        lastHeard: {for (final key in favourites.keys) key: ?times[key]},
         now: now,
         limit: Duration(hours: settings.quietHours),
       );

@@ -140,9 +140,7 @@ String wardriveKml(DriveData drive) {
       ..writeln('    <Placemark>')
       ..writeln('      <name>${r.kind.name}</name>')
       ..writeln('      <description>${xmlText(_about(r))}</description>')
-      ..writeln(
-        '      <TimeStamp><when>${_utc(r.at)}</when></TimeStamp>',
-      )
+      ..writeln('      <TimeStamp><when>${_utc(r.at)}</when></TimeStamp>')
       ..writeln('      <styleUrl>#${_kmlStyle(r)}</styleUrl>')
       ..writeln(
         '      <Point><coordinates>${r.longitude},${r.latitude}'

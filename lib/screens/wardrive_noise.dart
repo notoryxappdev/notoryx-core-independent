@@ -80,8 +80,7 @@ class _WardriveNoiseCardState extends State<WardriveNoiseCard> {
                               tap.localPosition.dx / box.maxWidth * span;
                           setState(
                             () => _picked = pings.reduce(
-                              (a, b) =>
-                                  (a.at - at).abs() <= (b.at - at).abs()
+                              (a, b) => (a.at - at).abs() <= (b.at - at).abs()
                                   ? a
                                   : b,
                             ),

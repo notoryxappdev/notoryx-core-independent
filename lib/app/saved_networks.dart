@@ -47,9 +47,7 @@ bool validSettings(RadioSettings s) =>
 /// "910.525 MHz · BW 62.5 · SF7 · CR 4/5"
 String settingsSummary(RadioSettings s) {
   final bw = s.bandwidthKhz;
-  final khz = bw == bw.roundToDouble()
-      ? bw.round().toString()
-      : bw.toString();
+  final khz = bw == bw.roundToDouble() ? bw.round().toString() : bw.toString();
   return '${s.frequencyMhz.toStringAsFixed(3)} MHz · BW $khz · '
       'SF${s.spreadingFactor} · CR 4/${s.codingRate}';
 }
@@ -292,8 +290,8 @@ String csvField(String text) {
 }
 
 /// [text] for use inside XML, without characters XML can't hold.
-String xmlText(String text) =>
-    const HtmlEscape(HtmlEscapeMode.attribute).convert(
+String xmlText(String text) => const HtmlEscape(HtmlEscapeMode.attribute)
+    .convert(
       text.replaceAll(RegExp('[\u0000-\u0008\u000B\u000C\u000E-\u001F]'), ''),
     );
 

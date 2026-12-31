@@ -17,7 +17,6 @@ import 'package:latlong2/latlong.dart';
 
 import '../data/data.dart' hide WardriveHit;
 import '../presets/area_preset.dart';
-import '../presets/area_presets_provider.dart';
 import '../radio/radio.dart';
 import 'connection.dart';
 import 'node_journal.dart' show advertIn;
@@ -125,11 +124,7 @@ List<ScanTarget> scanTargets({
             .firstOrNull,
       ),
     for (final n in saved)
-      ScanTarget(
-        name: n.name,
-        settings: n.settings,
-        source: ScanSource.saved,
-      ),
+      ScanTarget(name: n.name, settings: n.settings, source: ScanSource.saved),
     for (final p in presets)
       ScanTarget(
         name: p.name,
@@ -543,9 +538,7 @@ class NetworkScan extends Notifier<ScanState> {
       if (listenOnly != null) {
         await _wait(listenOnly);
       } else if (!_cancel) {
-        hits.addAll(
-          await pingRepeaters(sync.session, listen: timing.answers),
-        );
+        hits.addAll(await pingRepeaters(sync.session, listen: timing.answers));
         for (final h in hits) {
           note(h.weHeard, h.rssi);
           nodes.putIfAbsent(h.publicKey.toLowerCase(), () => null);
@@ -598,13 +591,15 @@ class NetworkScan extends Notifier<ScanState> {
           latitude: here?.latitude,
           longitude: here?.longitude,
           nodes: [
-            for (final MapEntry(:key, :value)
-                in r.nodes.entries.take(maxSightingNodes))
+            for (final MapEntry(:key, :value) in r.nodes.entries.take(
+              maxSightingNodes,
+            ))
               switch (names[key] ?? value) {
                 final name? when name.isNotEmpty => name,
-                _ => key.length > 8
-                    ? key.substring(0, 8).toUpperCase()
-                    : key.toUpperCase(),
+                _ =>
+                  key.length > 8
+                      ? key.substring(0, 8).toUpperCase()
+                      : key.toUpperCase(),
               },
           ],
         ),

@@ -19,6 +19,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../data/data.dart';
+import '../radio/radio.dart' show NodeType;
 import 'connection.dart';
 import 'cover_mode.dart';
 
@@ -201,16 +202,14 @@ final class WardriveMeta {
   /// Whether it was read from a file.
   final bool imported;
 
-  String encode() => jsonEncode({
-    'id': id,
-    if (cutShort) 'cut': 1,
-    if (imported) 'file': 1,
-  });
+  String encode() =>
+      jsonEncode({'id': id, if (cutShort) 'cut': 1, if (imported) 'file': 1});
 
   static WardriveMeta? decode(String? raw) {
     if (raw == null) return null;
     try {
-      if (jsonDecode(raw) case {'id': final String id} && final Map<Object?, Object?> j) {
+      if (jsonDecode(raw)
+          case {'id': final String id} && final Map<Object?, Object?> j) {
         return WardriveMeta(
           id: id,
           cutShort: j['cut'] == 1,
@@ -394,12 +393,13 @@ Future<int> saveImportedDrive(
 /// Reads one drive, or all of them, the newest first.
 Future<List<DriveData>> loadDrives(MeshDatabase db, {int? only}) async {
   final store = MeshStore(db);
-  final drives = await (db.select(db.wardrives)
-        ..where(
-          (d) => only == null ? const Constant(true) : d.id.equals(only),
-        )
-        ..orderBy([(d) => OrderingTerm.desc(d.id)]))
-      .get();
+  final drives =
+      await (db.select(db.wardrives)
+            ..where(
+              (d) => only == null ? const Constant(true) : d.id.equals(only),
+            )
+            ..orderBy([(d) => OrderingTerm.desc(d.id)]))
+          .get();
   final out = <DriveData>[];
   for (final d in drives) {
     final pings = await (db.select(
@@ -627,8 +627,7 @@ MapSquare squareOf(LatLng p, int size) {
 
 /// The corners of [s], in order around it.
 List<LatLng> squareCorners(MapSquare s) {
-  double lat(int row) =>
-      (row * s.size / _metresPerDegLat).clamp(-90.0, 90.0);
+  double lat(int row) => (row * s.size / _metresPerDegLat).clamp(-90.0, 90.0);
   final width = _colWidth(s.row, s.size);
   double lon(int col) => (col * width).clamp(-180.0, 180.0);
   return [
@@ -689,9 +688,9 @@ final class SquareSummary {
   final Map<String, double?> repeaters;
 
   /// The best link of all.
-  double? get best => [
-    ...repeaters.values.nonNulls,
-  ].fold(null, (a, b) => a == null ? b : math.max(a, b));
+  double? get best =>
+      [...repeaters.values.nonNulls]
+          .fold(null, (a, b) => a == null ? b : math.max(a, b));
 }
 
 class _SquareTally {
@@ -854,14 +853,17 @@ final knownRepeatersProvider = Provider<List<KnownRepeater>>((ref) {
   bool passesOn(int type) =>
       type == NodeType.repeater.value || type == NodeType.room.value;
   return {
-    for (final d in ref.watch(discoveredProvider(radioKey)).value ?? const <DiscoveredData>[])
+    for (final d
+        in ref.watch(discoveredProvider(radioKey)).value ??
+            const <DiscoveredData>[])
       if (passesOn(d.type))
         d.publicKey.toLowerCase(): KnownRepeater(
           key: d.publicKey.toLowerCase(),
           name: d.name,
           place: place(d.latitude, d.longitude),
         ),
-    for (final c in ref.watch(contactsProvider(radioKey)).value ?? const <Contact>[])
+    for (final c
+        in ref.watch(contactsProvider(radioKey)).value ?? const <Contact>[])
       if (passesOn(c.type))
         c.publicKey.toLowerCase(): KnownRepeater(
           key: c.publicKey.toLowerCase(),

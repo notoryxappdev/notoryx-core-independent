@@ -46,12 +46,14 @@ import 'quick_messages_screen.dart';
 import 'radio_console_screen.dart';
 import 'radio_noise_screen.dart';
 import 'radio_settings_screen.dart';
+import 'repeater_changes_screen.dart';
 import 'repeater_ids_screen.dart';
 import 'repeater_ota_screen.dart';
 import 'repeater_test_screen.dart';
 import 'safety_screen.dart';
 import 'saved_logins_screen.dart';
 import 'sarneg/sarneg_ui.dart';
+import 'saved_networks_screen.dart';
 import 'scheduled_screen.dart';
 import 'tak_screen.dart';
 import 'team_setup_screen.dart';
@@ -273,6 +275,22 @@ final List<ToolEntry> allTools = [
     title: (l) => l.networkScan,
     page: () => const NetworkScanScreen(),
     needsRadio: true,
+  ),
+  ToolEntry(
+    id: 'saved-networks',
+    section: ToolSection.network,
+    icon: Icons.bookmark_outline,
+    title: (l) => l.netSaved,
+    subtitle: (l) => l.netSavedSubtitle,
+    page: () => const SavedNetworksScreen(),
+  ),
+  ToolEntry(
+    id: 'repeater-changes',
+    section: ToolSection.network,
+    icon: Icons.notification_important_outlined,
+    title: (l) => l.chgTitle,
+    subtitle: (l) => l.chgSubtitle,
+    page: () => const RepeaterChangesScreen(),
   ),
   ToolEntry(
     id: 'path-graph',

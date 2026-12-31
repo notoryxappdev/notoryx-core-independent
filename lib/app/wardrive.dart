@@ -16,6 +16,7 @@ import 'package:latlong2/latlong.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/protocol/discover.dart';
+import '../radio/protocol/region_scope.dart' show channelPostTime;
 import '../radio/radio.dart';
 import 'channel_directory.dart' show channelCode;
 import 'channel_regions.dart';
@@ -138,11 +139,7 @@ Future<List<WardriveReply>> traceRepeater(
   });
   try {
     await session.request<SentReply>(
-      SendTracePath(
-        tag: tag,
-        hops: [fromHex(key).sublist(0, 4)],
-        hashBytes: 4,
-      ),
+      SendTracePath(tag: tag, hops: [fromHex(key).sublist(0, 4)], hashBytes: 4),
     );
     await Future<void>.delayed(listen);
   } finally {
@@ -389,9 +386,8 @@ class WardriveSettingsNotifier extends AsyncNotifier<WardriveSettings> {
 
 /// The one of [channels] called [name], or null. The first channel, and any
 /// other everyone is in, is never used for pings.
-Channel? wardriveChannel(List<Channel> channels, String name) => channels
-    .where((c) => channelForPings(c) && c.name == name)
-    .firstOrNull;
+Channel? wardriveChannel(List<Channel> channels, String name) =>
+    channels.where((c) => channelForPings(c) && c.name == name).firstOrNull;
 
 /// Whether pings may go to [c] when the person picks it.
 bool channelForPings(Channel c) =>
@@ -865,11 +861,7 @@ class Wardrive extends Notifier<int?> {
       _placedAny = true;
       final at = _now();
       if (!now) {
-        final hold = _rules.hold(
-          here.at,
-          at,
-          quietDays: _settings.quietDays,
-        );
+        final hold = _rules.hold(here.at, at, quietDays: _settings.quietDays);
         if (hold != null) {
           if (_rules.markSkipped(here.at) && _skipped < maxDriveSkipped) {
             _skipped++;

@@ -83,7 +83,8 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> {
       case WardriveStart.noRepeater:
         showNotice(context, l10n.wdPickRepeater);
       case WardriveStart.noChannel:
-        showNotice(context, l10n.wdNoChannel(await _channelName()));
+        final channel = await _channelName();
+        if (mounted) showNotice(context, l10n.wdNoChannel(channel));
       case WardriveStart.askChannel:
         final channel = await _channelName();
         if (!mounted) return;
@@ -277,7 +278,9 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> {
             all: _all,
             onAll: (all) => setState(() => _all = all),
             repeater: repeater,
-            repeaters: {for (final id in repeaters) id: repeaterLabel(known, id)},
+            repeaters: {
+              for (final id in repeaters) id: repeaterLabel(known, id),
+            },
             onRepeater: (id) => setState(() => _repeater = id),
           ),
         if (records.isNotEmpty) ...[
@@ -370,7 +373,8 @@ class _WardriveOptions extends ConsumerWidget {
     final channels = {
       wardriveChannelName,
       if (radioKey != null)
-        for (final c in ref.watch(channelsProvider(radioKey)).value ?? const <Channel>[])
+        for (final c
+            in ref.watch(channelsProvider(radioKey)).value ?? const <Channel>[])
           if (channelForPings(c)) c.name,
     };
     final posts =

@@ -251,9 +251,8 @@ class _WardriveMapState extends ConsumerState<WardriveMap> {
   Color _edge(SquareSummary s) =>
       widget.repeater == null ? squareColor(s.result) : wardriveColor(s.best);
 
-  Color _fill(SquareSummary s) => _edge(s).withValues(
-    alpha: s.result == SquareResult.skipped ? 0 : 0.4,
-  );
+  Color _fill(SquareSummary s) =>
+      _edge(s).withValues(alpha: s.result == SquareResult.skipped ? 0 : 0.4);
 }
 
 LatLng _middle(MapSquare s) {
