@@ -8,6 +8,8 @@ import 'package:crypto/crypto.dart';
 import '../app/channel_conflicts.dart';
 import '../app/open_check_ins.dart';
 import '../app/region_tag.dart';
+import '../radio/protocol/airtime.dart';
+import '../radio/protocol/colour_photo.dart';
 import '../radio/protocol/mesh_photo.dart';
 import '../radio/protocol/open_check_in.dart';
 import '../radio/protocol/region_scope.dart';
@@ -240,6 +242,7 @@ class MeshSync {
     final fetched = await _session.fetchChannels(slots);
     await _noteChannelMismatches(key, fetched, slots);
     await _holdMovedPosts(key, fetched);
+    await _dropLostPhotos(key, [for (final c in fetched) c.secret]);
     await _store.saveChannels(key, fetched);
 
     for (final event in List.of(_early)) {
@@ -733,7 +736,25 @@ class MeshSync {
     final key = _requireKey();
     await _session.run(SetChannel(index: slot, name: name, secret: secret));
     await _dropMismatch(key, slot);
-    await _store.saveChannels(key, await _session.fetchChannels(channelSlots));
+    final fetched = await _session.fetchChannels(channelSlots);
+    await _dropLostPhotos(key, [for (final c in fetched) c.secret]);
+    await _store.saveChannels(key, fetched);
+  }
+
+  /// A photo belongs to its channel's key and goes with it: only those of
+  /// [secrets], the channels there are now, stay. So do those of a channel
+  /// this device still keeps to put it back, other than the one for [given].
+  Future<void> _dropLostPhotos(
+    String key,
+    List<List<int>> secrets, {
+    int? given,
+  }) async {
+    final kept = decodeMismatches(await _store.setting(mismatchKey(key)));
+    await _store.keepPhotosOf(key, [
+      ...secrets,
+      for (final m in kept)
+        if (m.mine.slot != given) m.mine.secret,
+    ]);
   }
 
   /// Keeps aside every slot where the radio no longer holds what this
@@ -804,7 +825,12 @@ class MeshSync {
   }
 
   /// Keeps what the radio has in [slot]; this device's old copy goes.
-  Future<void> keepRadioChannel(int slot) => _dropMismatch(_requireKey(), slot);
+  Future<void> keepRadioChannel(int slot) async {
+    final key = _requireKey();
+    final now = [for (final c in await _store.channels(key)) c.secret];
+    await _dropLostPhotos(key, now, given: slot);
+    await _dropMismatch(key, slot);
+  }
 
   /// Writes this device's saved copy of [slot] back to the radio.
   Future<void> restoreSavedChannel(int slot) async {
@@ -1475,31 +1501,118 @@ class MeshSync {
     return id;
   }
 
-  /// Sends [jpeg] to channel [slot]: a caption post first, then the pieces,
-  /// [gap] apart so they don't crowd the channel. The photo is stored here
-  /// too, so it shows in this chat.
+  /// Sends the grey photo [jpeg] to channel [slot], in [region] if one is
+  /// given: a caption post first, then the pieces, at least [gap] apart so
+  /// they don't crowd the channel. The photo is stored here too, so it
+  /// shows in this chat.
   Future<void> sendPhoto(
     int slot,
     Uint8List jpeg, {
-    Duration gap = const Duration(milliseconds: 1500),
+    String? region,
+    Duration gap = photoGap,
+  }) {
+    final id = newPhotoId();
+    return _sendPieces(
+      slot,
+      id: id,
+      caption: photoCaption(id),
+      colour: false,
+      pieces: photoChunks(id, jpeg),
+      region: region,
+      gap: gap,
+    );
+  }
+
+  /// Like [sendPhoto] for a colour photo from `encodeColourPhoto`, with a
+  /// piece more that makes up for a lost one when [recovery] is set.
+  Future<void> sendColourPhoto(
+    int slot,
+    Uint8List stream, {
+    bool recovery = true,
+    String? region,
+    Duration gap = photoGap,
+  }) {
+    final id = newPhotoId();
+    return _sendPieces(
+      slot,
+      id: id,
+      caption: colourCaption(id),
+      colour: true,
+      pieces: colourPieces(id, stream, recovery: recovery),
+      region: region,
+      gap: gap,
+    );
+  }
+
+  /// The least time between two pieces of a photo.
+  static const photoGap = Duration(milliseconds: 1500);
+
+  Future<List<int>?> _channelSecret(String key, int slot) async =>
+      (await _store.channels(key))
+          .where((c) => c.slot == slot)
+          .firstOrNull
+          ?.secret;
+
+  Future<void> _sendPieces(
+    int slot, {
+    required int id,
+    required String caption,
+    required bool colour,
+    required List<Uint8List> pieces,
+    required String? region,
+    required Duration gap,
   }) async {
     final key = _requireKey();
-    final id = newPhotoId();
-    final chunks = photoChunks(id, jpeg);
-    for (final c in chunks) {
-      final p = parsePhotoChunk(c)!;
-      await _store.savePhotoChunk(key, id, p.index, p.count, p.data);
+    final secret = await _channelSecret(key, slot);
+    if (secret == null) throw ArgumentError.value(slot, 'slot', 'no channel');
+    final file = photoFileKey(secret, id, colour: colour);
+    for (final piece in pieces) {
+      final p = (colour ? parseColourPiece : parsePhotoChunk)(piece)!;
+      await _store.savePhotoChunk(key, file, p.index, p.count, p.data);
     }
-    await sendChannel(slot, photoCaption(id));
-    for (final c in chunks) {
-      await Future<void>.delayed(gap);
-      await _session.run(
+    await sendChannel(slot, caption, region: region);
+    for (final piece in pieces) {
+      // On slow settings a piece is on the air longer than the gap.
+      final airtime = loraAirtime(
+        channelDataPacketBytes(piece.length, region: region != null),
+        _radio!.self,
+      );
+      final wait = gap == Duration.zero
+          ? gap
+          : airtime + const Duration(milliseconds: 500);
+      await Future<void>.delayed(wait > gap ? wait : gap);
+      // Someone may have put another channel there in the meantime.
+      final now = await _channelSecret(key, slot);
+      if (now == null || !_sameBytes(now, secret)) {
+        throw StateError('the channel is gone');
+      }
+      await _sendData(
         SendChannelData(
           channel: slot,
           dataType: signedPostDataType,
-          payload: c,
+          payload: piece,
         ),
+        region: region,
       );
+    }
+  }
+
+  /// Sends one datagram, in turn with posts so that none of them goes out
+  /// under another one's region.
+  Future<void> _sendData(SendChannelData command, {String? region}) async {
+    final before = _posting;
+    final turn = Completer<void>();
+    _posting = turn.future;
+    await before;
+    try {
+      final scoped = region != null && await _setScope(regionKey(region));
+      try {
+        await _session.run(command);
+      } finally {
+        if (scoped) await _setScope(null);
+      }
+    } finally {
+      turn.complete();
     }
   }
 
@@ -1653,11 +1766,15 @@ class MeshSync {
             await _checkSignature(key, event.channel, waiting);
           }
         }
-      case ChannelData(:final dataType, :final payload)
+      case ChannelData(:final channel, :final dataType, :final payload)
           when dataType == signedPostDataType &&
-              parsePhotoChunk(payload) != null:
-        final c = parsePhotoChunk(payload)!;
-        await _store.savePhotoChunk(key, c.id, c.index, c.count, c.data);
+              (parsePhotoChunk(payload) ?? parseColourPiece(payload)) != null:
+        final grey = parsePhotoChunk(payload);
+        final c = grey ?? parseColourPiece(payload)!;
+        final secret = await _channelSecret(key, channel);
+        if (secret == null) break;
+        final file = photoFileKey(secret, c.id, colour: grey == null);
+        await _store.savePhotoChunk(key, file, c.index, c.count, c.data);
       case ChannelData(:final channel, :final dataType, :final payload)
           when dataType == signedPostDataType:
         final s = decodePostSignature(payload);

@@ -14,7 +14,7 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/data.dart';
-import '../radio/protocol/mesh_photo.dart';
+import '../radio/protocol/colour_photo.dart';
 import 'blocking.dart';
 import 'bots.dart' show isSafetyTraffic;
 import 'connection.dart';
@@ -177,7 +177,7 @@ bool _onlyLikeItself(String text) =>
     !_letter.hasMatch(text) ||
     text.contains('meshcore://') ||
     sharedPosition(text) != null ||
-    photoIdIn(text) != null;
+    anyPhotoIdIn(text) != null;
 
 /// Three letters at a time, with every number the same, so the usual small
 /// changes to a copied text don't matter.

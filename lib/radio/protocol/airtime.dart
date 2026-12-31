@@ -43,3 +43,8 @@ int channelPacketBytes(int textBytes, int nameBytes, {bool region = false}) =>
 /// route in it.
 int directPacketBytes(int textBytes, {int routeBytes = 0}) =>
     _textPacket(2, textBytes) + routeBytes;
+
+/// Bytes on air for a channel datagram with [payloadBytes] in it. Its type
+/// and length are scrambled along with it.
+int channelDataPacketBytes(int payloadBytes, {bool region = false}) =>
+    2 + (region ? 4 : 0) + 1 + 2 + ((3 + payloadBytes + 15) ~/ 16) * 16;

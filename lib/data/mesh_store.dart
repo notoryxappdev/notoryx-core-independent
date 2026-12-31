@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 
+import '../radio/protocol/colour_photo.dart';
 import '../radio/protocol/mesh_photo.dart';
 import '../radio/radio.dart';
 import 'core_import.dart';
@@ -519,13 +520,8 @@ SELECT k FROM asked WHERE short IN (
               ),
             );
       }
-      if (photoIdIn(m.body) case final photo?) {
-        await (_db.delete(_db.photoChunks)..where(
-              (c) => c.radioKey.equals(m.radioKey) & c.photoId.equals(photo),
-            ))
-            .go();
-      }
     }
+    await _deletePhotosIn(rows);
     await (_db.delete(_db.messages)..where((m) => m.id.isIn(ids))).go();
     if (await setting(_areaPosts) != null) await forgetAreas(ids);
     await _db.customStatement(
@@ -995,34 +991,103 @@ SELECT k FROM asked WHERE short IN (
     return null;
   }
 
-  /// The radio accepted the message. Direct messages carry the [ackCode]
-  /// their delivery confirmation will match, and how many [attempts] have
-  /// been sent so far.
-  /// Stores one piece of a mesh photo. A repeat is ignored.
+  /// Photos kept for each radio. Anyone on a channel can send pieces, so
+  /// the oldest photos make room for new ones.
+  static const photosKept = 200;
+
+  /// Stores one piece of a mesh photo, filed under [photoId] (see
+  /// [photoFileKey]). A repeat is ignored.
   Future<void> savePhotoChunk(
     String radioKey,
     int photoId,
     int index,
     int count,
     List<int> data,
-  ) => _db
-      .into(_db.photoChunks)
-      .insert(
-        PhotoChunksCompanion.insert(
-          radioKey: radioKey,
-          photoId: photoId,
-          idx: index,
-          count: count,
-          data: Uint8List.fromList(data),
-        ),
-        mode: InsertMode.insertOrIgnore,
-      );
+  ) => _db.transaction(() async {
+    await _db
+        .into(_db.photoChunks)
+        .insert(
+          PhotoChunksCompanion.insert(
+            radioKey: radioKey,
+            photoId: photoId,
+            idx: index,
+            count: count,
+            data: Uint8List.fromList(data),
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+    await _db.customUpdate(
+      'DELETE FROM photo_chunks WHERE radio_key = ?1 AND photo_id NOT IN '
+      '(SELECT photo_id FROM photo_chunks WHERE radio_key = ?1 '
+      'GROUP BY photo_id ORDER BY MAX(rowid) DESC LIMIT ?2)',
+      variables: [Variable(radioKey), const Variable(photosKept)],
+      updates: {_db.photoChunks},
+      updateKind: UpdateKind.delete,
+    );
+  });
 
+  /// The pieces here of the photo filed under [photoId].
   Stream<List<PhotoChunk>> watchPhoto(String radioKey, int photoId) =>
       (_db.select(_db.photoChunks)..where(
             (c) => c.radioKey.equals(radioKey) & c.photoId.equals(photoId),
           ))
           .watch();
+
+  /// Deletes the photos whose captions are in [rows].
+  Future<void> _deletePhotosIn(Iterable<Message> rows) async {
+    final secrets = <String, Map<String, List<int>>>{};
+    for (final m in rows) {
+      final colour = colourPhotoIdIn(m.body);
+      final id = colour ?? photoIdIn(m.body);
+      if (id == null) continue;
+      final onRadio = secrets[m.radioKey] ??= {
+        for (final c in await channels(m.radioKey))
+          Threads.channel(c.slot): c.secret,
+      };
+      final secret = onRadio[m.thread];
+      await (_db.delete(_db.photoChunks)..where(
+            (c) =>
+                c.radioKey.equals(m.radioKey) &
+                c.photoId.isIn([
+                  if (secret != null)
+                    photoFileKey(secret, id, colour: colour != null),
+                  // Grey photos used to be filed under their id alone.
+                  if (colour == null) id,
+                ]),
+          ))
+          .go();
+    }
+  }
+
+  /// Deletes the photos of every channel [radioKey] had but whose key isn't
+  /// one of [secrets] now. Photos from before they were filed by channel
+  /// stay.
+  Future<void> keepPhotosOf(
+    String radioKey,
+    Iterable<List<int>> secrets,
+  ) async {
+    final kept = {
+      for (final s in secrets)
+        photoFileChannel(photoFileKey(s, 0, colour: true)),
+    };
+    final ids = _db.photoChunks.photoId;
+    final rows =
+        await (_db.selectOnly(_db.photoChunks, distinct: true)
+              ..addColumns([ids])
+              ..where(_db.photoChunks.radioKey.equals(radioKey)))
+            .get();
+    final gone = [
+      for (final row in rows)
+        if (row.read(ids) case final id?
+            when photoFileChannel(id) != 0 &&
+                !kept.contains(photoFileChannel(id)))
+          id,
+    ];
+    if (gone.isEmpty) return;
+    await (_db.delete(
+      _db.photoChunks,
+    )..where((c) => c.radioKey.equals(radioKey) & c.photoId.isIn(gone))).go();
+  }
 
   /// The channel post in [slot] sent at [sentAt], if stored.
   Future<Message?> channelPostAt(String radioKey, int slot, int sentAt) =>
@@ -1054,6 +1119,9 @@ SELECT k FROM asked WHERE short IN (
         MessagesCompanion(region: Value(region)),
       );
 
+  /// The radio accepted the message. Direct messages carry the [ackCode]
+  /// their delivery confirmation will match, and how many [attempts] have
+  /// been sent so far.
   Future<void> markSent(
     int id, {
     int? ackCode,
@@ -1580,14 +1648,19 @@ SELECT k FROM asked WHERE short IN (
   /// Deletes channel messages stored more than [age] ago, on every radio,
   /// and returns how many went. Direct messages are never touched.
   Future<int> deleteOldChannelMessages(Duration age) =>
-      (_db.delete(_db.messages)..where(
-            (m) =>
-                m.thread.like('c:%') &
-                m.storedAt.isSmallerThanValue(
-                  _clock().subtract(age).millisecondsSinceEpoch,
-                ),
-          ))
-          .go();
+      _db.transaction(() async {
+        Expression<bool> old($MessagesTable m) =>
+            m.thread.like('c:%') &
+            m.storedAt.isSmallerThanValue(
+              _clock().subtract(age).millisecondsSinceEpoch,
+            );
+        await _deletePhotosIn(
+          await (_db.select(
+            _db.messages,
+          )..where((m) => old(m) & m.body.like('📷 %'))).get(),
+        );
+        return (_db.delete(_db.messages)..where(old)).go();
+      });
 
   // Track log
 

@@ -823,6 +823,8 @@ void main() {
         'node-import': 'Import nodes',
         'automation': 'Automation',
         'mqtt': 'MQTT bridge',
+        'field-stats': 'Field statistics',
+        'signal-stats': 'Signal statistics',
       };
       expect(hidden.keys.toSet(), coverHiddenTools);
       for (final MapEntry(:key, :value) in hidden.entries) {

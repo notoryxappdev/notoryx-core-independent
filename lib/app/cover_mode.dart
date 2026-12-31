@@ -61,4 +61,7 @@ const coverHiddenTools = {
   'automation',
   // Names servers and shows what others shared through them.
   'mqtt',
+  // List who is around and how far off, and what was heard when.
+  'field-stats',
+  'signal-stats',
 };

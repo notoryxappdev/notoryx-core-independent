@@ -3,7 +3,6 @@ import 'dart:async';
 import '../widgets/backdrop.dart';
 import 'background_layer.dart';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -41,7 +40,7 @@ import '../app/translate.dart';
 import '../app/shared_items.dart';
 import '../app/team_tracking.dart' show parseTeamPost;
 import '../data/data.dart';
-import '../radio/protocol/mesh_photo.dart';
+import '../radio/protocol/colour_photo.dart' show anyPhotoIdIn;
 import '../radio/radio.dart';
 import '../theme/core_palette.dart';
 import 'area_messages_screen.dart' show areaKmLabel;
@@ -72,6 +71,7 @@ import '../widgets/linked_text.dart';
 import '../widgets/notice.dart';
 import 'link_preview_card.dart';
 import 'mesh_photo_view.dart';
+import 'photo_composer_screen.dart';
 import 'sarneg/sarneg.dart';
 import 'sarneg/sarneg_ui.dart';
 
@@ -249,7 +249,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
               ListTile(
                 leading: const Icon(Icons.photo_outlined),
                 title: Text(context.l10n.photo),
-                subtitle: Text(context.l10n.photoSubtitle),
+                subtitle: Text(context.l10n.cphotoSubtitle),
                 onTap: () => Navigator.pop(context, 'photo'),
               ),
             ListTile(
@@ -583,8 +583,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   /// When this app last sent a photo, to keep to one every 5 minutes.
   static DateTime? _lastPhoto;
 
-  /// Picks a picture, shrinks it for the mesh, shows what it costs, and
-  /// sends it on this channel if the person agrees.
+  /// Lets the person pick a photo and see what it costs, and sends it on
+  /// this channel if they agree.
   Future<void> _sendPhoto() async {
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
@@ -599,47 +599,36 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       messenger.showSnackBar(SnackBar(content: Text(l10n.photoWait)));
       return;
     }
-    final file = await FilePicker.pickFile(type: FileType.image);
-    if (file == null || !mounted) return;
-    final source = await file.readAsBytes();
-    final jpg = encodeMeshPhoto(source);
+    final navigator = Navigator.of(context);
+    final region = await sendRegionForThread(
+      _store,
+      ref.read(radioKeyProvider),
+      widget.thread,
+    );
     if (!mounted) return;
-    if (jpg == null) {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.photoNotImage)));
-      return;
-    }
-    final packets = photoChunks(0, jpg).length;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.sendPhotoTitle),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Image.memory(jpg, width: 192, filterQuality: FilterQuality.medium),
-            const SizedBox(height: 12),
-            Text(l10n.sendPhotoBody(jpg.length, packets)),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.send),
-          ),
-        ],
+    final photo = await navigator.push(
+      MaterialPageRoute<PhotoToSend>(
+        builder: (_) => PhotoComposerScreen(inRegion: region != null),
       ),
     );
+    if (!mounted) return;
+    final ok = photo != null;
     final state = ref.read(connectionProvider);
     if (ok != true || !mounted || state is! Connected) return;
     if (_refusedByLimit()) return;
     _lastPhoto = DateTime.now();
     messenger.showSnackBar(SnackBar(content: Text(l10n.sendingPhoto)));
     try {
-      await state.sync.sendPhoto(int.parse(widget.thread.substring(2)), jpg);
+      final slot = int.parse(widget.thread.substring(2));
+      final (:bytes, :colour, :recovery) = photo!;
+      await (colour
+          ? state.sync.sendColourPhoto(
+              slot,
+              bytes,
+              recovery: recovery,
+              region: region,
+            )
+          : state.sync.sendPhoto(slot, bytes, region: region));
     } on Object {
       messenger.showSnackBar(
         SnackBar(content: Text(l10n.theRadioCouldNotSendIt)),
@@ -828,7 +817,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final channel = message.kind == MessageKind.channel;
     // Channel posts are blocked and reported by the name in front of them.
     final named = !channel || (message.senderName ?? '').trim().isNotEmpty;
-    final isPhoto = photoIdIn(message.body) != null;
+    final isPhoto = anyPhotoIdIn(message.body) != null;
     final isPicture = isPhoto || gifIdIn(message.body) != null;
     final action = await showMessageActions(
       context,
@@ -1743,8 +1732,12 @@ class _Bubble extends StatelessWidget {
                             name: quoted.name,
                             body: previewText(quoted.body),
                           ),
-                        if (photoIdIn(body) case final id?)
-                          MeshPhotoView(id: id)
+                        if (anyPhotoIdIn(body) != null)
+                          MeshPhotoView(
+                            caption: body,
+                            thread: message.thread,
+                            storedAt: message.storedAt,
+                          )
                         else if (gifIdIn(body) case final id?)
                           GifView(id: id)
                         else if (parseTeamPost(body) != null)
