@@ -39,4 +39,9 @@ const coverHiddenTools = {
   'app-lock',
   'backup',
   'identity-key',
+  // Reached from Tools only, so leaving them off is enough.
+  'team-setup',
+  'team-tracking',
+  'day-replay',
+  'communities',
 };

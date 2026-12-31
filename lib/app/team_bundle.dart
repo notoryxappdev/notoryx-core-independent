@@ -43,6 +43,8 @@ import 'package:pointycastle/export.dart';
 import '../data/data.dart';
 import '../radio/radio.dart';
 import 'mesh_links.dart';
+import 'places.dart';
+import 'team_places_store.dart';
 
 /// What every team setup code starts with.
 const teamBundlePrefix = 'notoryx-team:1:';
@@ -122,7 +124,9 @@ final class NoTeamPlaces implements TeamPlaces {
 }
 
 /// Where team setup reads and saves waypoints and routes.
-final teamPlacesProvider = Provider<TeamPlaces>((ref) => const NoTeamPlaces());
+final teamPlacesProvider = Provider<TeamPlaces>(
+  (ref) => SavedTeamPlaces(ref.watch(placesEditorProvider)),
+);
 
 /// Why a team setup code couldn't be made or read.
 enum TeamBundleProblem {

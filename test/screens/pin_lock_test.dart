@@ -809,6 +809,10 @@ void main() {
         'trip': 'Trip plan',
         'zone-alerts': 'Zone',
         'identity-key': 'Identity key',
+        'team-setup': 'Team setup',
+        'team-tracking': 'Team tracking',
+        'day-replay': 'Replay a day',
+        'communities': 'Communities',
       };
       expect(hidden.keys.toSet(), coverHiddenTools);
       for (final MapEntry(:key, :value) in hidden.entries) {

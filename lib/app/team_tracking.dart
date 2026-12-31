@@ -23,6 +23,7 @@ import 'package:latlong2/latlong.dart';
 import '../data/data.dart';
 import '../radio/radio.dart';
 import 'connection.dart';
+import 'cover_mode.dart';
 import 'position.dart';
 import 'range_rings.dart' show metresBetween;
 import 'team_bundle.dart' show isOpenChannel;
@@ -216,6 +217,8 @@ final teamPositionsProvider = StreamProvider.family<List<TeamMember>, String>((
   ref,
   radioKey,
 ) {
+  // Where the team is would give the cover away.
+  if (ref.watch(coverModeProvider)) return Stream.value(const []);
   final db = ref.watch(databaseProvider);
   final myName = ref.watch(radioNameProvider) ?? '';
   ref.watch(_blockListsProvider);
