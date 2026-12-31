@@ -96,7 +96,11 @@ void main() {
   });
 
   test('every outside host in the code is on the privacy page', () {
-    final listed = {for (final u in internetUses) ...u.hosts, ..._onlyNames, ..._notHosts};
+    final listed = {
+      for (final u in internetUses) ...u.hosts,
+      ..._onlyNames,
+      ..._notHosts,
+    };
     final missing = <String>{};
     for (final f in files) {
       for (final line in code(f)) {

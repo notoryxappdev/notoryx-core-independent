@@ -17,6 +17,7 @@ import 'package:notoryx_core/radio/radio.dart';
 
 import '../support/fake_notifier.dart';
 import '../support/fake_radio_link.dart';
+import '../support/open_settings.dart';
 import '../support/scripted_radio.dart';
 
 import 'package:notoryx_core/app/deep_link_handler.dart';
@@ -188,8 +189,7 @@ void main() {
       await connect(tester);
       expect(find.byKey(const ValueKey('area-banner')), findsNothing);
 
-      await tester.tap(find.byTooltip('Radio settings'));
-      await settle(tester);
+      await openAllSettings(tester, settle);
       await tester.scrollUntilVisible(
         find.text('Local mesh settings'),
         200,

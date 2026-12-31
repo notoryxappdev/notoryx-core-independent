@@ -5,11 +5,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/about.dart';
 import 'package:notoryx_core/app/cover_mode.dart';
+import 'package:notoryx_core/app/troubleshooting.dart';
 import 'package:notoryx_core/app/whats_new.dart';
 import 'package:notoryx_core/l10n/l10n.dart';
+import 'package:notoryx_core/screens/diagnostics_screen.dart';
+import 'package:notoryx_core/screens/internet_use_screen.dart';
 import 'package:notoryx_core/screens/radio_settings_screen.dart';
 import 'package:notoryx_core/screens/setting_catalog.dart';
 import 'package:notoryx_core/screens/settings_screen.dart';
+import 'package:notoryx_core/screens/support_file_screen.dart';
+import 'package:notoryx_core/screens/troubleshooting_screen.dart';
+import 'package:notoryx_core/screens/updates_screen.dart';
+import 'package:notoryx_core/screens/whats_new_screen.dart';
 
 import '../support/connected_app.dart';
 import '../support/scripted_radio.dart';
@@ -205,6 +212,50 @@ void main() {
     expect(_row('app-lock'), findsNothing);
     await app.close();
   });
+
+  final pages = <String, Widget Function()>{
+    'settings': () => const SettingsScreen(),
+    'a group': () => const SettingGroupScreen(SettingGroup.chats),
+    'diagnostics': () => const DiagnosticsScreen(),
+    'support file': () => const SupportFileScreen(),
+    'troubleshooting': () => const TroubleshootingScreen(),
+    'a problem': () => const TroubleScreen(Trouble.hearNobody),
+    'news': () => const WhatsNewScreen(),
+    'updates': () => const UpdatesScreen(),
+    'privacy': () => const InternetUseScreen(),
+  };
+  for (final MapEntry(key: name, value: page) in pages.entries) {
+    testWidgets('$name is labelled, and fits a small phone with large text', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      final semantics = tester.ensureSemantics();
+      final app = await ConnectedApp.open(
+        tester,
+        overrides: [
+          _version,
+          bluetoothAccessProvider.overrideWithValue(
+            () async => BluetoothAccess.on,
+          ),
+        ],
+        home: (_) => page(),
+      );
+      final list = find.byType(Scrollable).first;
+      for (var i = 0; i < 12; i++) {
+        expect(tester.takeException(), isNull);
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await tester.drag(list, const Offset(0, -400));
+        await app.settle(2);
+      }
+      semantics.dispose();
+      await app.close();
+    });
+  }
 
   testWidgets('news has a mark after an update, until it is read', (
     tester,

@@ -4,10 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/radio_connector.dart';
+import 'package:notoryx_core/app/troubleshooting.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/l10n/generated/app_localizations.dart';
 import 'package:notoryx_core/radio/radio.dart' show RadioLink;
 import 'package:notoryx_core/screens/connect_screen.dart';
+import 'package:notoryx_core/screens/troubleshooting_screen.dart';
 
 class _NoRadios implements RadioConnector {
   @override
@@ -74,4 +76,43 @@ void main() {
       reason: 'a name used once needs no key',
     );
   });
+
+  testWidgets('a connection that failed leads to the checks', (tester) async {
+    final db = MeshDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          storeProvider.overrideWithValue(MeshStore(db)),
+          databaseProvider.overrideWithValue(db),
+          radioConnectorProvider.overrideWithValue(_NoRadios()),
+          savedRadiosProvider.overrideWith((ref) => Stream.value(const [])),
+          connectionProvider.overrideWith(_Failed.new),
+          bluetoothAccessProvider.overrideWithValue(
+            () async => BluetoothAccess.off,
+          ),
+        ],
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ConnectScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Troubleshooting'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      tester.widget<TroubleScreen>(find.byType(TroubleScreen)).trouble,
+      Trouble.cannotConnect,
+    );
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+}
+
+class _Failed extends ConnectionController {
+  @override
+  RadioConnectionState build() => const Disconnected(error: 'timed out');
 }
