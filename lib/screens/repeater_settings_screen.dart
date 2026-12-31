@@ -33,9 +33,8 @@ class _RepeaterSettingsScreenState
   RepeaterSettingsForm get _form =>
       ref.read(repeaterSettingsProvider(_hex).notifier);
 
-  void _say(String text) => ScaffoldMessenger.of(
-    context,
-  ).showSnackBar(SnackBar(content: Text(text)));
+  void _say(String text) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> _run(Future<CommandReply> Function() ask) async {
     final l10n = context.l10n;
@@ -188,7 +187,9 @@ class _RepeaterSettingsScreenState
       _Action(
         icon: Icons.campaign_outlined,
         label: l10n.rsetFloodAdvert,
-        onTap: connected ? () => _run(() => _form.run(floodAdvertCommand)) : null,
+        onTap: connected
+            ? () => _run(() => _form.run(floodAdvertCommand))
+            : null,
       ),
       _Action(
         icon: Icons.wifi_tethering,
@@ -260,15 +261,13 @@ class _RepeaterSettingsScreenState
                         onPressed: !connected || state.busy || wrong.isNotEmpty
                             ? null
                             : _save,
-                        child: Text(
-                          switch (state.saving) {
-                            (:final done, :final total) => l10n.rsetSaving(
-                              done,
-                              total,
-                            ),
-                            null => l10n.rsetSaveChanges(changed.length),
-                          },
-                        ),
+                        child: Text(switch (state.saving) {
+                          (:final done, :final total) => l10n.rsetSaving(
+                            done,
+                            total,
+                          ),
+                          null => l10n.rsetSaveChanges(changed.length),
+                        }),
                       ),
                     ],
                   ),
@@ -604,30 +603,30 @@ class _TextSettingState extends ConsumerState<_TextSetting> {
       child: Semantics(
         label: settingTitle(l10n, setting),
         child: TextField(
-        key: Key('rset-field-${setting.name}'),
-        controller: _text,
-        enabled: state.saving == null,
-        obscureText: secret,
-        autocorrect: false,
-        enableSuggestions: !secret,
-        minLines: lines ? 2 : 1,
-        maxLines: lines ? 4 : 1,
-        keyboardType: number
-            ? const TextInputType.numberWithOptions(
-                signed: true,
-                decimal: true,
-              )
-            : lines
-            ? TextInputType.multiline
-            : TextInputType.text,
-        onChanged: (text) => ref.read(provider.notifier).edit(setting, text),
-        decoration: InputDecoration(
-          isDense: true,
-          border: const OutlineInputBorder(),
-          errorText: problem == null ? null : problemText(l10n, problem),
-          errorMaxLines: 3,
+          key: Key('rset-field-${setting.name}'),
+          controller: _text,
+          enabled: state.saving == null,
+          obscureText: secret,
+          autocorrect: false,
+          enableSuggestions: !secret,
+          minLines: lines ? 2 : 1,
+          maxLines: lines ? 4 : 1,
+          keyboardType: number
+              ? const TextInputType.numberWithOptions(
+                  signed: true,
+                  decimal: true,
+                )
+              : lines
+              ? TextInputType.multiline
+              : TextInputType.text,
+          onChanged: (text) => ref.read(provider.notifier).edit(setting, text),
+          decoration: InputDecoration(
+            isDense: true,
+            border: const OutlineInputBorder(),
+            errorText: problem == null ? null : problemText(l10n, problem),
+            errorMaxLines: 3,
+          ),
         ),
-      ),
       ),
     );
   }
@@ -908,8 +907,9 @@ class _RadioSettingState extends ConsumerState<_RadioSetting> {
             items: [
               for (var sf = 5; sf <= 12; sf++)
                 DropdownMenuItem(value: '$sf', child: Text('$sf')),
-              if (_sf case final odd? when (int.tryParse(odd) ?? 0) < 5 ||
-                  (int.tryParse(odd) ?? 0) > 12)
+              if (_sf case final odd?
+                  when (int.tryParse(odd) ?? 0) < 5 ||
+                      (int.tryParse(odd) ?? 0) > 12)
                 DropdownMenuItem(value: odd, child: Text(odd)),
             ],
             onChanged: enabled
@@ -929,8 +929,9 @@ class _RadioSettingState extends ConsumerState<_RadioSetting> {
             items: [
               for (var cr = 5; cr <= 8; cr++)
                 DropdownMenuItem(value: '$cr', child: Text('4/$cr')),
-              if (_cr case final odd? when (int.tryParse(odd) ?? 0) < 5 ||
-                  (int.tryParse(odd) ?? 0) > 8)
+              if (_cr case final odd?
+                  when (int.tryParse(odd) ?? 0) < 5 ||
+                      (int.tryParse(odd) ?? 0) > 8)
                 DropdownMenuItem(value: odd, child: Text(odd)),
             ],
             onChanged: enabled
@@ -1014,7 +1015,9 @@ class _SummaryDialog extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Text(l10n.rsetUnconfirmed(s.unconfirmed.length)),
               ),
-            if (s.failures.isEmpty && s.rebootNeeded && s.unconfirmed.isNotEmpty)
+            if (s.failures.isEmpty &&
+                s.rebootNeeded &&
+                s.unconfirmed.isNotEmpty)
               Text(l10n.rsetUnconfirmed(s.unconfirmed.length)),
             if (s.unconfirmed.isNotEmpty)
               Text(

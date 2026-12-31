@@ -37,7 +37,11 @@ class _PathFilterSheetState extends State<PathFilterSheet> {
   String? get _command {
     final limit = _limit ? parsePathLimit(_perMinute.text) : null;
     if (_limit && limit == null) return null;
-    return pathFilterCommand(width: _width, traffic: _traffic, perMinute: limit);
+    return pathFilterCommand(
+      width: _width,
+      traffic: _traffic,
+      perMinute: limit,
+    );
   }
 
   @override

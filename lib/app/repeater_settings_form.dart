@@ -15,8 +15,7 @@ import 'safety.dart';
 /// follow. Does nothing unless something replaces it.
 final onAdminPasswordChangedProvider =
     Provider<Future<void> Function(String serverHex, String password)>(
-      (ref) =>
-          (_, _) async {},
+      (ref) => (_, _) async {},
     );
 
 /// The pause between two commands of a save, to keep the airtime clear.
@@ -169,8 +168,7 @@ final class RepeaterSettingsState {
       field(RepeaterSetting.adminPassword).draft != adminAgain;
 
   /// Whether every change can be sent.
-  bool get valid =>
-      !adminMismatch && changed.every((s) => problem(s) == null);
+  bool get valid => !adminMismatch && changed.every((s) => problem(s) == null);
 
   RepeaterSettingsState _with({
     Map<RepeaterSetting, SettingField>? fields,

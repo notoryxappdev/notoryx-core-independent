@@ -88,18 +88,14 @@ class _Waiting {
 /// The command line of one repeater.
 final class RepeaterCommandLine {
   RepeaterCommandLine({
-    required Future<void> Function(String tagged) send,
+    required this._send,
     required Stream<String> replies,
-    required Duration Function() wait,
-    DateTime Function() clock = DateTime.now,
+    required this._wait,
+    this._clock = DateTime.now,
     int? firstTag,
-    Future<void>? ready,
+    this._ready,
     this.lateWindow = lateReplyWindow,
-  }) : _send = send,
-       _wait = wait,
-       _ready = ready,
-       _clock = clock,
-       _nextTag = firstTag ?? math.Random().nextInt(256) {
+  }) : _nextTag = firstTag ?? math.Random().nextInt(256) {
     _sub = replies.listen(_onReply);
   }
 

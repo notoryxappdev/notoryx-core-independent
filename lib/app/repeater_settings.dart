@@ -130,8 +130,8 @@ enum RepeaterSetting {
     this.zeroOne = false,
     this.choices = const [],
     this.advanced = false,
-    bool readBack = true,
-  }) : _readBack = readBack;
+    this._readBack = true,
+  });
 
   /// The setting's name on the repeater's command line.
   final String key;
@@ -170,8 +170,7 @@ enum RepeaterSetting {
   String? get readCommand => readable ? 'get $key' : null;
 
   /// The command that sets [value], given the way the form holds it.
-  String setCommand(String value) =>
-      '${command ?? 'set $key'} ${_wire(value)}';
+  String setCommand(String value) => '${command ?? 'set $key'} ${_wire(value)}';
 
   String _wire(String value) => switch (kind) {
     SettingKind.toggle =>
@@ -199,8 +198,7 @@ enum RepeaterSetting {
     final problem = switch (kind) {
       SettingKind.text ||
       SettingKind.lines => text.isEmpty ? const SettingProblem.empty() : null,
-      SettingKind.secret =>
-        value.isEmpty ? const SettingProblem.empty() : null,
+      SettingKind.secret => value.isEmpty ? const SettingProblem.empty() : null,
       SettingKind.toggle =>
         text == 'on' || text == 'off' ? null : const SettingProblem.empty(),
       SettingKind.choice =>
@@ -347,8 +345,7 @@ final class SettingProblem {
   const SettingProblem.notNumber() : this._(SettingProblemKind.notNumber);
   const SettingProblem.notWhole() : this._(SettingProblemKind.notWhole);
   const SettingProblem.tooLong() : this._(SettingProblemKind.tooLong);
-  const SettingProblem.badBandwidth()
-    : this._(SettingProblemKind.badBandwidth);
+  const SettingProblem.badBandwidth() : this._(SettingProblemKind.badBandwidth);
   const SettingProblem.radioIncomplete()
     : this._(SettingProblemKind.radioIncomplete);
   const SettingProblem.tooLow(num min)
