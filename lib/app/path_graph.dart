@@ -14,6 +14,7 @@ import '../data/data.dart';
 import '../radio/protocol/packet_header.dart';
 import '../radio/radio.dart';
 import 'connection.dart';
+import 'cover_mode.dart';
 import 'safety.dart';
 
 /// A path as stored: hop hashes in hex, oldest first, joined by '>'.
@@ -98,6 +99,7 @@ final heardPathsProvider = StreamProvider.family<List<HeardPathRow>, String>((
   ref,
   radioKey,
 ) {
+  if (ref.watch(coverModeProvider)) return Stream.value(const []);
   final db = ref.watch(databaseProvider);
   return (db.select(
     db.heardPaths,

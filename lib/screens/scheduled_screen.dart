@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/cover_mode.dart';
 import '../app/safety.dart';
 import '../app/scheduled_messages.dart';
 import '../l10n/l10n.dart';
 import '../widgets/core_widgets.dart';
+import 'pin_pad.dart';
 
 /// Offers when to send, and returns the time. Null if cancelled.
 Future<DateTime?> pickSendTime(BuildContext context, DateTime now) async {
@@ -62,7 +64,9 @@ class ScheduledStrip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final count = ref.watch(scheduledMessagesProvider).value?.length ?? 0;
+    final count = ref.watch(coverModeProvider)
+        ? 0
+        : ref.watch(scheduledMessagesProvider).value?.length ?? 0;
     if (count == 0) return const SizedBox.shrink();
     return ActionRow(
       icon: Icons.schedule_send,
@@ -80,6 +84,8 @@ class ScheduledScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // This screen would give the cover away, so it asks for the real PIN.
+    if (ref.watch(coverModeProvider)) return const CoverGate();
     final list = ref.watch(scheduledMessagesProvider).value ?? const [];
     final now = ref.read(safetyClockProvider)();
     final connected = ref.watch(connectionProvider) is Connected;

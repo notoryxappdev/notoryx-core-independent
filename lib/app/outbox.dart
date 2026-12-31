@@ -15,6 +15,7 @@ import '../data/data.dart';
 import '../radio/protocol/region_scope.dart';
 import '../radio/radio.dart';
 import 'connection.dart';
+import 'cover_mode.dart';
 import 'post_signing.dart';
 import 'region_tag.dart';
 import 'safety.dart';
@@ -29,12 +30,20 @@ final outboxGapProvider = Provider<Duration>(
 
 /// What's waiting for a radio, oldest first.
 final waitingMessagesProvider = StreamProvider.family<List<Message>, String>(
-  (ref, radioKey) => ref.watch(storeProvider).watchWaiting(radioKey),
+  (ref, radioKey) => uncovered(
+    ref,
+    const [],
+    () => ref.watch(storeProvider).watchWaiting(radioKey),
+  ),
 );
 
 /// What was held back for the person to decide about, oldest first.
 final heldMessagesProvider = StreamProvider.family<List<Message>, String>(
-  (ref, radioKey) => ref.watch(storeProvider).watchHeld(radioKey),
+  (ref, radioKey) => uncovered(
+    ref,
+    const [],
+    () => ref.watch(storeProvider).watchHeld(radioKey),
+  ),
 );
 
 /// Whether [message] has waited too long to go out by itself at [now].

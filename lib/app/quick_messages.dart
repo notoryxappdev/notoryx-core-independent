@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'connection.dart';
+import 'cover_mode.dart';
 import 'language.dart';
 import '../l10n/l10n.dart';
 
@@ -98,5 +99,9 @@ class QuickMessages extends AsyncNotifier<List<String>> {
 
 /// Unsent text left in each chat's box, by thread.
 final draftsProvider = StreamProvider.family<Map<String, String>, String>(
-  (ref, radioKey) => ref.watch(storeProvider).watchDrafts(radioKey),
+  (ref, radioKey) => uncovered(
+    ref,
+    const {},
+    () => ref.watch(storeProvider).watchDrafts(radioKey),
+  ),
 );

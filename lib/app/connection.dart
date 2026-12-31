@@ -8,6 +8,7 @@ import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
 import 'connection_log.dart';
+import 'cover_mode.dart';
 import 'message_filters.dart';
 import 'radio_connector.dart';
 import 'channel_conflicts.dart';
@@ -497,7 +498,11 @@ final savedRadiosProvider = StreamProvider<List<Radio>>(
 );
 
 final contactsProvider = StreamProvider.family<List<Contact>, String>(
-  (ref, radioKey) => ref.watch(storeProvider).watchContacts(radioKey),
+  (ref, radioKey) => uncovered(
+    ref,
+    const [],
+    () => ref.watch(storeProvider).watchContacts(radioKey),
+  ),
 );
 
 /// Channel slots the radio changed since this device last saw them, waiting
@@ -519,7 +524,11 @@ final channelsProvider = StreamProvider.family<List<Channel>, String>(
 );
 
 final conversationsProvider = StreamProvider.family<List<Message>, String>(
-  (ref, radioKey) => ref.watch(storeProvider).watchConversations(radioKey),
+  (ref, radioKey) => uncovered(
+    ref,
+    const [],
+    () => ref.watch(storeProvider).watchConversations(radioKey),
+  ),
 );
 
 /// How many messages a chat loads at a time, newest first.
@@ -529,9 +538,13 @@ const threadPage = 200;
 /// own query, dropped once the chat stops showing it.
 final threadProvider = StreamProvider.autoDispose
     .family<List<Message>, ({String radioKey, String thread, int newest})>(
-      (ref, id) => ref
-          .watch(storeProvider)
-          .watchThread(id.radioKey, id.thread, newest: id.newest),
+      (ref, id) => uncovered(
+        ref,
+        const [],
+        () => ref
+            .watch(storeProvider)
+            .watchThread(id.radioKey, id.thread, newest: id.newest),
+      ),
     );
 
 /// Ids of direct messages still being resent.
@@ -547,7 +560,11 @@ final retryingProvider = StreamProvider<Set<int>>((ref) async* {
 
 /// Unread incoming messages per thread.
 final unreadCountsProvider = StreamProvider.family<Map<String, int>, String>(
-  (ref, radioKey) => ref.watch(storeProvider).watchUnreadCounts(radioKey),
+  (ref, radioKey) => uncovered(
+    ref,
+    const {},
+    () => ref.watch(storeProvider).watchUnreadCounts(radioKey),
+  ),
 );
 
 /// Threads that don't notify or count toward the Chats total.
@@ -585,7 +602,11 @@ class OpenThread extends Notifier<String?> {
 
 /// Nodes the radio heard but didn't add.
 final discoveredProvider = StreamProvider.family<List<DiscoveredData>, String>(
-  (ref, radioKey) => ref.watch(storeProvider).watchDiscovered(radioKey),
+  (ref, radioKey) => uncovered(
+    ref,
+    const [],
+    () => ref.watch(storeProvider).watchDiscovered(radioKey),
+  ),
 );
 
 /// Roles from logging in to servers during this connection, by key.
@@ -610,9 +631,13 @@ class ServerRoles extends Notifier<Map<String, ServerRole>> {
 /// Console text exchanged with a server.
 final consoleProvider =
     StreamProvider.family<List<Message>, ({String radioKey, String thread})>(
-      (ref, id) => ref
-          .watch(storeProvider)
-          .watchThread(id.radioKey, id.thread, console: true),
+      (ref, id) => uncovered(
+        ref,
+        const [],
+        () => ref
+            .watch(storeProvider)
+            .watchThread(id.radioKey, id.thread, console: true),
+      ),
     );
 
 final reachabilityProvider =

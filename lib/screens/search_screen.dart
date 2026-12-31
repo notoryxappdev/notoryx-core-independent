@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/cover_mode.dart';
 import '../app/gifs.dart';
 import '../data/data.dart';
 import 'conversation_screen.dart';
@@ -39,9 +40,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   Future<void> _search(String text) async {
-    final results = await ref
-        .read(storeProvider)
-        .searchMessages(widget.radioKey, text);
+    final results = ref.read(coverModeProvider)
+        ? const <Message>[]
+        : await ref.read(storeProvider).searchMessages(widget.radioKey, text);
     if (!mounted) return;
     setState(() {
       _results = results;

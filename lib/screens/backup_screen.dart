@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/backup_service.dart';
 import '../app/connection.dart';
+import '../app/cover_mode.dart';
 import '../data/backup_crypto.dart';
 import '../data/core_import.dart';
 import '../l10n/l10n.dart';
 import 'key_loss_guard.dart';
+import 'pin_pad.dart';
 
 /// Save everything to an encrypted file, or bring it back on a new phone.
 class BackupScreen extends ConsumerStatefulWidget {
@@ -160,6 +162,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // This screen would give the cover away, so it asks for the real PIN.
+    if (ref.watch(coverModeProvider)) return const CoverGate();
     final theme = Theme.of(context);
     final state = ref.watch(connectionProvider);
     final disconnected = state is Disconnected || state is ViewingSaved;
