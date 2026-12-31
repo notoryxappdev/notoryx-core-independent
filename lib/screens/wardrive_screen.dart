@@ -91,7 +91,7 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> {
         final yes = await askFirst(
           context,
           title: l10n.wdChannelAsk(channel),
-          body: l10n.wdChannelAskBody(channel, wardrivePingText),
+          body: l10n.wdChannelAskBody(wardrivePingText, channel),
           yes: l10n.wdChannelAgree,
         );
         if (!yes || !mounted) return;
