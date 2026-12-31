@@ -184,8 +184,8 @@ final class LocalMessageNotifier implements MessageNotifier {
   void Function(NotificationPayload tapped)? _onOpen;
 
   /// Whether this is a Linux session with nowhere to show notifications.
-  static final _nowhere = noNotificationBus(
-    linux: Platform.isLinux,
+  static bool get _nowhere => noNotificationBus(
+    linux: defaultTargetPlatform == TargetPlatform.linux,
     environment: Platform.environment,
   );
 
