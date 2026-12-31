@@ -11,6 +11,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../data/data.dart';
 import '../radio/radio.dart';
+import 'check_in_alarm.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
 import 'language.dart';
@@ -594,7 +595,11 @@ final checkInWatchdogProvider = Provider<void>((ref) {
     final radioKey = ref.read(radioKeyProvider);
     if (!now.isBefore(due) && !reminded) {
       reminded = true;
-      if (target != null && radioKey != null) {
+      if (target != null &&
+          radioKey != null &&
+          // The phone may have shown its own copy of this reminder already.
+          !(await notifier.showing()).contains(checkInReminderId)) {
+        await takeBackCheckInAlarm(ref);
         final chat = await chatLinkFor(
           ref.read(storeProvider),
           radioKey,

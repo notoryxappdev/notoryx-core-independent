@@ -48,7 +48,7 @@ import 'scheduled_screen.dart';
 import 'tak_screen.dart';
 import 'timeline_screen.dart';
 import 'track_log_screen.dart';
-import 'trip_brief_screen.dart';
+import 'trip_hub_screen.dart';
 import 'wardrive_screen.dart';
 import 'who_repeats_me_screen.dart';
 import 'zone_alerts_screen.dart';
@@ -364,12 +364,12 @@ final List<ToolEntry> allTools = [
     page: () => const AlertsScreen(),
   ),
   ToolEntry(
-    id: 'trip-brief',
+    id: 'trip',
     section: ToolSection.safety,
     icon: Icons.hiking,
-    title: (l) => l.tripBrief,
-    page: () => const TripBriefScreen(),
-    needsRadio: true,
+    title: (l) => l.tripPlan,
+    subtitle: (l) => l.tripToolSubtitle,
+    page: () => const TripHubScreen(),
   ),
   // Privacy and backup
   ToolEntry(
