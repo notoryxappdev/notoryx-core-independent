@@ -117,8 +117,32 @@ void main() {
     await app.tap(
       find.descendant(of: find.byType(BottomSheet), matching: find.text('Sam')),
     );
+    // Only one end was picked, so nothing is asked for yet.
+    expect(requests, 0);
+    await app.tap(keyed('los-end-A'));
+    await app.tap(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Ridge Relay'),
+      ),
+    );
     expect(requests, 1);
-    expect(find.textContaining('to Sam'), findsOneWidget);
+    expect(find.text('Ridge Relay to Sam'), findsOneWidget);
+    await app.close();
+  });
+
+  testWidgets('findings go with the point they were for', (tester) async {
+    final app = await open(tester);
+    await app.tap(keyed('los-add'));
+    await app.tap(find.bySemanticsLabel('Sam'));
+    await app.tap(find.bySemanticsLabel('Point 1'));
+    expect(status(tester), isNot(startsWith('Not checked yet')));
+    await app.tap(keyed('los-clear'));
+    await app.tap(find.widgetWithText(FilledButton, 'Remove'));
+    expect(keyed('los-added-1'), findsNothing);
+    if (keyed('los-status').evaluate().isNotEmpty) {
+      expect(status(tester), startsWith('Not checked yet'));
+    }
     await app.close();
   });
 

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/cover_mode.dart';
 import 'package:notoryx_core/app/coverage_capture.dart';
+import 'package:notoryx_core/app/coverage_sharing.dart' show coverageProbeEvery;
 
 import '../support/connected_app.dart';
 import '../support/coverage_rig.dart';
@@ -24,6 +25,7 @@ CaptureObservation _seen(
   pathHex: '',
   recorderLatitude: lat,
   recorderLongitude: lon,
+  positionSource: lat == null ? null : capturePhone,
   rssi: -90,
   snr: snr,
   frequencyKhz: 910525,
@@ -49,7 +51,7 @@ void main() {
       expect(
         lines[1],
         '2026-12-30T12:00:00.000Z,ab,Ridge Relay,repeater,0,,,,46.5,8.25,'
-        '-90,5.0,,,910525,62500,,,bluetooth',
+        '-90,5.0,,,910525,62500,,,bluetooth,phone',
       );
       expect(_seen('ab').toJson().keys, captureColumns);
     });
@@ -121,6 +123,7 @@ void main() {
     Future<(ConnectedApp, ProviderContainer)> open(
       WidgetTester tester, {
       Future<void> Function(ConnectedApp app)? before,
+      (double, double)? radioAt,
     }) async {
       rig = CoverageRig();
       final app = await ConnectedApp.open(
@@ -128,6 +131,9 @@ void main() {
         home: (_) => const Placeholder(),
         clock: () => rig.now,
         before: before,
+        prepare: (radio) => radio
+          ..latitude = radioAt?.$1
+          ..longitude = radioAt?.$2,
         overrides: rig.overrides,
       );
       final c = containerOf(tester, Placeholder);
@@ -193,6 +199,49 @@ void main() {
         () => app.store.setting('$captureDataPrefix${kept.id}'),
       );
       expect(readCaptureData(data), hasLength(2));
+      await app.close();
+    });
+
+    testWidgets('GPS is asked while standing still', (tester) async {
+      final (app, c) = await open(tester, radioAt: (40, -75));
+      final capture = c.read(coverageCaptureProvider.notifier);
+      await app.act(capture.start);
+      // Not one position arrives by itself.
+      for (var i = 0; i < 6; i++) {
+        rig.now = rig.now.add(coverageProbeEvery);
+        rig.probe = rig.fix(46.503, 8.253);
+        await tester.pump(coverageProbeEvery);
+        await app.settle(1);
+      }
+      await app.hear(nodeAdvert(at: 100, key: 7));
+      var seen = c.read(captureLiveProvider).last;
+      expect((seen.recorderLatitude, seen.positionSource), (46.503, 'phone'));
+
+      // Without GPS for minutes there is no place, and the one set in the
+      // radio isn't taken for it.
+      rig.probe = null;
+      rig.now = rig.now.add(const Duration(minutes: 5));
+      await app.hear(nodeAdvert(at: 101, key: 7));
+      seen = c.read(captureLiveProvider).last;
+      expect((seen.recorderLatitude, seen.positionSource), (null, null));
+
+      await app.act(capture.stop);
+      final asked = rig.probes;
+      await tester.pump(coverageProbeEvery * 3);
+      expect(rig.probes, asked);
+      await app.close();
+    });
+
+    testWidgets('a phone without a position uses the radio’s, and says so', (
+      tester,
+    ) async {
+      final (app, c) = await open(tester, radioAt: (40, -75));
+      final capture = c.read(coverageCaptureProvider.notifier);
+      await app.act(capture.start);
+      await app.hear(nodeAdvert(at: 100, key: 7));
+      final seen = c.read(captureLiveProvider).single;
+      expect((seen.recorderLatitude, seen.positionSource), (40, 'radio'));
+      await app.act(capture.stop);
       await app.close();
     });
 

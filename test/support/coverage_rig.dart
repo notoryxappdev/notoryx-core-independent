@@ -75,11 +75,19 @@ class CoverageRig {
   bool allowed = true;
   bool wifi = true;
   CoverageFix? lastKnown;
+
+  /// Heavy work that waits until it is let go, when set.
+  Completer<void>? workGate;
   final saved = <({String name, String text})>[];
   String? picked;
 
   CoverageFix fix(double lat, double lon, {double accuracy = 8}) =>
       (latitude: lat, longitude: lon, accuracy: accuracy, time: now);
+
+  Future<T> _work<T>(T Function() work) async {
+    await workGate?.future;
+    return work();
+  }
 
   List<Override> get overrides => [
     coverageVaultProvider.overrideWithValue(vault),
@@ -102,6 +110,8 @@ class CoverageRig {
       return true;
     }),
     coverageReportPickerProvider.overrideWithValue(() async => picked),
+    // On the spot: another thread can't answer in a test's own time.
+    coverageWorkProvider.overrideWithValue(_work),
     mapTilesProvider.overrideWithValue(null),
   ];
 }

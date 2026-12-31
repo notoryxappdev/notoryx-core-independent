@@ -128,8 +128,56 @@ void main() {
     });
 
     test('choosing the other end’s point swaps them', () async {
-      await c.read(losCheckProvider.notifier).choose('added:2', first: true);
+      final los = c.read(losCheckProvider.notifier);
+      await los.tap('added:1');
+      await los.tap('added:2');
+      await los.choose('added:2', first: true);
       expect(ends(), ('Point 2', 'Point 1'));
+    });
+
+    test('the first one chosen leaves the other end open', () async {
+      final los = c.read(losCheckProvider.notifier);
+      await los.choose('added:3', first: false);
+      expect(ends(), (null, 'Point 3'));
+      expect(requests, 0);
+      await los.choose('added:1', first: true);
+      expect(ends(), ('Point 1', 'Point 3'));
+      expect(requests, 1);
+    });
+
+    test('findings go when an end is removed or replaced', () async {
+      final los = c.read(losCheckProvider.notifier);
+      final points = c.read(addedPointsProvider.notifier);
+      await los.tap('added:1');
+      await los.tap('added:3');
+      expect(c.read(losGroundProvider), isNotNull);
+      await points.remove('3');
+      await settle();
+      expect(c.read(losGroundProvider), isNull);
+      // A new point has the name, but isn't the one that was checked.
+      final added = await points.add(const LatLng(41, -75), (n) => 'Point $n');
+      await settle();
+      expect(added, isNot('3'));
+      expect(ends(), ('Point 1', null));
+      expect(c.read(losGroundProvider), isNull);
+    });
+
+    test('findings go when an end has moved', () async {
+      await c.read(losCheckProvider.notifier).check();
+      expect(c.read(losGroundProvider), isNotNull);
+      await c
+          .read(addedPointsProvider.notifier)
+          .change(
+            (all) => [
+              for (final p in all)
+                p.id == '2'
+                    ? (id: p.id, name: p.name, at: const LatLng(40.2, -75))
+                    : p,
+            ],
+          );
+      await settle();
+      expect(ends(), ('Point 1', 'Point 2'));
+      expect(c.read(losGroundProvider), isNull);
     });
 
     test('a failure is told, and trying again works', () async {

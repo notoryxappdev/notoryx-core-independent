@@ -165,6 +165,21 @@ void main() {
     expect(c.read(addedPointsProvider).value, isEmpty);
   });
 
+  test('a removed point’s id is never given to another', () async {
+    final c = start();
+    final points = c.read(addedPointsProvider.notifier);
+    String name(int n) => 'Point $n';
+    await points.add(at, name);
+    final second = await points.add(at, name);
+    await points.remove(second!);
+    final third = await points.add(at, name);
+    await points.clear();
+    final fourth = await points.add(at, name);
+    expect({second, third, fourth}, hasLength(3));
+    await settle();
+    expect(c.read(addedPointsProvider).value!.single.name, 'Point 1');
+  });
+
   test('under the cover nothing stored shows, and nothing is stored', () async {
     final c = start();
     await keep(c);
