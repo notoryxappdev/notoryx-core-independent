@@ -525,7 +525,11 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     void done() {
       if (quick != null) return;
       _clearBox();
-      if (mounted) setState(() => _replyTo = null);
+      if (!mounted) return;
+      setState(() => _replyTo = null);
+      // Someone who sends wants to see it in the chat. What others write
+      // never moves the view.
+      if (_scroll.hasClients) _scroll.jumpTo(0);
     }
 
     if (_limitUnusable()) return;

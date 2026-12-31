@@ -219,15 +219,12 @@ void main() {
     await app.run(() => app.store.inOneStep(() => posts(app, 25, from: 62)));
     expect(tester.getTopLeft(find.text(reading)).dy, closeTo(y, 1));
 
-    // Nor does sending, and the keyboard only takes room from below.
+    // The person's own message is what they want to see next.
     await tester.enterText(find.byType(TextField), 'from up here');
     await app.settle(3);
-    final before = tester.getTopLeft(find.text(reading)).dy;
     await app.tap(find.byTooltip('Send'));
-    expect(tester.getTopLeft(find.text(reading)).dy, closeTo(before, 25));
-    expect(find.text('from up here'), findsNothing);
-    await app.tap(find.byTooltip('Go to the newest message'));
     expect(find.text('from up here'), findsOneWidget);
+    expect(find.text(reading), findsNothing);
     await app.close();
   });
 
