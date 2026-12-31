@@ -158,15 +158,19 @@ class RulesScreen extends ConsumerWidget {
             ],
           ),
         ),
-      SectionLabel(
-        l10n.ruleLog,
-        trailing: log.isEmpty
-            ? null
-            : TextButton(
-                onPressed: () => unawaited(store.clearLog()),
-                child: Text(l10n.clearLog),
-              ),
-      ),
+      SectionLabel(l10n.ruleLog),
+      // On its own line, because beside a title large text has no room.
+      if (log.isNotEmpty)
+        Padding(
+          padding: _cardMargin,
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: () => unawaited(store.clearLog()),
+              child: Text(l10n.clearLog),
+            ),
+          ),
+        ),
       if (log.isEmpty)
         Padding(padding: _cardMargin, child: Text(l10n.ruleLogNone)),
     ];

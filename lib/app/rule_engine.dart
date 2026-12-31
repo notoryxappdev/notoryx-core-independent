@@ -132,7 +132,7 @@ class RuleEngine {
       for (final (i, c) in rule.conditions.indexed) {
         final key = _key(rule, i);
         if (c.isEvent) {
-          switch (_timeOf(c, key, at)) {
+          switch (_timeOf(c, key, at, settled)) {
             case _Due.now:
               cause ??= c;
             case _Due.missed:
@@ -307,7 +307,7 @@ class RuleEngine {
     }
   }
 
-  _Due _timeOf(RuleCondition c, String key, DateTime at) {
+  _Due _timeOf(RuleCondition c, String key, DateTime at, bool settled) {
     if (c is! DailyCondition && c is! EveryCondition) return _Due.no;
     final last = times[key];
     // New, or the clock was set back since.
@@ -315,6 +315,9 @@ class RuleEngine {
       times[key] = at;
       return _Due.no;
     }
+    // A time that passed while the app was closed waits for the radio, or
+    // its message would have nowhere to go.
+    if (!settled) return _Due.no;
     final Duration late, grace;
     if (c is EveryCondition) {
       final interval = Duration(minutes: c.minutes);
