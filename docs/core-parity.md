@@ -166,20 +166,20 @@ air, the Android widget and tile, and the Linux app all need real devices.
 Tested against scripted radios and made up servers, not yet on a real radio or
 phone.
 
-- [ ] Whether a repeater passed on your channel message, how often and by whom
-- [ ] Asking the online analyzer who heard one message
-- [ ] Channel messages your radio missed, from the internet, for a chosen area
-- [ ] Calls for help in the open emergency format raise the alarm
-- [ ] Tapping a quote goes to the message, and a chat opens at the first new one
-- [ ] More emoji to react with
-- [ ] A person's details, route, readings and commands from their chat
-- [ ] Searching chats by name, your own order and other sort orders
-- [ ] Switches for direct and channel alerts, and how much an alert shows
-- [ ] Spam filter: skip a channel, several names, long runs, number of copies
-- [ ] Reading new messages aloud by themselves
-- [ ] Translating new messages by themselves, and your own before sending
-- [ ] Shorter Cyrillic messages with letters that look the same
-- [ ] Number of tries for a direct message
+- [x] Whether a repeater passed on your channel message, how often and by whom
+- [x] Asking the online analyzer who heard one message
+- [x] Channel messages your radio missed, from the internet, for a chosen area
+- [x] Calls for help in the open emergency format raise the alarm
+- [x] Tapping a quote goes to the message, and a chat opens at the first new one
+- [x] More emoji to react with
+- [x] A person's details, route, readings and commands from their chat
+- [x] Searching chats by name, your own order and other sort orders
+- [x] Switches for direct and channel alerts, and how much an alert shows
+- [x] Spam filter: skip a channel, several names, long runs, number of copies
+- [x] Reading new messages aloud by themselves
+- [x] Translating new messages by themselves, and your own before sending
+- [x] Shorter Cyrillic messages with letters that look the same
+- [x] Number of tries for a direct message
 
 ## Batch 9: what a fresh comparison found
 

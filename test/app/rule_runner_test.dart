@@ -523,7 +523,7 @@ void main() {
       rule([const NotifyAction()]),
     ]);
     await direct('where is the secret hut');
-    expect(notifier.shown.single.title, 'NOTORYX Core');
+    expect(notifier.shown.single.title, 'NOTORYX Independent');
     expect(notifier.shown.single.body, isNot(contains('hut')));
   });
 

@@ -780,7 +780,7 @@ class RuleRunner {
         .read(messageNotifierProvider)
         .show(
           id: 'rule|${f.rule.id}'.hashCode & 0x7fffffff,
-          title: locked ? 'NOTORYX Core' : f.rule.name,
+          title: locked ? 'NOTORYX Independent' : f.rule.name,
           body: locked ? l10n.ruleLockedBody : body,
           chat: (thread: '', title: '', isChannel: false),
           kind: AlertKind.automation,

@@ -248,14 +248,14 @@ void main() {
       );
       await posts(1);
       final shown = notifier.shown.single;
-      expect(shown.title, 'NOTORYX Core');
+      expect(shown.title, 'NOTORYX Independent');
       expect(shown.body, isNot(contains('post')));
       expect(shown.canReply, isFalse);
 
       await posts(6, from: 2);
       now = now.add(summaryAfter);
       await posts(1, from: 8);
-      expect(notifier.shown.last.title, 'NOTORYX Core');
+      expect(notifier.shown.last.title, 'NOTORYX Independent');
       // The newest one alerted by itself, and doesn't count.
       expect(notifier.shown.last.body, '2 new posts');
       expect(notifier.shown.last.canReply, isFalse);

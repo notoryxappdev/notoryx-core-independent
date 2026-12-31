@@ -109,7 +109,7 @@ Future<void> _showUnsent(
   id: _noticeId(at),
   title: hiddenAs == null
       ? payload.unsentTitle ?? payload.chat.title
-      : 'NOTORYX Core',
+      : 'NOTORYX Independent',
   body: hiddenAs ?? [text, ?payload.unsentHint].join('\n'),
   chat: payload.chat,
   kind: AlertKind.of(payload.chat),
@@ -374,7 +374,7 @@ class NotificationReplies {
     final hidden = shows == AlertShows.nothing && !asked;
     await _notifier.show(
       id: _noticeId(_now()),
-      title: hidden ? 'NOTORYX Core' : title,
+      title: hidden ? 'NOTORYX Independent' : title,
       body: hidden ? _l10n.clangNotSent : body,
       chat: chat,
       kind: AlertKind.of(chat),

@@ -32,7 +32,7 @@ void main() {
 
   const pinLock = '{"enabled":true,"seconds":60,"method":"pin"}';
   const eitherLock = '{"enabled":true,"seconds":60,"method":"either"}';
-  const locked = 'NOTORYX Core is locked';
+  const locked = 'NOTORYX Independent is locked';
   const wrong = 'That PIN didn’t work.';
 
   setUp(() {

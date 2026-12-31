@@ -55,7 +55,7 @@ Future<AuthResult> _askPhone() async {
   try {
     if (!await auth.isDeviceSupported()) return AuthResult.unavailable;
     final ok = await auth.authenticate(
-      localizedReason: 'Unlock NOTORYX Core',
+      localizedReason: 'Unlock NOTORYX Independent',
       persistAcrossBackgrounding: true,
     );
     return ok ? AuthResult.success : AuthResult.failed;

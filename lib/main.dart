@@ -80,7 +80,7 @@ final _navigator = GlobalKey<NavigatorState>();
 /// Lets the cover take away notices that are still showing.
 final _messenger = GlobalKey<ScaffoldMessengerState>();
 
-/// Root widget for NOTORYX Core.
+/// Root widget of the app.
 class NotoryxApp extends ConsumerWidget {
   const NotoryxApp({super.key});
 
@@ -115,7 +115,7 @@ class NotoryxApp extends ConsumerWidget {
       }
     });
     return MaterialApp(
-      title: 'NOTORYX Core',
+      title: 'NOTORYX Independent',
       navigatorKey: _navigator,
       scaffoldMessengerKey: _messenger,
       theme: themes.light,
@@ -303,7 +303,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
             .read(connectionProvider.notifier)
             .viewSaved(
               radioKey: radio?.publicKey ?? '',
-              radioName: radio?.name ?? 'NOTORYX Core',
+              radioName: radio?.name ?? 'NOTORYX Independent',
               error: error,
             );
       });

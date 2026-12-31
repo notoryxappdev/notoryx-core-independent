@@ -294,7 +294,7 @@ void main() {
     expect(under, hasLength(2));
     expect(under.last.kind, AlertKind.safety);
     for (final n in under) {
-      expect(n.title, 'NOTORYX Core');
+      expect(n.title, 'NOTORYX Independent');
       expect(n.body, 'New message');
       expect(n.chat, (thread: '', title: '', isChannel: false));
       expect(n.radioKey, isNull);
@@ -329,7 +329,7 @@ void main() {
     );
     expect(notifier.shown.last, (
       id: 41,
-      title: 'NOTORYX Core',
+      title: 'NOTORYX Independent',
       body: 'New message',
       chat: (thread: '', title: '', isChannel: false),
       kind: AlertKind.safety,

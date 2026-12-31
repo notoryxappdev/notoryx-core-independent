@@ -435,7 +435,7 @@ final class CoverNotifier implements MessageNotifier {
   }) => covered()
       ? _phone.show(
           id: id,
-          title: 'NOTORYX Core',
+          title: 'NOTORYX Independent',
           body: l10n().newMessageHidden,
           chat: (thread: '', title: '', isChannel: false),
           kind: kind,
@@ -659,7 +659,7 @@ class _MessageAlerts {
         .show(
           id: summaryId(from.radioKey, ''),
           title: locked || shows == AlertShows.nothing || name.trim().isEmpty
-              ? 'NOTORYX Core'
+              ? 'NOTORYX Independent'
               : name,
           body: _ref.read(appL10nProvider).mradioCollected(all.length),
           chat: (thread: '', title: '', isChannel: false),
@@ -803,7 +803,7 @@ class _MessageAlerts {
               ? message.id
               : summaryId(message.radioKey, message.thread),
           title: silent
-              ? 'NOTORYX Core'
+              ? 'NOTORYX Independent'
               : mentioned
               ? '${l10n.mentionedYou(chat.title)}$on'
               : '${chat.title}$on',

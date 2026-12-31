@@ -111,7 +111,7 @@ void main() {
     await rig.post('Ridge: @[Base] where are you?');
     await rig.post('Ridge: lunch');
     for (final n in rig.notifier.shown) {
-      expect(n.title, 'NOTORYX Core');
+      expect(n.title, 'NOTORYX Independent');
       expect(n.body, 'New message');
       expect(n.canReply, isFalse);
     }
@@ -126,7 +126,7 @@ void main() {
       jsonEncode({'enabled': true, 'seconds': 60}),
     );
     await rig.post('Ridge: SOS at the ford again');
-    expect(rig.notifier.shown.last.title, 'NOTORYX Core');
+    expect(rig.notifier.shown.last.title, 'NOTORYX Independent');
     expect(rig.notifier.shown.last.body, 'New message');
   });
 
@@ -160,7 +160,7 @@ void main() {
     );
     await pumpEventQueue(times: 200);
     final shown = rig.notifier.shown.single;
-    expect(shown.title, 'NOTORYX Core');
+    expect(shown.title, 'NOTORYX Independent');
     expect(shown.body, 'A reply you wrote wasn’t sent. Tap to open the app.');
     expect(shown.draft, 'Meet at the hut');
     // A tap asks for it, so then it is told.
