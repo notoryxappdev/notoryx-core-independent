@@ -1197,6 +1197,31 @@ class MeshSync {
     });
   }
 
+  /// Posts [text] to channel [slot] without keeping it in the chat, for the
+  /// many short pings of a wardrive. Returns the time it carries, by which
+  /// its echoes are known. Throws when the radio doesn't take it.
+  Future<int> postPing(int slot, String text, {String? region, DateTime? now}) async {
+    final sentAt = _seconds(now);
+    // In turn with other posts, for the same reason as in [_post].
+    final before = _posting;
+    final turn = Completer<void>();
+    _posting = turn.future;
+    await before;
+    try {
+      final scoped = region != null && await _setScope(regionKey(region));
+      try {
+        await _session.run(
+          SendChannelText(channel: slot, text: text, timestamp: sentAt),
+        );
+      } finally {
+        if (scoped) await _setScope(null);
+      }
+    } finally {
+      turn.complete();
+    }
+    return sentAt;
+  }
+
   /// Puts channel message [id] on the air. [text] is it before compression.
   Future<void> _post(
     int id,
