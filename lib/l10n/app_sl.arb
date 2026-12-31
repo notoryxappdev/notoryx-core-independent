@@ -4064,5 +4064,18 @@
   "mradioSosOffer": "Radio v uporabi je zunaj dosega. Uporabite drugega, da se vaš SOS nadaljuje.",
   "mradioSosUse": "Uporabi {name}",
   "mradioSosNobody": "Ta radio nima nikogar od ljudi in nobenega od kanalov, kamor je šel vaš SOS, zato se tukaj ne more nadaljevati. Izberite, koga poklicati.",
-  "mradioSosElsewhere": "Vaš SOS se nadaljuje s tem radiem, vendar ne do vseh istih ljudi. Tapnite za preverjanje."
+  "mradioSosElsewhere": "Vaš SOS se nadaljuje s tem radiem, vendar ne do vseh istih ljudi. Tapnite za preverjanje.",
+  "clangAlertDirect": "Opozorila za neposredna sporočila",
+  "clangAlertDirectDetail": "Velja tudi za objave v sobah. Na klice na pomoč ste vedno opozorjeni.",
+  "clangAlertChannels": "Opozorila za sporočila v kanalih",
+  "clangAlertChannelsDetail": "Ko je izklopljeno, tudi omembe ne opozarjajo. Klici na pomoč vedno opozorijo.",
+  "clangShows": "Kaj pokaže opozorilo",
+  "clangShowsDetail": "Klici na pomoč so prikazani v celoti, razen če je aplikacija zaklenjena.",
+  "clangShowsSystem": "O tem, kaj pokaže zaklenjeni zaslon, odločajo nastavitve sistema.",
+  "clangShowsAll": "Vse",
+  "clangShowsUnlocked": "Vse, vendar ne na zaklenjenem zaslonu",
+  "clangShowsNothing": "Samo to, da je prišlo novo sporočilo",
+  "clangDirectOff": "Opozorila za neposredna sporočila so izklopljena za vse klepete, zato opozarjajo samo klici na pomoč. Ta izbira bo spet veljala, ko jih vklopite.",
+  "clangChannelsOff": "Opozorila za sporočila v kanalih so izklopljena za vse kanale, zato opozarjajo samo klici na pomoč. Ta izbira bo spet veljala, ko jih vklopite.",
+  "clangNotSent": "Vaš odgovor ni bil poslan. Tapnite, da odprete aplikacijo."
 }

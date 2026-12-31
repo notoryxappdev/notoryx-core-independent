@@ -4064,5 +4064,18 @@
   "mradioSosOffer": "Radion som används är utom räckhåll. Använd en annan så att ditt SOS fortsätter.",
   "mradioSosUse": "Använd {name}",
   "mradioSosNobody": "Den här radion har ingen av de personer eller kanaler som ditt SOS gick till, så det kan inte fortsätta här. Välj vem du ropar på.",
-  "mradioSosElsewhere": "Ditt SOS fortsätter med den här radion, men inte till alla samma personer. Tryck för att kontrollera."
+  "mradioSosElsewhere": "Ditt SOS fortsätter med den här radion, men inte till alla samma personer. Tryck för att kontrollera.",
+  "clangAlertDirect": "Aviseringar för direktmeddelanden",
+  "clangAlertDirectDetail": "Gäller även inlägg i rum. Rop på hjälp aviseras alltid.",
+  "clangAlertChannels": "Aviseringar för kanalmeddelanden",
+  "clangAlertChannelsDetail": "När detta är av aviseras inte heller omnämnanden. Rop på hjälp aviseras alltid.",
+  "clangShows": "Vad en avisering visar",
+  "clangShowsDetail": "Rop på hjälp visas i sin helhet, om inte appen är låst.",
+  "clangShowsSystem": "Systemets egna inställningar avgör vad låsskärmen visar.",
+  "clangShowsAll": "Allt",
+  "clangShowsUnlocked": "Allt, men inte på låsskärmen",
+  "clangShowsNothing": "Bara att det finns ett nytt meddelande",
+  "clangDirectOff": "Aviseringar för direktmeddelanden är avstängda för alla chattar, så bara rop på hjälp aviseras. Det här valet gäller igen när du slår på dem.",
+  "clangChannelsOff": "Aviseringar för kanalmeddelanden är avstängda för alla kanaler, så bara rop på hjälp aviseras. Det här valet gäller igen när du slår på dem.",
+  "clangNotSent": "Ett svar du skrev skickades inte. Tryck för att öppna appen."
 }

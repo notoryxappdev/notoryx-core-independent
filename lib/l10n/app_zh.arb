@@ -4064,5 +4064,18 @@
   "mradioSosOffer": "正在使用的电台无法连接。请使用另一台，让您的 SOS 继续。",
   "mradioSosUse": "使用 {name}",
   "mradioSosNobody": "这台电台没有您的 SOS 发送过的任何人或频道，因此无法在这里继续。请选择向谁求助。",
-  "mradioSosElsewhere": "您的 SOS 通过这台电台继续，但不会发给所有原来的人。点按查看。"
+  "mradioSosElsewhere": "您的 SOS 通过这台电台继续，但不会发给所有原来的人。点按查看。",
+  "clangAlertDirect": "私信提醒",
+  "clangAlertDirectDetail": "也适用于房间里的帖子。求救始终会提醒。",
+  "clangAlertChannels": "频道消息提醒",
+  "clangAlertChannelsDetail": "关闭后，提到你的消息也不会提醒。求救始终会提醒。",
+  "clangShows": "提醒显示的内容",
+  "clangShowsDetail": "除非应用已锁定，否则求救会完整显示。",
+  "clangShowsSystem": "锁屏上显示什么由系统设置决定。",
+  "clangShowsAll": "全部内容",
+  "clangShowsUnlocked": "全部内容，但不在锁屏上显示",
+  "clangShowsNothing": "只显示有新消息",
+  "clangDirectOff": "所有聊天的私信提醒都已关闭，因此只有求救会提醒。重新打开后，此选择会再次生效。",
+  "clangChannelsOff": "所有频道的消息提醒都已关闭，因此只有求救会提醒。重新打开后，此选择会再次生效。",
+  "clangNotSent": "你写的一条回复没有发出。点按打开应用。"
 }

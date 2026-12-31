@@ -180,6 +180,9 @@ void main() {
   });
 
   testWidgets('without any radio, only what needs none', (tester) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final db = MeshDatabase.inMemory();
     await tester.pumpWidget(
       ProviderScope(
@@ -206,8 +209,8 @@ void main() {
     }
 
     await settle(6);
-    // Busy channels and the three mesh alerts.
-    expect(find.byType(SwitchListTile), findsNWidgets(4));
+    // Direct, channels, busy channels and the three mesh alerts.
+    expect(find.byType(SwitchListTile), findsNWidgets(6));
     await tester.drag(find.byType(ListView), const Offset(0, -900));
     await tester.pump();
     expect(find.text('Zone & trail alerts'), findsOneWidget);

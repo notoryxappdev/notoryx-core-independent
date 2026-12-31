@@ -4064,5 +4064,18 @@
   "mradioSosOffer": "A használt rádió nem érhető el. Használj másikat, hogy az SOS folytatódjon.",
   "mradioSosUse": "{name} használata",
   "mradioSosNobody": "Ezen a rádión nincs meg senki és egyik csatorna sem, ahová az SOS ment, ezért itt nem folytatódhat. Válaszd ki, kit hívsz.",
-  "mradioSosElsewhere": "Az SOS ezzel a rádióval folytatódik, de nem mindenkihez, akihez eddig. Koppints az ellenőrzéshez."
+  "mradioSosElsewhere": "Az SOS ezzel a rádióval folytatódik, de nem mindenkihez, akihez eddig. Koppints az ellenőrzéshez.",
+  "clangAlertDirect": "Értesítés a közvetlen üzenetekről",
+  "clangAlertDirectDetail": "A szobák bejegyzéseire is vonatkozik. A segélykérések mindig értesítenek.",
+  "clangAlertChannels": "Értesítés a csatornák üzeneteiről",
+  "clangAlertChannelsDetail": "Ha ki van kapcsolva, a megemlítések sem értesítenek. A segélykérések mindig.",
+  "clangShows": "Mit mutat egy értesítés",
+  "clangShowsDetail": "A segélykérések teljes szöveggel látszanak, kivéve ha az alkalmazás zárolva van.",
+  "clangShowsSystem": "Hogy mi látszik a zárolási képernyőn, azt a rendszer beállításai döntik el.",
+  "clangShowsAll": "Mindent",
+  "clangShowsUnlocked": "Mindent, de a zárolási képernyőn nem",
+  "clangShowsNothing": "Csak azt, hogy új üzenet jött",
+  "clangDirectOff": "A közvetlen üzenetek értesítései minden csevegésben ki vannak kapcsolva, ezért csak a segélykérések értesítenek. Ez a választás akkor számít újra, ha bekapcsolod őket.",
+  "clangChannelsOff": "A csatornák üzeneteinek értesítései minden csatornán ki vannak kapcsolva, ezért csak a segélykérések értesítenek. Ez a választás akkor számít újra, ha bekapcsolod őket.",
+  "clangNotSent": "Egy válaszod nem lett elküldve. Koppints az alkalmazás megnyitásához."
 }

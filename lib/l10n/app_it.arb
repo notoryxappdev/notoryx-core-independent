@@ -4064,5 +4064,18 @@
   "mradioSosOffer": "La radio in uso è fuori portata. Usane un’altra perché il tuo SOS continui.",
   "mradioSosUse": "Usa {name}",
   "mradioSosNobody": "Questa radio non ha nessuna delle persone o dei canali a cui è andato il tuo SOS, quindi qui non può continuare. Scegli chi chiamare.",
-  "mradioSosElsewhere": "Il tuo SOS continua con questa radio, ma non verso tutte le stesse persone. Tocca per controllare."
+  "mradioSosElsewhere": "Il tuo SOS continua con questa radio, ma non verso tutte le stesse persone. Tocca per controllare.",
+  "clangAlertDirect": "Avvisi per i messaggi diretti",
+  "clangAlertDirectDetail": "Anche per i post nelle stanze. Le richieste di aiuto avvisano sempre.",
+  "clangAlertChannels": "Avvisi per i messaggi dei canali",
+  "clangAlertChannelsDetail": "Se è disattivato, non avvisano neanche le menzioni. Le richieste di aiuto sempre.",
+  "clangShows": "Cosa mostra un avviso",
+  "clangShowsDetail": "Le richieste di aiuto si vedono per intero, a meno che l’app sia bloccata.",
+  "clangShowsSystem": "Le impostazioni del sistema decidono cosa mostra la schermata di blocco.",
+  "clangShowsAll": "Tutto",
+  "clangShowsUnlocked": "Tutto, ma non sulla schermata di blocco",
+  "clangShowsNothing": "Solo che c’è un nuovo messaggio",
+  "clangDirectOff": "Gli avvisi per i messaggi diretti sono disattivati in tutte le chat, quindi avvisano solo le richieste di aiuto. Questa scelta varrà di nuovo quando li riattivi.",
+  "clangChannelsOff": "Gli avvisi per i messaggi dei canali sono disattivati in tutti i canali, quindi avvisano solo le richieste di aiuto. Questa scelta varrà di nuovo quando li riattivi.",
+  "clangNotSent": "Una tua risposta non è stata inviata. Tocca per aprire l’app."
 }

@@ -4064,5 +4064,18 @@
   "mradioSosOffer": "사용 중인 무전기가 닿지 않습니다. SOS가 계속되도록 다른 무전기를 사용하세요.",
   "mradioSosUse": "{name} 사용",
   "mradioSosNobody": "이 무전기에는 SOS를 보낸 사람이나 채널이 없어 여기서 계속할 수 없습니다. 누구를 부를지 선택하세요.",
-  "mradioSosElsewhere": "SOS가 이 무전기로 계속되지만 같은 사람 모두에게 가지는 않습니다. 눌러서 확인하세요."
+  "mradioSosElsewhere": "SOS가 이 무전기로 계속되지만 같은 사람 모두에게 가지는 않습니다. 눌러서 확인하세요.",
+  "clangAlertDirect": "다이렉트 메시지 알림",
+  "clangAlertDirectDetail": "룸의 게시물에도 적용됩니다. 도움 요청은 항상 알립니다.",
+  "clangAlertChannels": "채널 메시지 알림",
+  "clangAlertChannelsDetail": "끄면 언급도 알리지 않습니다. 도움 요청은 항상 알립니다.",
+  "clangShows": "알림에 표시할 내용",
+  "clangShowsDetail": "앱이 잠겨 있지 않으면 도움 요청은 전체 내용을 표시합니다.",
+  "clangShowsSystem": "잠금 화면에 무엇을 표시할지는 시스템 설정에서 정합니다.",
+  "clangShowsAll": "전체",
+  "clangShowsUnlocked": "전체, 단 잠금 화면에는 표시 안 함",
+  "clangShowsNothing": "새 메시지가 있다는 것만",
+  "clangDirectOff": "모든 채팅에서 다이렉트 메시지 알림이 꺼져 있어 도움 요청만 알립니다. 다시 켜면 이 선택이 적용됩니다.",
+  "clangChannelsOff": "모든 채널에서 채널 메시지 알림이 꺼져 있어 도움 요청만 알립니다. 다시 켜면 이 선택이 적용됩니다.",
+  "clangNotSent": "작성한 답장을 보내지 못했습니다. 탭하여 앱을 여세요."
 }

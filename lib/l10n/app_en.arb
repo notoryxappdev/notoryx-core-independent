@@ -6404,5 +6404,18 @@
   "mradioSosUse": "Use {name}",
   "@mradioSosUse": {"placeholders": {"name": {"type": "Object"}}},
   "mradioSosNobody": "This radio has none of the people or channels your SOS went to, so it can’t go on here. Choose who to call.",
-  "mradioSosElsewhere": "Your SOS goes on with this radio, but not to all the same people. Tap to check."
+  "mradioSosElsewhere": "Your SOS goes on with this radio, but not to all the same people. Tap to check.",
+  "clangAlertDirect": "Alerts for direct messages",
+  "clangAlertDirectDetail": "Also for posts in rooms. Calls for help always alert.",
+  "clangAlertChannels": "Alerts for channel messages",
+  "clangAlertChannelsDetail": "When this is off, mentions don’t alert either. Calls for help always do.",
+  "clangShows": "What an alert shows",
+  "clangShowsDetail": "Calls for help are shown in full, unless the app is locked.",
+  "clangShowsSystem": "Your system’s own settings decide what the lock screen shows.",
+  "clangShowsAll": "Everything",
+  "clangShowsUnlocked": "Everything, but not on the lock screen",
+  "clangShowsNothing": "Only that there is a new message",
+  "clangDirectOff": "Alerts for direct messages are turned off for all chats, so only calls for help alert. This choice counts again once they are on.",
+  "clangChannelsOff": "Alerts for channel messages are turned off for all channels, so only calls for help alert. This choice counts again once they are on.",
+  "clangNotSent": "A reply you wrote wasn’t sent. Tap to open the app."
 }

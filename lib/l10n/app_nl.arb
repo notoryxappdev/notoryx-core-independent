@@ -4064,5 +4064,18 @@
   "mradioSosOffer": "De radio in gebruik is buiten bereik. Gebruik een andere zodat je SOS doorgaat.",
   "mradioSosUse": "{name} gebruiken",
   "mradioSosNobody": "Deze radio heeft niemand en geen kanaal waar je SOS naartoe ging, dus hier kan die niet doorgaan. Kies wie je roept.",
-  "mradioSosElsewhere": "Je SOS gaat door met deze radio, maar niet naar al dezelfde mensen. Tik om te controleren."
+  "mradioSosElsewhere": "Je SOS gaat door met deze radio, maar niet naar al dezelfde mensen. Tik om te controleren.",
+  "clangAlertDirect": "Meldingen voor privéberichten",
+  "clangAlertDirectDetail": "Ook voor berichten in ruimtes. Hulproepen worden altijd gemeld.",
+  "clangAlertChannels": "Meldingen voor kanaalberichten",
+  "clangAlertChannelsDetail": "Staat dit uit, dan worden ook vermeldingen niet gemeld. Hulproepen altijd.",
+  "clangShows": "Wat een melding laat zien",
+  "clangShowsDetail": "Hulproepen worden volledig getoond, tenzij de app vergrendeld is.",
+  "clangShowsSystem": "De instellingen van je systeem bepalen wat het vergrendelscherm toont.",
+  "clangShowsAll": "Alles",
+  "clangShowsUnlocked": "Alles, maar niet op het vergrendelscherm",
+  "clangShowsNothing": "Alleen dat er een nieuw bericht is",
+  "clangDirectOff": "Meldingen voor privéberichten staan voor alle chats uit, dus alleen hulproepen worden gemeld. Deze keuze telt weer zodra ze aan staan.",
+  "clangChannelsOff": "Meldingen voor kanaalberichten staan voor alle kanalen uit, dus alleen hulproepen worden gemeld. Deze keuze telt weer zodra ze aan staan.",
+  "clangNotSent": "Een antwoord van jou is niet verstuurd. Tik om de app te openen."
 }

@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/data.dart';
 import '../radio/radio.dart';
+import 'alert_choices.dart';
 import 'app_lock.dart';
 import 'auto_send.dart';
 import 'area_messages.dart' show chatLimitedProvider;
@@ -18,6 +19,7 @@ import 'automated_text.dart';
 import 'battery_level.dart';
 import 'blocking.dart';
 import 'bots.dart' show botMaxAge, isSafetyTraffic;
+import 'calls_for_help.dart';
 import 'chat_send.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
@@ -766,7 +768,12 @@ class RuleRunner {
 
   Future<void> _notify(RuleFiring f, String body) async {
     // A locked app shows no texts on the lock screen.
-    final locked = parseAppLock(await _store.setting(appLockSetting)).enabled;
+    var locked = parseAppLock(await _store.setting(appLockSetting)).enabled;
+    // One about a message shows no more of it than the message's own alert.
+    final shows = f.text == null || callsForHelp(f.text!)
+        ? AlertShows.everything
+        : (await readAlertChoices(_store)).shows;
+    if (shows == AlertShows.nothing) locked = true;
     final l10n = _ref.read(appL10nProvider);
     if (_covered) return;
     await _ref
@@ -777,6 +784,7 @@ class RuleRunner {
           body: locked ? l10n.ruleLockedBody : body,
           chat: (thread: '', title: '', isChannel: false),
           kind: AlertKind.automation,
+          offLockScreen: shows == AlertShows.offLockScreen,
         );
   }
 

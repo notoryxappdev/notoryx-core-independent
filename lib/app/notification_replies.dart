@@ -16,7 +16,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/data.dart';
 import '../l10n/l10n.dart';
+import 'alert_choices.dart';
 import 'area_messages.dart';
+import 'calls_for_help.dart';
 import 'chat_send.dart';
 import 'connection.dart';
 import 'language.dart';
@@ -94,21 +96,26 @@ String _asSent(NotificationPayload payload, String text) =>
     };
 
 /// Shows [text], a reply to [payload]'s message, as not sent yet. The iOS app
-/// does the same in `AppDelegate.swift` when none of this can run.
+/// does the same in `AppDelegate.swift` when none of this can run. With
+/// [hiddenAs] it says only that, and the text waits for a tap.
 Future<void> _showUnsent(
   MessageNotifier notifier,
   NotificationPayload payload,
   String text,
-  DateTime at,
-) => notifier.show(
+  DateTime at, {
+  String? hiddenAs,
+}) => notifier.show(
   id: _noticeId(at),
-  title: payload.unsentTitle ?? payload.chat.title,
-  body: [text, ?payload.unsentHint].join('\n'),
+  title: hiddenAs == null
+      ? payload.unsentTitle ?? payload.chat.title
+      : 'NOTORYX Core',
+  body: hiddenAs ?? [text, ?payload.unsentHint].join('\n'),
   chat: payload.chat,
   kind: AlertKind.of(payload.chat),
   radioKey: payload.radioKey,
   sender: payload.sender,
   draft: text,
+  offLockScreen: payload.offLockScreen,
 );
 
 /// Every notice keeps its own place, away from the ids of messages, because
@@ -174,7 +181,14 @@ class NotificationReplies {
       } on Object catch (e) {
         _ref.read(connectionLogProvider).add('notification $action: $e');
         if (action == replyAction) {
-          await _showUnsent(_notifier, payload, text, written);
+          final shows = await _shows(text);
+          await _showUnsent(
+            _notifier,
+            payload,
+            text,
+            written,
+            hiddenAs: shows == AlertShows.nothing ? _l10n.clangNotSent : null,
+          );
         }
       }
     }
@@ -186,7 +200,19 @@ class NotificationReplies {
     String text,
   ) async {
     final chat = payload.chat;
-    if (!await _sameChat(radioKey, chat)) return _tellChanged(chat, text);
+    if (!await _sameChat(radioKey, chat)) {
+      if (await _shows(text) != AlertShows.nothing) {
+        return _tellChanged(chat, text);
+      }
+      // The text is nowhere else. It is told once this is tapped.
+      return _notice(
+        chat,
+        radioKey: radioKey,
+        title: _l10n.notifyNotSent(chat.title),
+        body: text,
+        draft: text,
+      );
+    }
     final body = _asSent(payload, text);
     if (_ref.read(chatLimitedProvider(chat.thread))) {
       // From here it would go to everyone. In the chat it can be limited.
@@ -296,26 +322,44 @@ class NotificationReplies {
       !chat.isChannel ||
       (await chatLinkFor(_store, radioKey, chat.thread)).title == chat.title;
 
-  Future<void> _tellChanged(ChatLink chat, String text) => _notice(
-    // Tapping this can't open that chat: it's gone.
-    (thread: '', title: chat.title, isChannel: false),
-    title: _l10n.notifyNotSent(chat.title),
-    body: '$text\n${_l10n.notifyChannelChanged}',
-  );
+  Future<void> _tellChanged(ChatLink chat, String text, {bool asked = false}) =>
+      _notice(
+        // Tapping this can't open that chat: it's gone.
+        (thread: '', title: chat.title, isChannel: false),
+        title: _l10n.notifyNotSent(chat.title),
+        body: '$text\n${_l10n.notifyChannelChanged}',
+        asked: asked,
+      );
 
+  /// How much a notice about the reply [text] may show, by the same choice
+  /// as an alert for a message.
+  Future<AlertShows> _shows(String text) async => callsForHelp(text)
+      ? AlertShows.everything
+      : (await readAlertChoices(_store)).shows;
+
+  /// Tells what became of a reply. When alerts may say nothing it names no
+  /// chat and no text, unless the person has just [asked] for it by a tap.
   Future<void> _notice(
     ChatLink chat, {
     String? radioKey,
     required String title,
     required String body,
-  }) => _notifier.show(
-    id: _noticeId(_now()),
-    title: title,
-    body: body,
-    chat: chat,
-    kind: AlertKind.of(chat),
-    radioKey: radioKey,
-  );
+    String? draft,
+    bool asked = false,
+  }) async {
+    final shows = await _shows(body);
+    final hidden = shows == AlertShows.nothing && !asked;
+    await _notifier.show(
+      id: _noticeId(_now()),
+      title: hidden ? 'NOTORYX Core' : title,
+      body: hidden ? _l10n.clangNotSent : body,
+      chat: chat,
+      kind: AlertKind.of(chat),
+      radioKey: radioKey,
+      draft: draft,
+      offLockScreen: shows == AlertShows.offLockScreen,
+    );
+  }
 
   /// Whether [tapped]'s chat can be opened while the radio [showing] is the
   /// one on screen.
@@ -340,7 +384,7 @@ class NotificationReplies {
           .read(chatDraftsProvider)
           .add(radioKey, tapped.chat.thread, _asSent(tapped, draft));
     } else {
-      await _tellChanged(tapped.chat, draft);
+      await _tellChanged(tapped.chat, draft, asked: true);
     }
     await _store.saveSetting(
       _lastTakenSetting,

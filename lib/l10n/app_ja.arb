@@ -4064,5 +4064,18 @@
   "mradioSosOffer": "使用中の無線機に届きません。SOSを続けるには別の無線機を使ってください。",
   "mradioSosUse": "{name}を使う",
   "mradioSosNobody": "この無線機には、SOSを送った相手もチャンネルもないため、ここでは続けられません。呼ぶ相手を選んでください。",
-  "mradioSosElsewhere": "SOSはこの無線機で続きますが、同じ相手全員には届きません。タップして確認してください。"
+  "mradioSosElsewhere": "SOSはこの無線機で続きますが、同じ相手全員には届きません。タップして確認してください。",
+  "clangAlertDirect": "ダイレクトメッセージの通知",
+  "clangAlertDirectDetail": "ルームの投稿にも適用されます。救助要請は常に通知します。",
+  "clangAlertChannels": "チャンネルのメッセージの通知",
+  "clangAlertChannelsDetail": "オフにすると、メンションも通知しません。救助要請は常に通知します。",
+  "clangShows": "通知に表示する内容",
+  "clangShowsDetail": "救助要請は、アプリがロックされていない限り全文を表示します。",
+  "clangShowsSystem": "ロック画面に表示する内容は、システムの設定で決まります。",
+  "clangShowsAll": "すべて",
+  "clangShowsUnlocked": "すべて（ロック画面には表示しない）",
+  "clangShowsNothing": "新しいメッセージがあることだけ",
+  "clangDirectOff": "ダイレクトメッセージの通知がすべてのチャットでオフのため、救助要請だけを通知します。オンに戻すと、この選択が再び有効になります。",
+  "clangChannelsOff": "チャンネルのメッセージの通知がすべてのチャンネルでオフのため、救助要請だけを通知します。オンに戻すと、この選択が再び有効になります。",
+  "clangNotSent": "返信が送信されませんでした。タップしてアプリを開いてください。"
 }

@@ -10,6 +10,7 @@ typedef ShownNotification = ({
   bool canReply,
   String? sender,
   String? draft,
+  bool offLockScreen,
 });
 
 /// Records notifications instead of showing them.
@@ -32,6 +33,7 @@ class FakeNotifier implements MessageNotifier {
     bool canReply = false,
     String? sender,
     String? draft,
+    bool offLockScreen = false,
   }) async => shown.add((
     id: id,
     title: title,
@@ -42,6 +44,7 @@ class FakeNotifier implements MessageNotifier {
     canReply: canReply,
     sender: sender,
     draft: draft,
+    offLockScreen: offLockScreen,
   ));
 
   /// What was taken away.

@@ -345,6 +345,27 @@ final List<SettingEntry> allSettings = [
   // Notifications and battery
   SettingEntry.tool('alerts', SettingGroup.alerts),
   SettingEntry.row(
+    'alerts-direct',
+    SettingGroup.alerts,
+    Icons.chat_bubble_outline,
+    (l) => l.clangAlertDirect,
+    () => const AlertsScreen(),
+  ),
+  SettingEntry.row(
+    'alerts-channels',
+    SettingGroup.alerts,
+    Icons.tag,
+    (l) => l.clangAlertChannels,
+    () => const AlertsScreen(),
+  ),
+  SettingEntry.row(
+    'alerts-shows',
+    SettingGroup.alerts,
+    Icons.visibility_outlined,
+    (l) => l.clangShows,
+    () => const AlertsScreen(),
+  ),
+  SettingEntry.row(
     'busy-channels',
     SettingGroup.alerts,
     Icons.summarize_outlined,

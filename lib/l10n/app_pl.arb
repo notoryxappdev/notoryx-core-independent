@@ -4064,5 +4064,18 @@
   "mradioSosOffer": "Używane radio jest poza zasięgiem. Użyj innego, aby Twoje SOS trwało dalej.",
   "mradioSosUse": "Użyj {name}",
   "mradioSosNobody": "To radio nie ma żadnej z osób ani żadnego z kanałów, do których poszło Twoje SOS, więc tutaj nie może ono trwać dalej. Wybierz, kogo wezwać.",
-  "mradioSosElsewhere": "Twoje SOS trwa dalej przez to radio, ale nie do wszystkich tych samych osób. Dotknij, aby sprawdzić."
+  "mradioSosElsewhere": "Twoje SOS trwa dalej przez to radio, ale nie do wszystkich tych samych osób. Dotknij, aby sprawdzić.",
+  "clangAlertDirect": "Alerty o wiadomościach prywatnych",
+  "clangAlertDirectDetail": "Dotyczy też postów w pokojach. Wezwania pomocy zawsze wywołują alert.",
+  "clangAlertChannels": "Alerty o wiadomościach na kanałach",
+  "clangAlertChannelsDetail": "Gdy to wyłączysz, wzmianki też nie wywołują alertu. Wezwania pomocy zawsze.",
+  "clangShows": "Co pokazuje alert",
+  "clangShowsDetail": "Wezwania pomocy są pokazywane w całości, chyba że aplikacja jest zablokowana.",
+  "clangShowsSystem": "O tym, co widać na ekranie blokady, decydują ustawienia systemu.",
+  "clangShowsAll": "Wszystko",
+  "clangShowsUnlocked": "Wszystko, ale nie na ekranie blokady",
+  "clangShowsNothing": "Tylko to, że jest nowa wiadomość",
+  "clangDirectOff": "Alerty o wiadomościach prywatnych są wyłączone dla wszystkich czatów, więc alert wywołują tylko wezwania pomocy. Ten wybór znów zadziała, gdy je włączysz.",
+  "clangChannelsOff": "Alerty o wiadomościach na kanałach są wyłączone dla wszystkich kanałów, więc alert wywołują tylko wezwania pomocy. Ten wybór znów zadziała, gdy je włączysz.",
+  "clangNotSent": "Twoja odpowiedź nie została wysłana. Dotknij, aby otworzyć aplikację."
 }

@@ -4064,5 +4064,18 @@
   "mradioSosOffer": "La radio utilisée est hors de portée. Utilisez-en une autre pour que votre SOS continue.",
   "mradioSosUse": "Utiliser {name}",
   "mradioSosNobody": "Cette radio n’a aucune des personnes ni aucun des canaux de votre SOS, il ne peut donc pas continuer ici. Choisissez qui appeler.",
-  "mradioSosElsewhere": "Votre SOS continue avec cette radio, mais pas vers toutes les mêmes personnes. Touchez pour vérifier."
+  "mradioSosElsewhere": "Votre SOS continue avec cette radio, mais pas vers toutes les mêmes personnes. Touchez pour vérifier.",
+  "clangAlertDirect": "Alertes pour les messages directs",
+  "clangAlertDirectDetail": "Aussi pour les messages dans les salons. Les appels à l’aide alertent toujours.",
+  "clangAlertChannels": "Alertes pour les messages des canaux",
+  "clangAlertChannelsDetail": "Si c’est désactivé, les mentions n’alertent pas non plus. Les appels à l’aide alertent toujours.",
+  "clangShows": "Ce que montre une alerte",
+  "clangShowsDetail": "Les appels à l’aide sont montrés en entier, sauf si l’application est verrouillée.",
+  "clangShowsSystem": "Les réglages de votre système décident de ce que montre l’écran verrouillé.",
+  "clangShowsAll": "Tout",
+  "clangShowsUnlocked": "Tout, mais pas sur l’écran verrouillé",
+  "clangShowsNothing": "Seulement qu’il y a un nouveau message",
+  "clangDirectOff": "Les alertes pour les messages directs sont désactivées dans toutes les discussions, donc seuls les appels à l’aide alertent. Ce choix comptera de nouveau quand vous les activerez.",
+  "clangChannelsOff": "Les alertes pour les messages des canaux sont désactivées pour tous les canaux, donc seuls les appels à l’aide alertent. Ce choix comptera de nouveau quand vous les activerez.",
+  "clangNotSent": "Une de vos réponses n’a pas été envoyée. Touchez pour ouvrir l’application."
 }

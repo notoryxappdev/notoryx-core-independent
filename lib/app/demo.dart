@@ -378,6 +378,7 @@ final class _NoNotifications implements MessageNotifier {
     bool canReply = false,
     String? sender,
     String? draft,
+    bool offLockScreen = false,
   }) async {}
 
   @override

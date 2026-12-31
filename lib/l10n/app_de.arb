@@ -4064,5 +4064,18 @@
   "mradioSosOffer": "Das benutzte Funkgerät ist außer Reichweite. Benutze ein anderes, damit dein SOS weitergeht.",
   "mradioSosUse": "{name} benutzen",
   "mradioSosNobody": "Dieses Funkgerät hat niemanden und keinen Kanal, an den dein SOS ging, darum kann es hier nicht weitergehen. Wähle, wen du rufst.",
-  "mradioSosElsewhere": "Dein SOS geht mit diesem Funkgerät weiter, aber nicht an alle dieselben Leute. Tippe zum Prüfen."
+  "mradioSosElsewhere": "Dein SOS geht mit diesem Funkgerät weiter, aber nicht an alle dieselben Leute. Tippe zum Prüfen.",
+  "clangAlertDirect": "Benachrichtigungen für Direktnachrichten",
+  "clangAlertDirectDetail": "Gilt auch für Beiträge in Räumen. Hilferufe werden immer gemeldet.",
+  "clangAlertChannels": "Benachrichtigungen für Kanalnachrichten",
+  "clangAlertChannelsDetail": "Ist das aus, werden auch Erwähnungen nicht gemeldet. Hilferufe immer.",
+  "clangShows": "Was eine Benachrichtigung zeigt",
+  "clangShowsDetail": "Hilferufe werden vollständig gezeigt, außer die App ist gesperrt.",
+  "clangShowsSystem": "Was der Sperrbildschirm zeigt, bestimmen die Einstellungen deines Systems.",
+  "clangShowsAll": "Alles",
+  "clangShowsUnlocked": "Alles, aber nicht auf dem Sperrbildschirm",
+  "clangShowsNothing": "Nur, dass es eine neue Nachricht gibt",
+  "clangDirectOff": "Benachrichtigungen für Direktnachrichten sind für alle Chats aus, nur Hilferufe werden gemeldet. Diese Auswahl gilt wieder, sobald sie an sind.",
+  "clangChannelsOff": "Benachrichtigungen für Kanalnachrichten sind für alle Kanäle aus, nur Hilferufe werden gemeldet. Diese Auswahl gilt wieder, sobald sie an sind.",
+  "clangNotSent": "Eine Antwort von dir wurde nicht gesendet. Tippe, um die App zu öffnen."
 }

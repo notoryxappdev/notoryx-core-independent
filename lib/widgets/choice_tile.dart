@@ -1,17 +1,23 @@
 import 'package:flutter/material.dart';
 
 /// Shows [choices] as a list with [value] marked, and returns the one
-/// tapped, or null.
+/// tapped, or null. A [note] stands above them.
 Future<T?> pickChoice<T extends Object>(
   BuildContext context, {
   required String title,
   required T? value,
   required Map<T, String> choices,
+  String? note,
 }) => showDialog<T>(
   context: context,
   builder: (context) => SimpleDialog(
     title: Text(title),
     children: [
+      if (note != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+          child: Text(note),
+        ),
       for (final MapEntry(key: choice, value: label) in choices.entries)
         Semantics(
           selected: choice == value,
