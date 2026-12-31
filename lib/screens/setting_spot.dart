@@ -21,7 +21,7 @@ class _SettingSpotState extends State<SettingSpot> {
   /// waited for.
   static const _showFor = Duration(seconds: 2);
   static const _tryEvery = Duration(milliseconds: 150);
-  static const _tries = 20;
+  static const _tries = 6;
 
   Timer? _timer;
   int _tried = 0;
@@ -90,7 +90,24 @@ class _SettingSpotState extends State<SettingSpot> {
     if (++_tried < _tries) _timer = Timer(_tryEvery, _look);
   }
 
+  /// Draws the line, and keeps it on the row for a while: something above it
+  /// may still be loading and push it down.
   void _show() {
+    var left = _showFor.inMilliseconds ~/ _tryEvery.inMilliseconds;
+    _follow(bringBack: false);
+    _timer = Timer.periodic(_tryEvery, (timer) {
+      if (--left <= 0) {
+        timer.cancel();
+        setState(() => _found = null);
+      } else {
+        _follow(bringBack: left > 6);
+      }
+    });
+  }
+
+  /// Puts the line where the row is now. With [bringBack], a row pushed off
+  /// the screen is scrolled to again.
+  void _follow({required bool bringBack}) {
     final title = _search().title;
     if (title == null) return;
     // The whole row where there is one, or else just its title.
@@ -102,10 +119,11 @@ class _SettingSpotState extends State<SettingSpot> {
     final box = row.renderObject;
     final here = context.findRenderObject();
     if (box is! RenderBox || !box.attached || here is! RenderBox) return;
-    setState(
-      () => _found = box.localToGlobal(Offset.zero, ancestor: here) & box.size,
-    );
-    _timer = Timer(_showFor, () => setState(() => _found = null));
+    final at = box.localToGlobal(Offset.zero, ancestor: here) & box.size;
+    if (bringBack && (at.top < 0 || at.bottom > here.size.height)) {
+      unawaited(Scrollable.ensureVisible(title, alignment: 0.3));
+    }
+    if (at != _found) setState(() => _found = at);
   }
 
   @override
