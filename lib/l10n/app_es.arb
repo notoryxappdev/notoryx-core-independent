@@ -3730,7 +3730,7 @@
   "mqFeedEmpty": "Nada todavía",
   "mqHeardBy": "Oído por {name}",
   "mqLeavesTitle": "Lo que sale de tu teléfono",
-  "mqLeavesBasics": "Cuando compartes, el servidor recibe los paquetes públicos que oye tu radio: anuncios con nombres, claves y las posiciones que la gente decidió compartir, y mensajes de canal, que van cifrados pero puede leer cualquiera que conozca la clave del canal. También recibe el nombre, la clave pública, el modelo, el firmware y los ajustes de tu radio, y sabe cuándo estás en línea.",
+  "mqLeavesBasics": "Cuando compartes, el servidor recibe los paquetes públicos que oye tu radio: anuncios con nombres, claves y las posiciones que la gente decidió compartir, y mensajes y datos de canal, que van cifrados pero puede leer cualquiera que conozca la clave del canal. También recibe el nombre, la clave pública, el modelo, el firmware y los ajustes de tu radio, y sabe cuándo estás en línea.",
   "mqLeavesName": "Una clave aparte no oculta quién eres: el nombre de tu radio sigue yendo con cada paquete.",
   "mqLeavesPlace": "El código de región y tu dirección de internet dicen más o menos dónde estás.",
   "mqLeavesPublic": "Otros pueden leer lo que llega al servidor, guardarlo y pasarlo. No se puede recuperar.",
@@ -3747,11 +3747,11 @@
   "mqSeparateKey": "Usar una clave aparte",
   "mqSeparateKeyNote": "Se crea en este dispositivo y se usa en lugar de la clave de tu radio. El nombre de tu radio se envía igualmente.",
   "mqShare": "Compartir los paquetes que oye mi radio",
-  "mqShareNote": "Anuncios públicos y mensajes de canal en forma cifrada.",
+  "mqShareNote": "Anuncios públicos, y mensajes y datos de canal en forma cifrada.",
   "mqShareDirect": "También los mensajes directos",
-  "mqShareDirectNote": "También accesos y rutas. Siguen cifrados, pero muestran quién está en contacto con quién.",
+  "mqShareDirectNote": "También accesos, rutas, confirmaciones, trazados y paquetes en varias partes. Lo cifrado sigue cifrado, pero muestran quién está en contacto con quién.",
   "mqShareOwn": "También los míos",
-  "mqShareOwnNote": "Tus propios mensajes y anuncios. Muestran cuándo estás activo.",
+  "mqShareOwnNote": "Tus propios mensajes, fotos y anuncios. Muestran cuándo estás activo. Con esto apagado, tampoco sale nada que pueda ser tuyo: datos en tus canales, confirmaciones, trazados, paquetes en varias partes y paquetes de control.",
   "mqEarlier": "Usar el tema y el formato anteriores",
   "mqRegion": "Código de región",
   "mqRegionHelp": "De 2 a 8 letras o cifras, según lo acordado con quienes llevan el servidor.",
@@ -3766,5 +3766,7 @@
   "mqFaultUser": "Escribe un usuario.",
   "mqFaultAgree": "Acepta esto primero.",
   "mqMark": "Oído por internet, remitente no demostrado",
-  "mqPostMenu": "Opciones de este mensaje"
+  "mqPostMenu": "Opciones de este mensaje",
+  "mqLeavesAlso": "En cada conexión, el servidor recibe un identificador que no cambia, así que sabe que eres tú otra vez. Lo que compartes lleva el nombre y la versión de esta app, y cada paquete la hora exacta en que lo oyó tu radio y la intensidad y calidad de la señal (RSSI y SNR).",
+  "mqListenWebSocket": "No es posible por WebSocket: allí no se puede cortar un mensaje demasiado largo de un desconocido."
 }

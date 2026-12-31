@@ -61,4 +61,6 @@ const coverHiddenTools = {
   'automation',
   // Names servers and shows what others shared through them.
   'mqtt',
+  // Tells what this phone connected to, and when.
+  'connection-log',
 };

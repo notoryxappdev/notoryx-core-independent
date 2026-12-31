@@ -118,6 +118,21 @@ void main() {
       await target.close();
     });
 
+    test('packets waiting for a server stay behind', () async {
+      final source = MeshDatabase.inMemory();
+      await MeshStore(source).saveSetting('mqttwait:main:ab', '[["AA==",1]]');
+      await MeshStore(source).saveSetting('mqtt_servers', '[]');
+      final payload = await backupPayload(source, temp: temp, appVersion: '1');
+      await source.close();
+      final target = MeshDatabase.inMemory();
+      final read = readPayload(payload, currentSchema: target.schemaVersion);
+      await restoreDatabase(target, read.sqlite, temp: temp);
+      final store = MeshStore(target);
+      expect(await store.setting('mqttwait:main:ab'), isNull);
+      expect(await store.setting('mqtt_servers'), '[]');
+      await target.close();
+    });
+
     test('a restored waiting message asks before it goes', () async {
       final source = MeshDatabase.inMemory();
       final old = await seed(source, 'x');

@@ -89,6 +89,7 @@ class MqttScreen extends ConsumerWidget {
           SectionLabel(l10n.mqLeavesTitle),
           for (final text in [
             l10n.mqLeavesBasics,
+            l10n.mqLeavesAlso,
             l10n.mqLeavesName,
             l10n.mqLeavesPlace,
             l10n.mqLeavesPublic,

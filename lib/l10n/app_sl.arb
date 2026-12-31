@@ -3730,7 +3730,7 @@
   "mqFeedEmpty": "Še nič",
   "mqHeardBy": "Slišal: {name}",
   "mqLeavesTitle": "Kaj zapusti vaš telefon",
-  "mqLeavesBasics": "Ko delite, strežnik dobi javne pakete, ki jih sliši vaš radio: oglase z imeni, ključi in položaji, ki so jih ljudje izbrali deliti, ter sporočila kanalov. Ta so šifrirana, a jih lahko bere vsak, ki pozna ključ kanala. Dobi tudi ime, javni ključ, model, programsko opremo in nastavitve vašega radia ter izve, kdaj ste na spletu.",
+  "mqLeavesBasics": "Ko delite, strežnik dobi javne pakete, ki jih sliši vaš radio: oglase z imeni, ključi in položaji, ki so jih ljudje izbrali deliti, ter sporočila in podatke kanalov. Ti so šifrirani, a jih lahko bere vsak, ki pozna ključ kanala. Dobi tudi ime, javni ključ, model, programsko opremo in nastavitve vašega radia ter izve, kdaj ste na spletu.",
   "mqLeavesName": "Ločen ključ ne skrije, kdo ste: ime vašega radia gre še vedno z vsakim paketom.",
   "mqLeavesPlace": "Koda območja in vaš internetni naslov približno povesta, kje ste.",
   "mqLeavesPublic": "Drugi lahko berejo, kar pride na strežnik, to shranijo in posredujejo naprej. Tega ni mogoče preklicati.",
@@ -3747,11 +3747,11 @@
   "mqSeparateKey": "Uporabi ločen ključ",
   "mqSeparateKeyNote": "Ustvarjen v tej napravi in uporabljen namesto ključa vašega radia. Ime vašega radia se vseeno pošlje.",
   "mqShare": "Deli pakete, ki jih sliši moj radio",
-  "mqShareNote": "Javni oglasi in sporočila kanalov v šifrirani obliki.",
+  "mqShareNote": "Javni oglasi ter sporočila in podatki kanalov v šifrirani obliki.",
   "mqShareDirect": "Tudi neposredna sporočila",
-  "mqShareDirectNote": "Tudi prijave in poti. Ostanejo šifrirane, a pokažejo, kdo je v stiku s kom.",
+  "mqShareDirectNote": "Tudi prijave, poti, potrditve, sledenja poti in paketi v več delih. Kar je šifrirano, ostane šifrirano, a pokažejo, kdo je v stiku s kom.",
   "mqShareOwn": "Tudi moje lastno",
-  "mqShareOwnNote": "Vaša lastna sporočila in oglasi. Pokažejo, kdaj ste dejavni.",
+  "mqShareOwnNote": "Vaša lastna sporočila, fotografije in oglasi. Pokažejo, kdaj ste dejavni. Ko je to izklopljeno, tu ostane tudi vse, kar bi lahko bilo vaše: podatki v vaših kanalih, potrditve, sledenja poti, paketi v več delih in nadzorni paketi.",
   "mqEarlier": "Uporabi prejšnjo temo in obliko",
   "mqRegion": "Koda območja",
   "mqRegionHelp": "Od 2 do 8 črk ali številk, kot je dogovorjeno z ljudmi, ki vodijo strežnik.",
@@ -3766,5 +3766,7 @@
   "mqFaultUser": "Vnesite uporabniško ime.",
   "mqFaultAgree": "Najprej se strinjajte s tem.",
   "mqMark": "Slišano prek interneta, pošiljatelj ni dokazan",
-  "mqPostMenu": "Možnosti za to objavo"
+  "mqPostMenu": "Možnosti za to objavo",
+  "mqLeavesAlso": "Ob vsaki povezavi strežnik dobi oznako, ki se ne spreminja, zato ve, da ste spet vi. S tem, kar delite, gresta ime in različica te aplikacije, z vsakim paketom pa točen čas, ko ga je vaš radio slišal, ter moč in kakovost signala (RSSI in SNR).",
+  "mqListenWebSocket": "Prek WebSocketa ni mogoče: predolgega sporočila neznanca tam ni mogoče prekiniti."
 }

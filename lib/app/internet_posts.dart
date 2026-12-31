@@ -20,9 +20,11 @@ import '../radio/radio.dart';
 import 'channel_cleanup.dart' show channelKeepDaysSetting;
 import 'connection.dart';
 import 'cover_mode.dart';
+import 'message_filters.dart' show FilterSetup, filterSetupProvider;
 import 'mqtt_packets.dart' show tidyStranger;
 import 'network_stats_share.dart' show HeardPacket;
 import 'reactions.dart' show ChatItem;
+import 'spam_filter.dart' show RepeatFinder;
 
 /// The most of these kept for one radio, and for how long.
 const internetPostsMax = 300;
@@ -77,6 +79,10 @@ final class InternetPost {
       ),
     _ => null,
   };
+
+  /// Whether this is the copy of [m] that came over the internet.
+  bool isCopyOf(Message m) =>
+      sentAt == m.sentAt && body == tidyStranger(m.body, 200);
 
   bool same(InternetPost o) =>
       channel == o.channel &&
@@ -157,6 +163,49 @@ final internetPostsProvider = StreamProvider.family<List<InternetPost>, String>(
         .map(_decode),
   ),
 );
+
+/// The same without the posts the person's filters hide, by the rules that
+/// hide channel posts the radio heard. None until the filters are read.
+final filteredInternetPostsProvider =
+    Provider.family<List<InternetPost>, String>((ref, radioKey) {
+      final posts = ref.watch(internetPostsProvider(radioKey)).value;
+      final filters = ref.watch(filterSetupProvider).value;
+      if (posts == null || filters == null) return const [];
+      return internetPostsPassing(
+        posts,
+        filters,
+        myName: ref.watch(radioNameProvider),
+      );
+    });
+
+/// Those of [posts], the oldest first, that [filters] don't hide.
+List<InternetPost> internetPostsPassing(
+  List<InternetPost> posts,
+  FilterSetup filters, {
+  String? myName,
+}) {
+  if (filters.hidesNothing) return posts;
+  final seen = RepeatFinder(myName: myName);
+  return [
+    for (final p in posts)
+      if (filters.verdictOn(
+            p.body,
+            sender: p.sender,
+            myName: myName,
+            isRepeat:
+                filters.repeats &&
+                seen.isRepeatPost(
+                  thread: p.channel,
+                  sender: p.sender,
+                  body: p.body,
+                  storedAt: p.gotAt * 1000,
+                  sentAt: p.sentAt,
+                ),
+          ) ==
+          null)
+        p,
+  ];
+}
 
 /// Forgets the posts of [radioKey] that [which] says yes to, or all.
 Future<void> forgetInternetPosts(
@@ -266,12 +315,14 @@ final class InternetPostKeeper {
 
 /// The [posts] of one channel to show among [messages], the oldest first.
 /// One that the radio heard too, or that the person sent, is left out: the
-/// real message is there. So is one from a name in [blocked].
+/// real message is there. So is one from a name in [blocked], or one that
+/// [hidesName] says yes to.
 List<InternetPost> internetPostsToShow(
   List<InternetPost> posts,
   Iterable<Message> messages, {
   required String channel,
   Set<String> blocked = const {},
+  bool Function(String name)? hidesName,
 }) {
   final heard = {
     for (final m in messages) '${m.sentAt} ${tidyStranger(m.body, 200)}',
@@ -280,6 +331,7 @@ List<InternetPost> internetPostsToShow(
     for (final p in posts)
       if (p.channel == channel &&
           !blocked.contains(p.sender) &&
+          !(hidesName?.call(p.sender) ?? false) &&
           !heard.contains('${p.sentAt} ${p.body}'))
         p,
   ]..sort((a, b) => a.gotAt.compareTo(b.gotAt));

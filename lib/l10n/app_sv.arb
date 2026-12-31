@@ -3730,7 +3730,7 @@
   "mqFeedEmpty": "Inget än",
   "mqHeardBy": "Hört av {name}",
   "mqLeavesTitle": "Vad som lämnar din telefon",
-  "mqLeavesBasics": "När du delar får servern de offentliga paket din radio hör: annonser med namn, nycklar och eventuella positioner som folk valt att dela, och kanalmeddelanden, som är krypterade men kan läsas av alla som har kanalens nyckel. Den får också din radios namn, publika nyckel, modell, firmware och radioinställningar, och får veta när du är online.",
+  "mqLeavesBasics": "När du delar får servern de offentliga paket din radio hör: annonser med namn, nycklar och eventuella positioner som folk valt att dela, och kanalmeddelanden och kanaldata, som är krypterade men kan läsas av alla som har kanalens nyckel. Den får också din radios namn, publika nyckel, modell, firmware och radioinställningar, och får veta när du är online.",
   "mqLeavesName": "En separat nyckel döljer inte vem du är: din radios namn följer ändå med varje paket.",
   "mqLeavesPlace": "Regionkoden och din internetadress berättar ungefär var du är.",
   "mqLeavesPublic": "Andra kan läsa det som når servern, behålla det och skicka det vidare. Det går inte att ta tillbaka.",
@@ -3747,11 +3747,11 @@
   "mqSeparateKey": "Använd en separat nyckel",
   "mqSeparateKeyNote": "Skapas på den här enheten och används i stället för din radios nyckel. Din radios namn följer ändå med.",
   "mqShare": "Dela paket som min radio hör",
-  "mqShareNote": "Offentliga annonser, och kanalmeddelanden i krypterad form.",
+  "mqShareNote": "Offentliga annonser, och kanalmeddelanden och kanaldata i krypterad form.",
   "mqShareDirect": "Även direktmeddelanden",
-  "mqShareDirectNote": "Även inloggningar och vägar. De förblir krypterade, men visar vem som har kontakt med vem.",
+  "mqShareDirectNote": "Även inloggningar, vägar, bekräftelser, spårningar och paket i flera delar. Det som är krypterat förblir det, men de visar vem som har kontakt med vem.",
   "mqShareOwn": "Även mina egna",
-  "mqShareOwnNote": "Dina egna meddelanden och annonser. De visar när du är aktiv.",
+  "mqShareOwnNote": "Dina egna meddelanden, foton och annonser. De visar när du är aktiv. När detta är av stannar också allt som kan vara ditt här: data i dina kanaler, bekräftelser, spårningar, paket i flera delar och styrpaket.",
   "mqEarlier": "Använd det tidigare ämnet och formatet",
   "mqRegion": "Regionkod",
   "mqRegionHelp": "2 till 8 bokstäver eller siffror, enligt överenskommelse med dem som sköter servern.",
@@ -3766,5 +3766,7 @@
   "mqFaultUser": "Ange ett användarnamn.",
   "mqFaultAgree": "Godkänn detta först.",
   "mqMark": "Hört över internet, avsändaren inte bevisad",
-  "mqPostMenu": "Alternativ för inlägget"
+  "mqPostMenu": "Alternativ för inlägget",
+  "mqLeavesAlso": "Vid varje anslutning får servern ett ID som är detsamma, så den vet att det är du igen. Med det du delar följer appens namn och version, och med varje paket den exakta tiden då din radio hörde det samt signalens styrka och kvalitet (RSSI och SNR).",
+  "mqListenWebSocket": "Går inte över WebSocket: där kan ett för långt meddelande från en främling inte avbrytas."
 }

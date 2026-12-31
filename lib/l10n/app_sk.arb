@@ -3730,7 +3730,7 @@
   "mqFeedEmpty": "Zatiaľ nič",
   "mqHeardBy": "Zachytil {name}",
   "mqLeavesTitle": "Čo opúšťa váš telefón",
-  "mqLeavesBasics": "Keď zdieľate, server dostane verejné pakety, ktoré vaše rádio zachytí: ohlásenia s menami, kľúčmi a polohami, ktoré sa ľudia rozhodli zdieľať, a správy z kanálov. Tie sú šifrované, ale môže ich čítať každý, kto pozná kľúč kanála. Dostane aj názov, verejný kľúč, model, firmvér a nastavenia vášho rádia a dozvie sa, kedy ste online.",
+  "mqLeavesBasics": "Keď zdieľate, server dostane verejné pakety, ktoré vaše rádio zachytí: ohlásenia s menami, kľúčmi a polohami, ktoré sa ľudia rozhodli zdieľať, a správy a údaje z kanálov. Tie sú šifrované, ale môže ich čítať každý, kto pozná kľúč kanála. Dostane aj názov, verejný kľúč, model, firmvér a nastavenia vášho rádia a dozvie sa, kedy ste online.",
   "mqLeavesName": "Samostatný kľúč neskryje, kto ste: názov vášho rádia ide stále s každým paketom.",
   "mqLeavesPlace": "Kód oblasti a vaša internetová adresa prezrádzajú, kde približne ste.",
   "mqLeavesPublic": "Iní môžu čítať, čo sa dostane na server, uchovať si to a poslať ďalej. Nedá sa to vziať späť.",
@@ -3747,11 +3747,11 @@
   "mqSeparateKey": "Použiť samostatný kľúč",
   "mqSeparateKeyNote": "Vytvorený v tomto zariadení a použitý namiesto kľúča vášho rádia. Názov vášho rádia sa posiela aj tak.",
   "mqShare": "Zdieľať pakety, ktoré moje rádio zachytí",
-  "mqShareNote": "Verejné ohlásenia a správy z kanálov v šifrovanej podobe.",
+  "mqShareNote": "Verejné ohlásenia a správy a údaje z kanálov v šifrovanej podobe.",
   "mqShareDirect": "Aj priame správy",
-  "mqShareDirectNote": "Aj prihlásenia a trasy. Zostávajú šifrované, ale ukazujú, kto je s kým v kontakte.",
+  "mqShareDirectNote": "Aj prihlásenia, trasy, potvrdenia, sledovania trasy a pakety vo viacerých častiach. Čo je šifrované, šifrované zostáva, ale ukazujú, kto je s kým v kontakte.",
   "mqShareOwn": "Aj moje vlastné",
-  "mqShareOwnNote": "Vaše vlastné správy a ohlásenia. Ukazujú, kedy ste aktívni.",
+  "mqShareOwnNote": "Vaše vlastné správy, fotky a ohlásenia. Ukazujú, kedy ste aktívni. Keď je to vypnuté, zostane tu aj všetko, čo môže byť vaše: údaje vo vašich kanáloch, potvrdenia, sledovania trasy, pakety vo viacerých častiach a riadiace pakety.",
   "mqEarlier": "Použiť staršiu tému a formát",
   "mqRegion": "Kód oblasti",
   "mqRegionHelp": "2 až 8 písmen alebo číslic podľa dohody s ľuďmi, ktorí server prevádzkujú.",
@@ -3766,5 +3766,7 @@
   "mqFaultUser": "Zadajte používateľské meno.",
   "mqFaultAgree": "Najprv s tým súhlaste.",
   "mqMark": "Zachytené cez internet, odosielateľ nepreukázaný",
-  "mqPostMenu": "Možnosti príspevku"
+  "mqPostMenu": "Možnosti príspevku",
+  "mqLeavesAlso": "Pri každom pripojení dostane server identifikátor, ktorý sa nemení, takže vie, že ste to znova vy. S tým, čo zdieľate, idú názov a verzia tejto aplikácie a s každým paketom presný čas, kedy ho vaše rádio zachytilo, a sila a kvalita signálu (RSSI a SNR).",
+  "mqListenWebSocket": "Cez WebSocket to nejde: príliš dlhú správu od cudzieho človeka tam nemožno prerušiť."
 }

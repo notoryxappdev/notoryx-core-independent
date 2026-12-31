@@ -15,6 +15,12 @@ class FakeBroker {
   /// What goes wrong with the next connections, or null.
   MqttProblem? problem;
 
+  /// Makes connecting take until [_FakeSink.close].
+  bool slow = false;
+
+  /// How many connections were ended while they were still being made.
+  int cutShort = 0;
+
   MqttSink sink() => _FakeSink(this);
 
   /// How many connections are open.
@@ -65,11 +71,17 @@ class _FakeSink implements MqttSink {
   final _messages =
       StreamController<({String topic, Uint8List payload})>.broadcast();
   final _lost = Completer<void>();
+  final _closed = Completer<void>();
 
   @override
   Future<void> connect(MqttDial dial) async {
     _broker.dials.add(dial);
     if (_broker.problem case final problem?) throw MqttFailure(problem);
+    if (_broker.slow) {
+      await _closed.future;
+      _broker.cutShort++;
+      throw const MqttFailure(MqttProblem.unreachable);
+    }
     _broker._open.add(this);
   }
 
@@ -87,5 +99,8 @@ class _FakeSink implements MqttSink {
   Future<void> get lost => _lost.future;
 
   @override
-  Future<void> close() async => _broker._open.remove(this);
+  Future<void> close() async {
+    _broker._open.remove(this);
+    if (!_closed.isCompleted) _closed.complete();
+  }
 }

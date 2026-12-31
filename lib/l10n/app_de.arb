@@ -3730,7 +3730,7 @@
   "mqFeedEmpty": "Noch nichts",
   "mqHeardBy": "Gehört von {name}",
   "mqLeavesTitle": "Was dein Telefon verlässt",
-  "mqLeavesBasics": "Wenn du teilst, bekommt der Server die öffentlichen Pakete, die dein Funkgerät hört: Ankündigungen mit Namen, Schlüsseln und allen Positionen, die Leute teilen wollten, und Kanalnachrichten. Diese sind verschlüsselt, aber jeder mit dem Schlüssel des Kanals kann sie lesen. Er bekommt auch Name, öffentlichen Schlüssel, Modell, Firmware und Funkeinstellungen deines Funkgeräts und erfährt, wann du online bist.",
+  "mqLeavesBasics": "Wenn du teilst, bekommt der Server die öffentlichen Pakete, die dein Funkgerät hört: Ankündigungen mit Namen, Schlüsseln und allen Positionen, die Leute teilen wollten, sowie Kanalnachrichten und Kanaldaten. Diese sind verschlüsselt, aber jeder mit dem Schlüssel des Kanals kann sie lesen. Er bekommt auch Name, öffentlichen Schlüssel, Modell, Firmware und Funkeinstellungen deines Funkgeräts und erfährt, wann du online bist.",
   "mqLeavesName": "Ein eigener Schlüssel verbirgt nicht, wer du bist: Der Name deines Funkgeräts geht mit jedem Paket mit.",
   "mqLeavesPlace": "Der Regionscode und deine Internetadresse verraten ungefähr, wo du bist.",
   "mqLeavesPublic": "Andere können lesen, was beim Server ankommt, es behalten und weitergeben. Es lässt sich nicht zurückholen.",
@@ -3747,11 +3747,11 @@
   "mqSeparateKey": "Eigenen Schlüssel verwenden",
   "mqSeparateKeyNote": "Wird auf diesem Gerät erzeugt und statt des Schlüssels deines Funkgeräts benutzt. Der Name deines Funkgeräts geht trotzdem mit.",
   "mqShare": "Pakete teilen, die mein Funkgerät hört",
-  "mqShareNote": "Öffentliche Ankündigungen und Kanalnachrichten in verschlüsselter Form.",
+  "mqShareNote": "Öffentliche Ankündigungen sowie Kanalnachrichten und Kanaldaten in verschlüsselter Form.",
   "mqShareDirect": "Auch Direktnachrichten",
-  "mqShareDirectNote": "Auch Anmeldungen und Wege. Sie bleiben verschlüsselt, zeigen aber, wer mit wem in Kontakt ist.",
+  "mqShareDirectNote": "Auch Anmeldungen, Wege, Bestätigungen, Routenverfolgungen und Pakete in mehreren Teilen. Was verschlüsselt ist, bleibt es, aber sie zeigen, wer mit wem in Kontakt ist.",
   "mqShareOwn": "Auch meine eigenen",
-  "mqShareOwnNote": "Deine eigenen Nachrichten und Ankündigungen. Sie zeigen, wann du aktiv bist.",
+  "mqShareOwnNote": "Deine eigenen Nachrichten, Fotos und Ankündigungen. Sie zeigen, wann du aktiv bist. Ist dies aus, bleibt auch alles hier, was von dir sein könnte: Daten in deinen Kanälen, Bestätigungen, Routenverfolgungen, Pakete in mehreren Teilen und Steuerpakete.",
   "mqEarlier": "Früheres Thema und Format verwenden",
   "mqRegion": "Regionscode",
   "mqRegionHelp": "2 bis 8 Buchstaben oder Ziffern, wie mit den Betreibern des Servers vereinbart.",
@@ -3766,5 +3766,7 @@
   "mqFaultUser": "Gib einen Benutzernamen ein.",
   "mqFaultAgree": "Stimme dem zuerst zu.",
   "mqMark": "Über das Internet gehört, Absender nicht bewiesen",
-  "mqPostMenu": "Optionen für diesen Beitrag"
+  "mqPostMenu": "Optionen für diesen Beitrag",
+  "mqLeavesAlso": "Bei jeder Verbindung bekommt der Server eine Kennung, die gleich bleibt, und erkennt dich daran wieder. Zu dem, was du teilst, gehören Name und Version dieser App und bei jedem Paket die genaue Zeit, zu der dein Funkgerät es gehört hat, sowie Signalstärke und Signalqualität (RSSI und SNR).",
+  "mqListenWebSocket": "Nicht über WebSocket möglich: Dort lässt sich eine zu lange Nachricht von Fremden nicht abbrechen."
 }

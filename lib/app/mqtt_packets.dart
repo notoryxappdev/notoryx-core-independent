@@ -11,7 +11,8 @@ import 'package:crypto/crypto.dart';
 
 import '../radio/radio.dart';
 import 'mqtt_servers.dart';
-import 'network_stats_share.dart' show HeardPacket, readHeard;
+import 'network_stats_share.dart'
+    show HeardPacket, OwnRadio, isOwnPacket, readHeard;
 
 /// The largest message taken in from a server, in bytes.
 const mqttMaxIncoming = 4096;
@@ -36,15 +37,17 @@ String mqttListenTopic(MqttServer s) =>
     '${s.prefix}/${s.region.isEmpty ? '+' : s.region}/+/packets';
 
 const _shared = {
-  PayloadKind.ack,
   PayloadKind.advert,
   PayloadKind.groupText,
   PayloadKind.groupData,
-  PayloadKind.trace,
-  PayloadKind.multipart,
   PayloadKind.control,
 };
+
+/// What passes between two nodes, or tells who is in touch with whom.
 const _direct = {
+  PayloadKind.ack,
+  PayloadKind.multipart,
+  PayloadKind.trace,
   PayloadKind.request,
   PayloadKind.response,
   PayloadKind.text,
@@ -53,13 +56,50 @@ const _direct = {
 };
 
 /// Whether the choices made for [s] let a packet out. [kind] is null for
-/// something that can't be read as a packet, and [own] is whether it looks
-/// like the person's own traffic.
+/// something that can't be read as a packet, and [own] is what
+/// [mqttMayBeOwn] says about it.
 bool mqttMayShare(MqttServer s, PayloadKind? kind, {required bool own}) {
   if (!s.share || (own && !s.shareOwn)) return false;
-  // The earlier format always sent everything the radio heard.
-  if (s.ownTopic != null && s.shareDirect && s.shareOwn) return true;
+  // Until its settings are saved again, a server from an earlier version gets
+  // everything the radio heard, as it always did.
+  if (s.carriedOver) return true;
   return _shared.contains(kind) || (s.shareDirect && _direct.contains(kind));
+}
+
+/// Whether the packet [raw] was, or could have been, sent by this app or its
+/// radio. [own] is the radio with its channels, once for each name it had;
+/// empty while that isn't known yet.
+///
+/// Only what is surely someone else's gets a no. Confirmations, traces and
+/// control packets don't say who sent them, and data in one of the person's
+/// channels may be a photo or a signature of theirs.
+bool mqttMayBeOwn(Uint8List raw, List<OwnRadio> own) {
+  final packet = readHeard(raw);
+  if (packet == null || packet.payload.isEmpty || own.isEmpty) return true;
+  if (own.any((o) => isOwnPacket(packet, o))) return true;
+  // Passed on by this radio.
+  if (packet.hops != null) {
+    final hops = PacketHeader.parse(raw)?.hops ?? const <String>[];
+    if (own.any((o) => hops.any(o.key.toLowerCase().startsWith))) return true;
+  }
+  final payload = packet.payload;
+  bool inOwnChannel(OwnRadio o) => o.channelSecrets.any(
+    (secret) => sha256.convert(secret).bytes.first == payload[0],
+  );
+  return switch (packet.kind) {
+    PayloadKind.advert => payload.length < 32,
+    // Which name it was posted under tells, so there has to be one.
+    PayloadKind.groupText => own.any(
+      (o) => o.name.trim().isEmpty && inOwnChannel(o),
+    ),
+    PayloadKind.groupData => own.any(inOwnChannel),
+    PayloadKind.text ||
+    PayloadKind.request ||
+    PayloadKind.response ||
+    PayloadKind.path => payload.length < 2,
+    PayloadKind.anonRequest => payload.length < 33,
+    _ => true,
+  };
 }
 
 /// A packet's own mark: the same for every copy of it, however it came.

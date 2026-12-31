@@ -11,7 +11,8 @@ class _TwoFingers extends ScaleGestureRecognizer {
   @override
   void addAllowedPointer(PointerDownEvent event) {
     super.addAllowedPointer(event);
-    if (pointerCount >= 2) resolve(GestureDisposition.accepted);
+    // This finger isn't in the count yet.
+    if (pointerCount >= 1) resolve(GestureDisposition.accepted);
   }
 }
 

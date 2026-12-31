@@ -3730,7 +3730,7 @@
   "mqFeedEmpty": "Rien pour l’instant",
   "mqHeardBy": "Entendu par {name}",
   "mqLeavesTitle": "Ce qui quitte votre téléphone",
-  "mqLeavesBasics": "Quand vous partagez, le serveur reçoit les paquets publics que votre radio entend : les annonces avec noms, clés et positions que les gens ont choisi de partager, et les messages des canaux, chiffrés mais lisibles par quiconque connaît la clé du canal. Il reçoit aussi le nom, la clé publique, le modèle, le micrologiciel et les réglages de votre radio, et apprend quand vous êtes en ligne.",
+  "mqLeavesBasics": "Quand vous partagez, le serveur reçoit les paquets publics que votre radio entend : les annonces avec noms, clés et positions que les gens ont choisi de partager, et les messages et données des canaux, chiffrés mais lisibles par quiconque connaît la clé du canal. Il reçoit aussi le nom, la clé publique, le modèle, le micrologiciel et les réglages de votre radio, et apprend quand vous êtes en ligne.",
   "mqLeavesName": "Une clé séparée ne cache pas qui vous êtes : le nom de votre radio accompagne toujours chaque paquet.",
   "mqLeavesPlace": "Le code de région et votre adresse Internet indiquent à peu près où vous êtes.",
   "mqLeavesPublic": "D’autres peuvent lire ce qui arrive au serveur, le garder et le transmettre. On ne peut pas le reprendre.",
@@ -3747,11 +3747,11 @@
   "mqSeparateKey": "Utiliser une clé séparée",
   "mqSeparateKeyNote": "Créée sur cet appareil et utilisée à la place de la clé de votre radio. Le nom de votre radio est tout de même envoyé.",
   "mqShare": "Partager les paquets que ma radio entend",
-  "mqShareNote": "Les annonces publiques, et les messages des canaux sous forme chiffrée.",
+  "mqShareNote": "Les annonces publiques, et les messages et données des canaux sous forme chiffrée.",
   "mqShareDirect": "Aussi les messages directs",
-  "mqShareDirectNote": "Aussi les connexions et les chemins. Ils restent chiffrés, mais montrent qui est en contact avec qui.",
+  "mqShareDirectNote": "Aussi les connexions, les chemins, les confirmations, les traçages et les paquets en plusieurs parties. Ce qui est chiffré le reste, mais ils montrent qui est en contact avec qui.",
   "mqShareOwn": "Aussi les miens",
-  "mqShareOwnNote": "Vos propres messages et annonces. Ils montrent quand vous êtes actif.",
+  "mqShareOwnNote": "Vos propres messages, photos et annonces. Ils montrent quand vous êtes actif. Si c’est désactivé, tout ce qui pourrait être à vous reste ici aussi : données de vos canaux, confirmations, traçages, paquets en plusieurs parties et paquets de contrôle.",
   "mqEarlier": "Utiliser l’ancien sujet et l’ancien format",
   "mqRegion": "Code de région",
   "mqRegionHelp": "2 à 8 lettres ou chiffres, comme convenu avec les gens qui gèrent le serveur.",
@@ -3766,5 +3766,7 @@
   "mqFaultUser": "Entrez un nom d’utilisateur.",
   "mqFaultAgree": "Acceptez d’abord ceci.",
   "mqMark": "Entendu par Internet, expéditeur non prouvé",
-  "mqPostMenu": "Options de ce message"
+  "mqPostMenu": "Options de ce message",
+  "mqLeavesAlso": "À chaque connexion, le serveur reçoit un identifiant qui reste le même et sait donc que c’est encore vous. Ce que vous partagez porte le nom et la version de cette application, et chaque paquet l’heure exacte à laquelle votre radio l’a entendu ainsi que la force et la qualité du signal (RSSI et SNR).",
+  "mqListenWebSocket": "Impossible par WebSocket : un message trop long d’un inconnu ne peut pas y être interrompu."
 }

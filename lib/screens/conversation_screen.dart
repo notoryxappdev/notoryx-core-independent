@@ -1080,10 +1080,27 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     // It may have started to go out while the question was open.
     await _stopTrying(message);
     final now = await _store.message(message.id);
+    await _forgetInternetCopy(message);
     await _store.deleteMessages([message.id, ...item.reactionIds]);
     if (mounted && neverSent(message) && now != null && !neverSent(now)) {
       showNotice(context, context.l10n.deleteMessageBody);
     }
+  }
+
+  /// Forgets the copy of [message] that came over the internet. Left out
+  /// while the message was there, it would show up in its place.
+  Future<void> _forgetInternetCopy(Message message) async {
+    if (!widget.isChannel) return;
+    final slot = int.tryParse(message.thread.substring(2));
+    final channels = await _store.watchChannels(message.radioKey).first;
+    final secret = channels.where((c) => c.slot == slot).firstOrNull?.secret;
+    if (secret == null) return;
+    final channel = channelMark(secret);
+    await forgetInternetPosts(
+      _store,
+      message.radioKey,
+      which: (p) => p.channel == channel && p.isCopyOf(message),
+    );
   }
 
   /// Who wrote a room post: the contact whose key starts with [prefix].
@@ -1296,10 +1313,11 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       secret == null
           ? const []
           : internetPostsToShow(
-              ref.watch(internetPostsProvider(radioKey!)).value ?? const [],
+              ref.watch(filteredInternetPostsProvider(radioKey!)),
               messages,
               channel: channelMark(secret),
               blocked: blocked.names,
+              hidesName: sentinel.hidesName,
             ),
       hasOlder: hasOlder,
     );
