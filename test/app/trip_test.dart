@@ -41,6 +41,12 @@ class _Saved extends ConnectionController {
       const ViewingSaved(radioKey: radioKey, radioName: 'Test radio');
 }
 
+class _NoTimer extends Safety {
+  @override
+  Future<void> startTimer(Duration every) async =>
+      throw const SafetyException('no timer');
+}
+
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
@@ -439,6 +445,22 @@ void main() {
       final plan = await stored().plan();
       expect(plan.started, isTrue);
       expect(plan.startedAt, now);
+    });
+
+    test('a trip whose timer is refused has not started', () async {
+      await trip().setEvery(const Duration(hours: 2));
+      container.dispose();
+      container = ProviderContainer(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          safetyClockProvider.overrideWithValue(() => now),
+          connectionProvider.overrideWith(_Saved.new),
+          safetyProvider.overrideWith(_NoTimer.new),
+        ],
+      );
+      await expectLater(trip().start(), throwsA(isA<SafetyException>()));
+      expect((await stored().plan()).started, isFalse);
+      expect(await stored().log(), isEmpty);
     });
 
     test('starting twice changes nothing', () async {

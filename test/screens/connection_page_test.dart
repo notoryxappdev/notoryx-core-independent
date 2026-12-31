@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/connection.dart';
+import 'package:notoryx_core/app/cover_mode.dart';
 import 'package:notoryx_core/app/radio_connector.dart';
 import 'package:notoryx_core/app/wifi_radios.dart';
 import 'package:notoryx_core/l10n/l10n.dart';
@@ -17,6 +19,7 @@ import '../support/mdns_answers.dart';
 
 class _Radios implements RadioConnector {
   int scans = 0;
+  Stream<BleTarget> found = const Stream.empty();
 
   @override
   bool get supportsUsb => false;
@@ -24,7 +27,7 @@ class _Radios implements RadioConnector {
   @override
   Stream<BleTarget> scanBluetooth({bool all = false}) {
     scans++;
-    return const Stream.empty();
+    return found;
   }
 
   @override
@@ -51,6 +54,62 @@ void main() {
     // Looking for others could disturb the link in use.
     expect(radios.scans, 0);
     expect(app.sync.radio, isNotNull);
+    await app.close();
+  });
+
+  Future<void> save(ConnectedApp app) => app.store.saveSetting(
+    ConnectionController.lastRadioSetting,
+    jsonEncode({
+      'target': const TcpTarget(host: '10.0.0.2').toJson(),
+      'radioKey': 'ab' * 32,
+      'radioName': 'Ridge Relay',
+      'autoConnect': false,
+    }),
+  );
+
+  testWidgets('the card ends the search before it connects', (tester) async {
+    var ended = 0;
+    final radios = _Radios();
+    final search = StreamController<BleTarget>(onCancel: () => ended++);
+    radios.found = search.stream;
+    final app = await ConnectedApp.open(
+      tester,
+      // Opened with no radio in use, so it searches.
+      home: (_) => Consumer(
+        builder: (_, ref, _) => ref.watch(connectionProvider) is Connected
+            ? const SizedBox()
+            : const ConnectScreen(),
+      ),
+      before: save,
+      overrides: [radioConnectorProvider.overrideWithValue(radios)],
+    );
+    await app.setConnected(false);
+    expect(radios.scans, 1);
+    expect(ended, 0);
+    await app.tap(byKey('connection-reconnect'));
+    expect(ended, 1);
+    await app.close();
+  });
+
+  testWidgets('shows no saved radio under the cover', (tester) async {
+    final app = await ConnectedApp.open(
+      tester,
+      home: (_) => const ConnectScreen(),
+      before: save,
+      overrides: [radioConnectorProvider.overrideWithValue(_Radios())],
+    );
+    await app.setConnected(false);
+    expect(find.text('Ridge Relay'), findsOneWidget);
+    expect(find.textContaining('10.0.0.2'), findsOneWidget);
+    ProviderScope.containerOf(tester.element(find.byType(ConnectScreen)))
+        .read(coverModeProvider.notifier)
+        .raise();
+    await app.settle();
+    expect(find.text('Ridge Relay'), findsNothing);
+    expect(find.textContaining('10.0.0.2'), findsNothing);
+    expect(byKey('connection-card'), findsNothing);
+    // Nor the names of radios with chats on this phone.
+    expect(find.byIcon(Icons.forum_outlined), findsNothing);
     await app.close();
   });
 
