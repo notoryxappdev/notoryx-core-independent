@@ -3494,5 +3494,8 @@
   "chgNearTitle": "Új átjátszó a közelben: {name}",
   "chgNearBody": "A rádiód először hallotta közvetlenül.",
   "wdCutShort": "Félbeszakadt, de megmaradt",
-  "wdFromFile": "Fájlból"
+  "wdFromFile": "Fájlból",
+  "covShareOthers": "Ide küld: {names}",
+  "covMapKeyAgain": "Ez a cím egy másik kiszolgálón van. Add meg újra az API-kulcsát, ha kell hozzá; a mentett kulcsot nem küldjük oda.",
+  "covBusy": "Folyamatban"
 }

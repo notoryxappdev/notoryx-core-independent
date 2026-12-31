@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -6,6 +8,8 @@ import 'package:ed25519_edwards/ed25519_edwards.dart' as ed;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/connection.dart';
+import 'package:notoryx_core/app/coverage_report.dart';
+import 'package:notoryx_core/app/coverage_share.dart';
 import 'package:notoryx_core/app/coverage_sharing.dart';
 import 'package:notoryx_core/app/coverage_targets.dart';
 import 'package:notoryx_core/app/safety.dart';
@@ -21,6 +25,9 @@ void main() {
   late List<({Uri url, String body, Map<String, String> headers})> posts;
   final now = DateTime.utc(2026, 11, 23, 12);
 
+  /// Holds every answer back until it is let go, when set.
+  Completer<void>? gate;
+
   ProviderContainer container() {
     final c = ProviderContainer(
       overrides: [
@@ -30,6 +37,7 @@ void main() {
         coverageOnWifiProvider.overrideWithValue(() async => true),
         coveragePostProvider.overrideWithValue((url, body, headers) async {
           posts.add((url: url, body: body, headers: headers));
+          await gate?.future;
           return (status: 200, body: '{"erased":3}');
         }),
       ],
@@ -42,6 +50,7 @@ void main() {
     db = MeshDatabase.inMemory();
     vault = MemoryVault();
     posts = [];
+    gate = null;
   });
   tearDown(() => db.close());
 
@@ -191,5 +200,246 @@ void main() {
     expect(on(['Wi-Fi']), isTrue);
     expect(on(['Ethernet 2']), isTrue);
     expect(on(['wlan0'], usable: false), isFalse);
+  });
+
+  const valley = CoverageTarget(
+    id: '1',
+    name: 'Valley map',
+    url: 'https://maps.example/upload',
+  );
+
+  /// Readings from hours ago, enough for three requests.
+  CoverageLog readings() {
+    final log = CoverageLog();
+    for (var i = 0; i < coverageCellsPerUpload * 2 + 10; i++) {
+      log.hear(
+        cell: '88${i.toRadixString(16).padLeft(13, '0')}',
+        at: now.subtract(const Duration(hours: 20)),
+        session: 1,
+        hideEnds: false,
+        snr: 1,
+        rssi: -90,
+      );
+    }
+    return log;
+  }
+
+  Future<void> save(CoverageShareSettings settings, {CoverageLog? log}) async {
+    final store = MeshStore(db);
+    await store.saveSetting('coverage_share', jsonEncode(settings.toJson()));
+    await store.saveSetting(
+      'coverage_share_log',
+      jsonEncode((log ?? readings()).toJson()),
+    );
+  }
+
+  Future<void> wait() => Future<void>.delayed(const Duration(milliseconds: 50));
+
+  group('while an upload is on its way', () {
+    /// Opens the app with [settings]; the first request hangs.
+    Future<CoverageSharing> uploading(CoverageShareSettings settings) async {
+      vault.values[coverageSeedName] = base64.encode(
+        List.generate(32, (i) => i + 1),
+      );
+      await save(settings);
+      gate = Completer<void>();
+      final c = container();
+      await loaded(c);
+      for (var i = 0; i < 100 && posts.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(posts, hasLength(1));
+      return c.read(coverageSharingProvider.notifier);
+    }
+
+    /// [change] is done only once that request is, and no more follow it.
+    Future<void> endsIt(Future<void> Function() change) async {
+      var done = false;
+      final changing = change().then((_) => done = true);
+      await wait();
+      expect(done, isFalse);
+      expect(posts, hasLength(1));
+      gate!.complete();
+      gate = null;
+      await changing;
+      await wait();
+    }
+
+    final own = const CoverageShareSettings().copyWith(enabled: true);
+
+    test('stopping waits for it, and nothing follows', () async {
+      final sharing = await uploading(own);
+      await endsIt(sharing.stop);
+      expect(posts, hasLength(1));
+      expect(sharing.state.waiting, 0);
+    });
+
+    test('changing the privacy waits for it, and nothing follows', () async {
+      final sharing = await uploading(own);
+      await endsIt(() => sharing.setPrivacy(CoveragePrivacy.anonymous));
+      expect(posts, hasLength(1));
+    });
+
+    test('nothing goes out after the erasing', () async {
+      final sharing = await uploading(own);
+      await endsIt(sharing.eraseMyUploads);
+      expect([for (final p in posts) p.url.path], ['/v1/reports', '/v1/erase']);
+      // What was recorded before stays here, also later on.
+      await sharing.upload();
+      expect(posts, hasLength(2));
+    });
+
+    for (final (name, change)
+        in <(String, Future<void> Function(CoverageSharing))>[
+          ('turning it off', (s) => s.saveTarget(valley.withEnabled(false))),
+          ('removing it', (s) => s.removeTarget('1')),
+          (
+            'another privacy',
+            (s) => s.saveTarget(
+              CoverageTarget.fromJson({
+                ...valley.toJson(),
+                'privacy': CoveragePrivacy.anonymous.name,
+              })!,
+            ),
+          ),
+        ]) {
+      test('on another map, $name waits for it too', () async {
+        final sharing = await uploading(
+          const CoverageShareSettings().copyWith(targets: [valley]),
+        );
+        await endsIt(() => change(sharing));
+        expect(posts, hasLength(1));
+      });
+    }
+  });
+
+  test('another address counts as a new map, and needs its key', () async {
+    vault.values[coverageApiKeyName('1')] = 'secret';
+    await save(const CoverageShareSettings().copyWith(targets: [valley]));
+    // Not sent yet: no Wi-Fi.
+    final c = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        coverageVaultProvider.overrideWithValue(vault),
+        safetyClockProvider.overrideWithValue(() => now),
+        coverageOnWifiProvider.overrideWithValue(() async => false),
+      ],
+    );
+    addTearDown(c.dispose);
+    int waiting() =>
+        c.read(coverageSharingProvider).targetStatus['1']?.waiting ?? 0;
+    expect((await loaded(c)).settings.targets.single.enabled, isTrue);
+    expect(waiting(), greaterThan(0));
+    CoverageTarget at(String url) =>
+        CoverageTarget.fromJson({...valley.toJson(), 'url': url})!;
+    final sharing = c.read(coverageSharingProvider.notifier);
+    // The same server keeps the key, but gets none of the old readings.
+    await sharing.saveTarget(at('https://maps.example/v2'));
+    expect(vault.values[coverageApiKeyName('1')], 'secret');
+    expect(waiting(), 0);
+    // Another server never sees the old key.
+    await sharing.saveTarget(at('https://other.example/up'));
+    expect(vault.values, isNot(contains(coverageApiKeyName('1'))));
+    await sharing.saveTarget(at('https://third.example/up'), apiKey: 'new');
+    expect(vault.values[coverageApiKeyName('1')], 'new');
+  });
+
+  group('damaged data', () {
+    test('a damaged log starts empty and leaves the settings', () async {
+      final own = const CoverageShareSettings().copyWith(
+        enabled: true,
+        mapper: 'Sam',
+        targets: [valley],
+      );
+      for (final log in ['nonsense', '[1]', '{"buckets":[5]}']) {
+        await save(own);
+        await MeshStore(db).saveSetting('coverage_share_log', log);
+        final c = container();
+        final s = await loaded(c);
+        expect(s.settings.enabled, isTrue, reason: log);
+        expect(s.settings.mapper, 'Sam');
+        expect(s.settings.targets, hasLength(1));
+        expect(c.read(coverageSharingProvider.notifier).hexagons(), isEmpty);
+        c.dispose();
+      }
+    });
+
+    test('damaged settings never turn sharing on, nor lose the log', () async {
+      for (final raw in [
+        'nonsense',
+        '[true]',
+        '{"enabled":"yes"}',
+        '{"enabled":true}',
+        '{"enabled":true,"privacy":"x"}',
+        '{"enabled":true,"privacy":7}',
+      ]) {
+        await save(const CoverageShareSettings());
+        await MeshStore(db).saveSetting('coverage_share', raw);
+        final c = container();
+        final s = await loaded(c);
+        expect(s.settings.shares, isFalse, reason: raw);
+        expect(s.settings.hideEnds, isTrue);
+        expect(c.read(coverageSharingProvider.notifier).hexagons(), isNotEmpty);
+        await wait();
+        expect(posts, isEmpty);
+        c.dispose();
+      }
+    });
+  });
+
+  group('one request', () {
+    late HttpServer server;
+    late Uri url;
+    setUp(() async {
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      url = Uri.parse('http://127.0.0.1:${server.port}/up');
+    });
+    tearDown(() => server.close(force: true));
+
+    test('reads no more of an answer than it needs', () async {
+      server.listen((r) async {
+        await r.drain<void>();
+        r.response.add(List.filled(coverageReplyMaxBytes * 3, 0x61));
+        await r.response.close().catchError((_) => null);
+      });
+      final res = await coverageHttpPost(url, '{}', const {});
+      expect((res.status, res.body.length), (200, coverageReplyMaxBytes));
+    });
+
+    test('an answer that never ends is cut off in time', () async {
+      server.listen((r) async {
+        await r.drain<void>();
+        r.response.bufferOutput = false;
+        // Something keeps coming, so waiting for each piece isn't enough.
+        final drip = Timer.periodic(
+          const Duration(milliseconds: 20),
+          (_) => r.response.write('a'),
+        );
+        await r.response.done.catchError((_) => null);
+        drip.cancel();
+      });
+      await expectLater(
+        coverageHttpPost(
+          url,
+          '{}',
+          const {},
+          limit: const Duration(milliseconds: 300),
+        ),
+        throwsA(isA<TimeoutException>()),
+      );
+    });
+  });
+
+  test('reports are signed and checked on another thread', () async {
+    final c = container();
+    final work = c.read(coverageWorkProvider);
+    final report = await makeCoverageReportAway(
+      work,
+      readings().reportable.take(3).toList(),
+      key: CoverageKey.generate(),
+      created: now,
+    );
+    final result = await checkCoverageReportAway(work, report, now);
+    expect((result.check!.accepted, result.check!.whole), (3, true));
   });
 }

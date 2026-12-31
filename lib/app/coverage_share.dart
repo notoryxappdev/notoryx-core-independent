@@ -299,8 +299,9 @@ class CoverageSession {
   final int id;
 
   /// Whether this drive's first and last hexagons stay private. Fixed when
-  /// the drive starts, so changing the setting later can't release them.
-  final bool hideEnds;
+  /// the drive starts, so turning the setting off later can't release them.
+  /// Turning it on later does protect them: see [CoverageLog.hideAllEnds].
+  bool hideEnds;
   bool open;
 
   /// Recorded for this phone only: never uploaded to any map.
@@ -414,6 +415,21 @@ class CoverageLog {
     if (!s.hideEnds) return;
     for (final b in buckets) {
       if (b.session == session && s.recent.contains(b.cell)) b.hidden = true;
+    }
+  }
+
+  /// Makes the starts and ends of every drive kept private from now on, also
+  /// of the one going on and of those recorded while they weren't hidden.
+  void hideAllEnds() {
+    for (final s in sessions.values) {
+      s.hideEnds = true;
+    }
+    for (final b in buckets) {
+      final s = sessions[b.session];
+      if (s == null) continue;
+      if (s.first.contains(b.cell) || (!s.open && s.recent.contains(b.cell))) {
+        b.hidden = true;
+      }
     }
   }
 
@@ -564,11 +580,12 @@ typedef CoverageCellOut = ({
 
 /// [due] as upload cells. Readings of the same hexagon and time are merged
 /// (two drives in one bucket); anonymous uploads merge by day. Signed when
-/// [key] is given.
+/// [key] is given. With [most], only that many are made.
 List<CoverageCellOut> uploadCells(
   List<CoverageBucket> due,
   CoveragePrivacy privacy, {
   CoverageKey? key,
+  int? most,
 }) {
   final anonymous = privacy == CoveragePrivacy.anonymous;
   final groups = <String, List<CoverageBucket>>{};
@@ -577,7 +594,7 @@ List<CoverageCellOut> uploadCells(
     (groups['${b.cell}@${time.millisecondsSinceEpoch}'] ??= []).add(b);
   }
   final out = <CoverageCellOut>[];
-  for (final from in groups.values) {
+  for (final from in groups.values.take(most ?? groups.length)) {
     var count = 0;
     var snr = double.negativeInfinity;
     var rssi = -1 << 31;
@@ -669,7 +686,9 @@ String _serverError(({int status, String body}) r) {
 
 /// Sends what's due from [log], [coverageCellsPerUpload] hexagons at a
 /// time, and marks what the server took as sent. Returns how many hexagons
-/// were sent. Stops at the first failure, which it throws.
+/// were sent. Stops at the first failure, which it throws, and as soon as
+/// [still] says no, which is asked right before each request. What is due is
+/// looked up again each time, so a reading made private meanwhile stays.
 Future<int> uploadDue({
   required CoverageLog log,
   required CoveragePrivacy privacy,
@@ -679,26 +698,25 @@ Future<int> uploadDue({
   String? mapper,
   List<Map<String, Object?>> repeaters = const [],
   String server = coverageServer,
+  bool Function()? still,
 }) async {
   final anonymous = privacy == CoveragePrivacy.anonymous;
-  final cells = uploadCells(
-    log.due(now, privacy),
-    privacy,
-    key: anonymous ? null : key,
-  );
   var sent = 0;
-  for (var i = 0; i < cells.length; i += coverageCellsPerUpload) {
-    final chunk = cells.sublist(
-      i,
-      math.min(i + coverageCellsPerUpload, cells.length),
+  while (still?.call() ?? true) {
+    final chunk = uploadCells(
+      log.due(now, privacy),
+      privacy,
+      key: anonymous ? null : key,
+      most: coverageCellsPerUpload,
     );
+    if (chunk.isEmpty) break;
     final body = uploadBody(
       cells: [for (final c in chunk) c.json],
       created: now,
       key: anonymous ? null : key,
       mapper: mapper,
       // The repeater list rides along with the first request only.
-      repeaters: i == 0 ? repeaters : const [],
+      repeaters: sent == 0 ? repeaters : const [],
     );
     final res = await post(Uri.parse('$server/v1/reports'), body, {
       'Content-Type': 'application/json',

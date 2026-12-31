@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -362,8 +363,18 @@ void main() {
       expect(find.text(en.covCheckRejected(1)), findsOneWidget);
       expect(find.text(en.covRejectSignature(1)), findsOneWidget);
       expect(find.text(en.covCheckOwn), findsNothing);
+      // It says it is busy while it checks, and takes nothing else.
       rig.picked = 'hello';
+      rig.workGate = Completer<void>();
       await app.tap(key('report-open'));
+      expect(key('report-busy'), findsOneWidget);
+      expect(
+        tester.widget<ButtonStyleButton>(key('report-open')).onPressed,
+        isNull,
+      );
+      rig.workGate!.complete();
+      await app.settle();
+      expect(key('report-busy'), findsNothing);
       expect(find.text(en.covCheckNotReport), findsOneWidget);
       await app.close();
     });
@@ -575,10 +586,44 @@ void main() {
       );
       await app.tap(find.text('Valley map'));
       expect(find.text(en.covMapKeyKept), findsOneWidget);
+      await tester.enterText(key('coverage-map-url'), 'https://other.example/');
+      await app.settle();
+      expect(find.text(en.covMapKeyKept), findsNothing);
+      expect(find.text(en.covMapKeyAgain), findsOneWidget);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await app.settle();
       await app.tap(key('coverage-map-remove'));
       await app.tap(find.text(en.remove).last);
       expect(c.read(coverageSharingProvider).settings.targets, isEmpty);
       expect(rig.vault.values, isNot(contains(coverageApiKeyName(map.id))));
+      await app.close();
+    });
+
+    testWidgets('the way in names the other maps', (tester) async {
+      final app = await open(tester, const Scaffold(body: CoverageShareTile()));
+      final c = containerOf(tester, CoverageShareTile);
+      final sharing = c.read(coverageSharingProvider.notifier);
+      expect(find.text(en.coverageShareOff), findsOneWidget);
+      const map = CoverageTarget(
+        id: '1',
+        name: 'Valley map',
+        url: 'https://maps.example/upload',
+      );
+      await app.act(() => sharing.saveTarget(map));
+      await app.settle();
+      expect(find.text(en.covShareOthers('Valley map')), findsOneWidget);
+      await app.act(sharing.agreeAndStart);
+      await app.settle();
+      expect(
+        find.text(
+          '${en.coverageShareOn(en.coveragePrivacyDelayed)}\n'
+          '${en.covShareOthers('Valley map')}',
+        ),
+        findsOneWidget,
+      );
+      c.read(coverModeProvider.notifier).raise();
+      await app.settle();
+      expect(find.textContaining('Valley map'), findsNothing);
       await app.close();
     });
 

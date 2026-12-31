@@ -150,6 +150,53 @@ void main() {
     await app.close();
   });
 
+  testWidgets('hiding ends midway covers the drive already going on', (
+    tester,
+  ) async {
+    final (app, _, sharing) = await open(tester);
+    await app.act(sharing.agreeAndStart);
+    await app.act(() => sharing.setHideEnds(false));
+
+    // One drive over and done, one still going on.
+    Future<void> drive(double lon, int from) async {
+      for (var i = 0; i < 6; i++) {
+        await at(app, 46.503 + i / 100, lon);
+        await app.hear(nodeAdvert(at: from + i, key: 7));
+      }
+    }
+
+    rig.wifi = false; // nothing leaves yet
+    await app.act(() => sharing.startRecording(share: true));
+    await drive(8.253, 100);
+    sharing.stopRecording();
+    rig.now = rig.now.add(const Duration(minutes: 1));
+    await app.act(() => sharing.startRecording(share: true));
+    await drive(9.253, 200);
+    await app.act(() => sharing.setHideEnds(true));
+    // Off again doesn't give away what was hidden.
+    await app.act(() => sharing.setHideEnds(false));
+    sharing.stopRecording();
+    await app.settle();
+
+    rig.wifi = true;
+    rig.now = rig.now.add(const Duration(hours: 4));
+    await app.act(sharing.upload);
+    final sent = rig.posts.single.body;
+    for (final lon in [8.253, 9.253]) {
+      for (final (lat, goes) in [
+        (46.503, false),
+        (46.513, false),
+        (46.523, true),
+        (46.533, true),
+        (46.543, false),
+        (46.553, false),
+      ]) {
+        expect(sent.contains(testCell(lat, lon)), goes, reason: '$lat $lon');
+      }
+    }
+    await app.close();
+  });
+
   testWidgets('shared recordings go out, with hidden ends left out', (
     tester,
   ) async {

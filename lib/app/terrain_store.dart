@@ -5,6 +5,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
@@ -333,7 +334,22 @@ typedef AddedPoint = ({String id, String name, LatLng at});
 final addedPointsProvider =
     StreamNotifierProvider<AddedPoints, List<AddedPoint>>(AddedPoints.new);
 
+/// The highest point id seen since the app started. No id is given twice, so
+/// that a new point is never taken for one that was removed.
+class _PointIds {
+  int highest = 0;
+}
+
+final _pointIdsProvider = Provider<_PointIds>((ref) => _PointIds());
+
 class AddedPoints extends SavedList<AddedPoint> {
+  void _note(List<AddedPoint> points) {
+    final ids = ref.read(_pointIdsProvider);
+    for (final p in points) {
+      ids.highest = math.max(ids.highest, int.tryParse(p.id) ?? 0);
+    }
+  }
+
   @override
   String get settingKey => addedPointsKey;
 
@@ -359,19 +375,20 @@ class AddedPoints extends SavedList<AddedPoint> {
   };
 
   /// Adds a point at [at], called whatever [nameFor] makes of the first
-  /// number not in use. Returns its id, or null when there's no room.
+  /// number whose name isn't in use. Returns its id, or null when there's no
+  /// room.
   Future<String?> add(LatLng at, String Function(int number) nameFor) async {
     String? id;
     await change((points) {
       if (points.length >= maxAddedPoints) return points;
       final names = {for (final p in points) p.name};
-      final ids = {for (final p in points) p.id};
       var number = 1;
-      while (names.contains(nameFor(number)) || ids.contains('$number')) {
+      while (names.contains(nameFor(number))) {
         number++;
       }
-      id = '$number';
-      return [...points, (id: '$number', name: nameFor(number), at: at)];
+      _note(points);
+      final given = id = '${++ref.read(_pointIdsProvider).highest}';
+      return [...points, (id: given, name: nameFor(number), at: at)];
     });
     return id;
   }
@@ -387,12 +404,16 @@ class AddedPoints extends SavedList<AddedPoint> {
     );
   }
 
-  Future<void> remove(String id) => change(
-    (points) => [
+  Future<void> remove(String id) => change((points) {
+    _note(points);
+    return [
       for (final p in points)
         if (p.id != id) p,
-    ],
-  );
+    ];
+  });
 
-  Future<void> clear() => change((_) => const []);
+  Future<void> clear() => change((points) {
+    _note(points);
+    return const [];
+  });
 }

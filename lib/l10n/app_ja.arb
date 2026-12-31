@@ -3494,5 +3494,8 @@
   "chgNearTitle": "近くに新しいリピーター: {name}",
   "chgNearBody": "無線機が初めて直接受信しました。",
   "wdCutShort": "途中で終了、記録は保存済み",
-  "wdFromFile": "ファイルから"
+  "wdFromFile": "ファイルから",
+  "covShareOthers": "送信先: {names}",
+  "covMapKeyAgain": "このアドレスは別のサーバーです。必要な場合はAPIキーをもう一度入力してください。保存済みのキーは送信されません。",
+  "covBusy": "処理中"
 }

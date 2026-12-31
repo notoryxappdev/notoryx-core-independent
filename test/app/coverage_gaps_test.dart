@@ -152,6 +152,38 @@ void main() {
       await app.close();
     });
 
+    for (final (how, back) in [
+      ('the link going', (ConnectedApp app, int id) => app.store.hold(id)),
+      (
+        'the radio refusing it',
+        (ConnectedApp app, int id) => app.store.markFailed(id),
+      ),
+    ]) {
+      testWidgets('sent again after $how, it counts for the new place', (
+        tester,
+      ) async {
+        final (app, c) = await open(tester);
+        rig.lastKnown = rig.fix(46.503, 8.253);
+        final id = await app.run(
+          () => app.store.saveOutgoing(
+            app.radioKey,
+            thread: 'd:${'01' * 32}',
+            body: 'hello',
+            sentAt: rig.now.millisecondsSinceEpoch ~/ 1000,
+          ),
+        );
+        await app.run(() => back(app, id));
+        rig.lastKnown = rig.fix(47.003, 9.003);
+        await app.run(() => app.store.markPending(id));
+        await app.run(() => app.store.markSent(id));
+        await app.run(() => app.store.markFailed(id));
+        final cell = c.read(coverageGapsProvider).requireValue.single;
+        expect(cell.cell, testCell(47.003, 9.003));
+        expect((cell.delivered, cell.failed), (0, 1));
+        await app.close();
+      });
+    }
+
     testWidgets('the cover shows no gaps, and clearing forgets them', (
       tester,
     ) async {

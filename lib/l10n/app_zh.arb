@@ -3494,5 +3494,8 @@
   "chgNearTitle": "附近有新中继器：{name}",
   "chgNearBody": "你的电台首次直接听到它。",
   "wdCutShort": "中途中断，但已保留",
-  "wdFromFile": "来自文件"
+  "wdFromFile": "来自文件",
+  "covShareOthers": "发送到：{names}",
+  "covMapKeyAgain": "此地址位于另一台服务器。如果需要，请重新输入其 API 密钥；已保存的密钥不会发送到那里。",
+  "covBusy": "处理中"
 }

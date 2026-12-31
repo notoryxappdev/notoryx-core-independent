@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../app/cover_mode.dart';
 import '../app/coverage_sharing.dart';
 import '../l10n/l10n.dart';
 import 'coverage_targets_card.dart';
@@ -15,15 +16,24 @@ class CoverageShareTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(coverageSharingProvider).settings;
+    // Which maps someone sends to is theirs to tell.
+    final others = [
+      if (!ref.watch(coverModeProvider))
+        for (final t in s.targets)
+          if (t.enabled) t.name,
+    ];
     return ListTile(
       leading: const Icon(Icons.public),
       title: Text(context.l10n.coverageShareTitle),
       subtitle: Text(
-        s.enabled
-            ? context.l10n.coverageShareOn(
-                coveragePrivacyName(context, s.privacy),
-              )
-            : context.l10n.coverageShareOff,
+        [
+          if (s.enabled)
+            context.l10n.coverageShareOn(
+              coveragePrivacyName(context, s.privacy),
+            ),
+          if (others.isNotEmpty) context.l10n.covShareOthers(others.join(', ')),
+          if (!s.enabled && others.isEmpty) context.l10n.coverageShareOff,
+        ].join('\n'),
       ),
       trailing: const Icon(Icons.chevron_right),
       onTap: () => Navigator.of(context).push(
@@ -188,7 +198,15 @@ class _CoverageShareScreenState extends ConsumerState<CoverageShareScreen> {
         ],
       ),
     );
-    if (ok == true) await _sharing.stop();
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await _sharing.stop();
+    } on Object catch (e) {
+      if (mounted) _say(context.l10n.covFailed('$e'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _openMap() async {
@@ -217,6 +235,8 @@ class _CoverageShareScreenState extends ConsumerState<CoverageShareScreen> {
       appBar: AppBar(title: Text(l10n.coverageShareTitle)),
       body: ListView(
         children: [
+          // Stopping and erasing wait for an upload that is on its way.
+          if (_busy) LinearProgressIndicator(semanticsLabel: l10n.covBusy),
           Padding(
             padding: const EdgeInsets.all(16),
             child: Text(l10n.coverageShareIntro),
@@ -294,6 +314,7 @@ class _CoverageShareScreenState extends ConsumerState<CoverageShareScreen> {
             ListTile(
               leading: const Icon(Icons.stop_circle_outlined),
               title: Text(l10n.coverageStop),
+              enabled: !_busy,
               onTap: () => unawaited(_stop()),
             ),
           ],

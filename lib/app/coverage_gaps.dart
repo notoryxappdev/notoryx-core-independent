@@ -227,6 +227,10 @@ class _Sending {
   /// The hexagon it was sent from, or null if that can't be told.
   final Future<String?> cell;
 
+  /// It failed, was delivered or went back to waiting. If it goes out again
+  /// that is another try, maybe from somewhere else.
+  bool over = false;
+
   /// How it was counted, once it was.
   bool? delivered;
   int? day;
@@ -288,19 +292,25 @@ final gapRecorderProvider = Provider<void>((ref) {
       switch (m.status) {
         case MessageStatus.pending || MessageStatus.sent:
           // Sent again after failing counts as another message.
-          if (sending[m.id]?.delivered != null || !sending.containsKey(m.id)) {
+          if (sending[m.id]?.over ?? true) {
             sending[m.id] = _Sending(cellNow());
           }
         case MessageStatus.delivered || MessageStatus.failed:
           final delivered = m.status == MessageStatus.delivered;
           // One the radio never sent says nothing about the place.
-          if (!delivered && m.attempts == 0) continue;
+          if (!delivered && m.attempts == 0) {
+            sending[m.id]?.over = true;
+            continue;
+          }
           if (first) {
             // Settled before this started: counted then, if at all.
-            sending[m.id] = _Sending(Future.value())..delivered = delivered;
+            sending[m.id] = _Sending(Future.value())
+              ..over = true
+              ..delivered = delivered;
             continue;
           }
           final one = sending[m.id] ??= _Sending(cellNow());
+          one.over = true;
           if (one.delivered == delivered) continue;
           work = work.then((_) => count(one, delivered)).catchError((Object e) {
             if (ref.mounted) {
@@ -310,7 +320,8 @@ final gapRecorderProvider = Provider<void>((ref) {
         case MessageStatus.waiting ||
             MessageStatus.held ||
             MessageStatus.received:
-          break;
+          // An answer to what already went out can still come.
+          sending[m.id]?.over = true;
       }
     }
     first = false;

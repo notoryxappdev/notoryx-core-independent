@@ -4,7 +4,6 @@
 library;
 
 import 'dart:convert';
-import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -84,17 +83,16 @@ final class CoverageTarget {
     final id = j['id'], name = j['name'], url = j['url'];
     if (id is! String || name is! String || url is! String) return null;
     if (coverageTargetUrl(url) == null) return null;
+    final format = CoverageTargetFormat.values.asNameMap()[j['format']];
+    final privacy = CoveragePrivacy.values.asNameMap()[j['privacy']];
     return CoverageTarget(
       id: id,
       name: name,
       url: url,
-      format:
-          CoverageTargetFormat.values.asNameMap()[j['format']] ??
-          CoverageTargetFormat.hexagons,
-      privacy:
-          CoveragePrivacy.values.asNameMap()[j['privacy']] ??
-          CoveragePrivacy.delayed,
-      enabled: j['enabled'] == true,
+      format: format ?? CoverageTargetFormat.hexagons,
+      privacy: privacy ?? CoveragePrivacy.delayed,
+      // Off when it can't be told what was agreed to.
+      enabled: j['enabled'] == true && format != null && privacy != null,
     );
   }
 
@@ -138,6 +136,11 @@ Uri? coverageTargetUrl(String text) {
   return url;
 }
 
+/// Whether two addresses are on the same server, so that a key for one may be
+/// sent to the other.
+bool sameCoverageServer(String a, String b) =>
+    Uri.parse(a).origin == Uri.parse(b).origin;
+
 /// How the last upload to one map went.
 typedef CoverageTargetStatus = ({
   int waiting,
@@ -179,7 +182,8 @@ String? pointsUploadBody(
 /// Sends what's due from [log] to [target], [coverageCellsPerUpload]
 /// hexagons at a time, and marks what was taken. Any 2xx answer counts as
 /// taken. Gives how many hexagons were sent; stops at the first failure,
-/// which it throws.
+/// which it throws, and as soon as [still] says no, which is asked right
+/// before each request.
 Future<int> uploadToTarget({
   required CoverageLog log,
   required CoverageTarget target,
@@ -188,20 +192,19 @@ Future<int> uploadToTarget({
   required LatLng? Function(String cell) centreOf,
   CoverageKey? key,
   String? apiKey,
+  bool Function()? still,
 }) async {
   final signer = target.privacy == CoveragePrivacy.anonymous ? null : key;
-  final cells = uploadCells(
-    log.due(now, target.privacy, target: target.id),
-    target.privacy,
-    key: signer,
-  );
   final url = Uri.parse(target.url);
   var sent = 0;
-  for (var i = 0; i < cells.length; i += coverageCellsPerUpload) {
-    final chunk = cells.sublist(
-      i,
-      math.min(i + coverageCellsPerUpload, cells.length),
+  while (still?.call() ?? true) {
+    final chunk = uploadCells(
+      log.due(now, target.privacy, target: target.id),
+      target.privacy,
+      key: signer,
+      most: coverageCellsPerUpload,
     );
+    if (chunk.isEmpty) break;
     final json = [for (final c in chunk) c.json];
     final hexagons = target.format == CoverageTargetFormat.hexagons;
     final body = hexagons

@@ -178,4 +178,76 @@ void main() {
       expect(bodies.single, isNot(contains('"sig"')));
     },
   );
+
+  test('nothing more is posted once it may not', () async {
+    // Three requests' worth.
+    CoverageLog many() {
+      final l = CoverageLog();
+      for (var i = 0; i < coverageCellsPerUpload * 2 + 10; i++) {
+        l.hear(
+          cell: '88${i.toRadixString(16).padLeft(13, '0')}',
+          at: heardAt,
+          session: 1,
+          hideEnds: false,
+          snr: 1,
+          rssi: -90,
+        );
+      }
+      return l;
+    }
+
+    var posts = 0;
+    var on = true;
+    Future<({int status, String body})> post(_, _, _) async {
+      posts++;
+      on = false;
+      return (status: 200, body: '');
+    }
+
+    final much = later.add(const Duration(days: 3));
+    final sent = await uploadToTarget(
+      log: many(),
+      target: target(privacy: CoveragePrivacy.anonymous),
+      post: post,
+      still: () => on,
+      now: much,
+      centreOf: (_) => null,
+      key: CoverageKey.generate(),
+    );
+    expect((sent, posts), (coverageCellsPerUpload, 1));
+
+    posts = 0;
+    on = true;
+    final own = many();
+    Future<int> upload(bool Function() still) => uploadDue(
+      log: own,
+      privacy: CoveragePrivacy.anonymous,
+      key: CoverageKey.generate(),
+      post: post,
+      still: still,
+      now: much,
+    );
+    expect(await upload(() => on), coverageCellsPerUpload);
+    expect(posts, 1);
+    expect(await upload(() => false), 0);
+    expect(posts, 1);
+    // The rest goes in the requests it takes, each once.
+    expect(await upload(() => true), coverageCellsPerUpload + 10);
+    expect(posts, 3);
+    expect(own.due(much, CoveragePrivacy.anonymous), isEmpty);
+  });
+
+  test('a map that can’t say what was agreed to is off', () {
+    final j = target().toJson();
+    expect(CoverageTarget.fromJson(j)!.enabled, isTrue);
+    expect(CoverageTarget.fromJson({...j, 'privacy': 'x'})!.enabled, isFalse);
+    expect(CoverageTarget.fromJson({...j, 'format': 'x'})!.enabled, isFalse);
+  });
+
+  test('the same server is the same host and port', () {
+    const url = 'https://maps.example/up';
+    expect(sameCoverageServer(url, 'https://maps.example/v2?x=1'), isTrue);
+    expect(sameCoverageServer(url, 'https://maps.example:8443/up'), isFalse);
+    expect(sameCoverageServer(url, 'https://other.example/up'), isFalse);
+  });
 }

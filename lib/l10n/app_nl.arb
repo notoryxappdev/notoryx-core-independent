@@ -3494,5 +3494,8 @@
   "chgNearTitle": "Nieuwe repeater in de buurt: {name}",
   "chgNearBody": "Je radio hoorde hem voor het eerst direct.",
   "wdCutShort": "Afgebroken, maar bewaard",
-  "wdFromFile": "Uit een bestand"
+  "wdFromFile": "Uit een bestand",
+  "covShareOthers": "Stuurt naar: {names}",
+  "covMapKeyAgain": "Dit adres staat op een andere server. Vul de API-sleutel opnieuw in als die nodig is; de opgeslagen sleutel wordt daar niet heen gestuurd.",
+  "covBusy": "Bezig"
 }
