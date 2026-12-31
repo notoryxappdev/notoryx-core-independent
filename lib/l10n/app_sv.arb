@@ -3527,7 +3527,7 @@
   "diagTapCopy": "Tryck på en rad för att kopiera den.",
   "diagFile": "Hjälpfil",
   "diagFileNote": "En text om appen och radion till den som hjälper dig",
-  "diagFileIntro": "Läs den innan du delar den. Namn, nycklar, platser, adresser, lösenord och meddelandetexter är dolda. Appen skickar den ingenstans: du sparar eller kopierar den själv.",
+  "diagFileIntro": "Läs den innan du delar den. Appen döljer namn, nycklar, platser, adresser, lösenord och meddelandetexter så gott den kan. Den skickas ingenstans: du sparar eller kopierar den själv.",
   "diagFileSave": "Spara filen",
   "diagFileFailed": "Filen kunde inte sparas. Du kan kopiera texten i stället.",
   "trblTitle": "Felsökning",
@@ -3624,5 +3624,6 @@
   "privWifiTitle": "Radio via wifi",
   "privWifi": "Appen pratar direkt med radions adress.",
   "privPhoneTitle": "Delar av din telefon",
-  "privPhone": "Att hitta din plats och läsa QR-koder använder delar av Android eller iOS. Googles QR-läsare kan skicka siffror om användningen till Google, aldrig bilder."
+  "privPhone": "Att hitta din plats och läsa QR-koder använder delar av Android eller iOS. Googles QR-läsare kan skicka siffror om användningen till Google, aldrig bilder.",
+  "newsUnreadable": "GitHub svarade, men appen kan inte använda svaret. Försök igen senare."
 }

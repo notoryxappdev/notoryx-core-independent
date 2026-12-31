@@ -3527,7 +3527,7 @@
   "diagTapCopy": "Ťuknutím skopírujete riadok.",
   "diagFile": "Súbor pre podporu",
   "diagFileNote": "Text o aplikácii a rádiu pre toho, kto vám pomáha",
-  "diagFileIntro": "Prečítajte si ho, než ho budete zdieľať. Mená, kľúče, miesta, adresy, heslá a texty správ sú skryté. Aplikácia ho nikam neposiela: uložíte alebo skopírujete si ho sami.",
+  "diagFileIntro": "Prečítajte si ho, než ho budete zdieľať. Aplikácia skrýva mená, kľúče, miesta, adresy, heslá a texty správ, ako najlepšie vie. Nikam ho neposiela: uložíte alebo skopírujete si ho sami.",
   "diagFileSave": "Uložiť súbor",
   "diagFileFailed": "Súbor sa nepodarilo uložiť. Môžete skopírovať text.",
   "trblTitle": "Riešenie problémov",
@@ -3624,5 +3624,6 @@
   "privWifiTitle": "Rádio cez Wi-Fi",
   "privWifi": "Aplikácia hovorí priamo s adresou vášho rádia.",
   "privPhoneTitle": "Časti vášho telefónu",
-  "privPhone": "Zistenie polohy a čítanie QR kódov používajú časti Androidu alebo iOS. Čítačka QR od Googlu môže posielať Googlu údaje o používaní, nikdy nie obrázky."
+  "privPhone": "Zistenie polohy a čítanie QR kódov používajú časti Androidu alebo iOS. Čítačka QR od Googlu môže posielať Googlu údaje o používaní, nikdy nie obrázky.",
+  "newsUnreadable": "GitHub odpovedal, ale aplikácia odpoveď nevie použiť. Skúste to znova neskôr."
 }

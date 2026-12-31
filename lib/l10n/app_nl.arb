@@ -3527,7 +3527,7 @@
   "diagTapCopy": "Tik op een regel om die te kopiëren.",
   "diagFile": "Hulpbestand",
   "diagFileNote": "Een tekst over de app en de radio voor wie je helpt",
-  "diagFileIntro": "Lees het voordat je het deelt. Namen, sleutels, plaatsen, adressen, wachtwoorden en berichtteksten zijn verborgen. De app stuurt het nergens heen: je bewaart of kopieert het zelf.",
+  "diagFileIntro": "Lees het voordat je het deelt. De app verbergt namen, sleutels, plaatsen, adressen, wachtwoorden en berichtteksten zo goed als hij kan. Hij stuurt het nergens heen: je bewaart of kopieert het zelf.",
   "diagFileSave": "Bestand opslaan",
   "diagFileFailed": "Het bestand kon niet worden opgeslagen. Je kunt de tekst kopiëren.",
   "trblTitle": "Problemen oplossen",
@@ -3624,5 +3624,6 @@
   "privWifiTitle": "Radio via wifi",
   "privWifi": "De app praat rechtstreeks met het adres van je radio.",
   "privPhoneTitle": "Onderdelen van je telefoon",
-  "privPhone": "Je locatie vinden en QR-codes lezen gebruikt onderdelen van Android of iOS. De QR-lezer van Google kan Google cijfers over het gebruik sturen, nooit beelden."
+  "privPhone": "Je locatie vinden en QR-codes lezen gebruikt onderdelen van Android of iOS. De QR-lezer van Google kan Google cijfers over het gebruik sturen, nooit beelden.",
+  "newsUnreadable": "GitHub antwoordde, maar de app kan niets met het antwoord. Probeer het later opnieuw."
 }

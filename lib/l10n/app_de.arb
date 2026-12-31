@@ -3527,7 +3527,7 @@
   "diagTapCopy": "Tippe auf eine Zeile, um sie zu kopieren.",
   "diagFile": "Hilfedatei",
   "diagFileNote": "Ein Text über App und Funkgerät für alle, die dir helfen",
-  "diagFileIntro": "Lies sie, bevor du sie teilst. Namen, Schlüssel, Orte, Adressen, Passwörter und Nachrichtentexte sind verborgen. Die App schickt sie nirgendwohin: Du speicherst oder kopierst sie selbst.",
+  "diagFileIntro": "Lies sie, bevor du sie teilst. Namen, Schlüssel, Orte, Adressen, Passwörter und Nachrichtentexte verbirgt die App, so gut sie kann. Sie schickt die Datei nirgendwohin: Du speicherst oder kopierst sie selbst.",
   "diagFileSave": "Datei speichern",
   "diagFileFailed": "Die Datei konnte nicht gespeichert werden. Du kannst stattdessen den Text kopieren.",
   "trblTitle": "Fehlersuche",
@@ -3624,5 +3624,6 @@
   "privWifiTitle": "Funkgerät über WLAN",
   "privWifi": "Die App spricht direkt mit der Adresse deines Funkgeräts.",
   "privPhoneTitle": "Teile deines Telefons",
-  "privPhone": "Standort und QR-Codes nutzen Teile von Android oder iOS. Googles QR-Leser kann Google Zahlen über seine Nutzung senden, nie Bilder."
+  "privPhone": "Standort und QR-Codes nutzen Teile von Android oder iOS. Googles QR-Leser kann Google Zahlen über seine Nutzung senden, nie Bilder.",
+  "newsUnreadable": "GitHub hat geantwortet, aber die App kann mit der Antwort nichts anfangen. Versuch es später noch einmal."
 }

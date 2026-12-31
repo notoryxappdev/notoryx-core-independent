@@ -11,6 +11,7 @@ abstract final class Hidden {
   static const key = '[key hidden]';
   static const place = '[place hidden]';
   static const address = '[address hidden]';
+  static const phone = '[phone hidden]';
 }
 
 /// The most names looked for, so that the pattern stays a sensible size.
@@ -37,25 +38,21 @@ class SupportRedactor {
     for (final n in ordered) {
       _numbers.putIfAbsent(_fold(n), () => _numbers.length + 1);
     }
-    _names = ordered.isEmpty
-        ? null
-        : RegExp(
-            ordered.map(_wholeWord).join('|'),
-            caseSensitive: false,
-            unicode: true,
-          );
+    _names = ordered.isEmpty ? null : _anywhere(ordered);
     final exact = {
       for (final s in secrets)
         if (s.trim().length >= 3) s.trim(),
     }.toList()..sort((a, b) => b.length.compareTo(a.length));
-    _secrets = exact.isEmpty
-        ? null
-        : RegExp(
-            exact.map(_wholeWord).join('|'),
-            caseSensitive: false,
-            unicode: true,
-          );
+    _secrets = exact.isEmpty ? null : _anywhere(exact);
   }
+
+  /// Finds each of [words], the longest first, from every place one can
+  /// begin. A name that overlaps the one before it is found too.
+  static RegExp _anywhere(List<String> words) => RegExp(
+    '(?=(${words.map(_wholeWord).join('|')}))',
+    caseSensitive: false,
+    unicode: true,
+  );
 
   final _numbers = <String, int>{};
   late final RegExp? _names;
@@ -100,6 +97,7 @@ class SupportRedactor {
   static final _named = RegExp(
     r'(\b(?:connected to|(?:re)?connecting to|opening|connect tapped:'
     r'|saved data of|last radio) )(.+?)(?=: auto-connect is off|$)',
+    multiLine: true,
   );
 
   static final _quoted = RegExp(
@@ -112,20 +110,30 @@ class SupportRedactor {
   // Everything after the word goes, since a password can hold spaces.
   static final _password = RegExp(
     r'([\w.-]*(?:pass(?:words?|code|phrase|wd)|pwd|psk|secrets?|tokens?'
-    r'|api[ _-]?keys?)|(?<![A-Za-z])(?:pass|pin|login))(?![A-Za-z]).*',
+    r'|api[ _-]?keys?)|(?<![A-Za-z])(?:pass|pin|login))(?![A-Za-z])([\s:=]*)(.*)',
     caseSensitive: false,
   );
 
   /// The parts of a database or network error that repeat what was being
   /// saved or sent.
   static final _contents = RegExp(
-    r'\b(parameters|causing statement|body|content|payload)\b\s*[:=].*',
+    r'(\b(?:parameters|causing statement|body|content|payload)\b)'
+    r'(\s*[:=]\s*)(.*)',
+    caseSensitive: false,
+  );
+
+  /// The name of a Wi-Fi network, which can hold spaces.
+  static final _wifi = RegExp(
+    r'(\bssid\b|\bwi-?fi(?: network)?(?: name)?(?=\s*[:=]))([\s:=]*)(.*)',
     caseSensitive: false,
   );
 
   /// Where a file is, which on a computer has the person's name in it.
+  /// Folders and files can have spaces in their names, so it goes on to the
+  /// last slash, and then to the end of the file's name.
   static final _path = RegExp(
-    r'(?<![\w.])(?:[A-Za-z]:[\\/]|~?/)(?:[^\s/\\]+[\\/])+\S*',
+    r'(?<![\w.])(?:[A-Za-z]:[\\/]|~?/)(?=[^\s/\\])[^,;()"<>|*?:\r\n]*[\\/]'
+    r'(?:[^\\/,;()"<>|*?:\r\n]*?\.[A-Za-z]\w*|\S*)',
   );
 
   static final _url = RegExp(
@@ -162,18 +170,28 @@ class SupportRedactor {
 
   /// "address = basecamp", as network errors put it.
   static final _hostField = RegExp(
-    r'\b(address|host|hostname|server|lookup)(\s*[:=]\s*)[^\s,;)]+',
+    r'(\b(?:address|host|hostname|server|lookup)\b)(\s*[:=]\s*)([^\s,;)]+)',
     caseSensitive: false,
   );
 
   static final _hex = RegExp(
-    // Pairs with something between them, then one long run, then a short
-    // run with both letters and digits in it.
-    r'(?<![0-9a-z])(?:0x)?[0-9a-f]{2}(?:[ :,-]+(?:0x)?[0-9a-f]{2}){3,}(?![0-9a-z])'
+    // An ID in groups, then pairs with something between them, then one
+    // long run.
+    r'(?<![0-9a-z])[0-9a-f]{4,8}(?:-[0-9a-f]{4,12}){2,}'
+    r'|(?<![0-9a-z])(?:0x)?[0-9a-f]{2}(?:[ :,-]+(?:0x)?[0-9a-f]{2}){3,}(?![0-9a-z])'
     r'|(?:0x)?[0-9a-f]{8,}|\d{7,}'
-    r'|(?<![0-9a-z])(?:0x)?(?=[a-f]*[0-9])(?=[0-9]*[a-f])[0-9a-f]{6,7}(?![0-9a-z])'
-    r'|(?<![0-9a-z])[0-9a-f]{4,8}(?:-[0-9a-f]{4,12}){2,}',
+    // A short ID or the start of a key: with both letters and digits in it,
+    // or too long to be a word.
+    r'|(?<![0-9a-z])(?:0x)?(?=[a-f]*[0-9])(?=[0-9]*[a-f])[0-9a-f]{4,7}(?![0-9a-z])'
+    r'|(?<![0-9a-z])[a-f]{6,7}(?![0-9a-z])',
     caseSensitive: false,
+  );
+
+  /// Phone numbers, with their country or in groups.
+  static final _phone = RegExp(
+    r'(?<![\w.])\+\d[\d ().-]{6,}\d'
+    r'|(?<![\w.-])\(?\d{3}\)?[ .-]{1,2}\d{3}[ .-]\d{4}(?![\w.])'
+    r'|(?<![\w.-])0\d{1,4}[ -]\d{3,4}[ -]\d{3,4}(?![\w.])',
   );
 
   /// A key or a code written in letters, digits and signs.
@@ -189,8 +207,12 @@ class SupportRedactor {
     r'|\b\d{1,2}\s?[C-HJ-NP-X]\s+\d{5,7}\s+\d{6,8}\b'
     // Two decimal numbers together.
     r'|[-+]?\d{1,3}\.\d+\s*[NSEW]?\s*[,;/ ]\s*[-+]?\d{1,3}\.\d+\s*[NSEW]?\b'
-    // One number with enough decimals to be a place.
-    r'|[-+]?(?<![\d.])\d{1,3}\.\d{2,}(?!\.?\d)'
+    // The same with a comma for the decimals.
+    r'|[-+]?(?<![\d,])\d{1,3},\d{2,}\s*[NSEW]?\s*(?:[;/ ]|,\s)\s*[-+]?\d{1,3},\d{2,}'
+    // One number with enough decimals to be a place, unless it is the end
+    // of a time, a version, or a reading with its unit.
+    r'|[-+]?(?<![\d.]|\d:\d\d:|\bv|\bsnr[ :=]{1,2}-?)\d{1,3}\.\d{2,}(?!\.?\d)'
+    r'(?!\s?(?:m?V|[kM]Hz|dBm?|m?s|%|[kMG]B)(?!\w))'
     r'|[-+]?(?<![\d,])\d{1,3},\d{4,}'
     // A locator square, such as FM05qe.
     r'|\b[A-R]{2}\d{2}[a-x]{2}(?:\d{2})?\b',
@@ -201,35 +223,92 @@ class SupportRedactor {
   static final _heading = RegExp(r'[-+]?\d{1,3}(?:\.\d+)?\s?[NSEW]\b');
 
   /// [line] with everything private taken out.
+  ///
+  /// Everything is looked for in the line as it was written, and what is
+  /// found is hidden in one go. Hiding one thing first could break up
+  /// another, and leave the rest of a name or an address standing.
   String clean(String line) {
+    final found = <_Private>[];
+    void all(RegExp pattern, String label) {
+      for (final m in pattern.allMatches(line)) {
+        found.add((start: m.start, end: m.end, label: label));
+      }
+    }
+
+    /// Only what comes after the word that gives it away.
+    void after(RegExp pattern, String label) {
+      for (final m in pattern.allMatches(line)) {
+        final start = m.start + m[1]!.length + m[2]!.length;
+        found.add((start: start, end: m.end, label: label));
+      }
+    }
+
+    void words(RegExp? pattern, String Function(String word) label) {
+      if (pattern == null) return;
+      for (final m in pattern.allMatches(line)) {
+        final word = m[1]!;
+        found.add((
+          start: m.start,
+          end: m.start + word.length,
+          label: label(word),
+        ));
+      }
+    }
+
+    words(_secrets, (_) => Hidden.address);
+    words(_names, nameFor);
+    for (final m in _named.allMatches(line)) {
+      found.add((
+        start: m.start + m[1]!.length,
+        end: m.end,
+        label: nameFor(m[2]!),
+      ));
+    }
     // An error's further lines show the text it stumbled over.
-    final lines = line.split(RegExp(r'[\r\n]+'));
-    var s = lines.length > 1 ? '${lines.first} ${Hidden.text}' : line;
-    s = s.replaceAllMapped(_named, (m) => '${m[1]}${nameFor(m[2]!)}');
-    s = s.replaceAll(_quoted, Hidden.text);
-    s = s.replaceAllMapped(_contents, (m) => '${m[1]}: ${Hidden.text}');
-    s = s.replaceAllMapped(_password, (m) => '${m[1]} ${Hidden.secret}');
-    s = s.replaceAll(_url, Hidden.address);
-    s = s.replaceAll(_path, Hidden.address);
-    s = s.replaceAll(_email, Hidden.address);
-    if (_secrets case final secrets?) {
-      s = s.replaceAll(secrets, Hidden.address);
+    final more = line.indexOf(RegExp(r'[\r\n]'));
+    if (more >= 0) {
+      found.add((start: more, end: line.length, label: ' ${Hidden.text}'));
     }
-    // Names go before places and keys, which could take a part of one.
-    if (_names case final names?) {
-      s = s.replaceAllMapped(names, (m) => nameFor(m[0]!));
+    all(_quoted, Hidden.text);
+    after(_contents, Hidden.text);
+    after(_password, Hidden.secret);
+    after(_wifi, Hidden.address);
+    after(_hostField, Hidden.address);
+    for (final address in [_url, _path, _email, _numbered, _colons]) {
+      all(address, Hidden.address);
     }
-    s = s.replaceAllMapped(
-      _hostField,
-      (m) => '${m[1]}${m[2]}${Hidden.address}',
-    );
-    s = s.replaceAll(_numbered, Hidden.address);
-    s = s.replaceAll(_colons, Hidden.address);
-    s = s.replaceAll(_place, Hidden.place);
-    s = s.replaceAll(_heading, Hidden.place);
-    s = s.replaceAll(_hex, Hidden.key);
-    s = s.replaceAll(_host, Hidden.address);
-    s = s.replaceAll(_hostPort, Hidden.address);
-    return s.replaceAll(_blob, Hidden.key);
+    all(_phone, Hidden.phone);
+    all(_place, Hidden.place);
+    all(_heading, Hidden.place);
+    all(_hex, Hidden.key);
+    all(_host, Hidden.address);
+    all(_hostPort, Hidden.address);
+    all(_blob, Hidden.key);
+
+    found
+      ..removeWhere((f) => f.end <= f.start)
+      ..sort((a, b) => a.start.compareTo(b.start));
+    final out = StringBuffer();
+    var at = 0;
+    for (var i = 0; i < found.length;) {
+      // Whatever overlaps goes as one, called after its longest part.
+      var longest = found[i];
+      final start = longest.start;
+      var end = longest.end;
+      for (i++; i < found.length && found[i].start < end; i++) {
+        final next = found[i];
+        if (next.end > end) end = next.end;
+        if (next.end - next.start > longest.end - longest.start) longest = next;
+      }
+      out
+        ..write(line.substring(at, start))
+        ..write(longest.label);
+      at = end;
+    }
+    out.write(line.substring(at));
+    return '$out';
   }
 }
+
+/// A stretch of text to hide, and what to put there.
+typedef _Private = ({int start, int end, String label});

@@ -8,7 +8,6 @@ import 'background_layer.dart';
 
 import '../app/area_messages.dart' show areaOfferedProvider;
 import '../app/refresh_rate.dart';
-import '../app/cover_mode.dart';
 import '../app/connection.dart';
 import '../app/radio_connector.dart';
 import '../radio/radio.dart';
@@ -166,7 +165,7 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
         body: AbsorbPointer(
           absorbing: _busy,
           child: ListView(
-            children: [
+            children: withoutHidden(ref.watch(hiddenSettingsProvider), [
               _Section(context.l10n.sectionThisRadio),
               ListTile(
                 leading: const Icon(Icons.badge_outlined),
@@ -261,6 +260,7 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
                 },
               ),
               ListTile(
+                key: const ValueKey('settings-local-mesh'),
                 leading: const Icon(Icons.public),
                 title: Text(context.l10n.localMeshSettings),
                 subtitle: Text(context.l10n.useTheSettingsMostRadiosIn),
@@ -458,32 +458,27 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
                     ),
                   ),
                 ),
-              // Left out under the cover: it would ask for the PIN.
-              if (!ref.watch(coverModeProvider))
-                ListTile(
-                  key: const ValueKey('settings-identity-key'),
-                  leading: const Icon(Icons.key),
-                  title: Text(context.l10n.identityKey),
-                  subtitle: Text(context.l10n.identityKeySubtitle),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const IdentityKeyScreen(),
-                    ),
+              ListTile(
+                key: const ValueKey('settings-identity-key'),
+                leading: const Icon(Icons.key),
+                title: Text(context.l10n.identityKey),
+                subtitle: Text(context.l10n.identityKeySubtitle),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const IdentityKeyScreen(),
                   ),
                 ),
-              // Left out under the cover: it would ask for the PIN.
-              if (!ref.watch(coverModeProvider))
-                ListTile(
-                  leading: const Icon(Icons.backup_outlined),
-                  title: Text(context.l10n.backupAndRestore),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const BackupScreen(),
-                    ),
-                  ),
+              ),
+              ListTile(
+                key: const ValueKey('settings-backup'),
+                leading: const Icon(Icons.backup_outlined),
+                title: Text(context.l10n.backupAndRestore),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const BackupScreen()),
                 ),
+              ),
               ListTile(
                 key: const ValueKey('settings-filters'),
                 leading: const Icon(Icons.filter_alt_outlined),
@@ -514,6 +509,7 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
               ),
               const NetworkStatsShareTile(),
               ListTile(
+                key: const ValueKey('settings-about'),
                 leading: const Icon(Icons.info_outline),
                 title: Text(context.l10n.aboutThisApp),
                 trailing: const Icon(Icons.chevron_right),
@@ -521,20 +517,20 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
                   MaterialPageRoute<void>(builder: (_) => const AboutScreen()),
                 ),
               ),
-              // Left out under the cover: it would ask for the PIN.
-              if (!ref.watch(coverModeProvider))
-                ListTile(
-                  leading: const Icon(Icons.lock_outline),
-                  title: Text(context.l10n.appLock),
-                  subtitle: Text(context.l10n.fingerprintFaceOrScreenLock),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const AppLockSettingsScreen(),
-                    ),
+              ListTile(
+                key: const ValueKey('settings-app-lock'),
+                leading: const Icon(Icons.lock_outline),
+                title: Text(context.l10n.appLock),
+                subtitle: Text(context.l10n.fingerprintFaceOrScreenLock),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AppLockSettingsScreen(),
                   ),
                 ),
+              ),
               ListTile(
+                key: const ValueKey('settings-command-line'),
                 leading: const Icon(Icons.terminal),
                 title: Text(context.l10n.commandLine),
                 subtitle: Text(context.l10n.yourRadioSConsoleAndWi),
@@ -557,6 +553,7 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
                   ),
                 ),
               ListTile(
+                key: const ValueKey('settings-mqtt'),
                 leading: const Icon(Icons.hub_outlined),
                 title: Text(context.l10n.mqttBridge),
                 subtitle: Text(context.l10n.mqttBridgeSubtitle),
@@ -566,6 +563,7 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
                 ),
               ),
               ListTile(
+                key: const ValueKey('settings-repeater-test'),
                 leading: const Icon(Icons.cell_tower),
                 title: Text(context.l10n.nearbyRepeaterTest),
                 subtitle: Text(context.l10n.nearbyRepeaterTestSubtitle),
@@ -577,6 +575,7 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
                 ),
               ),
               ListTile(
+                key: const ValueKey('settings-path-graph'),
                 leading: const Icon(Icons.account_tree_outlined),
                 title: Text(context.l10n.pathGraph),
                 subtitle: Text(context.l10n.pathGraphSubtitle),
@@ -600,6 +599,7 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
                 ),
               ),
               ListTile(
+                key: const ValueKey('settings-node-journal'),
                 leading: const Icon(Icons.menu_book_outlined),
                 title: Text(context.l10n.nodeJournal),
                 subtitle: Text(context.l10n.nodeJournalSubtitle),
@@ -611,6 +611,7 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
                 ),
               ),
               ListTile(
+                key: const ValueKey('settings-timeline'),
                 leading: const Icon(Icons.view_timeline_outlined),
                 title: Text(context.l10n.timeline),
                 subtitle: Text(context.l10n.timelineSubtitle),
@@ -622,6 +623,7 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
                 ),
               ),
               ListTile(
+                key: const ValueKey('settings-sarneg'),
                 leading: const Icon(Icons.dialpad),
                 title: Text(context.l10n.sarneg_title),
                 subtitle: Text(context.l10n.sarneg_toolSubtitle),
@@ -631,6 +633,7 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
                 ),
               ),
               ListTile(
+                key: const ValueKey('settings-repeater-ids'),
                 leading: const Icon(Icons.pin_outlined),
                 title: Text(context.l10n.repeaterIDs),
                 subtitle: Text(context.l10n.whoUsesAnIDAndWhich),
@@ -642,6 +645,7 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
                 ),
               ),
               ListTile(
+                key: const ValueKey('settings-auto-replies'),
                 leading: const Icon(Icons.smart_toy_outlined),
                 title: Text(context.l10n.autoReplies),
                 subtitle: Text(context.l10n.botsAndAwayMessages),
@@ -654,6 +658,7 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
               const RegionTagTile(),
               const RefreshRateTile(),
               ListTile(
+                key: const ValueKey('settings-appearance'),
                 leading: const Icon(Icons.palette_outlined),
                 title: Text(context.l10n.appearance),
                 subtitle: Text(context.l10n.themeAndChatTextSize),
@@ -665,6 +670,7 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
                 ),
               ),
               ListTile(
+                key: const ValueKey('settings-noise-floor'),
                 leading: const Icon(Icons.graphic_eq),
                 title: Text(context.l10n.noiseFloorHistory),
                 trailing: const Icon(Icons.chevron_right),
@@ -702,7 +708,7 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
                 ),
               ),
               const RemainingSettings(shown: onLongPage),
-            ],
+            ]),
           ),
         ),
       ),
@@ -749,7 +755,7 @@ class _OfflineSettings extends ConsumerWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
           child: ListView(
-            children: [
+            children: withoutHidden(ref.watch(hiddenSettingsProvider), [
               ListTile(
                 key: const ValueKey('offline-note'),
                 leading: Icon(
@@ -773,24 +779,20 @@ class _OfflineSettings extends ConsumerWidget {
                 l10n.sarneg_toolSubtitle,
                 () => const SarnegScreen(),
               ),
-              // Left out under the cover: it would ask for the PIN.
-              if (!ref.watch(coverModeProvider))
-                open(
-                  'app-lock',
-                  Icons.lock_outline,
-                  l10n.appLock,
-                  l10n.fingerprintFaceOrScreenLock,
-                  () => const AppLockSettingsScreen(),
-                ),
-              // Left out under the cover: it would ask for the PIN.
-              if (!ref.watch(coverModeProvider))
-                open(
-                  'backup',
-                  Icons.backup_outlined,
-                  l10n.backupAndRestore,
-                  null,
-                  () => const BackupScreen(),
-                ),
+              open(
+                'app-lock',
+                Icons.lock_outline,
+                l10n.appLock,
+                l10n.fingerprintFaceOrScreenLock,
+                () => const AppLockSettingsScreen(),
+              ),
+              open(
+                'backup',
+                Icons.backup_outlined,
+                l10n.backupAndRestore,
+                null,
+                () => const BackupScreen(),
+              ),
               open(
                 'filters',
                 Icons.filter_alt_outlined,
@@ -857,7 +859,7 @@ class _OfflineSettings extends ConsumerWidget {
                 () => const AboutScreen(),
               ),
               const RemainingSettings(shown: onLongPageOffline),
-            ],
+            ]),
           ),
         ),
       ),

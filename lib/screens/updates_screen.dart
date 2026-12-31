@@ -40,7 +40,7 @@ class UpdatesScreen extends ConsumerWidget {
           title: l10n.app,
           installed: app?.version,
           news: ref.watch(appUpdateProvider),
-          failed: updates.appFailed,
+          problem: updates.appProblem,
           page: appReleasePage,
         ),
         _UpdateCard(
@@ -49,7 +49,7 @@ class UpdatesScreen extends ConsumerWidget {
           title: l10n.infoFirmware,
           installed: firmware,
           news: ref.watch(firmwareUpdateProvider),
-          failed: updates.firmwareFailed,
+          problem: updates.firmwareProblem,
           page: firmwareReleasePage,
         ),
         Padding(
@@ -105,7 +105,7 @@ class _UpdateCard extends ConsumerWidget {
     required this.title,
     required this.installed,
     required this.news,
-    required this.failed,
+    required this.problem,
     required this.page,
   });
 
@@ -113,7 +113,7 @@ class _UpdateCard extends ConsumerWidget {
   final String title;
   final String? installed;
   final UpdateNews news;
-  final bool failed;
+  final UpdateProblem problem;
   final Uri Function(String tag) page;
 
   @override
@@ -132,7 +132,11 @@ class _UpdateCard extends ConsumerWidget {
               subtitle: Text(
                 [
                   if (installed case final has?) l10n.newsHave(has),
-                  if (failed) l10n.newsFailed,
+                  ?switch (problem) {
+                    UpdateProblem.none => null,
+                    UpdateProblem.noAnswer => l10n.newsFailed,
+                    UpdateProblem.unreadable => l10n.newsUnreadable,
+                  },
                   ?switch (news.state) {
                     UpdateState.newer => l10n.newsNewer(version!),
                     UpdateState.current => l10n.newsCurrent,

@@ -3527,7 +3527,7 @@
   "diagTapCopy": "点按一行即可复制。",
   "diagFile": "支持文件",
   "diagFileNote": "给帮助你的人看的应用和电台说明",
-  "diagFileIntro": "分享前请先阅读。名称、密钥、地点、地址、密码和消息内容都已隐藏。应用不会把它发到任何地方：由你自己保存或复制。",
+  "diagFileIntro": "分享前请先阅读。应用会尽力隐藏名称、密钥、地点、地址、密码和消息内容。应用不会把它发到任何地方：由你自己保存或复制。",
   "diagFileSave": "保存文件",
   "diagFileFailed": "无法保存文件。你可以改为复制文字。",
   "trblTitle": "故障排除",
@@ -3624,5 +3624,6 @@
   "privWifiTitle": "通过 Wi-Fi 连接电台",
   "privWifi": "应用直接与你电台的地址通信。",
   "privPhoneTitle": "手机自带的功能",
-  "privPhone": "查找位置和读取二维码会用到 Android 或 iOS 的功能。Google 的二维码读取器可能向 Google 发送使用数据，但绝不发送图片。"
+  "privPhone": "查找位置和读取二维码会用到 Android 或 iOS 的功能。Google 的二维码读取器可能向 Google 发送使用数据，但绝不发送图片。",
+  "newsUnreadable": "GitHub 有回应，但应用无法使用该内容。请稍后重试。"
 }

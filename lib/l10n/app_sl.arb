@@ -3527,7 +3527,7 @@
   "diagTapCopy": "Tapnite vrstico, da jo kopirate.",
   "diagFile": "Datoteka za pomoč",
   "diagFileNote": "Besedilo o aplikaciji in radiu za tistega, ki vam pomaga",
-  "diagFileIntro": "Preberite jo, preden jo delite. Imena, ključi, kraji, naslovi, gesla in besedila sporočil so skriti. Aplikacija je ne pošlje nikamor: shranite ali kopirate jo sami.",
+  "diagFileIntro": "Preberite jo, preden jo delite. Aplikacija po najboljših močeh skrije imena, ključe, kraje, naslove, gesla in besedila sporočil. Ne pošlje je nikamor: shranite ali kopirate jo sami.",
   "diagFileSave": "Shrani datoteko",
   "diagFileFailed": "Datoteke ni bilo mogoče shraniti. Besedilo lahko kopirate.",
   "trblTitle": "Odpravljanje težav",
@@ -3624,5 +3624,6 @@
   "privWifiTitle": "Radio prek Wi-Fi",
   "privWifi": "Aplikacija govori neposredno z naslovom vašega radia.",
   "privPhoneTitle": "Deli vašega telefona",
-  "privPhone": "Iskanje lokacije in branje kod QR uporabljata dele Androida ali iOS. Googlov bralnik QR lahko Googlu pošlje podatke o uporabi, nikoli slik."
+  "privPhone": "Iskanje lokacije in branje kod QR uporabljata dele Androida ali iOS. Googlov bralnik QR lahko Googlu pošlje podatke o uporabi, nikoli slik.",
+  "newsUnreadable": "GitHub je odgovoril, vendar aplikacija odgovora ne more uporabiti. Poskusite znova pozneje."
 }

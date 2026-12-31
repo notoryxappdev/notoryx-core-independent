@@ -6,6 +6,8 @@ import 'dart:async';
 
 import 'package:drift/drift.dart'
     show BooleanExpressionOperators, ComparableExpr;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:universal_ble/universal_ble.dart';
 
@@ -71,13 +73,41 @@ enum BluetoothAccess { on, off, denied, unknown }
 /// Tests replace this.
 final bluetoothAccessProvider = Provider<Future<BluetoothAccess> Function()>(
   (ref) =>
-      () async => switch (await UniversalBle.getBluetoothAvailabilityState()) {
-        AvailabilityState.poweredOn => BluetoothAccess.on,
-        AvailabilityState.poweredOff => BluetoothAccess.off,
-        AvailabilityState.unauthorized => BluetoothAccess.denied,
-        _ => BluetoothAccess.unknown,
-      },
+      () => lookAtBluetooth(
+        platform: defaultTargetPlatform,
+        allowed: UniversalBle.hasPermissions,
+        state: UniversalBle.getBluetoothAvailabilityState,
+      ),
 );
+
+/// Whether Bluetooth can be used, from whether this app is [allowed] to and
+/// the [state] the system gives. The permission goes first: Android says
+/// "on" without it, and on a Mac asking for the state would bring up the
+/// system's question.
+Future<BluetoothAccess> lookAtBluetooth({
+  required TargetPlatform platform,
+  required Future<bool> Function() allowed,
+  required Future<AvailabilityState> Function() state,
+}) async {
+  if (!await allowed()) {
+    switch (platform) {
+      case TargetPlatform.android:
+        return BluetoothAccess.denied;
+      case TargetPlatform.macOS:
+        // Refused, or never asked: it doesn't say which.
+        return BluetoothAccess.unknown;
+      default:
+        // An iPhone tells the two apart without asking.
+        break;
+    }
+  }
+  return switch (await state()) {
+    AvailabilityState.poweredOn => BluetoothAccess.on,
+    AvailabilityState.poweredOff => BluetoothAccess.off,
+    AvailabilityState.unauthorized => BluetoothAccess.denied,
+    _ => BluetoothAccess.unknown,
+  };
+}
 
 /// Noise louder than this, in dBm, drowns out weak signals.
 const noisyAbove = -100;

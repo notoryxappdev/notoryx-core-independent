@@ -3527,7 +3527,7 @@
   "diagTapCopy": "Koppints egy sorra a másoláshoz.",
   "diagFile": "Segítségfájl",
   "diagFileNote": "Szöveg az alkalmazásról és a rádióról annak, aki segít neked",
-  "diagFileIntro": "Olvasd el, mielőtt megosztod. A nevek, kulcsok, helyek, címek, jelszavak és üzenetszövegek el vannak rejtve. Az alkalmazás sehová sem küldi: te mented vagy másolod.",
+  "diagFileIntro": "Olvasd el, mielőtt megosztod. Az alkalmazás a tőle telhető legjobban elrejti a neveket, kulcsokat, helyeket, címeket, jelszavakat és üzenetszövegeket. Sehová sem küldi: te mented vagy másolod.",
   "diagFileSave": "Fájl mentése",
   "diagFileFailed": "A fájlt nem sikerült menteni. A szöveget kimásolhatod.",
   "trblTitle": "Hibaelhárítás",
@@ -3624,5 +3624,6 @@
   "privWifiTitle": "Rádió Wi-Fin",
   "privWifi": "Az alkalmazás közvetlenül a rádiód címével beszél.",
   "privPhoneTitle": "A telefonod részei",
-  "privPhone": "A helymeghatározás és a QR-kódok olvasása az Android vagy az iOS részeit használja. A Google QR-olvasója használati számokat küldhet a Google-nak, képeket soha."
+  "privPhone": "A helymeghatározás és a QR-kódok olvasása az Android vagy az iOS részeit használja. A Google QR-olvasója használati számokat küldhet a Google-nak, képeket soha.",
+  "newsUnreadable": "A GitHub válaszolt, de az alkalmazás nem tudja használni a választ. Próbáld újra később."
 }

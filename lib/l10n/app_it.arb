@@ -3527,7 +3527,7 @@
   "diagTapCopy": "Tocca una riga per copiarla.",
   "diagFile": "File per l’assistenza",
   "diagFileNote": "Un testo sull’app e sulla radio per chi ti aiuta",
-  "diagFileIntro": "Leggilo prima di condividerlo. Nomi, chiavi, luoghi, indirizzi, password e testi dei messaggi sono nascosti. L’app non lo invia da nessuna parte: lo salvi o lo copi tu.",
+  "diagFileIntro": "Leggilo prima di condividerlo. L’app nasconde nomi, chiavi, luoghi, indirizzi, password e testi dei messaggi meglio che può. Non lo invia da nessuna parte: lo salvi o lo copi tu.",
   "diagFileSave": "Salva il file",
   "diagFileFailed": "Non è stato possibile salvare il file. Puoi copiare il testo.",
   "trblTitle": "Risoluzione dei problemi",
@@ -3624,5 +3624,6 @@
   "privWifiTitle": "Radio via Wi-Fi",
   "privWifi": "L’app parla direttamente con l’indirizzo della tua radio.",
   "privPhoneTitle": "Parti del tuo telefono",
-  "privPhone": "Trovare la posizione e leggere i codici QR usa parti di Android o iOS. Il lettore QR di Google può inviare a Google cifre sull’uso, mai immagini."
+  "privPhone": "Trovare la posizione e leggere i codici QR usa parti di Android o iOS. Il lettore QR di Google può inviare a Google cifre sull’uso, mai immagini.",
+  "newsUnreadable": "GitHub ha risposto, ma l’app non può usare la risposta. Riprova più tardi."
 }
