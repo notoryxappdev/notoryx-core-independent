@@ -7,6 +7,8 @@ import '../app/cover_mode.dart';
 import '../app/connection.dart';
 import 'backup_screen.dart';
 import 'field_guide_screen.dart';
+import 'internet_use_screen.dart';
+import 'updates_screen.dart';
 import '../l10n/l10n.dart';
 
 /// The app's version, where it comes from, and the details to put in a
@@ -94,6 +96,30 @@ class AboutScreen extends ConsumerWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const FieldGuideScreen()),
+            ),
+          ),
+          ListTile(
+            key: const ValueKey('about-updates'),
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.new_releases_outlined),
+            title: Text(context.l10n.newsUpdates),
+            subtitle: Text(context.l10n.newsUpdatesNote),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const UpdatesScreen()),
+            ),
+          ),
+          ListTile(
+            key: const ValueKey('about-privacy'),
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.privacy_tip_outlined),
+            title: Text(context.l10n.coveragePrivacyTitle),
+            subtitle: Text(context.l10n.privNote),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const InternetUseScreen(),
+              ),
             ),
           ),
           // Left out under the cover: it would ask for the PIN.

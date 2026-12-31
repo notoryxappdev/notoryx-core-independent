@@ -16,6 +16,7 @@ import 'package:notoryx_core/radio/radio.dart';
 
 import '../support/fake_notifier.dart';
 import '../support/fake_radio_link.dart';
+import '../support/open_settings.dart';
 import '../support/scripted_radio.dart';
 
 import 'package:notoryx_core/app/deep_link_handler.dart';
@@ -83,8 +84,7 @@ void main() {
     await openConnect(tester);
     await tester.tap(find.text('MeshCore-Base'));
     await settle(tester);
-    await tester.tap(find.byTooltip('Radio settings'));
-    await settle(tester);
+    await openAllSettings(tester, settle);
   }
 
   Future<void> cleanUp(WidgetTester tester) async {
@@ -136,7 +136,10 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, -150));
+    await Scrollable.ensureVisible(
+      tester.element(find.text('Noise floor history')),
+      alignment: 0.5,
+    );
     await settle(tester);
     await tester.tap(find.text('Noise floor history'));
     await settle(tester);
@@ -313,9 +316,11 @@ void main() {
   testWidgets('reboot asks first', (tester) async {
     await openSettings(tester);
     await tester.scrollUntilVisible(find.text('Reboot radio'), 200);
-    // Clear of the bottom edge, so the tap lands on the button.
-    await tester.ensureVisible(find.text('Reboot radio'));
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, -200));
+    // Clear of the edges, so the tap lands on the button.
+    await Scrollable.ensureVisible(
+      tester.element(find.text('Reboot radio')),
+      alignment: 0.5,
+    );
     await settle(tester);
     await tester.tap(find.text('Reboot radio'));
     await settle(tester);

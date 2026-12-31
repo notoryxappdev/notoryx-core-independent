@@ -30,6 +30,7 @@ import 'app/tak_feed.dart';
 import 'app/network_stats_sharing.dart';
 import 'app/network_scan.dart';
 import 'app/repeater_changes.dart';
+import 'app/updates.dart';
 import 'app/zone_alerts.dart';
 import 'app/mesh_alerts.dart';
 import 'app/node_cleanup.dart';
@@ -207,6 +208,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(sosRelayRunnerProvider, (_, _) {});
     ref.listen(scanRestoreProvider, (_, _) {});
     ref.listen(pathRecorderProvider, (_, _) {});
+    ref.listen(updateRunnerProvider, (_, _) {});
     ref.listen(messagePathRecorderProvider, (_, _) {});
     ref.listen(routeHistoryRecorderProvider, (_, _) {});
     ref.listen(journalRecorderProvider, (_, _) {});

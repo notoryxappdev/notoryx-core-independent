@@ -8,6 +8,7 @@ import '../app/cover_mode.dart';
 import '../app/demo.dart';
 import '../app/radio_connector.dart';
 import '../app/saved_radio.dart';
+import '../app/troubleshooting.dart' show Trouble;
 import 'appearance_screen.dart';
 import 'backup_screen.dart';
 import 'connection_card.dart';
@@ -19,6 +20,7 @@ import 'demo_layer.dart';
 import 'radios_section.dart';
 import 'setup_guide_screen.dart';
 import 'wifi_connect_section.dart';
+import 'troubleshooting_screen.dart';
 
 /// The connection page: the radio in use or last used, and every way to
 /// connect one. Can be opened at any time. Opening or leaving it changes
@@ -173,6 +175,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
               _Banner(
                 message: connectionErrorText(context.l10n, error),
                 color: theme.colorScheme.errorContainer,
+                troubleshoot: true,
               ),
             if (state case Connecting(:final target))
               _Banner(
@@ -346,11 +349,15 @@ class _Banner extends StatelessWidget {
     required this.message,
     required this.color,
     this.busy = false,
+    this.troubleshoot = false,
   });
 
   final String message;
   final Color color;
   final bool busy;
+
+  /// Whether to offer the checks for a radio that won't connect.
+  final bool troubleshoot;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -370,6 +377,11 @@ class _Banner extends StatelessWidget {
           const SizedBox(width: 12),
         ],
         Expanded(child: Text(message)),
+        if (troubleshoot)
+          TextButton(
+            onPressed: () => openTrouble(context, Trouble.cannotConnect),
+            child: Text(context.l10n.trblTitle),
+          ),
       ],
     ),
   );

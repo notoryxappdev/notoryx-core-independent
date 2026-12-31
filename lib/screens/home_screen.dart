@@ -9,6 +9,7 @@ import '../app/deep_link_handler.dart';
 import '../app/demo.dart';
 import '../app/getting_started.dart';
 import '../app/mesh_links.dart';
+import '../app/troubleshooting.dart' show Trouble;
 import '../l10n/l10n.dart';
 import '../widgets/backdrop.dart';
 import '../widgets/core_nav_bar.dart';
@@ -28,6 +29,7 @@ import 'safety_screen.dart';
 import 'search_screen.dart';
 import 'silent_link_banner.dart';
 import 'tools_screen.dart';
+import 'troubleshooting_screen.dart';
 
 /// The main tabs, in the order of the bar along the bottom.
 enum HomeSection { home, chats, nodes, map, more }
@@ -317,6 +319,12 @@ class _ReconnectBanner extends ConsumerWidget {
                 ],
               ),
             ),
+            if (error != null)
+              IconButton(
+                tooltip: context.l10n.trblTitle,
+                icon: const Icon(Icons.help_outline),
+                onPressed: () => openTrouble(context, Trouble.cannotConnect),
+              ),
             TextButton(
               onPressed: () => ref.read(connectionProvider.notifier).retryNow(),
               child: Text(context.l10n.tryNow),

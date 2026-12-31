@@ -34,6 +34,7 @@ import 'package:notoryx_core/app/area_messages.dart' show areaMessagesSetting;
 
 import '../support/fake_notifier.dart';
 import '../support/fake_radio_link.dart';
+import '../support/open_settings.dart';
 import '../support/radio_frames.dart';
 import '../support/scripted_radio.dart';
 import '../support/tabs.dart';
@@ -559,8 +560,7 @@ void main() {
       await tester.pageBack();
       await settle(tester);
       await goTo(tester, 'Home', settle);
-      await tester.tap(find.byTooltip('Radio settings'));
-      await settle(tester);
+      await openAllSettings(tester, settle);
       await check(tester, 'radio settings');
       await cleanUp(tester);
     });
@@ -571,8 +571,7 @@ void main() {
       radioSetup = (r) => r.areaLimits = true;
       await connect(tester);
       await goTo(tester, 'Home', settle);
-      await tester.tap(find.byTooltip('Radio settings'));
-      await settle(tester);
+      await openAllSettings(tester, settle);
       // In the order they appear, top to bottom.
       const screens = [
         'Local mesh settings',
@@ -660,8 +659,7 @@ void main() {
         await tester.pageBack();
         await settle(tester);
         await goTo(tester, 'Home', settle);
-        await tester.tap(find.byTooltip('Radio settings'));
-        await settle(tester);
+        await openAllSettings(tester, settle);
         await contrast('radio settings');
         expect(failed, isEmpty, reason: failed.join('\n\n'));
         await cleanUp(tester);
@@ -686,8 +684,7 @@ void main() {
       await tester.pageBack();
       await settle(tester);
       await goTo(tester, 'Home', settle);
-      await tester.tap(find.byTooltip('Radio settings'));
-      await settle(tester);
+      await openAllSettings(tester, settle);
       await cleanUp(tester);
     });
 
@@ -1311,8 +1308,7 @@ void main() {
   ) async {
     await connect(tester);
     await goTo(tester, 'Home', settle);
-    await tester.tap(find.byTooltip('Radio settings'));
-    await settle(tester);
+    await openAllSettings(tester, settle);
     await tester.scrollUntilVisible(find.text('Command line'), 200);
     await tester.ensureVisible(find.text('Command line'));
     await settle(tester);
@@ -1477,7 +1473,7 @@ void main() {
     expect(find.textContaining('No radio yet'), findsOneWidget);
     expect(tab('Chats'), findsOneWidget);
     expect(tab('Map'), findsOneWidget);
-    expect(find.byTooltip('Radio settings'), findsOneWidget);
+    expect(find.byTooltip('Settings'), findsOneWidget);
     await cleanUp(tester);
   });
 

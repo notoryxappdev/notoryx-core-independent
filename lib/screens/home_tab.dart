@@ -12,6 +12,7 @@ import '../app/radio_connector.dart';
 import '../app/radio_stats.dart';
 import '../app/safety.dart';
 import '../app/telemetry.dart';
+import '../app/whats_new.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
@@ -28,8 +29,9 @@ import 'mesh_health_strip.dart';
 import 'own_status_strip.dart';
 import 'path_graph_screen.dart';
 import 'radio_noise_screen.dart';
-import 'radio_settings_screen.dart';
 import 'repeater_test_screen.dart';
+import 'settings_screen.dart';
+import 'updates_screen.dart';
 import 'safety_screen.dart';
 import 'search_screen.dart';
 import 'telemetry_screen.dart';
@@ -73,6 +75,7 @@ class HomeTab extends ConsumerWidget {
       if (online) _QuickRow(radioKey: radioKey, onShowNodes: onShowNodes),
       _SafetyBlock(radioKey: radioKey),
       const MeshHealthStrip(),
+      const AppUpdateNote(),
       OwnStatusStrip(radioKey: radioKey, radioName: radioName),
     ];
     final around = [
@@ -153,9 +156,12 @@ class _Header extends ConsumerWidget {
             ),
           ),
           IconButton(
-            tooltip: l10n.radioSettings,
-            icon: const Icon(Icons.tune),
-            onPressed: () => _open(context, const RadioSettingsScreen()),
+            tooltip: l10n.setgTitle,
+            icon: Badge(
+              isLabelVisible: ref.watch(newsUnreadProvider).value ?? false,
+              child: const Icon(Icons.tune),
+            ),
+            onPressed: () => _open(context, const SettingsScreen()),
           ),
           if (saved)
             IconButton(
