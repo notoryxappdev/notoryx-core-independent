@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -286,9 +287,7 @@ class _PathMapViewState extends ConsumerState<PathMapView>
               : null,
         ),
     ];
-    final chosen = _chosen == null
-        ? null
-        : _chosen!.clamp(0, walks.isEmpty ? 0 : walks.length - 1);
+    final chosen = _chosen?.clamp(0, math.max<int>(0, walks.length - 1));
     _shown = walks.isEmpty
         ? const []
         : chosen == null

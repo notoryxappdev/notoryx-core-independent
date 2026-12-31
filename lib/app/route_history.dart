@@ -150,8 +150,7 @@ Map<String, double> measuredLinks(Contact contact, TraceData trace) {
   final legs = routeLegs(contact, you: '', name: (h) => h, trace: trace);
   return {
     for (final (i, leg) in legs.indexed)
-      if (weakerSnr(leg.out, leg.back) case final snr?)
-        linkKey(chain[i], chain[i + 1]): snr,
+      linkKey(chain[i], chain[i + 1]): ?weakerSnr(leg.out, leg.back),
   };
 }
 

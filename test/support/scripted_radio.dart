@@ -88,7 +88,7 @@ class ScriptedRadio {
   /// auto-telemetry-seed in MeshSync.start() from firing in most tests.
   int versionCode = 13;
 
-  /// Whether the firmware supports area-limited posts (flood corridor).
+  /// Whether the firmware supports area-limited posts.
   /// Stock firmware, the default, answers those commands "unsupported".
   bool areaLimits = false;
 
@@ -225,6 +225,13 @@ class ScriptedRadio {
   /// Circles the radio offers when asked for a way to a place.
   List<AreaCircle> areaRoute = const [];
 
+  /// What the plan says about itself: 1 follows repeaters, 8 is a thin
+  /// stretch and 0x80 goes past the last repeater. Null for the usual 0.
+  int? areaReason;
+
+  /// The plans asked for.
+  final areaPlans = <List<int>>[];
+
   List<List<int>> _area(List<int> frame) => switch (frame[0]) {
     CommandCode.getAreaRegion => [
       [ResponseCode.areaRegion, ...padded(areaRegion, 31)],
@@ -233,14 +240,17 @@ class ScriptedRadio {
       areaRegion = utf8.decode(frame.sublist(1));
       return [okFrame()];
     }(),
-    CommandCode.planAreaRoute => [
-      [
-        ResponseCode.areaRoute,
-        areaRoute.isEmpty ? 1 : 0,
-        areaRoute.length,
-        for (final c in areaRoute) ...u32(c.encode()),
-      ],
-    ],
+    CommandCode.planAreaRoute => () {
+      areaPlans.add(frame);
+      return [
+        [
+          ResponseCode.areaRoute,
+          areaReason ?? (areaRoute.isEmpty ? 1 : 0),
+          areaRoute.length,
+          for (final c in areaRoute) ...u32(c.encode()),
+        ],
+      ];
+    }(),
     _ => [okFrame()],
   };
 

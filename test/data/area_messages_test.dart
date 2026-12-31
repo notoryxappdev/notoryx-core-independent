@@ -63,7 +63,7 @@ void main() {
       },
     );
 
-    test('flood-corridor firmware: the post carries the circle', () async {
+    test('corridor capable firmware: the post carries the circle', () async {
       radio.areaLimits = true;
       final key = (await sync.start(now: now)).key;
       expect(await sync.areaSupport(), AreaSupport.supported);
@@ -159,11 +159,7 @@ void main() {
       await tester.pump();
     }
     expect(
-      find.textContaining('feature/flood-corridor branch'),
-      findsOneWidget,
-    );
-    expect(
-      find.text('Turn the option on to check the connected radio.'),
+      find.textContaining('Only radios with corridor capable firmware'),
       findsOneWidget,
     );
 

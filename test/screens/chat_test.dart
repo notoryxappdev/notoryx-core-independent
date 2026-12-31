@@ -323,9 +323,10 @@ void main() {
     );
     final toggle = find.byKey(const ValueKey('area-toggle'));
     await app.tap(toggle);
+    await app.tap(find.byKey(const ValueKey('corridor-km-30')));
     await app.setConnected(false);
     // The box doesn't promise what Send won't do.
-    expect(find.text('Message (within 50 km)'), findsOneWidget);
+    expect(find.text('Message (within 30 km)'), findsOneWidget);
     expect(find.text('Goes out when the radio is back'), findsNothing);
     await tester.enterText(find.byType(TextField), 'trail closed');
     await app.tap(find.byTooltip('Send'));
@@ -337,7 +338,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     await app.settle();
     await app.tap(toggle);
-    expect(find.text('Message (within 50 km)'), findsNothing);
+    expect(find.text('Message (within 30 km)'), findsNothing);
     await app.tap(find.byTooltip('Send'));
     expect((await stored(app)).single.status, MessageStatus.waiting);
     expect(find.text('Goes out when the radio is back'), findsOneWidget);

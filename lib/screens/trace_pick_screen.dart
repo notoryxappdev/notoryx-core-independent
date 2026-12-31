@@ -85,12 +85,6 @@ class _TracePickScreenState extends ConsumerState<TracePickScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(
-                nodes.isEmpty ? l10n.ttraceNoPlaces : l10n.ttracePickHelp,
-              ),
-            ),
             if (nodes.isNotEmpty)
               Expanded(
                 child: FlutterMap(
@@ -162,33 +156,45 @@ class _TracePickScreenState extends ConsumerState<TracePickScreen> {
                   ],
                 ),
               ),
-            if (_picked.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-                child: Text(
-                  key: const ValueKey('trace-picked'),
-                  _picked.map((n) => n.name).join(' → '),
-                ),
+            // Never more than this, so the map keeps its room with large text.
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.4,
               ),
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  FilledButton(
-                    onPressed: _picked.isEmpty
-                        ? null
-                        : () => _done(roundTrip: true, idBytes: idBytes),
-                    child: Text(l10n.ttraceThereAndBack),
-                  ),
-                  OutlinedButton(
-                    onPressed: _picked.isEmpty
-                        ? null
-                        : () => _done(roundTrip: false, idBytes: idBytes),
-                    child: Text(l10n.ttraceOneWay),
-                  ),
-                ],
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      key: const ValueKey('trace-picked'),
+                      nodes.isEmpty
+                          ? l10n.ttraceNoPlaces
+                          : _picked.isEmpty
+                          ? l10n.ttracePickHelp
+                          : _picked.map((n) => n.name).join(' → '),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        FilledButton(
+                          onPressed: _picked.isEmpty
+                              ? null
+                              : () => _done(roundTrip: true, idBytes: idBytes),
+                          child: Text(l10n.ttraceThereAndBack),
+                        ),
+                        OutlinedButton(
+                          onPressed: _picked.isEmpty
+                              ? null
+                              : () => _done(roundTrip: false, idBytes: idBytes),
+                          child: Text(l10n.ttraceOneWay),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
