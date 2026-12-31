@@ -55,12 +55,13 @@ final othersCanCallProvider = Provider<bool>(
 /// never throws: the radio in use matters more.
 ///
 /// An SOS is noted for each radio it is tried on, with [isSos], as the same
-/// people have to hear when it is over.
+/// people have to hear when it is over. That waits for [noteAfter].
 Future<int> callOnOthers(
   Ref ref,
   String text,
   List<String> recipients, {
   bool isSos = false,
+  Future<void>? noteAfter,
 }) async {
   final others = [
     for (final r in ref.read(otherRadiosProvider))
@@ -89,7 +90,10 @@ Future<int> callOnOthers(
         }
       }
       if (threads.isEmpty) return 0;
-      if (isSos) await noteSosCarrier(ref, radio.key, threads);
+      if (isSos) {
+        await noteAfter;
+        await noteSosCarrier(ref, radio.key, threads);
+      }
       final missed = await sayOn(ref, radio.sync, text, threads);
       return threads.length - missed.length;
     }
@@ -200,7 +204,7 @@ Future<void> noteSosCarrier(
   String radioKey,
   Iterable<String> threads,
 ) async {
-  if (threads.isEmpty) return;
+  if (threads.isEmpty || !ref.mounted) return;
   final log = ref.read(connectionLogProvider);
   try {
     await ref.read(storeProvider).changeSetting(sosCarriersSetting, (raw) {

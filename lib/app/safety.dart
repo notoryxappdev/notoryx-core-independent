@@ -514,17 +514,32 @@ class Safety extends AsyncNotifier<SafetyState> {
   /// it may have gone out on another network.
   Future<bool> sendSos() => _calling.during(SafetyCall.sos, _now, _sendSos);
 
+  /// Drops what an earlier SOS left behind. One that never got out leaves
+  /// nothing to take back. Never throws.
+  Future<void> _clearLastSos() async {
+    try {
+      await _set(sosCarriersSetting, null);
+      await _forgetAllClears();
+    } on Object catch (e) {
+      if (ref.mounted) {
+        ref.read(connectionLogProvider).add('clearing the last SOS: $e');
+      }
+    }
+  }
+
   Future<bool> _sendSos() async {
     final now = _now();
     final s = _current;
-    if (!s.sosActive) {
-      // One that never got out leaves nothing to take back.
-      await _set(sosCarriersSetting, null);
-      await _forgetAllClears();
-    }
+    // Beside finding the position: it must not hold up the SOS, or stop it.
+    final cleared = s.sosActive ? null : _clearLastSos();
     final sends = s.sosActive ? s.sosSends + 1 : 1;
     final (:at, :home) = await _ready();
-    await _callOnAll(SafetyCall.sos, sosText(at, send: sends), home: home);
+    await _callOnAll(
+      SafetyCall.sos,
+      sosText(at, send: sends),
+      home: home,
+      noteAfter: cleared,
+    );
     final since = s.sosSince ?? now;
     await _set(sosSinceSetting, since);
     await _set(sosLastSetting, now);
@@ -652,18 +667,30 @@ class Safety extends AsyncNotifier<SafetyState> {
     SafetyCall call,
     String text, {
     required bool home,
+    Future<void>? noteAfter,
   }) async {
     final radioKey = ref.read(radioKeyProvider);
     final recipients = _current.recipients;
     final isSos = call == SafetyCall.sos;
     final noted = isSos && radioKey != null
-        ? noteSosCarrier(ref, radioKey, recipients)
+        ? (noteAfter ?? Future.value()).then(
+            (_) => noteSosCarrier(ref, radioKey, recipients),
+          )
         : null;
-    final others = callOnOthers(ref, text, recipients, isSos: isSos);
+    final others = callOnOthers(
+      ref,
+      text,
+      recipients,
+      isSos: isSos,
+      noteAfter: noteAfter,
+    );
     try {
       await _call(call, text, home: home);
     } on Object {
-      if (await others == 0) rethrow;
+      if (await others == 0) {
+        await noted;
+        rethrow;
+      }
       if (radioKey != null) await _keep(radioKey, call, text);
     }
     await noted;
