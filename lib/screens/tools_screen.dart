@@ -48,6 +48,7 @@ import 'repeater_ids_screen.dart';
 import 'repeater_ota_screen.dart';
 import 'repeater_test_screen.dart';
 import 'safety_screen.dart';
+import 'saved_logins_screen.dart';
 import 'sarneg/sarneg_ui.dart';
 import 'scheduled_screen.dart';
 import 'tak_screen.dart';
@@ -454,6 +455,14 @@ final List<ToolEntry> allTools = [
     subtitle: (l) => l.identityKeySubtitle,
     page: () => const IdentityKeyScreen(),
     needsRadio: true,
+  ),
+  ToolEntry(
+    id: 'saved-logins',
+    section: ToolSection.privacy,
+    icon: Icons.password,
+    title: (l) => l.rloginSavedTitle,
+    subtitle: (l) => l.rloginSavedSubtitle,
+    page: () => const SavedLoginsScreen(),
   ),
   // App
   ToolEntry(

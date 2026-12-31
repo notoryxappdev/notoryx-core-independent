@@ -33,7 +33,7 @@ double serverValue(ServerCheck c, ServerValue v) => switch (v) {
 
 /// How long and how many status replies are kept per server.
 const serverHistoryKeep = Duration(days: 30);
-const serverHistoryMax = 400;
+const serverHistoryMax = 500;
 
 String _key(String radioKey, String nodeKey) =>
     'server_status_v1:$radioKey:$nodeKey';

@@ -1227,6 +1227,8 @@ void main() {
     tester,
   ) async {
     radioSetup = (r) => r
+      // Its clock is right, so nothing is sent to set it.
+      ..serverTime = DateTime.now().millisecondsSinceEpoch ~/ 1000
       ..servers[0x42] = (password: 'secret', status: repeaterStatusBlock())
       ..contacts.add(
         contactFrame(
@@ -1243,8 +1245,10 @@ void main() {
     await settle(tester);
 
     expect(find.widgetWithText(AppBar, 'Hill RPT'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'secret');
     await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), 'secret');
+    await tester.tap(find.widgetWithText(FilledButton, 'Log in').last);
     await settle(tester);
     expect(find.text('Logged in as Admin'), findsOneWidget);
 
