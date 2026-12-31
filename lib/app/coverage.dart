@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'connection.dart';
+import 'cover_mode.dart';
 import 'wardrive.dart';
 
 /// Hexagon size: centre to corner, in metres.
@@ -116,6 +117,7 @@ double fresnelMetres(double km, double mhz) =>
 /// Every ping from every drive, with its answers.
 final coveragePingsProvider = FutureProvider<List<CoveragePing>>((ref) async {
   ref.watch(wardrivesProvider);
+  if (ref.watch(coverModeProvider)) return const [];
   final db = ref.watch(databaseProvider);
   final pings = await db.select(db.wardrivePings).get();
   final hits = await db.select(db.wardriveHits).get();

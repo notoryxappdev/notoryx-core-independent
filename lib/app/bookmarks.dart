@@ -8,12 +8,17 @@ import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart' show fromHex;
 import 'connection.dart';
+import 'cover_mode.dart';
 import 'notifications.dart' show ChatLink;
 import 'text_folding.dart';
 
 /// The bookmarks made with a radio, the newest first.
 final bookmarksProvider = StreamProvider.family<List<Bookmark>, String>(
-  (ref, radioKey) => ref.watch(storeProvider).watchBookmarks(radioKey),
+  (ref, radioKey) => uncovered(
+    ref,
+    const [],
+    () => ref.watch(storeProvider).watchBookmarks(radioKey),
+  ),
 );
 
 /// The chat [b] is from and who wrote it. In a chat with one person those

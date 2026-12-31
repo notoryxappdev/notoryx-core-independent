@@ -4,17 +4,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../app/connection.dart';
+import '../app/cover_mode.dart';
 import '../app/track_log.dart';
 import '../data/data.dart';
 import 'map_tab.dart' show mapTilesProvider;
 import '../l10n/l10n.dart';
 
 final tracksProvider = StreamProvider<List<Track>>(
-  (ref) => ref.watch(storeProvider).watchTracks(),
+  (ref) =>
+      uncovered(ref, const [], () => ref.watch(storeProvider).watchTracks()),
 );
 
 final trackPointsProvider = StreamProvider.family<List<TrackPoint>, int>(
-  (ref, id) => ref.watch(storeProvider).watchTrackPoints(id),
+  (ref, id) => uncovered(
+    ref,
+    const [],
+    () => ref.watch(storeProvider).watchTrackPoints(id),
+  ),
 );
 
 String _distanceText(double metres) => metres < 1000

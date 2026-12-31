@@ -14,6 +14,7 @@ import 'app_lock.dart';
 import 'blocking.dart';
 import 'busy_channels.dart';
 import 'connection.dart';
+import 'cover_mode.dart';
 import 'gifs.dart';
 import 'language.dart';
 import 'message_filters.dart';
@@ -491,6 +492,8 @@ class _MessageAlerts {
     bool mentioned = false,
     int? count,
   }) async {
+    // While the cover is up a new message must not give the chats away.
+    if (_ref.read(coverModeProvider)) return;
     final chat = await chatLinkFor(_store, message.radioKey, message.thread);
     // A locked app shouldn't show its messages on the lock screen.
     final locked = parseAppLock(await _store.setting(appLockSetting)).enabled;

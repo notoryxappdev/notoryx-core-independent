@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app/appearance.dart';
 import 'app/bots.dart';
 import 'app/channel_cleanup.dart';
+import 'app/cover_mode.dart';
 import 'app/coverage_sharing.dart';
 import 'app/home_widget.dart';
 import 'app/keep_alive.dart';
@@ -64,6 +65,10 @@ class NotoryxApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = ref.watch(appearanceProvider.select((a) => a.theme));
+    // The cover opens on the first screen, not on a chat that was left open.
+    ref.listen(coverModeProvider, (_, up) {
+      if (up) _navigator.currentState?.popUntil((route) => route.isFirst);
+    });
     return MaterialApp(
       title: 'NOTORYX Core',
       navigatorKey: _navigator,

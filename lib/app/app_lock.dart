@@ -1,4 +1,5 @@
-/// Locking the app behind the phone's fingerprint, face or screen lock.
+/// Locking the app behind the phone's fingerprint, face or screen lock, the
+/// app's own PIN, or either.
 ///
 /// The lock only covers the screen. The radio connection, SOS repeats and
 /// check-in reminders keep running behind it.
@@ -10,7 +11,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
 
+import 'app_pin.dart';
 import 'connection.dart';
+import 'cover_mode.dart';
 
 const appLockSetting = 'app_lock';
 
@@ -23,6 +26,18 @@ const appLockChoices = <Duration>[
 ];
 
 const appLockDefault = Duration(minutes: 1);
+
+/// What opens the lock.
+enum LockMethod {
+  /// The phone's fingerprint, face or screen lock.
+  phone,
+
+  /// The app's own PIN.
+  pin,
+
+  /// The PIN pad, with a button for the phone's unlock.
+  either,
+}
 
 /// What came of asking the phone who is holding it.
 enum AuthResult {
@@ -68,6 +83,7 @@ final class AppLockState {
     this.enabled = false,
     this.timeout = appLockDefault,
     this.locked = false,
+    this.method = LockMethod.phone,
   });
 
   /// False until the setting is read. Nothing shows until then, so a locked
@@ -77,26 +93,43 @@ final class AppLockState {
   final Duration timeout;
   final bool locked;
 
-  AppLockState copyWith({bool? enabled, Duration? timeout, bool? locked}) =>
-      AppLockState(
-        loaded: true,
-        enabled: enabled ?? this.enabled,
-        timeout: timeout ?? this.timeout,
-        locked: locked ?? this.locked,
-      );
+  /// The method chosen. Without a PIN set, the lock falls back to the
+  /// phone's unlock whatever this says: see [AppLock.pinInUse].
+  final LockMethod method;
+
+  AppLockState copyWith({
+    bool? enabled,
+    Duration? timeout,
+    bool? locked,
+    LockMethod? method,
+  }) => AppLockState(
+    loaded: true,
+    enabled: enabled ?? this.enabled,
+    timeout: timeout ?? this.timeout,
+    locked: locked ?? this.locked,
+    method: method ?? this.method,
+  );
 }
 
 /// Reads whether the lock is on, from the stored [raw] setting.
-({bool enabled, Duration timeout}) parseAppLock(String? raw) {
-  if (raw == null) return (enabled: false, timeout: appLockDefault);
+({bool enabled, Duration timeout, LockMethod method}) parseAppLock(
+  String? raw,
+) {
+  const off = (
+    enabled: false,
+    timeout: appLockDefault,
+    method: LockMethod.phone,
+  );
+  if (raw == null) return off;
   try {
     final json = jsonDecode(raw) as Map<String, Object?>;
     return (
       enabled: json['enabled'] == true,
       timeout: Duration(seconds: json['seconds']! as int),
+      method: LockMethod.values.asNameMap()[json['method']] ?? LockMethod.phone,
     );
   } on Object {
-    return (enabled: false, timeout: appLockDefault);
+    return off;
   }
 }
 
@@ -118,6 +151,7 @@ class AppLock extends Notifier<AppLockState> {
       enabled: saved.enabled,
       timeout: saved.timeout,
       locked: saved.enabled,
+      method: saved.method,
     );
   }
 
@@ -128,6 +162,7 @@ class AppLock extends Notifier<AppLockState> {
         jsonEncode({
           'enabled': state.enabled,
           'seconds': state.timeout.inSeconds,
+          if (state.method != LockMethod.phone) 'method': state.method.name,
         }),
       );
 
@@ -157,14 +192,62 @@ class AppLock extends Notifier<AppLockState> {
     }
   }
 
+  /// Whether the PIN pad is what opens the lock: a PIN method is chosen and
+  /// a PIN exists. A PIN can go missing without the setting changing, for
+  /// example after a backup is restored on another phone. The lock then
+  /// uses the phone's unlock, or the person would be shut out for good.
+  Future<bool> pinInUse() async =>
+      state.method != LockMethod.phone &&
+      (await ref.read(appPinProvider.future)).hasPin;
+
   /// Asks the phone, and unlocks on success. A phone with no lock set any
-  /// more unlocks too, or the person would be shut out of their own data.
+  /// more unlocks too, or the person would be shut out of their own data,
+  /// but not while an app PIN guards the lock. Does nothing when only the
+  /// PIN opens it. The cover, if it is up, stays up: only the real PIN
+  /// takes it down.
   Future<bool> unlock() async {
     if (_asking) return false;
+    final pin = await pinInUse();
+    if (pin && state.method == LockMethod.pin) return false;
     final result = await _ask();
     if (result == AuthResult.failed) return false;
+    if (result == AuthResult.unavailable && pin) return false;
     state = state.copyWith(locked: false);
     return true;
+  }
+
+  /// Tries [pin] at the lock. The app PIN opens the app as it is. The
+  /// duress PIN opens it with the cover up. Both take the same steps here,
+  /// so nothing on the way shows which one it was.
+  Future<PinAnswer> unlockWithPin(String pin) async {
+    final answer = await ref.read(appPinProvider.notifier).check(pin);
+    if (!ref.mounted) return answer;
+    final cover = ref.read(coverModeProvider.notifier);
+    switch (answer.match) {
+      case PinMatch.real:
+        cover.drop();
+        state = state.copyWith(locked: false);
+      case PinMatch.duress:
+        cover.raise();
+        state = state.copyWith(locked: false);
+      case PinMatch.wrong || PinMatch.waiting:
+        break;
+    }
+    return answer;
+  }
+
+  /// Asks the phone who is holding it, for a change to the lock's settings.
+  Future<AuthResult> askPhone() => _ask();
+
+  /// Saves a change the screen has already checked the owner for.
+  Future<void> apply({bool? enabled, LockMethod? method}) async {
+    state = state.copyWith(enabled: enabled, method: method, locked: false);
+    await _save();
+  }
+
+  /// Locks the app now.
+  void lockNow() {
+    if (state.enabled) state = state.copyWith(locked: true);
   }
 
   /// Turns the lock on or off. Both need the phone's unlock. Returns what

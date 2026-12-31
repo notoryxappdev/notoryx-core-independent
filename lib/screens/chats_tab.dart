@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/cover_mode.dart';
 import '../app/gifs.dart';
 import '../app/inbox.dart';
 import '../app/notifications.dart';
@@ -79,6 +80,7 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
   }
 
   List<InboxEntry> _entries() {
+    if (ref.watch(coverModeProvider)) return const [];
     final key = widget.radioKey;
     final latest = ref.watch(conversationsProvider(key)).value ?? const [];
     final contacts = ref.watch(contactsProvider(key)).value ?? const [];

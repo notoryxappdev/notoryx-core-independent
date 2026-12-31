@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/data.dart';
 import 'connection.dart';
+import 'cover_mode.dart';
 import 'text_folding.dart';
 
 final class ContactGroup {
@@ -64,10 +65,14 @@ List<ContactGroup> _decode(String? raw) {
 
 /// A radio's groups, by name.
 final contactGroupsProvider = StreamProvider.family<List<ContactGroup>, String>(
-  (ref, radioKey) => ref
-      .watch(storeProvider)
-      .watchSettingsWithPrefix(_setting(radioKey))
-      .map((settings) => _decode(settings[''])),
+  (ref, radioKey) => uncovered(
+    ref,
+    const [],
+    () => ref
+        .watch(storeProvider)
+        .watchSettingsWithPrefix(_setting(radioKey))
+        .map((settings) => _decode(settings[''])),
+  ),
 );
 
 final groupEditorProvider = Provider.family<GroupEditor, String>(

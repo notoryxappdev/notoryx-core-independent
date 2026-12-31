@@ -12,6 +12,7 @@ import 'package:latlong2/latlong.dart';
 import '../data/data.dart';
 import '../radio/radio.dart';
 import 'connection.dart';
+import 'cover_mode.dart';
 import 'language.dart';
 import '../l10n/l10n.dart';
 import 'notifications.dart';
@@ -245,9 +246,13 @@ final safetyProvider = AsyncNotifierProvider<Safety, SafetyState>(Safety.new);
 /// The stored messages a check-in sent, as their delivery status changes.
 /// Keyed by the ids joined with commas, since lists compare by identity.
 final checkInMessagesProvider = StreamProvider.family<List<Message>, String>(
-  (ref, ids) => ref.watch(storeProvider).watchMessagesById([
-    for (final id in ids.split(',')) ?int.tryParse(id),
-  ]),
+  (ref, ids) => uncovered(
+    ref,
+    const [],
+    () => ref.watch(storeProvider).watchMessagesById([
+      for (final id in ids.split(',')) ?int.tryParse(id),
+    ]),
+  ),
 );
 
 /// Why something couldn't be sent.

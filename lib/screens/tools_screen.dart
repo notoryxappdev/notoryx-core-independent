@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/cover_mode.dart';
 import '../app/getting_started.dart';
 import '../l10n/l10n.dart';
 import '../theme/core_palette.dart';
@@ -467,9 +468,13 @@ class _ToolsListState extends ConsumerState<ToolsList> {
       null => true,
       final min => firmware != null && firmware >= min,
     };
+    final cover = ref.watch(coverModeProvider);
     final shown = [
       for (final t in allTools)
-        if (t.matches(l10n, _query) && runsOn(t)) t,
+        if (t.matches(l10n, _query) &&
+            runsOn(t) &&
+            !(cover && coverHiddenTools.contains(t.id)))
+          t,
     ];
     return Center(
       child: ConstrainedBox(

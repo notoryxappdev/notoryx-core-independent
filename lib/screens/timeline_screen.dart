@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/cover_mode.dart';
 import '../app/safety.dart';
 import '../app/timeline.dart';
 import '../l10n/l10n.dart';
@@ -37,7 +38,10 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
   Future<List<TimelineEvent>>? _events;
   String? _loadedFor;
 
-  Future<List<TimelineEvent>> _load(String radioKey) => loadTimeline(
+  Future<List<TimelineEvent>> _load(String radioKey) =>
+      ref.read(coverModeProvider) ? Future.value(const []) : _loadAll(radioKey);
+
+  Future<List<TimelineEvent>> _loadAll(String radioKey) => loadTimeline(
     ref.read(storeProvider),
     ref.read(databaseProvider),
     radioKey,
