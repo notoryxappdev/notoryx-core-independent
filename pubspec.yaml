@@ -176,8 +176,8 @@ flutter:
 
 dependency_overrides:
   # geolocator's Linux plugin pins dbus 0.7 and universal_ble's Linux
-  # backend needs 0.8. Only the Linux builds use dbus, and this app doesn't
-  # ship for Linux, so take the newer one.
+  # backend needs 0.8. Only the Linux build uses dbus. It takes the newer
+  # one, for Bluetooth; finding the position there hasn't been tried.
   dbus: ^0.8.0
 
 hooks:

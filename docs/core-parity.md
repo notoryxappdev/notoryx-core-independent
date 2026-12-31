@@ -141,23 +141,25 @@ downloads and the area limit on capable firmware all need real devices.
 
 ## Batch 7: tools, help and connections
 
-| Feature | Now | Size |
-|---|---|---|
-| Settings in groups | one long page | S-M |
-| Automation rules | auto-replies only | L |
-| Several radios at once | one at a time | L |
-| Diagnostics page and support file, radio feature list | partial | M |
-| Connection page, setup guide, demo radio | partial | S-M each |
-| Troubleshooting guide, What's new, plain words on privacy | missing | S each |
-| Field stats, signal statistics | missing | M / S |
-| MQTT: several servers, incoming packets | publish only | L |
-| Colour photos over the mesh | small grey ones | L |
-| Repeater ID tool for 2 and 3 byte IDs | partial | S-M |
-| Finding Wi-Fi radios, buzzer switch, battery type | missing | S each |
-| App and radio update notices | missing | S each |
-| Widget with battery and unread, quick settings tile | partial | S-M |
-| A separate theme for the phone's dark mode, chat zoom | partial | S each |
-| Linux build | missing | M |
+Tested against scripted radios and made up servers, not yet on a real radio or
+phone. Several Bluetooth links at once, a real MQTT server, photos over the
+air, the Android widget and tile, and the Linux app all need real devices.
+
+- [x] Settings in groups, with a search
+- [x] Automation rules and bot commands
+- [x] Several radios at once, up to three
+- [x] Diagnostics page, support file and radio feature list
+- [x] Connection page, setup guide and demo radio
+- [x] Troubleshooting guide, What's new, plain words on privacy
+- [x] Field statistics and signal statistics
+- [x] MQTT: several servers and incoming packets
+- [x] Colour photos over the mesh, in a format of our own that Core can't read
+- [x] Repeater ID tool for 2 and 3 byte IDs
+- [x] Finding Wi-Fi radios, buzzer switch, battery type
+- [x] App and radio update notices
+- [x] Widget with battery and unread, quick settings tile
+- [x] A separate theme for the phone's dark mode, chat zoom
+- [x] Linux build
 
 ## Already ahead of Core
 
