@@ -905,6 +905,12 @@ SELECT k FROM asked WHERE short IN (
         MessagesCompanion(signer: Value(signer), signatureValid: Value(valid)),
       );
 
+  /// Replaces the text of message [id]. Only for adding what a second copy
+  /// of the same message carried.
+  Future<void> setBody(int id, String body) => (_db.update(
+    _db.messages,
+  )..where((m) => m.id.equals(id))).write(MessagesCompanion(body: Value(body)));
+
   /// Records the region outgoing message [id] was scoped to.
   Future<void> setMessageRegion(int id, String region) =>
       (_db.update(_db.messages)..where((m) => m.id.equals(id))).write(

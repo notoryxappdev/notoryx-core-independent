@@ -25,6 +25,7 @@ import 'node_details.dart';
 import 'map_packs_screen.dart';
 import 'zone_alerts_screen.dart';
 import 'track_log_screen.dart';
+import 'tak_layer.dart';
 import 'traffic_layer.dart';
 import 'packet_log_screen.dart';
 import 'places_layer.dart';
@@ -525,6 +526,7 @@ class _MapTabState extends ConsumerState<MapTab> {
                   ),
               ],
             ),
+            const TakLayer(),
             const RichAttributionWidget(
               attributions: [
                 TextSourceAttribution('OpenStreetMap contributors'),

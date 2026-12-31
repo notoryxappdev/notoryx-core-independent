@@ -18,6 +18,7 @@ import 'app/scheduled_messages.dart';
 import 'app/telemetry.dart';
 import 'app/connection.dart';
 import 'app/mqtt_bridge.dart';
+import 'app/tak_feed.dart';
 import 'app/network_stats_sharing.dart';
 import 'app/network_scan.dart';
 import 'app/zone_alerts.dart';
@@ -161,6 +162,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(silentLinkProvider, (_, _) {});
     ref.listen(dbEncryptionDefaultProvider, (_, _) {});
     ref.listen(mqttBridgeProvider, (_, _) {});
+    ref.listen(takRunnerProvider, (_, _) {});
     ref.listen(homeWidgetSyncProvider, (_, _) {});
     ref.listen(scheduledSenderProvider, (_, _) {});
     ref.listen(outboxSenderProvider, (_, _) {});

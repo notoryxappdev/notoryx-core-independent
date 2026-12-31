@@ -54,6 +54,7 @@ import 'message_box.dart';
 import 'message_status_icon.dart';
 import 'sentinel_screen.dart';
 import 'manage_actions.dart';
+import 'open_check_in_label.dart';
 import 'places_screen.dart' show saveSharedPlace;
 import 'position_map_screen.dart';
 import 'quick_messages_screen.dart';
@@ -1600,6 +1601,7 @@ class _Bubble extends StatelessWidget {
                           GifView(id: id)
                         else
                           LinkedText(body),
+                        if (!mine) OpenCheckInLabel(body),
                         if (isSarnegMessage(body))
                           SarnegDecodeLine(
                             text: body,
