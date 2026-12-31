@@ -1399,6 +1399,10 @@ class MeshSync {
   /// Signatures that arrived before their post, by `slot:sentAt`.
   final _pendingSignatures = <String, PostSignature>{};
 
+  /// How many regions and signatures are kept for posts still to come.
+  /// Only tests ask.
+  int get keptForPosts => _heardRegions.length + _pendingSignatures.length;
+
   Future<void> _checkSignature(String key, int slot, PostSignature s) async {
     final post = await _store.channelPostAt(key, slot, s.sentAt);
     if (post == null) {
@@ -1473,7 +1477,10 @@ class MeshSync {
       case ChannelMessage()
           when openCheckInTextId(event.senderAndBody.body) != null &&
               await openCheckIns.alreadyShown(key, event):
-        break; // The text twin of a check-in that is already in the chat.
+        // The text twin of a check-in that is already in the chat. What
+        // was kept for it must not wait for a message that never comes.
+        _heardRegions.remove('${event.channel}:${event.timestamp}');
+        _pendingSignatures.remove('${event.channel}:${event.timestamp}');
       case ContactMessage() || ChannelMessage():
         final stored = await _store.saveIncoming(
           key,

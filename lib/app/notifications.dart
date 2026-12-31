@@ -449,12 +449,37 @@ class _MessageAlerts {
     final wanted = await _store.alertsFor(chat.radioKey, chat.thread);
     if (wanted == ChatAlerts.none && !help) return;
     if (wanted == ChatAlerts.mentions && !urgent) return;
+    // Only the check-in gets this through a quiet channel, and anyone can
+    // send one, so it does that once in a while and not for every copy.
+    final quiet =
+        wanted == ChatAlerts.none ||
+        (wanted == ChatAlerts.mentions &&
+            !mentioned &&
+            !mentionsSos(message.body));
+    if (help && quiet && !_helpMayBreakQuiet(chat)) return;
     final canWait =
         message.kind == MessageKind.channel &&
         !urgent &&
         await _store.setting(busyChannelsSetting) != '0';
     if (canWait && !_busy.alertsAlone(chat, message.id)) return;
     await _show(message, mentioned: mentioned);
+  }
+
+  /// When a check-in from another app last alerted in a quiet channel.
+  final _helpBrokeQuiet = <String, DateTime>{};
+
+  /// Whether a call for help from another app may alert now in the quiet
+  /// [chat]: at most once every [openCheckInQuietAlertEvery] per channel.
+  bool _helpMayBreakQuiet(({String radioKey, String thread}) chat) {
+    final now = _ref.read(safetyClockProvider)();
+    final key = '${chat.radioKey}|${chat.thread}';
+    final last = _helpBrokeQuiet[key];
+    if (last != null &&
+        now.difference(last).abs() < openCheckInQuietAlertEvery) {
+      return false;
+    }
+    _helpBrokeQuiet[key] = now;
+    return true;
   }
 
   /// Sums up the busy channels whose time has come, and looks again while

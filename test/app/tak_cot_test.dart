@@ -84,6 +84,21 @@ void main() {
       );
     });
 
+    test('times carry no more than milliseconds', () {
+      final xml = cotEvent(
+        nodeKey: key,
+        name: 'x',
+        type: NodeType.chat,
+        latitude: 0,
+        longitude: 0,
+        now: DateTime.utc(2026, 12, 30, 9, 15, 30, 123, 456),
+        remarks: '',
+      );
+      expect(xml, contains('time="2026-12-30T09:15:30.123Z"'));
+      expect(xml, contains('start="2026-12-30T09:15:30.123Z"'));
+      expect(xml, contains('stale="2026-12-30T09:18:30.123Z"'));
+    });
+
     test('names can’t break the XML', () {
       const name = 'Sam & "Kim" <base> it’s \'x\'\u0001';
       final xml = event(name: name, remarks: '</remarks><evil a="1"/>');
@@ -216,12 +231,15 @@ void main() {
       expect(read(good, at: DateTime.utc(2026, 12, 30, 9, 19, 59)), isNotNull);
     });
 
-    test('nothing stays valid for longer than a day', () {
-      final got = read(
-        '<event uid="x" stale="2999-01-01T00:00:00Z">'
-        '<point lat="1" lon="2"/></event>',
-      )!;
-      expect(got.stale, now.add(takLongestStale));
+    test('nothing stays valid for longer than an hour', () {
+      expect(takLongestStale, const Duration(hours: 1));
+      for (final stale in ['2999-01-01T00:00:00Z', '2026-12-31T09:00:00Z']) {
+        final got = read(
+          '<event uid="x" stale="$stale">'
+          '<point lat="1" lon="2"/></event>',
+        )!;
+        expect(got.stale, now.add(const Duration(hours: 1)), reason: stale);
+      }
     });
 
     test('a datagram over the size limit is not read', () {

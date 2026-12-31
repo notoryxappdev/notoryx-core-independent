@@ -18,8 +18,9 @@ const takStaleAfter = Duration(minutes: 3);
 /// The longest datagram that is read at all.
 const takMaxDatagram = 8192;
 
-/// The longest a position from outside may claim to stay valid.
-const takLongestStale = Duration(hours: 24);
+/// The longest a position from outside may claim to stay valid. Short, so
+/// made up positions can't sit on the map for a day.
+const takLongestStale = Duration(hours: 1);
 
 /// The uid of the node with public key [nodeKey] (hex).
 String takUid(String nodeKey) =>
@@ -66,7 +67,12 @@ String cotEvent({
       '</event>';
 }
 
-String _cotTime(DateTime t) => t.toUtc().toIso8601String();
+/// [t] in UTC to the millisecond. Readers of this format expect no more
+/// than three digits after the seconds.
+String _cotTime(DateTime t) => DateTime.fromMillisecondsSinceEpoch(
+  t.millisecondsSinceEpoch,
+  isUtc: true,
+).toIso8601String();
 
 /// Characters XML 1.0 has no way to carry.
 final _notXml = RegExp(r'[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]');

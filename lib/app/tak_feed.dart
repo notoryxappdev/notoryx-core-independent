@@ -11,7 +11,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/data.dart';
@@ -39,6 +41,10 @@ const takMostShown = 500;
 
 /// The group TAK apps send their positions to on a local network.
 const takGroup = '239.2.3.1';
+
+/// How often, at most, what was heard is handed to the map. A busy network
+/// would otherwise redraw it for every datagram.
+const takPublishEvery = Duration(seconds: 1);
 
 /// Whether [port] is one a datagram can go to.
 bool takPortOk(int port) => port >= 1 && port <= 65535;
@@ -311,6 +317,31 @@ final takTickerProvider = Provider<TakTicker>(
       (every, tick) => Timer.periodic(every, (_) => tick()),
 );
 
+/// Calls back once after a wait. Tests replace it.
+typedef TakDelay = Timer Function(Duration wait, void Function() then);
+
+final takDelayProvider = Provider<TakDelay>((ref) => Timer.new);
+
+/// Asks the phone to let group traffic through while [hold] is true.
+/// Android drops it on Wi-Fi unless an app asks; other platforms need
+/// nothing. Tests replace it.
+typedef TakGroupLock = void Function(bool hold);
+
+final takGroupLockProvider = Provider<TakGroupLock>(
+  (ref) => (hold) {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      const MethodChannel('notoryx/multicast')
+          .invokeMethod<void>(hold ? 'hold' : 'release')
+          .catchError((Object _) {
+            // No handler here (tests): the group may stay silent.
+          });
+    } on Object {
+      // No platform to ask.
+    }
+  },
+);
+
 /// How sending is going.
 final class TakSendStatus {
   const TakSendStatus({this.running = false, this.sent, this.at, this.error});
@@ -445,12 +476,34 @@ final class TakHeard {
 class TakHeardNotifier extends Notifier<TakHeard> {
   final _byUid = <String, TakContact>{};
 
+  /// The order each uid last arrived in: a higher number came later.
+  final _arrived = <String, int>{};
+  int _arrivals = 0;
+
+  /// When the map last got the list, whether it has changed since, and the
+  /// wait until it gets it again.
+  DateTime? _published;
+  bool _dirty = false;
+  Timer? _later;
+
   @override
-  TakHeard build() => const TakHeard();
+  TakHeard build() {
+    ref.onDispose(() => _later?.cancel());
+    return const TakHeard();
+  }
+
+  void _forget() {
+    _byUid.clear();
+    _arrived.clear();
+    _later?.cancel();
+    _later = null;
+    _dirty = false;
+    _published = null;
+  }
 
   /// Listening started (or, with [error], couldn't).
   void started({String? error, bool groupFailed = false}) {
-    _byUid.clear();
+    _forget();
     state = TakHeard(
       listening: error == null,
       error: error,
@@ -460,7 +513,7 @@ class TakHeardNotifier extends Notifier<TakHeard> {
 
   /// Listening stopped: what was heard is forgotten.
   void stopped() {
-    _byUid.clear();
+    _forget();
     state = const TakHeard();
   }
 
@@ -469,38 +522,64 @@ class TakHeardNotifier extends Notifier<TakHeard> {
   void take(List<int> datagram, DateTime now) {
     final contact = parseCotEvent(datagram, now: now);
     if (contact == null || isOwnTakUid(contact.uid)) return;
-    if (_byUid[contact.uid] == contact) return;
+    if (_byUid[contact.uid] == contact) {
+      // Nothing new to draw, but it is still there.
+      _arrived[contact.uid] = _arrivals++;
+      return;
+    }
     if (!_byUid.containsKey(contact.uid) && _byUid.length >= takMostShown) {
       _dropStale(now);
-      // Still full: the one that runs out first makes room.
+      // Still full: the one not heard from for the longest makes room.
+      // Going by what each claims would let a sender that claims long
+      // push everyone else out.
       if (_byUid.length >= takMostShown) {
-        final first = _byUid.values.reduce(
-          (a, b) => a.stale.isBefore(b.stale) ? a : b,
+        final oldest = _arrived.entries.reduce(
+          (a, b) => a.value <= b.value ? a : b,
         );
-        _byUid.remove(first.uid);
+        _byUid.remove(oldest.key);
+        _arrived.remove(oldest.key);
       }
     }
     _byUid[contact.uid] = contact;
-    _publish();
+    _arrived[contact.uid] = _arrivals++;
+    _changed(now);
   }
 
   /// Forgets the positions that ran out by [now].
   void prune(DateTime now) {
-    if (_dropStale(now)) _publish();
+    if (_dropStale(now)) _publish(now);
   }
 
   bool _dropStale(DateTime now) {
     final before = _byUid.length;
     _byUid.removeWhere((_, c) => !c.stale.isAfter(now));
+    _arrived.removeWhere((uid, _) => !_byUid.containsKey(uid));
     return _byUid.length != before;
   }
 
-  void _publish() => state = TakHeard(
-    listening: state.listening,
-    contacts: List.unmodifiable(_byUid.values),
-    error: state.error,
-    groupFailed: state.groupFailed,
-  );
+  /// Hands the list to the map now when it hasn't had one for
+  /// [takPublishEvery], and otherwise once that time is up.
+  void _changed(DateTime now) {
+    final last = _published;
+    final since = last == null ? null : now.difference(last).abs();
+    if (since == null || since >= takPublishEvery) return _publish(now);
+    _dirty = true;
+    _later ??= ref.read(takDelayProvider)(takPublishEvery - since, () {
+      _later = null;
+      if (_dirty) _publish(ref.read(safetyClockProvider)());
+    });
+  }
+
+  void _publish(DateTime now) {
+    _published = now;
+    _dirty = false;
+    state = TakHeard(
+      listening: state.listening,
+      contacts: List.unmodifiable(_byUid.values),
+      error: state.error,
+      groupFailed: state.groupFailed,
+    );
+  }
 }
 
 final takHeardProvider = NotifierProvider<TakHeardNotifier, TakHeard>(
@@ -526,6 +605,7 @@ final takListenerProvider = Provider<void>((ref) {
     return;
   }
   final clock = ref.read(safetyClockProvider);
+  final groupLock = ref.read(takGroupLockProvider);
   TakSocket? socket;
   StreamSubscription<Uint8List>? sub;
   Timer? timer;
@@ -538,6 +618,7 @@ final takListenerProvider = Provider<void>((ref) {
         return;
       }
       socket = opened;
+      if (wanted.group) groupLock(true);
       final joined = !wanted.group || opened.join(takGroup);
       heard.started(groupFailed: !joined);
       sub = opened.datagrams.listen(
@@ -559,6 +640,7 @@ final takListenerProvider = Provider<void>((ref) {
     closed = true;
     timer?.cancel();
     unawaited(sub?.cancel());
+    if (socket != null && wanted.group) groupLock(false);
     socket?.close();
   });
 });

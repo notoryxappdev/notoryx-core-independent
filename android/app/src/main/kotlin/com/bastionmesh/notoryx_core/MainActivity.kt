@@ -2,6 +2,7 @@ package com.bastionmesh.notoryx_core
 
 import android.content.Context
 import android.content.Intent
+import android.net.wifi.WifiManager
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.WindowManager
@@ -13,6 +14,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterFragmentActivity() {
     private var widgetChannel: MethodChannel? = null
     private var deepLinkSink: EventChannel.EventSink? = null
+    private var multicastLock: WifiManager.MulticastLock? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -50,6 +52,19 @@ class MainActivity : FlutterFragmentActivity() {
                         } else {
                             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                         }
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        // Wi-Fi drops traffic sent to a group unless an app asks for it:
+        // held while TAK positions are listened for on the group.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "notoryx/multicast")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "hold" -> result.success(holdMulticast())
+                    "release" -> {
+                        releaseMulticast()
                         result.success(null)
                     }
                     else -> result.notImplemented()
@@ -108,6 +123,36 @@ class MainActivity : FlutterFragmentActivity() {
         // Hot-start link: app already running, another app sends meshcore://.
         intent.data?.takeIf { it.scheme == "meshcore" }?.let { uri ->
             deepLinkSink?.success(uri.toString())
+        }
+    }
+
+    override fun onDestroy() {
+        releaseMulticast()
+        super.onDestroy()
+    }
+
+    private fun holdMulticast(): Boolean {
+        return try {
+            val lock = multicastLock ?: run {
+                val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+                val made = wifi.createMulticastLock("notoryx-tak")
+                made.setReferenceCounted(false)
+                multicastLock = made
+                made
+            }
+            lock.acquire()
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun releaseMulticast() {
+        try {
+            val lock = multicastLock
+            if (lock != null && lock.isHeld) lock.release()
+        } catch (e: Exception) {
+            // Nothing held.
         }
     }
 

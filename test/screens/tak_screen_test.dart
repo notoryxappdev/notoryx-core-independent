@@ -293,7 +293,8 @@ void main() {
         take(container, cot('UNIT-1', 'Kim'));
         take(container, cot('UNIT-2', 'Lee', lat: 46.51, lon: 7.27));
         take(container, cot('MESHCORE-0102030405060708', 'Base'));
-        await tester.pump();
+        // The map gets what came in a burst a second later.
+        await tester.pump(const Duration(seconds: 1));
         expect(find.byType(TakMarker), findsNWidgets(2));
         expect(find.text('Kim'), findsOneWidget);
         expect(find.text('Lee'), findsOneWidget);
