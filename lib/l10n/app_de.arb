@@ -3494,5 +3494,8 @@
   "chgNearTitle": "Neuer Repeater in der Nähe: {name}",
   "chgNearBody": "Dein Funkgerät hat ihn zum ersten Mal direkt gehört.",
   "wdCutShort": "Unterbrochen, aber behalten",
-  "wdFromFile": "Aus einer Datei"
+  "wdFromFile": "Aus einer Datei",
+  "covShareOthers": "Sendet an: {names}",
+  "covMapKeyAgain": "Diese Adresse liegt auf einem anderen Server. Gib seinen API-Schlüssel neu ein, falls er einen braucht. Der gespeicherte Schlüssel wird nicht dorthin gesendet.",
+  "covBusy": "In Arbeit"
 }

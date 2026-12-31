@@ -83,9 +83,27 @@ class _CoverageReportScreenState extends ConsumerState<CoverageReportScreen> {
     return l10n.covReportCopied;
   }
 
-  void _check(String text) => setState(
-    () => _result = checkCoverageReport(text, ref.read(safetyClockProvider)()),
-  );
+  /// Checks [text], which can take a while for a long report.
+  Future<void> _check(String text) async {
+    if (_busy) return;
+    final l10n = context.l10n;
+    setState(() {
+      _busy = true;
+      _result = null;
+    });
+    try {
+      final result = await checkCoverageReportAway(
+        ref.read(coverageWorkProvider),
+        text,
+        ref.read(safetyClockProvider)(),
+      );
+      if (mounted) setState(() => _result = result);
+    } on Object catch (e) {
+      _say(l10n.covFailed('$e'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   Future<void> _open() async {
     final l10n = context.l10n;
@@ -94,7 +112,7 @@ class _CoverageReportScreenState extends ConsumerState<CoverageReportScreen> {
       if (text == null || !mounted) return;
       // Files can be long, so they are checked without going in the box.
       _text.clear();
-      _check(text);
+      await _check(text);
     } on Object catch (e) {
       _say(l10n.covFailed('$e'));
     }
@@ -166,17 +184,25 @@ class _CoverageReportScreenState extends ConsumerState<CoverageReportScreen> {
             children: [
               FilledButton(
                 key: const ValueKey('report-check'),
-                onPressed: () => _check(_text.text),
+                onPressed: _busy ? null : () => unawaited(_check(_text.text)),
                 child: Text(l10n.covCheckButton),
               ),
               OutlinedButton.icon(
                 key: const ValueKey('report-open'),
                 icon: const Icon(Icons.folder_open),
                 label: Text(l10n.covCheckOpen),
-                onPressed: () => unawaited(_open()),
+                onPressed: _busy ? null : () => unawaited(_open()),
               ),
             ],
           ),
+          if (_busy)
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: LinearProgressIndicator(
+                key: const ValueKey('report-busy'),
+                semanticsLabel: l10n.covBusy,
+              ),
+            ),
           if (_result case final result?)
             Padding(
               padding: const EdgeInsets.only(top: 16),

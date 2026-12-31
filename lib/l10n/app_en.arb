@@ -5741,5 +5741,9 @@
   "@chgNearTitle": {"placeholders": {"name": {"type": "Object"}}},
   "chgNearBody": "Your radio heard it directly for the first time.",
   "wdCutShort": "Cut short, but kept",
-  "wdFromFile": "From a file"
+  "wdFromFile": "From a file",
+  "covShareOthers": "Sends to: {names}",
+  "@covShareOthers": {"placeholders": {"names": {"type": "String"}}},
+  "covMapKeyAgain": "This address is on another server. Enter its API key again if it needs one; the saved key is not sent there.",
+  "covBusy": "Working"
 }

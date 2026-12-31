@@ -61,7 +61,8 @@ class _LineOfSightScreenState extends ConsumerState<LineOfSightScreen> {
     ref.listen(losCheckProvider.select((c) => c.ground), (_, ground) {
       if (ground != null) showOnMap(_map, [ground.a.at, ground.b.at]);
     });
-    final ground = check.ground;
+    // Findings for other ends, or for where one was before, aren't shown.
+    final ground = ref.watch(losGroundProvider);
     final path = ground == null
         ? null
         : losProfile(

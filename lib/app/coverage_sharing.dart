@@ -58,21 +58,22 @@ class CoverageShareSettings {
     this.targets = const [],
   });
 
-  factory CoverageShareSettings.fromJson(Map<String, Object?> j) =>
-      CoverageShareSettings(
-        enabled: j['enabled'] == true,
-        privacy:
-            CoveragePrivacy.values.asNameMap()[j['privacy']] ??
-            CoveragePrivacy.delayed,
-        wifiOnly: j['wifiOnly'] != false,
-        hideEnds: j['hideEnds'] != false,
-        mapper: j['mapper'] as String? ?? '',
-        targets: [
-          if (j['targets'] case final List<Object?> list)
-            for (final t in list.take(coverageTargetsMax))
-              ?CoverageTarget.fromJson(t),
-        ],
-      );
+  factory CoverageShareSettings.fromJson(Map<String, Object?> j) {
+    final privacy = CoveragePrivacy.values.asNameMap()[j['privacy']];
+    return CoverageShareSettings(
+      // Off when it can't be told what was agreed to.
+      enabled: j['enabled'] == true && privacy != null,
+      privacy: privacy ?? CoveragePrivacy.delayed,
+      wifiOnly: j['wifiOnly'] != false,
+      hideEnds: j['hideEnds'] != false,
+      mapper: j['mapper'] is String ? j['mapper']! as String : '',
+      targets: [
+        if (j['targets'] case final List<Object?> list)
+          for (final t in list.take(coverageTargetsMax))
+            ?CoverageTarget.fromJson(t),
+      ],
+    );
+  }
 
   /// The user agreed and sharing is on.
   final bool enabled;
@@ -354,23 +355,42 @@ bool onWifiOrCable(Iterable<({String name, bool usable})> interfaces) =>
 final _wifiOrCable = RegExp(r'^(wlan|wl|en|eth|wi-?fi)', caseSensitive: false);
 
 /// Sends to the coverage server. Tests replace this.
-final coveragePostProvider = Provider<CoveragePost>((ref) => _ioPost);
+final coveragePostProvider = Provider<CoveragePost>((ref) => coverageHttpPost);
 
-Future<({int status, String body})> _ioPost(
+/// How long one request may take from start to end.
+const coveragePostLimit = Duration(seconds: 30);
+
+/// The most bytes of a reply that are read. The rest is left.
+const coverageReplyMaxBytes = 64 * 1024;
+
+/// One HTTP POST. Any address can be asked, so a server that answers slowly
+/// or without end is cut off after [limit] or [coverageReplyMaxBytes].
+@visibleForTesting
+Future<({int status, String body})> coverageHttpPost(
   Uri url,
   String body,
-  Map<String, String> headers,
-) async {
+  Map<String, String> headers, {
+  Duration limit = coveragePostLimit,
+}) async {
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
-  try {
+  Future<({int status, String body})> ask() async {
     final req = await client.postUrl(url);
     headers.forEach(req.headers.set);
     req.add(utf8.encode(body));
-    final res = await req.close().timeout(const Duration(seconds: 30));
+    final res = await req.close();
+    final bytes = <int>[];
+    await for (final chunk in res) {
+      bytes.addAll(chunk.take(coverageReplyMaxBytes - bytes.length));
+      if (bytes.length >= coverageReplyMaxBytes) break;
+    }
     return (
       status: res.statusCode,
-      body: await res.transform(utf8.decoder).join(),
+      body: utf8.decode(bytes, allowMalformed: true),
     );
+  }
+
+  try {
+    return await ask().timeout(limit);
   } finally {
     client.close(force: true);
   }
@@ -411,6 +431,15 @@ class CoverageSharing extends Notifier<CoverageShareState> {
   bool _switchLocal = true;
   Timer? _saveSoon;
   bool _uploading = false;
+
+  /// The upload request waiting for its answer, if one is. Never fails.
+  Future<void>? _inFlight;
+
+  /// No upload goes out while the server is asked to erase.
+  bool _erasing = false;
+
+  /// Maps being changed right now; nothing goes to them meanwhile.
+  final _changing = <String>{};
   late final Future<void> _ready;
 
   @override
@@ -443,20 +472,34 @@ class CoverageSharing extends Notifier<CoverageShareState> {
   MeshStore get _store => ref.read(storeProvider);
 
   Future<void> _load() async {
-    try {
-      final raw = await _store.setting(_settingsKey);
-      final logRaw = await _store.setting(_logKey);
-      if (!ref.mounted) return;
-      final settings = raw == null
-          ? const CoverageShareSettings()
-          : CoverageShareSettings.fromJson(
-              (jsonDecode(raw) as Map).cast<String, Object?>(),
-            );
-      if (logRaw != null) {
-        _log = CoverageLog.fromJson(
-          (jsonDecode(logRaw) as Map).cast<String, Object?>(),
-        );
+    /// What's saved under [key], or [fresh] when it is missing or damaged.
+    /// Read one by one, so damage to one doesn't lose the other.
+    Future<T> read<T>(
+      String key,
+      T fresh,
+      T Function(Map<String, Object?> json) parse,
+    ) async {
+      final raw = await _store.setting(key);
+      if (raw == null) return fresh;
+      try {
+        return parse((jsonDecode(raw) as Map).cast<String, Object?>());
+      } on Object catch (e) {
+        if (ref.mounted) {
+          ref.read(connectionLogProvider).add('coverage: $key is damaged: $e');
+        }
+        return fresh;
       }
+    }
+
+    try {
+      final settings = await read(
+        _settingsKey,
+        const CoverageShareSettings(),
+        CoverageShareSettings.fromJson,
+      );
+      final log = await read(_logKey, CoverageLog(), CoverageLog.fromJson);
+      if (!ref.mounted) return;
+      _log = log;
       // A drive left open by the app closing ends here, so its last
       // hexagons stay private.
       _log
@@ -474,6 +517,7 @@ class CoverageSharing extends Notifier<CoverageShareState> {
       });
       _restart();
     } on Object catch (e) {
+      if (!ref.mounted) return;
       ref.read(connectionLogProvider).add('coverage sharing load: $e');
       state = state.copyWith(loaded: true);
     }
@@ -754,6 +798,46 @@ class CoverageSharing extends Notifier<CoverageShareState> {
     _restart();
   }
 
+  /// Sends one upload request, and remembers that it is on its way.
+  Future<({int status, String body})> _post(
+    Uri url,
+    String body,
+    Map<String, String> headers,
+  ) {
+    final sending = ref.read(coveragePostProvider)(url, body, headers);
+    _inFlight = sending.then<void>((_) {}, onError: (Object _) {});
+    return sending;
+  }
+
+  /// Waits for the request on its way, at most [coveragePostLimit]. After a
+  /// choice was changed and this is done, nothing goes out under the old one.
+  Future<void> _postDone() async => _inFlight;
+
+  /// Whether what was agreed to with [then] still holds for the project's
+  /// own map.
+  bool _stillOwn(CoverageShareSettings then) {
+    if (!ref.mounted || _erasing) return false;
+    final now = state.settings;
+    return now.enabled &&
+        now.privacy == then.privacy &&
+        now.mapper == then.mapper &&
+        (then.wifiOnly || !now.wifiOnly);
+  }
+
+  /// The same for another map, as it was [then].
+  bool _stillOther(CoverageTarget then, {required bool wifiOnly}) {
+    if (!ref.mounted || _erasing || _changing.contains(then.id)) return false;
+    final now = state.settings.targets
+        .where((t) => t.id == then.id)
+        .firstOrNull;
+    return now != null &&
+        now.enabled &&
+        now.url == then.url &&
+        now.privacy == then.privacy &&
+        now.format == then.format &&
+        (wifiOnly || !state.settings.wifiOnly);
+  }
+
   /// The saved seed, moving one kept in the settings by an earlier version
   /// to secure storage.
   Future<String?> _savedSeed() async {
@@ -876,7 +960,8 @@ class CoverageSharing extends Notifier<CoverageShareState> {
     await _ready;
     final readings = _log.reportable;
     if (readings.isEmpty) return null;
-    return makeCoverageReport(
+    return makeCoverageReportAway(
+      ref.read(coverageWorkProvider),
       readings,
       key: await _coverageKey(),
       created: _now(),
@@ -884,33 +969,48 @@ class CoverageSharing extends Notifier<CoverageShareState> {
   }
 
   /// Adds a map to send readings to, or changes the one with its id. A null
-  /// [apiKey] leaves the key as it is, a blank one removes it.
+  /// [apiKey] leaves the key as it is, a blank one removes it. On another
+  /// server the old key is forgotten, and another address counts as a new
+  /// map. Done once nothing more goes out the old way.
   Future<void> saveTarget(CoverageTarget target, {String? apiKey}) async {
     await _ready;
-    final targets = [...state.settings.targets];
+    final targets = state.settings.targets;
     final at = targets.indexWhere((t) => t.id == target.id);
     if (at < 0 && targets.length >= coverageTargetsMax) return;
-    if (apiKey != null) {
-      final vault = ref.read(coverageVaultProvider);
-      final name = coverageApiKeyName(target.id);
-      await (apiKey.trim().isEmpty
-          ? vault.delete(name)
-          : vault.write(name, apiKey.trim()));
+    final old = at < 0 ? null : targets[at];
+    _changing.add(target.id);
+    try {
+      final moved = old != null && !sameCoverageServer(old.url, target.url);
+      if (apiKey != null || moved) {
+        final key = apiKey?.trim() ?? '';
+        final vault = ref.read(coverageVaultProvider);
+        final name = coverageApiKeyName(target.id);
+        await (key.isEmpty ? vault.delete(name) : vault.write(name, key));
+      }
+      if (target.enabled) await _coverageKey();
+      // Only what is heard from now on goes to a map that was just turned on
+      // or has another address.
+      final fresh =
+          target.enabled &&
+          (old == null || !old.enabled || old.url != target.url);
+      if (fresh) _log.settle(target.id);
+      await _saveSettings(
+        state.settings.copyWith(
+          targets: [
+            for (final t in state.settings.targets)
+              t.id == target.id ? target : t,
+            if (old == null) target,
+          ],
+        ),
+      );
+      if (fresh) _syncSession(renew: true);
+    } finally {
+      _changing.remove(target.id);
     }
-    if (target.enabled) await _coverageKey();
-    // Only what is heard from now on goes to a map that was just turned on.
-    final fresh = target.enabled && (at < 0 || !targets[at].enabled);
-    if (fresh) _log.settle(target.id);
-    if (at < 0) {
-      targets.add(target);
-    } else {
-      targets[at] = target;
-    }
-    await _saveSettings(state.settings.copyWith(targets: targets));
-    if (fresh) _syncSession(renew: true);
+    await _postDone();
   }
 
-  /// Forgets another map and its key.
+  /// Forgets another map and its key. Done once nothing more goes to it.
   Future<void> removeTarget(String id) async {
     await _ready;
     await _saveSettings(
@@ -921,6 +1021,7 @@ class CoverageSharing extends Notifier<CoverageShareState> {
         ],
       ),
     );
+    await _postDone();
     for (final b in _log.buckets) {
       b.doneFor.remove(id);
     }
@@ -930,9 +1031,12 @@ class CoverageSharing extends Notifier<CoverageShareState> {
 
   /// Turns sharing with the project's own map off. Readings not sent yet are
   /// deleted from the phone, unless another map still waits for them; this
-  /// map never gets them either way.
+  /// map never gets them either way. Done once nothing more goes to it.
   Future<void> stop() async {
     await _ready;
+    await _saveSettings(state.settings.copyWith(enabled: false));
+    await _postDone();
+    if (state.settings.enabled) return; // agreed to again meanwhile
     if (state.settings.targets.any((t) => t.enabled)) {
       _log.settle(null);
     } else {
@@ -944,12 +1048,12 @@ class CoverageSharing extends Notifier<CoverageShareState> {
       clearError: true,
       revision: state.revision + 1,
     );
-    await _saveSettings(state.settings.copyWith(enabled: false));
   }
 
   Future<void> setPrivacy(CoveragePrivacy p) async {
     await _ready;
     await _saveSettings(state.settings.copyWith(privacy: p));
+    await _postDone();
   }
 
   Future<void> setWifiOnly(bool on) async {
@@ -957,8 +1061,15 @@ class CoverageSharing extends Notifier<CoverageShareState> {
     await _saveSettings(state.settings.copyWith(wifiOnly: on));
   }
 
+  /// Whether the starts and ends of drives stay private. Switched on, it
+  /// also covers the drive going on and everything kept so far; switched off,
+  /// what was hidden stays hidden.
   Future<void> setHideEnds(bool on) async {
     await _ready;
+    if (on) {
+      _log.hideAllEnds();
+      _changed(saveNow: true);
+    }
     await _saveSettings(state.settings.copyWith(hideEnds: on));
   }
 
@@ -973,23 +1084,37 @@ class CoverageSharing extends Notifier<CoverageShareState> {
   }
 
   /// Deletes everything this phone's coverage key uploaded. Returns how many
-  /// readings the server removed.
+  /// readings the server removed. Uploads stop first, and what was recorded
+  /// before is never sent to that map again; with sharing still on, only what
+  /// is heard after this goes there.
   Future<int> eraseMyUploads() async {
     await _ready;
     if (await _savedSeed() == null) return 0; // nothing was ever signed
     final key = await _coverageKey();
-    return eraseUploads(
-      key: key,
-      post: ref.read(coveragePostProvider),
-      now: _now(),
-    );
+    _erasing = true;
+    try {
+      await _postDone();
+      final erased = await eraseUploads(
+        key: key,
+        post: ref.read(coveragePostProvider),
+        now: _now(),
+      );
+      if (ref.mounted) {
+        _log.settle(null);
+        _changed(saveNow: true);
+        if (state.settings.enabled) _syncSession(renew: true);
+      }
+      return erased;
+    } finally {
+      _erasing = false;
+    }
   }
 
   /// Sends whatever is due. Quietly does nothing when sharing is off, off
   /// Wi-Fi with Wi-Fi only on, or already sending.
   Future<void> upload() async {
     await _ready;
-    if (!state.settings.shares || _uploading) return;
+    if (!state.settings.shares || _uploading || _erasing) return;
     final now = _now();
     _log.trim(now);
     final settings = state.settings;
@@ -1010,7 +1135,7 @@ class CoverageSharing extends Notifier<CoverageShareState> {
       if (own) await _uploadOwn(now, settings);
       for (final t in others) {
         if (!ref.mounted) return;
-        await _uploadOther(now, t);
+        await _uploadOther(now, t, wifiOnly: settings.wifiOnly);
       }
     } on Object catch (e) {
       if (ref.mounted) {
@@ -1029,12 +1154,13 @@ class CoverageSharing extends Notifier<CoverageShareState> {
         log: _log,
         privacy: settings.privacy,
         key: await _coverageKey(),
-        post: ref.read(coveragePostProvider),
+        post: _post,
+        still: () => _stillOwn(settings),
         now: now,
         mapper: anonymous ? null : settings.mapper,
         repeaters: anonymous ? const [] : await _directory(now),
       );
-      if (!ref.mounted) return;
+      if (!ref.mounted || (sent == 0 && !_stillOwn(settings))) return;
       state = state.copyWith(
         sentTotal: state.sentTotal + sent,
         lastSent: now,
@@ -1043,18 +1169,25 @@ class CoverageSharing extends Notifier<CoverageShareState> {
     } on Object catch (e) {
       if (!ref.mounted) return;
       ref.read(connectionLogProvider).add('coverage upload: $e');
-      state = state.copyWith(lastError: '$e');
+      if (_stillOwn(settings)) state = state.copyWith(lastError: '$e');
     }
   }
 
   /// One map failing doesn't keep the others from getting theirs.
-  Future<void> _uploadOther(DateTime now, CoverageTarget target) async {
+  Future<void> _uploadOther(
+    DateTime now,
+    CoverageTarget target, {
+    required bool wifiOnly,
+  }) async {
+    bool still() => _stillOther(target, wifiOnly: wifiOnly);
+    if (!still()) return;
     try {
       final shapeOf = ref.read(coverageCellShapeProvider);
       await uploadToTarget(
         log: _log,
         target: target,
-        post: ref.read(coveragePostProvider),
+        post: _post,
+        still: still,
         now: now,
         centreOf: (cell) => shapeOf(cell)?.centre,
         key: await _coverageKey(),
@@ -1062,11 +1195,11 @@ class CoverageSharing extends Notifier<CoverageShareState> {
             .read(coverageVaultProvider)
             .read(coverageApiKeyName(target.id)),
       );
-      if (ref.mounted) _setTargetStatus(target.id, lastSent: now);
+      if (still()) _setTargetStatus(target.id, lastSent: now);
     } on Object catch (e) {
       if (!ref.mounted) return;
       ref.read(connectionLogProvider).add('coverage upload: $e');
-      _setTargetStatus(target.id, lastError: '$e');
+      if (still()) _setTargetStatus(target.id, lastError: '$e');
     }
   }
 

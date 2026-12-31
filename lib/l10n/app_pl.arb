@@ -3494,5 +3494,8 @@
   "chgNearTitle": "Nowy przekaźnik w pobliżu: {name}",
   "chgNearBody": "Radio pierwszy raz usłyszało go bezpośrednio.",
   "wdCutShort": "Przerwany, ale zachowany",
-  "wdFromFile": "Z pliku"
+  "wdFromFile": "Z pliku",
+  "covShareOthers": "Wysyła do: {names}",
+  "covMapKeyAgain": "Ten adres jest na innym serwerze. Wpisz ponownie jego klucz API, jeśli jest potrzebny; zapisany klucz nie zostanie tam wysłany.",
+  "covBusy": "W toku"
 }

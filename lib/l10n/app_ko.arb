@@ -3494,5 +3494,8 @@
   "chgNearTitle": "근처의 새 리피터: {name}",
   "chgNearBody": "무전기가 처음으로 직접 들었습니다.",
   "wdCutShort": "중간에 끊겼지만 보관됨",
-  "wdFromFile": "파일에서 가져옴"
+  "wdFromFile": "파일에서 가져옴",
+  "covShareOthers": "보내는 곳: {names}",
+  "covMapKeyAgain": "이 주소는 다른 서버에 있습니다. 필요하면 API 키를 다시 입력하세요. 저장된 키는 그 서버로 보내지 않습니다.",
+  "covBusy": "처리 중"
 }

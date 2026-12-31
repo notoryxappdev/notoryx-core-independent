@@ -131,6 +131,7 @@ class _TargetDialogState extends ConsumerState<_TargetDialog> {
   String? _nameError;
   String? _urlError;
   String? _error;
+  bool _busy = false;
 
   @override
   void dispose() {
@@ -153,6 +154,7 @@ class _TargetDialogState extends ConsumerState<_TargetDialog> {
     if (name.isEmpty || url == null) return;
     final old = widget.target;
     final key = _apiKey.text.trim();
+    setState(() => _busy = true);
     try {
       await ref
           .read(coverageSharingProvider.notifier)
@@ -169,10 +171,19 @@ class _TargetDialogState extends ConsumerState<_TargetDialog> {
             ),
             apiKey: key.isEmpty ? null : key,
           );
-      if (navigator.mounted) navigator.pop();
+      if (mounted) navigator.pop();
     } on Object catch (e) {
       if (mounted) setState(() => _error = l10n.covFailed('$e'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Whether the address typed is on another server than the saved one, so
+  /// that the saved API key isn't for it.
+  bool _otherServer(CoverageTarget old) {
+    final url = coverageTargetUrl(_url.text);
+    return url != null && !sameCoverageServer(old.url, '$url');
   }
 
   Future<void> _remove(CoverageTarget target) async {
@@ -184,12 +195,15 @@ class _TargetDialogState extends ConsumerState<_TargetDialog> {
       body: l10n.covMapDeleteConfirm(target.name),
       yes: l10n.remove,
     );
-    if (!sure) return;
+    if (!sure || !mounted) return;
+    setState(() => _busy = true);
     try {
       await ref.read(coverageSharingProvider.notifier).removeTarget(target.id);
-      if (navigator.mounted) navigator.pop();
+      if (mounted) navigator.pop();
     } on Object catch (e) {
       if (mounted) setState(() => _error = l10n.covFailed('$e'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -219,6 +233,8 @@ class _TargetDialogState extends ConsumerState<_TargetDialog> {
             controller: _url,
             keyboardType: TextInputType.url,
             autocorrect: false,
+            // The hint under the API key depends on it.
+            onChanged: old == null ? null : (_) => setState(() {}),
             decoration: InputDecoration(
               labelText: l10n.covMapUrl,
               errorText: _urlError,
@@ -233,7 +249,11 @@ class _TargetDialogState extends ConsumerState<_TargetDialog> {
             enableSuggestions: false,
             decoration: InputDecoration(
               labelText: l10n.covMapKey,
-              helperText: old == null ? null : l10n.covMapKeyKept,
+              helperText: old == null
+                  ? null
+                  : _otherServer(old)
+                  ? l10n.covMapKeyAgain
+                  : l10n.covMapKeyKept,
               helperMaxLines: 3,
             ),
           ),
@@ -271,6 +291,8 @@ class _TargetDialogState extends ConsumerState<_TargetDialog> {
               ],
             ),
           ),
+          // Saving waits for an upload that is on its way.
+          if (_busy) LinearProgressIndicator(semanticsLabel: l10n.covBusy),
           if (_error case final error?)
             Semantics(
               liveRegion: true,
@@ -285,7 +307,7 @@ class _TargetDialogState extends ConsumerState<_TargetDialog> {
         if (old != null)
           TextButton(
             key: const ValueKey('coverage-map-remove'),
-            onPressed: () => unawaited(_remove(old)),
+            onPressed: _busy ? null : () => unawaited(_remove(old)),
             child: Text(l10n.remove),
           ),
         TextButton(
@@ -294,7 +316,7 @@ class _TargetDialogState extends ConsumerState<_TargetDialog> {
         ),
         FilledButton(
           key: const ValueKey('coverage-map-save'),
-          onPressed: () => unawaited(_save()),
+          onPressed: _busy ? null : () => unawaited(_save()),
           child: Text(l10n.save),
         ),
       ],

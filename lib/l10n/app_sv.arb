@@ -3494,5 +3494,8 @@
   "chgNearTitle": "Ny repeater i närheten: {name}",
   "chgNearBody": "Din radio hörde den direkt för första gången.",
   "wdCutShort": "Avbruten, men sparad",
-  "wdFromFile": "Från en fil"
+  "wdFromFile": "Från en fil",
+  "covShareOthers": "Skickar till: {names}",
+  "covMapKeyAgain": "Adressen finns på en annan server. Ange dess API-nyckel igen om den behövs; den sparade nyckeln skickas inte dit.",
+  "covBusy": "Arbetar"
 }

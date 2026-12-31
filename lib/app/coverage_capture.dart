@@ -39,6 +39,10 @@ const captureNoiseEvery = Duration(minutes: 1);
 /// How old the phone's position may be to say where something was heard.
 const captureFixMaxAge = Duration(minutes: 1);
 
+/// What [CaptureObservation.positionSource] can say.
+const capturePhone = 'phone';
+const captureRadio = 'radio';
+
 /// One advert heard while capturing.
 @immutable
 final class CaptureObservation {
@@ -53,6 +57,7 @@ final class CaptureObservation {
     this.nodeLongitude,
     this.recorderLatitude,
     this.recorderLongitude,
+    this.positionSource,
     required this.rssi,
     required this.snr,
     this.noiseFloor,
@@ -86,6 +91,7 @@ final class CaptureObservation {
       nodeLongitude: get<num>('node_longitude')?.toDouble(),
       recorderLatitude: get<num>('recorder_latitude')?.toDouble(),
       recorderLongitude: get<num>('recorder_longitude')?.toDouble(),
+      positionSource: get<String>('position_source'),
       rssi: rssi.toInt(),
       snr: snr.toDouble(),
       noiseFloor: get<int>('noise_floor_dbm'),
@@ -112,9 +118,13 @@ final class CaptureObservation {
   final double? nodeLatitude;
   final double? nodeLongitude;
 
-  /// Where the phone was, or the radio when the phone doesn't know.
+  /// Where the phone was, or the radio when the phone never said.
   final double? recorderLatitude;
   final double? recorderLongitude;
+
+  /// Whose position that is: [capturePhone] or [captureRadio]. Null without
+  /// a position, and in sessions from before this was noted.
+  final String? positionSource;
 
   /// How well this very packet was heard.
   final int rssi;
@@ -160,6 +170,7 @@ final class CaptureObservation {
     'spreading_factor': spreadingFactor,
     'coding_rate': codingRate,
     'transport': transport,
+    'position_source': positionSource,
   };
 }
 
@@ -184,6 +195,7 @@ const captureColumns = [
   'spreading_factor',
   'coding_rate',
   'transport',
+  'position_source',
 ];
 
 /// A session in the history, without its observations.
@@ -266,7 +278,9 @@ List<CaptureObservation> readCaptureData(String? raw) {
 const captureSignalNote =
     'rssi_dbm and snr_db were measured on the packet itself. '
     'noise_floor_dbm is the latest reading the radio gave, '
-    'radio_snapshot_age_ms before the packet.';
+    'radio_snapshot_age_ms before the packet. '
+    'position_source says whether the recorder position came from the phone '
+    'or is the one set in the radio.';
 
 /// [session] as a JSON file.
 String captureJson(
@@ -444,6 +458,10 @@ class CoverageCapture extends Notifier<CaptureRun?> {
   StreamSubscription<CoverageFix>? _fixes;
   Timer? _saveSoon;
   Timer? _noiseTimer;
+  Timer? _probe;
+  bool _probing = false;
+
+  /// The newest position the phone gave in this session.
   CoverageFix? _fix;
   ({int dbm, DateTime at})? _noise;
 
@@ -488,9 +506,11 @@ class CoverageCapture extends Notifier<CaptureRun?> {
     unawaited(_fixes?.cancel());
     _saveSoon?.cancel();
     _noiseTimer?.cancel();
+    _probe?.cancel();
     _heard = null;
     _fixes = null;
     _noiseTimer = null;
+    _probe = null;
   }
 
   /// Sessions the app closed on end at the last thing they heard.
@@ -529,7 +549,8 @@ class CoverageCapture extends Notifier<CaptureRun?> {
     if (ref.read(connectionProvider) is! Connected) {
       return CaptureNotice.noRadio;
     }
-    // Asked for, but not needed: the radio's own position stands in.
+    // Asked for, but not needed: without it the radio's own position stands
+    // in.
     final located = await ref.read(coverageLocationAllowedProvider)();
     if (!ref.mounted || state != null) return null;
     final connection = ref.read(connectionProvider);
@@ -556,7 +577,26 @@ class CoverageCapture extends Notifier<CaptureRun?> {
     await _write(_store, run, ended: _now());
   }
 
+  /// Asks GPS for a position when none came for a while, as standing still
+  /// can mean that no new ones arrive by themselves.
+  Future<void> _probeGps() async {
+    final run = state;
+    if (_probing || run == null) return;
+    final f = _fix;
+    if (f != null && _now().difference(f.time.toUtc()) < coverageProbeEvery) {
+      return;
+    }
+    _probing = true;
+    try {
+      final fix = await ref.read(coverageFixNowProvider)();
+      if (fix != null && ref.mounted && state?.id == run.id) _fix = fix;
+    } finally {
+      _probing = false;
+    }
+  }
+
   void _followFixes() {
+    _probe = Timer.periodic(coverageProbeEvery, (_) => unawaited(_probeGps()));
     try {
       _fixes = ref
           .read(coverageFixesProvider)()
@@ -628,7 +668,9 @@ class CoverageCapture extends Notifier<CaptureRun?> {
     final radio = lat == null || lon == null || (lat == 0 && lon == 0)
         ? null
         : LatLng(lat, lon);
-    final recorder = phone ?? radio;
+    // The position set in the radio can be anywhere, so it only stands in
+    // when the phone never gave one.
+    final recorder = phone ?? (fix == null ? radio : null);
     final node = _place(advert.latitude, advert.longitude);
     final noise = _noise;
     final run2 = CaptureRun(
@@ -652,6 +694,11 @@ class CoverageCapture extends Notifier<CaptureRun?> {
           nodeLongitude: node?.longitude,
           recorderLatitude: recorder?.latitude,
           recorderLongitude: recorder?.longitude,
+          positionSource: recorder == null
+              ? null
+              : phone == null
+              ? captureRadio
+              : capturePhone,
           rssi: rx.rssi,
           snr: rx.snr,
           noiseFloor: noise?.dbm,

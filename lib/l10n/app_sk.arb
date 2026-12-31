@@ -3494,5 +3494,8 @@
   "chgNearTitle": "Nový opakovač nablízku: {name}",
   "chgNearBody": "Vaše rádio ho prvýkrát počulo priamo.",
   "wdCutShort": "Prerušená, ale zachovaná",
-  "wdFromFile": "Zo súboru"
+  "wdFromFile": "Zo súboru",
+  "covShareOthers": "Odosiela do: {names}",
+  "covMapKeyAgain": "Táto adresa je na inom serveri. Ak potrebuje kľúč API, zadaj ho znova; uložený kľúč sa tam neposiela.",
+  "covBusy": "Prebieha"
 }

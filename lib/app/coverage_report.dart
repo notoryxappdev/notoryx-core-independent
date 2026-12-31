@@ -4,6 +4,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:ed25519_edwards/ed25519_edwards.dart' as ed;
 import 'package:file_picker/file_picker.dart';
@@ -250,6 +251,36 @@ CoverageRejection? _checkCell(
   }
   return null;
 }
+
+/// Does heavy work away from the screen's own thread.
+typedef CoverageWork = Future<T> Function<T>(T Function() work);
+
+/// Signing and checking thousands of readings takes long enough to freeze
+/// the screen, so both go through this. Tests replace it to work on the spot.
+final coverageWorkProvider = Provider<CoverageWork>((ref) => _workAway);
+
+// Browsers have no other thread; there the screen at least gets to show
+// that it's busy first.
+Future<T> _workAway<T>(T Function() work) =>
+    kIsWeb ? Future(work) : Isolate.run(work);
+
+// These two stand on their own so that nothing but what they are given
+// travels to the other thread.
+
+/// [makeCoverageReport] through [work].
+Future<String> makeCoverageReportAway(
+  CoverageWork work,
+  List<CoverageBucket> readings, {
+  required CoverageKey key,
+  required DateTime created,
+}) => work(() => makeCoverageReport(readings, key: key, created: created));
+
+/// [checkCoverageReport] through [work].
+Future<CoverageReportResult> checkCoverageReportAway(
+  CoverageWork work,
+  String text,
+  DateTime now,
+) => work(() => checkCoverageReport(text, now));
 
 /// Saves a coverage file. Gives whether it was saved. Tests replace this.
 final coverageFileSaverProvider =

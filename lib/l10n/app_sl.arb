@@ -3494,5 +3494,8 @@
   "chgNearTitle": "Nov repetitor v bližini: {name}",
   "chgNearBody": "Vaš radio ga je prvič slišal neposredno.",
   "wdCutShort": "Prekinjena, vendar ohranjena",
-  "wdFromFile": "Iz datoteke"
+  "wdFromFile": "Iz datoteke",
+  "covShareOthers": "Pošilja v: {names}",
+  "covMapKeyAgain": "Ta naslov je na drugem strežniku. Če potrebuje ključ API, ga vnesi znova; shranjeni ključ se tja ne pošlje.",
+  "covBusy": "V teku"
 }

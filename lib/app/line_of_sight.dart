@@ -125,6 +125,19 @@ final losEndsProvider = Provider<LosEnds>(
   (ref) => _endsOf(ref.watch(losCheckProvider), ref.watch(losPointsProvider)),
 );
 
+/// The ground that was fetched, as long as it is still for the two ends there
+/// are now. Null once an end was changed or removed, or has moved.
+final losGroundProvider = Provider<LosGround?>((ref) {
+  final ground = ref.watch(losCheckProvider).ground;
+  if (ground == null) return null;
+  final (:a, :b) = ref.watch(losEndsProvider);
+  bool same(LosPoint was, LosPoint? now) =>
+      now != null &&
+      was.id == now.id &&
+      metresBetween(was.at, now.at) < losShortest;
+  return same(ground.a, a) && same(ground.b, b) ? ground : null;
+});
+
 /// Whether two ends can be checked, and why not.
 enum LosDistance { fine, tooClose, tooFar }
 
@@ -225,8 +238,10 @@ class LosController extends Notifier<LosCheck> {
   }
 
   /// Picks one end from a list. Picking the other end's point swaps them.
+  /// The points standing in until something is picked don't count as picked,
+  /// so nothing is asked for before the person chose both.
   Future<void> choose(String id, {required bool first}) {
-    final ends = _ends;
+    final LosEnds ends = state.chosen ? _ends : (a: null, b: null);
     final a = ends.a?.id, b = ends.b?.id;
     if (first) return _use(id, id == b ? a : b);
     return _use(id == a ? b : a, id);

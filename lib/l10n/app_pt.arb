@@ -3494,5 +3494,8 @@
   "chgNearTitle": "Novo repetidor por perto: {name}",
   "chgNearBody": "Seu rádio o ouviu diretamente pela primeira vez.",
   "wdCutShort": "Interrompido, mas mantido",
-  "wdFromFile": "De um arquivo"
+  "wdFromFile": "De um arquivo",
+  "covShareOthers": "Envia para: {names}",
+  "covMapKeyAgain": "Este endereço está noutro servidor. Introduza de novo a chave de API, se for precisa; a chave guardada não é enviada para lá.",
+  "covBusy": "Em curso"
 }
