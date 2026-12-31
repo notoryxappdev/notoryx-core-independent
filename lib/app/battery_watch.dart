@@ -777,7 +777,7 @@ final class BatteryWatchRunner {
   final Ref _ref;
   final _recent = <DateTime>[];
   bool _busy = false;
-  Future<void> _queue = Future.value();
+  Future<void>? _queue;
 
   BatteryWatchStore get _watch => _ref.read(batteryWatchStoreProvider);
   DateTime _now() => _ref.read(safetyClockProvider)();
@@ -785,14 +785,17 @@ final class BatteryWatchRunner {
   /// Looks for a repeater that is due and asks it. Returns the key of the
   /// repeater asked, or null when nothing was sent.
   Future<String?> tick() async {
-    if (_busy) return null;
+    if (_busy || !_ref.mounted) return null;
     final state = _ref.read(connectionProvider);
     if (state is! Connected) return null;
     _busy = true;
     try {
       final radioKey = state.radio.key;
-      final entries = await _watch.entries(radioKey);
-      final settings = await _watch.settings();
+      final watch = _watch;
+      final entries = await watch.entries(radioKey);
+      final settings = await watch.settings();
+      // The app may have closed while the database answered.
+      if (!_ref.mounted) return null;
       final now = _now();
       _recent.removeWhere((t) => now.difference(t) > const Duration(hours: 1));
       final nodeKey = pickBatteryCheck(
@@ -806,19 +809,18 @@ final class BatteryWatchRunner {
       );
       if (nodeKey == null) return null;
       _recent.add(now);
-      await _watch.change(
-        radioKey,
-        nodeKey,
-        (e) => e.copyWith(lastCheck: now),
-      );
+      await watch.change(radioKey, nodeKey, (e) => e.copyWith(lastCheck: now));
       var answered = false;
       try {
         answered =
             await state.sync.requestTelemetry(PublicKey.fromHex(nodeKey)) !=
             null;
       } on RadioRequestException catch (e) {
-        _ref.read(connectionLogProvider).add('battery watch: $e');
+        if (_ref.mounted) {
+          _ref.read(connectionLogProvider).add('battery watch: $e');
+        }
       }
+      if (!_ref.mounted) return nodeKey;
       await noteResult(radioKey, nodeKey, answered: answered);
       return nodeKey;
     } finally {
@@ -833,18 +835,23 @@ final class BatteryWatchRunner {
     String nodeKey, {
     required bool answered,
   }) {
-    final turn = _queue.then((_) => _note(radioKey, nodeKey, answered));
+    final before = _queue;
+    final turn = before == null
+        ? _note(radioKey, nodeKey, answered)
+        : before.then((_) => _note(radioKey, nodeKey, answered));
     _queue = turn.then<void>((_) {}, onError: (_) {});
     return turn;
   }
 
   Future<void> _note(String radioKey, String nodeKey, bool answered) async {
-    final before = await _watch.entry(radioKey, nodeKey);
-    if (!before.watched) return;
+    if (!_ref.mounted) return;
+    final watch = _watch;
+    final before = await watch.entry(radioKey, nodeKey);
+    if (!before.watched || !_ref.mounted) return;
     final now = _now();
     final misses = answered ? 0 : before.misses + 1;
     final summary = summarizeBattery(
-      await _watch.readings(
+      await watch.readings(
         radioKey,
         nodeKey,
         now: now,
@@ -859,16 +866,18 @@ final class BatteryWatchRunner {
       summary: summary,
       misses: misses,
     );
-    await _watch.change(
+    await watch.change(
       radioKey,
       nodeKey,
       (e) => e.copyWith(misses: misses, alerted: step.active),
     );
-    if (step.raise.isEmpty || !(await _watch.settings()).alerts) return;
+    if (step.raise.isEmpty || !(await watch.settings()).alerts) return;
+    if (!_ref.mounted) return;
     final store = _ref.read(storeProvider);
     final name =
         (await store.contact(radioKey, nodeKey))?.name ??
         nodeKey.substring(0, math.min(8, nodeKey.length));
+    if (!_ref.mounted) return;
     final l10n = alertStrings(_ref.read(languageProvider).value);
     for (final alert in step.raise) {
       final text = batteryAlertText(l10n, alert, name, summary);
@@ -903,7 +912,8 @@ final batteryWatchProvider = Provider<void>((ref) {
   final store = ref.watch(storeProvider);
   final timer = Timer.periodic(
     ref.watch(batteryTickProvider),
-    (_) => unawaited(runner.tick()),
+    // A check cut short by the app closing has nobody to tell.
+    (_) => runner.tick().ignore(),
   );
   int? lastId;
   final sub = store.watchNewestTelemetry().listen((sample) {
@@ -913,9 +923,9 @@ final batteryWatchProvider = Provider<void>((ref) {
     lastId = sample.id;
     // What was saved before the app started was looked at then.
     if (first) return;
-    unawaited(
-      runner.noteResult(sample.radioKey, sample.nodeKey, answered: true),
-    );
+    runner
+        .noteResult(sample.radioKey, sample.nodeKey, answered: true)
+        .ignore();
   });
   ref.onDispose(() {
     timer.cancel();
