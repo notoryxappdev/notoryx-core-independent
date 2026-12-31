@@ -6,11 +6,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app/connection.dart';
 import '../app/cover_mode.dart';
 import '../app/gifs.dart';
+import '../app/inbox.dart';
 import '../data/data.dart';
+import '../radio/radio.dart';
+import 'chats_tab.dart';
 import 'conversation_screen.dart';
 import '../l10n/l10n.dart';
 
-/// Searches every chat stored on this device for the connected radio.
+/// Searches the chats stored on this device for the connected radio: first
+/// their names, and the people there is no chat with yet, then every message.
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({required this.radioKey, super.key});
 
@@ -35,6 +39,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   void _changed(String text) {
     _debounce?.cancel();
+    setState(() {}); // names are looked through at once
     // Wait for a pause in typing so each keystroke isn't a query.
     _debounce = Timer(const Duration(milliseconds: 250), () => _search(text));
   }
@@ -43,7 +48,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final results = ref.read(coverModeProvider)
         ? const <Message>[]
         : await ref.read(storeProvider).searchMessages(widget.radioKey, text);
-    if (!mounted) return;
+    // A slow answer to what was typed before says nothing now.
+    if (!mounted || text != _query.text) return;
     setState(() {
       _results = results;
       _searched = text.trim();
@@ -67,6 +73,44 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           context.l10n.unknownThread(id.substring(0, 6));
     }
 
+    final covered = ref.watch(coverModeProvider);
+    final typed = _query.text.trim();
+    final inbox = watchInbox(ref, context.l10n, widget.radioKey);
+    final chats = [
+      for (final e in arrangeInbox(inbox))
+        if (nameMatches(e.title, typed)) e,
+    ];
+    final threads = {for (final e in inbox) e.thread};
+    final people = [
+      if (!covered)
+        for (final c in contacts)
+          if (c.type == NodeType.chat.value &&
+              nameMatches(c.name, typed) &&
+              !threads.contains(Threads.direct(c.publicKey)))
+            c,
+    ];
+    final messages = covered || typed.isEmpty ? const <Message>[] : _results;
+    final rows = [
+      if (chats.isNotEmpty || people.isNotEmpty) ...[
+        _Heading(context.l10n.cviewChatsHeading),
+        for (final e in chats)
+          _ChatHit(
+            thread: e.thread,
+            name: e.title,
+            isChannel: e.isChannel,
+            query: typed,
+          ),
+        for (final c in people)
+          _ChatHit(
+            thread: Threads.direct(c.publicKey),
+            name: c.name,
+            query: typed,
+            isNew: true,
+          ),
+        if (messages.isNotEmpty) _Heading(context.l10n.cviewMessagesHeading),
+      ],
+    ];
+
     return Scaffold(
       appBar: AppBar(
         title: TextField(
@@ -74,7 +118,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           autofocus: true,
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
-            hintText: context.l10n.searchMessages,
+            hintText: context.l10n.cviewSearchHint,
             border: InputBorder.none,
             filled: false,
           ),
@@ -82,14 +126,18 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           onSubmitted: _search,
         ),
       ),
-      body: _searched.isEmpty
+      body: typed.isEmpty
           ? Center(child: Text(context.l10n.typeToSearchYourChats))
-          : _results.isEmpty
-          ? Center(child: Text(context.l10n.nothingFoundFor(_searched)))
+          : rows.isEmpty && messages.isEmpty
+          // Until the messages have been looked through, nothing is known.
+          ? _searched != typed
+                ? const SizedBox()
+                : Center(child: Text(context.l10n.nothingFoundFor(typed)))
           : ListView.builder(
-              itemCount: _results.length,
+              itemCount: rows.length + messages.length,
               itemBuilder: (context, i) {
-                final m = _results[i];
+                if (i < rows.length) return rows[i];
+                final m = messages[i - rows.length];
                 final title = titleFor(m.thread);
                 final when = DateTime.fromMillisecondsSinceEpoch(
                   m.sentAt * 1000,
@@ -126,6 +174,50 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             ),
     );
   }
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+    child: Semantics(
+      header: true,
+      child: Text(text, style: Theme.of(context).textTheme.titleSmall),
+    ),
+  );
+}
+
+/// A chat whose name matches, or a person to start one with.
+class _ChatHit extends StatelessWidget {
+  const _ChatHit({
+    required this.thread,
+    required this.name,
+    required this.query,
+    this.isChannel = false,
+    this.isNew = false,
+  });
+
+  final String thread;
+  final String name;
+  final String query;
+  final bool isChannel;
+
+  /// There is no chat with them yet.
+  final bool isNew;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    key: ValueKey('chat-hit-$thread'),
+    leading: Icon(isChannel ? Icons.tag : Icons.person_outline),
+    title: _Highlighted(text: name, query: query),
+    subtitle: isNew ? Text(context.l10n.cviewNoChatYet) : null,
+    onTap: () =>
+        openThread(context, thread: thread, title: name, isChannel: isChannel),
+  );
 }
 
 /// [text] with each case-insensitive match of [query] in bold.

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app/channel_cleanup.dart';
+import '../app/open_at_new.dart';
 import '../app/refresh_rate.dart';
 import '../l10n/l10n.dart';
 import 'alerts_screen.dart';
@@ -231,6 +232,12 @@ final List<SettingEntry> allSettings = [
     SettingGroup.chats,
     (l) => l.keepChannelMessages,
     const ChannelCleanupTile(),
+  ),
+  SettingEntry.tile(
+    'open-at-new',
+    SettingGroup.chats,
+    (l) => l.cviewOpenAtNew,
+    const OpenAtNewTile(),
   ),
   SettingEntry.tile(
     'region-tag',

@@ -3,7 +3,8 @@
 ///
 /// - A **reply** starts with a mention, `@[Name] `, the form chat apps
 ///   already use to address someone. It is shown under the newest earlier
-///   message from that person.
+///   message from that person, which is a guess. For a reply written on this
+///   phone, the message that was picked is known and shown instead.
 /// - A **reaction** is `<emoji> re "<start of the message>"`. It is shown
 ///   as a count on the message whose text starts that way, instead of as a
 ///   message of its own.
@@ -136,11 +137,23 @@ final class ChatItem {
 /// Groups a conversation (oldest first) for display: reactions are folded
 /// into the message they react to, and replies are linked to what they
 /// answer. [senderOf] names who sent a message, as mentions would.
+///
+/// [picked] has, by id, what a reply written on this phone answers. If that
+/// isn't among [messages] it's looked for in [older], the ones not loaded
+/// yet, and if it isn't there either, nothing is quoted: any other message
+/// would be the wrong one.
 List<ChatItem> chatItems(
   List<Message> messages, {
   required String Function(Message) senderOf,
+  Map<int, int> picked = const {},
+  Map<int, Message> older = const {},
 }) {
   final items = <ChatItem>[];
+  final byId = {
+    ...older,
+    if (picked.isNotEmpty)
+      for (final m in messages) m.id: m,
+  };
   for (final message in messages) {
     final reaction = parseReaction(message.body);
     if (reaction != null) {
@@ -157,21 +170,28 @@ List<ChatItem> chatItems(
     }
     final reply = parseReply(message.body);
     Message? answered;
-    if (reply != null) {
+    String? text;
+    if (message.outgoing && picked.containsKey(message.id)) {
+      answered = byId[picked[message.id]];
+      if (answered != null) {
+        // A name with a bracket in it can't be read back from the mention.
+        final to = '${mention(senderOf(answered))} ';
+        text =
+            reply?.text ??
+            (message.body.startsWith(to)
+                ? message.body.substring(to.length)
+                : null);
+      }
+    } else if (reply != null) {
       for (final earlier in items.reversed) {
         if (senderOf(earlier.message) == reply.name) {
           answered = earlier.message;
+          text = reply.text;
           break;
         }
       }
     }
-    items.add(
-      ChatItem(
-        message,
-        replyTo: answered,
-        replyText: answered == null ? null : reply!.text,
-      ),
-    );
+    items.add(ChatItem(message, replyTo: answered, replyText: text));
   }
   return items;
 }

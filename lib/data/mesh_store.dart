@@ -740,7 +740,8 @@ SELECT k FROM asked WHERE short IN (
 
   /// Stores a message about to be sent, as pending. Returns its id. The
   /// circles in [area], if it is limited to any, are kept until it is sent
-  /// ([areaOf]).
+  /// ([areaOf]). [replyTo] is the message it answers, if one was picked; it
+  /// stays on this phone ([watchReplyLinks]).
   Future<int> saveOutgoing(
     String radioKey, {
     required String thread,
@@ -749,6 +750,7 @@ SELECT k FROM asked WHERE short IN (
     int textType = 0,
     MessageStatus status = MessageStatus.pending,
     List<AreaCircle>? area,
+    int? replyTo,
   }) => _db.transaction(() async {
     final id = await _insertOutgoing(
       radioKey,
@@ -759,8 +761,67 @@ SELECT k FROM asked WHERE short IN (
       status: status,
     );
     if (area != null) await _rememberArea(id, area);
+    if (replyTo != null) await _rememberReply(id, replyTo);
     return id;
   });
+
+  /// Which message each reply written here answers, by message id. On the
+  /// air a reply only names a person.
+  static const _replyLinks = 'reply_links';
+
+  /// How many replies keep it. Older ones are a best guess, like the replies
+  /// of others.
+  static const _replyLinksKept = 1000;
+
+  static Map<int, int> _readReplyLinks(String? raw) {
+    if (raw == null) return {};
+    try {
+      return {
+        if (jsonDecode(raw) case final Map<String, Object?> all)
+          for (final MapEntry(:key, :value) in all.entries)
+            if ((int.tryParse(key), value) case (final id?, final int to))
+              id: to,
+      };
+    } on FormatException {
+      return {};
+    }
+  }
+
+  Future<void> _rememberReply(int id, int replyTo) =>
+      changeSetting(_replyLinks, (now) {
+        final all = _readReplyLinks(now)..[id] = replyTo;
+        final over = all.length - _replyLinksKept;
+        if (over > 0) all.keys.take(over).toList().forEach(all.remove);
+        return jsonEncode({
+          for (final MapEntry(:key, :value) in all.entries) '$key': value,
+        });
+      });
+
+  /// The message picked for each reply written on this phone: the reply's id
+  /// and the id of what it answers, which may be deleted since.
+  Stream<Map<int, int>> watchReplyLinks() =>
+      watchSettingsWithPrefix(_replyLinks)
+          .map((s) => s[''])
+          .distinct()
+          .map(_readReplyLinks);
+
+  /// How many of [thread]'s messages are as new as message [id], or newer:
+  /// what has to be loaded for it to be there. 0 when it isn't in there.
+  Future<int> countSince(String radioKey, String thread, int id) async {
+    if ((await messagesIn(radioKey, thread, [id])).isEmpty) return 0;
+    final count = _db.messages.id.count();
+    final row =
+        await (_db.selectOnly(_db.messages)
+              ..addColumns([count])
+              ..where(
+                _db.messages.radioKey.equals(radioKey) &
+                    _db.messages.thread.equals(thread) &
+                    _db.messages.textType.equals(TextType.cliData.value).not() &
+                    _db.messages.id.isBiggerOrEqualValue(id),
+              ))
+            .getSingle();
+    return row.read(count) ?? 0;
+  }
 
   Future<int> _insertOutgoing(
     String radioKey, {
@@ -856,12 +917,14 @@ SELECT k FROM asked WHERE short IN (
     String radioKey, {
     required String thread,
     required String body,
+    int? replyTo,
   }) => saveOutgoing(
     radioKey,
     thread: thread,
     body: body,
     sentAt: _clock().millisecondsSinceEpoch ~/ 1000,
     status: MessageStatus.waiting,
+    replyTo: replyTo,
   );
 
   /// What's waiting to go out from [radioKey], oldest first.

@@ -104,11 +104,13 @@ String distanceText(LatLng a, LatLng b) {
 }
 
 /// A sheet with a node's details and what you can do with it.
+/// [fromTheirChat] leaves out the button that opens their chat.
 Future<void> showNodeDetails(
   BuildContext context,
   WidgetRef ref,
   NodeSummary node, {
   LatLng? from,
+  bool fromTheirChat = false,
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
@@ -239,7 +241,9 @@ Future<void> showNodeDetails(
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    if (node.isContact && node.type == NodeType.chat)
+                    if (node.isContact &&
+                        node.type == NodeType.chat &&
+                        !fromTheirChat)
                       FilledButton.icon(
                         icon: const Icon(Icons.chat_bubble_outline),
                         label: Text(context.l10n.message),

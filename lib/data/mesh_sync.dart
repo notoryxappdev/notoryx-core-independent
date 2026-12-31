@@ -495,6 +495,7 @@ class MeshSync {
     DateTime? now,
     bool compress = true,
     bool waitIfGone = false,
+    int? replyTo,
   }) async {
     final key = _requireKey();
     _checkDirectText(text);
@@ -512,6 +513,7 @@ class MeshSync {
       thread: Threads.direct(to.hex),
       body: text,
       sentAt: job.sentAt,
+      replyTo: replyTo,
     );
     await _begin(job);
     return job.id;
@@ -1368,6 +1370,7 @@ class MeshSync {
     List<AreaCircle>? area,
     bool compress = true,
     bool waitIfGone = false,
+    int? replyTo,
   }) async {
     final sentAt = _seconds(now);
     final inArea = area != null;
@@ -1389,15 +1392,24 @@ class MeshSync {
         timestamp: sentAt,
         circles: area,
       );
-      return _send(thread, text, sentAt, limited, false, area: area, (
-        id,
-      ) async {
-        await _sendInArea(limited);
-        await _store.markSent(id);
-        await _store.forgetAreas([id]);
-      });
+      return _send(
+        thread,
+        text,
+        sentAt,
+        limited,
+        false,
+        area: area,
+        replyTo: replyTo,
+        (id) async {
+          await _sendInArea(limited);
+          await _store.markSent(id);
+          await _store.forgetAreas([id]);
+        },
+      );
     }
-    return _send(thread, text, sentAt, plain, waitIfGone, (id) async {
+    return _send(thread, text, sentAt, plain, waitIfGone, replyTo: replyTo, (
+      id,
+    ) async {
       await _post(id, plain, text, region: region, signed: signed);
     });
   }
@@ -1591,6 +1603,7 @@ class MeshSync {
     bool waitIfGone,
     Future<void> Function(int id) transmit, {
     List<AreaCircle>? area,
+    int? replyTo,
   }) async {
     final key = _requireKey();
     // Encode first so a message too long for the radio is refused before
@@ -1602,6 +1615,7 @@ class MeshSync {
       body: text,
       sentAt: sentAt,
       area: area,
+      replyTo: replyTo,
     );
     try {
       await transmit(id);

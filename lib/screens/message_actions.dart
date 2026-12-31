@@ -27,13 +27,15 @@ enum MessageAction {
 }
 
 /// Lists what can be done with [message], which [sender] wrote, and returns
-/// the choice. Reactions are offered too when there's an [onReact].
+/// the choice. Reactions are offered too when there's an [onReact], and
+/// [onMoreReactions] leads to the rest of them.
 Future<MessageAction?> showMessageActions(
   BuildContext context, {
   required Message message,
   required String sender,
   required Set<MessageAction> offered,
   void Function(String emoji)? onReact,
+  VoidCallback? onMoreReactions,
 }) => showModalBottomSheet(
   context: context,
   isScrollControlled: true,
@@ -42,7 +44,7 @@ Future<MessageAction?> showMessageActions(
     child: ListView(
       shrinkWrap: true,
       children: [
-        if (onReact != null) _Reactions(onReact),
+        if (onReact != null) _Reactions(onReact, onMore: onMoreReactions),
         for (final action in MessageAction.values)
           if (offered.contains(action))
             _ActionTile(action: action, message: message, sender: sender),
@@ -52,9 +54,10 @@ Future<MessageAction?> showMessageActions(
 );
 
 class _Reactions extends StatelessWidget {
-  const _Reactions(this.onReact);
+  const _Reactions(this.onReact, {this.onMore});
 
   final void Function(String emoji) onReact;
+  final VoidCallback? onMore;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -71,6 +74,16 @@ class _Reactions extends StatelessWidget {
               onReact(emoji);
             },
             icon: Text(emoji, style: const TextStyle(fontSize: 26)),
+          ),
+        if (onMore case final more?)
+          IconButton(
+            key: const ValueKey('more-emoji'),
+            tooltip: context.l10n.cviewMoreEmoji,
+            onPressed: () {
+              Navigator.pop(context);
+              more();
+            },
+            icon: const Icon(Icons.add_reaction_outlined, size: 26),
           ),
       ],
     ),

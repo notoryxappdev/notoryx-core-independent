@@ -43,6 +43,12 @@ DeliveryReport deliveryReport(
     pathUnknown => l10n.deliveryNoKnownRoute(contact!.name),
     final len => l10n.deliveryKnownRoute(contact!.name, len & 0x3F),
   };
+  // Only messages brought over from another app keep the route they took.
+  final went = switch (message.pathLength) {
+    null || pathUnknown => null,
+    final len when len & 0x3F == 0 => null,
+    final len => l10n.cviewWentByRoute(len & 0x3F),
+  };
   final total = policy.directAttempts + policy.floodAttempts;
 
   switch (message.status) {
@@ -54,6 +60,7 @@ DeliveryReport deliveryReport(
             l10n.deliveryLastTryFlooded
           else if (tries > 1)
             l10n.deliveryLaterTryGotThrough,
+          ?went,
           ?route,
         ],
       );
@@ -72,7 +79,7 @@ DeliveryReport deliveryReport(
     case MessageStatus.sent:
       return (
         headline: l10n.deliverySentNeverConfirmed,
-        details: [l10n.deliveryStoppedWatching, ?route],
+        details: [l10n.deliveryStoppedWatching, ?went, ?route],
       );
     case MessageStatus.failed when tries == 0:
       return (
@@ -82,7 +89,7 @@ DeliveryReport deliveryReport(
     case MessageStatus.failed:
       return (
         headline: l10n.deliveryNoConfirmationAfter(triesText),
-        details: [?route],
+        details: [?went, ?route],
       );
     case MessageStatus.received || MessageStatus.waiting || MessageStatus.held:
       return (headline: l10n.receivedStatus, details: const []);
