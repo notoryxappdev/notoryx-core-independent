@@ -3877,5 +3877,7 @@
   "statSpreadNote": "离散程度即标准差。大约三分之二的数据包与平均值的差距不超过这个数。",
   "statStrengthByMinute": "每分钟平均强度",
   "statSnrByMinute": "每分钟平均 SNR",
-  "statSaved": "文件已保存"
+  "statSaved": "文件已保存",
+  "cphotoCalling": "此手机正在求救时不会发送照片。",
+  "cphotoStopped": "照片没有全部发出。您可以在聊天中通过照片的菜单发送其余部分。"
 }

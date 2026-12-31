@@ -8,6 +8,8 @@ import 'package:http/retry.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'picture_check.dart';
+
 /// How long a map tile is used before asking the server whether it changed.
 /// Longer than the tile server's own headers so places you've looked at
 /// load without asking. With no signal, an older saved tile is still shown:
@@ -42,7 +44,7 @@ const offlineTileEtag = '"notoryx-offline-saved-tile"';
 /// at more than [mapTileFreshFor] ago would go blank.
 class OfflineTileClient extends BaseClient {
   OfflineTileClient(this._cache, [Client? inner])
-    : _inner = inner ?? RetryClient(Client());
+    : _inner = CheckedTileClient(inner ?? RetryClient(Client()));
 
   final MapCachingProvider _cache;
   final Client _inner;
@@ -89,7 +91,11 @@ class KeepStaleTiles implements MapCachingProvider {
   bool get isSupported => _saved.isSupported;
 
   @override
-  Future<CachedMapTile?> getTile(String url) => _saved.getTile(url);
+  Future<CachedMapTile?> getTile(String url) async {
+    final tile = await _saved.getTile(url);
+    // One from before tiles were checked, or that was changed since.
+    return tile == null || checkedTile(tile.bytes) == null ? null : tile;
+  }
 
   @override
   Future<void> putTile({

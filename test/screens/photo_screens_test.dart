@@ -1,11 +1,17 @@
 // Choosing a photo and what it costs, and how one shows in a chat.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:notoryx_core/app/area_messages.dart';
 import 'package:notoryx_core/app/cover_mode.dart';
 import 'package:notoryx_core/app/photo_making.dart';
+import 'package:notoryx_core/app/safety.dart';
+import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/radio/protocol/colour_photo.dart';
 import 'package:notoryx_core/radio/protocol/mesh_photo.dart';
 import 'package:notoryx_core/radio/radio.dart';
@@ -121,44 +127,172 @@ void main() {
     });
   });
 
-  testWidgets('a photo goes from the chat to the channel, and shows there', (
+  Future<ConnectedApp> openChat(
+    WidgetTester tester, {
+    void Function()? onPiece,
+  }) => ConnectedApp.open(
     tester,
-  ) async {
-    final app = await ConnectedApp.open(
-      tester,
-      prepare: (radio) {
-        final answer = radio.link.onSend!;
-        radio.link.onSend = (f) =>
-            f[0] == CommandCode.sendChannelData ? [okFrame()] : answer(f);
-      },
-      home: (_) => const ConversationScreen(
-        thread: 'c:1',
-        title: '#trail',
-        isChannel: true,
+    prepare: (radio) {
+      final answer = radio.link.onSend!;
+      radio.link.onSend = (f) {
+        if (f[0] != CommandCode.sendChannelData) return answer(f);
+        onPiece?.call();
+        return [okFrame()];
+      };
+    },
+    home: (_) => const ConversationScreen(
+      thread: 'c:1',
+      title: '#trail',
+      isChannel: true,
+    ),
+    overrides: [
+      photoPickerProvider.overrideWithValue(
+        ({required camera}) async =>
+            img.encodeJpg(testPictures()['hills at dusk']!),
       ),
-      overrides: [
-        photoPickerProvider.overrideWithValue(
-          ({required camera}) async =>
-              img.encodeJpg(testPictures()['hills at dusk']!),
-        ),
-        photoOpenerProvider.overrideWithValue((b) async => openPhoto(b)),
-        photoMakerProvider.overrideWithValue(
-          (photo, shape, slide) async => makePhotos(photo, shape, slide),
-        ),
-        photoAssemblerProvider.overrideWithValue(
-          (pieces, count) async => showColour(pieces, count),
-        ),
-      ],
-    );
+      photoOpenerProvider.overrideWithValue((b) async => openPhoto(b)),
+      photoMakerProvider.overrideWithValue(
+        (photo, shape, slide) async => makePhotos(photo, shape, slide),
+      ),
+      photoAssemblerProvider.overrideWithValue(
+        (pieces) async => showColour(pieces),
+      ),
+    ],
+  );
+
+  Future<void> choosePhoto(ConnectedApp app) async {
     await app.tap(find.byIcon(Icons.add_location_alt_outlined));
     await app.tap(find.text('A small picture, in colour or grey'));
+  }
+
+  /// Sends one and waits for it to be out, or until [until] shows.
+  Future<void> sendPhoto(
+    WidgetTester tester,
+    ConnectedApp app, {
+    Finder? until,
+  }) async {
+    await choosePhoto(app);
     await app.tap(find.byKey(const ValueKey('photo-gallery')));
     await app.scrollTo(find.byKey(const ValueKey('photo-send')));
     await app.tap(find.byKey(const ValueKey('photo-send')));
-    for (var i = 0; i < 12; i++) {
-      await tester.pump(const Duration(seconds: 2));
-      await app.settle(3);
+    for (var i = 0; i < 24; i++) {
+      if (until != null && until.evaluate().isNotEmpty) return;
+      await tester.pump(const Duration(seconds: 1));
+      await app.settle(2);
     }
+  }
+
+  int piecesSent(ConnectedApp app) => app.radio.link.sentCodes
+      .where((c) => c == CommandCode.sendChannelData)
+      .length;
+
+  // Each stops after its first piece, is told apart, and goes on from there
+  // with "Send again", also within the five minutes between two photos.
+  for (final (name, stop, go, text) in [
+    (
+      'a call for help',
+      (ProviderContainer c) {
+        final call = Completer<void>();
+        unawaited(
+          c
+              .read(callingForHelpProvider)
+              .during(SafetyCall.sos, DateTime.now, () => call.future),
+        );
+        return call;
+      },
+      (ProviderContainer c, Object? call) => (call! as Completer).complete(),
+      'No photos go out while this phone is calling for help.',
+    ),
+    (
+      'the limit to an area',
+      (ProviderContainer c) {
+        c.read(limitedChatsProvider.notifier).setLimited('other', 'c:1');
+        return null;
+      },
+      (ProviderContainer c, Object? _) =>
+          c.read(limitedChatsProvider.notifier).setLimited('other', null),
+      null,
+    ),
+  ]) {
+    testWidgets('$name stops a photo, and the rest can go later', (
+      tester,
+    ) async {
+      ConversationScreen.forgetLastPhoto();
+      late ProviderContainer container;
+      var stopped = false;
+      Object? held;
+      final app = await openChat(
+        tester,
+        onPiece: () {
+          if (stopped) return;
+          stopped = true;
+          held = stop(container);
+        },
+      );
+      container = ProviderScope.containerOf(
+        tester.element(find.byType(ConversationScreen)),
+      );
+      await app.run(
+        () => container.read(areaMessagesProvider.notifier).setOn(true),
+      );
+      final cut = find.textContaining('didn’t go out completely');
+      await sendPhoto(tester, app, until: cut);
+      expect(piecesSent(app), 1);
+      expect(cut, findsOneWidget);
+      if (text != null) expect(find.textContaining(text), findsOneWidget);
+      Future<Message> post() =>
+          app.run(() => app.db.select(app.db.messages).getSingle());
+      expect((await post()).status, MessageStatus.failed);
+
+      Future<void> sendAgain() async {
+        await tester.longPress(find.byType(MeshPhotoView));
+        await app.settle();
+        await app.tap(find.text('Send again').last);
+        for (var i = 0; i < 12; i++) {
+          await tester.pump(const Duration(seconds: 2));
+          await app.settle(3);
+        }
+      }
+
+      await tester.pump(const Duration(seconds: 10));
+      await app.settle();
+      await sendAgain();
+      expect(piecesSent(app), 1);
+
+      go(container, held);
+      await sendAgain();
+      expect(piecesSent(app), 6);
+      expect(app.radio.sentTexts, hasLength(1));
+      expect((await post()).status, MessageStatus.sent);
+      await app.close();
+    });
+  }
+
+  testWidgets('no photo is begun during a call for help', (tester) async {
+    ConversationScreen.forgetLastPhoto();
+    final app = await openChat(tester);
+    final call = Completer<void>();
+    unawaited(
+      ProviderScope.containerOf(tester.element(find.byType(ConversationScreen)))
+          .read(callingForHelpProvider)
+          .during(SafetyCall.sos, DateTime.now, () => call.future),
+    );
+    await choosePhoto(app);
+    expect(
+      find.text('No photos go out while this phone is calling for help.'),
+      findsOneWidget,
+    );
+    expect(find.byType(PhotoComposerScreen), findsNothing);
+    call.complete();
+    await app.close();
+  });
+
+  testWidgets('a photo goes from the chat to the channel, and shows there', (
+    tester,
+  ) async {
+    ConversationScreen.forgetLastPhoto();
+    final app = await openChat(tester);
+    await sendPhoto(tester, app);
     // Five pieces and the spare one.
     expect(
       app.radio.link.sentCodes.where((c) => c == CommandCode.sendChannelData),
@@ -216,7 +350,7 @@ void main() {
       },
       overrides: [
         photoAssemblerProvider.overrideWithValue(
-          (pieces, count) async => showColour(pieces, count),
+          (pieces) async => showColour(pieces),
         ),
       ],
     );

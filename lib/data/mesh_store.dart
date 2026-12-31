@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 
 import '../radio/protocol/colour_photo.dart';
 import '../radio/protocol/mesh_photo.dart';
+import '../radio/protocol/photo_sets.dart';
 import '../radio/radio.dart';
 import 'core_import.dart';
 import 'database.dart';
@@ -991,12 +992,21 @@ SELECT k FROM asked WHERE short IN (
     return null;
   }
 
-  /// Photos kept for each radio. Anyone on a channel can send pieces, so
-  /// the oldest photos make room for new ones.
+  /// Photos kept for each channel of a radio. Anyone on a channel can send
+  /// pieces, so the oldest photos there make room for new ones, the person's
+  /// own last of all.
   static const photosKept = 200;
 
+  /// Of those, how many may be without the post that goes with them: it can
+  /// still come, but nobody sees the photo until then.
+  static const photosWithoutPost = 20;
+
+  /// Pieces kept of one photo, counting ones that don't fit with the rest.
+  static const piecesKept = 64;
+
   /// Stores one piece of a mesh photo, filed under [photoId] (see
-  /// [photoFileKey]). A repeat is ignored.
+  /// [photoFileKey]). A repeat is ignored. One that differs from what is
+  /// here under its number is kept beside it (see photo_sets.dart).
   Future<void> savePhotoChunk(
     String radioKey,
     int photoId,
@@ -1004,27 +1014,115 @@ SELECT k FROM asked WHERE short IN (
     int count,
     List<int> data,
   ) => _db.transaction(() async {
+    final here =
+        await (_db.select(_db.photoChunks)..where(
+              (c) => c.radioKey.equals(radioKey) & c.photoId.equals(photoId),
+            ))
+            .get();
+    if (here.length >= piecesKept) return;
+    var variant = 0;
+    for (final c in here) {
+      final old = storedPiece(c.idx, c.count, c.data);
+      if (old.index != index || old.count != count) continue;
+      if (_sameData(old.data, data)) return;
+      variant++;
+    }
+    if (variant >= maxPieceVariants) return;
     await _db
         .into(_db.photoChunks)
         .insert(
           PhotoChunksCompanion.insert(
             radioKey: radioKey,
             photoId: photoId,
-            idx: index,
+            idx: storedPieceSlot(index, count, variant),
             count: count,
             data: Uint8List.fromList(data),
           ),
           mode: InsertMode.insertOrIgnore,
         );
-    await _db.customUpdate(
-      'DELETE FROM photo_chunks WHERE radio_key = ?1 AND photo_id NOT IN '
-      '(SELECT photo_id FROM photo_chunks WHERE radio_key = ?1 '
-      'GROUP BY photo_id ORDER BY MAX(rowid) DESC LIMIT ?2)',
-      variables: [Variable(radioKey), const Variable(photosKept)],
-      updates: {_db.photoChunks},
-      updateKind: UpdateKind.delete,
-    );
+    if (here.isEmpty) await _makeRoomForPhotos(radioKey, photoId);
   });
+
+  static bool _sameData(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  /// Deletes what is too much in the channel of [newest], the photo that
+  /// just began: first photos without a post, then other people's, then the
+  /// person's own, always the oldest first.
+  Future<void> _makeRoomForPhotos(String radioKey, int newest) async {
+    final channel = photoFileChannel(newest);
+    final rows = await _db
+        .customSelect(
+          'SELECT photo_id FROM photo_chunks WHERE radio_key = ?1 '
+          'AND ((photo_id >> 32) & 0x3FFFFFFF) = ?2 '
+          'GROUP BY photo_id ORDER BY MAX(rowid) DESC',
+          variables: [Variable(radioKey), Variable(channel)],
+          readsFrom: {_db.photoChunks},
+        )
+        .get();
+    final files = [for (final row in rows) row.read<int>('photo_id')];
+    if (files.length <= photosWithoutPost) return;
+    final secrets = {
+      for (final c in await channels(radioKey))
+        if (photoFileChannel(photoFileKey(c.secret, 0, colour: true)) ==
+            channel)
+          Threads.channel(c.slot): c.secret,
+    };
+    final posts =
+        await (_db.selectOnly(_db.messages)
+              ..addColumns([
+                _db.messages.thread,
+                _db.messages.body,
+                _db.messages.outgoing,
+              ])
+              ..where(
+                _db.messages.radioKey.equals(radioKey) &
+                    _db.messages.thread.isIn(secrets.keys) &
+                    _db.messages.body.like('📷 %'),
+              ))
+            .get();
+    final own = <int>{}, others = <int>{};
+    for (final post in posts) {
+      final body = post.read(_db.messages.body)!;
+      final id = anyPhotoIdIn(body);
+      if (id == null) continue;
+      (post.read(_db.messages.outgoing)! ? own : others).add(
+        photoFileKey(
+          secrets[post.read(_db.messages.thread)]!,
+          id,
+          colour: colourPhotoIdIn(body) != null,
+        ),
+      );
+    }
+    final drop = [
+      for (final f in files)
+        if (!own.contains(f) && !others.contains(f)) f,
+    ].skip(photosWithoutPost).toSet();
+    final oldestFirst = [
+      for (final f in files.reversed)
+        if (!drop.contains(f)) f,
+    ];
+    var tooMany = oldestFirst.length - photosKept;
+    if (tooMany > 0) {
+      for (final f in [
+        ...oldestFirst.where((f) => !own.contains(f) && !others.contains(f)),
+        ...oldestFirst.where((f) => !own.contains(f) && others.contains(f)),
+        ...oldestFirst.where(own.contains),
+      ]) {
+        if (tooMany-- == 0) break;
+        drop.add(f);
+      }
+    }
+    if (drop.isEmpty) return;
+    await (_db.delete(
+      _db.photoChunks,
+    )..where((c) => c.radioKey.equals(radioKey) & c.photoId.isIn(drop))).go();
+  }
 
   /// The pieces here of the photo filed under [photoId].
   Stream<List<PhotoChunk>> watchPhoto(String radioKey, int photoId) =>
@@ -1032,6 +1130,13 @@ SELECT k FROM asked WHERE short IN (
             (c) => c.radioKey.equals(radioKey) & c.photoId.equals(photoId),
           ))
           .watch();
+
+  /// The pieces here of the photo filed under [photoId], read once.
+  Future<List<PhotoChunk>> photoChunks(String radioKey, int photoId) =>
+      (_db.select(_db.photoChunks)..where(
+            (c) => c.radioKey.equals(radioKey) & c.photoId.equals(photoId),
+          ))
+          .get();
 
   /// Deletes the photos whose captions are in [rows].
   Future<void> _deletePhotosIn(Iterable<Message> rows) async {

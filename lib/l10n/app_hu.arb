@@ -3877,5 +3877,7 @@
   "statSpreadNote": "A szórás azt mutatja, mennyire térnek el az értékek. Háromból körülbelül két csomag legfeljebb ennyire van az átlagtól.",
   "statStrengthByMinute": "Átlagos jelerősség percenként",
   "statSnrByMinute": "Átlagos SNR percenként",
-  "statSaved": "A fájl elmentve"
+  "statSaved": "A fájl elmentve",
+  "cphotoCalling": "Amíg ez a telefon segítséget kér, nem megy ki fénykép.",
+  "cphotoStopped": "A fénykép nem ment ki teljesen. A többit a csevegésben, a fénykép menüjéből küldheted el."
 }

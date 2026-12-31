@@ -3877,5 +3877,7 @@
   "statSpreadNote": "Rozptyl je tu smerodajná odchýlka. Asi dva z troch paketov sú od priemeru vzdialené najviac o toľko.",
   "statStrengthByMinute": "Priemerná sila po minútach",
   "statSnrByMinute": "Priemerný SNR po minútach",
-  "statSaved": "Súbor uložený"
+  "statSaved": "Súbor uložený",
+  "cphotoCalling": "Kým tento telefón volá o pomoc, fotky sa neodosielajú.",
+  "cphotoStopped": "Fotka sa neodoslala celá. Zvyšok môžete odoslať z jej ponuky v čete."
 }

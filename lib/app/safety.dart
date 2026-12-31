@@ -611,9 +611,9 @@ class Safety extends AsyncNotifier<SafetyState> {
     required bool home,
     Set<String>? only,
   }) async {
-    final sends = home
-        ? await _send(text, only: only)
-        : await RadioSession.whileAway(() => _send(text, only: only));
+    Future<List<CheckInSend>> send() =>
+        RadioSession.urgently(() => _send(text, only: only));
+    final sends = home ? await send() : await RadioSession.whileAway(send);
     final radioKey = ref.read(radioKeyProvider);
     if (radioKey == null) return sends;
     await _changeAgain(radioKey, (calls) {
@@ -675,12 +675,14 @@ class Safety extends AsyncNotifier<SafetyState> {
           if (_current.sosRepeating) await sendSos();
         } else if (late < const Duration(days: 1)) {
           final when = again.at.toLocal();
-          final sends = await _send(
-            // Nobody should take an old position for a new one.
-            late < const Duration(minutes: 10)
-                ? again.text
-                : '${again.text} (from ${_clock(when)})',
-            only: again.only?.toSet(),
+          final sends = await RadioSession.urgently(
+            () => _send(
+              // Nobody should take an old position for a new one.
+              late < const Duration(minutes: 10)
+                  ? again.text
+                  : '${again.text} (from ${_clock(when)})',
+              only: again.only?.toSet(),
+            ),
           );
           if (call == SafetyCall.checkIn) await _noteSends(sends);
         }
@@ -710,8 +712,8 @@ class Safety extends AsyncNotifier<SafetyState> {
       ({double lat, double lon})? there;
       try {
         // It may have moved since it connected.
-        there = await state.sync.readPosition(
-          timeout: const Duration(seconds: 3),
+        there = await RadioSession.urgently(
+          () => state.sync.readPosition(timeout: const Duration(seconds: 3)),
         );
       } on Object {
         // Better where it was than nothing.

@@ -105,8 +105,18 @@ final class SignalStats {
 
   SignalStats _heard(DateTime at, double rssiDbm, double snrDb) {
     final start = DateTime(at.year, at.month, at.day, at.hour, at.minute);
+    // After the clock was set back, minutes still to come can't be right.
+    // The packets in them stay in the count of the whole connection.
+    final ahead = start.add(const Duration(minutes: 2));
+    final minutes =
+        this.minutes.isEmpty || this.minutes.last.start.isBefore(ahead)
+        ? this.minutes
+        : [
+            for (final m in this.minutes)
+              if (!m.start.isAfter(start)) m,
+          ];
     final last = minutes.lastOrNull;
-    // A clock set back counts towards the newest minute.
+    // A clock that went back a little counts towards the newest minute.
     final same = last != null && !start.isAfter(last.start);
     final minute = (
       start: same ? last.start : start,

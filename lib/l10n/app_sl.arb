@@ -3877,5 +3877,7 @@
   "statSpreadNote": "Razpršenost je standardni odklon. Približno dva od treh paketov sta od povprečja oddaljena največ toliko.",
   "statStrengthByMinute": "Povprečna moč po minutah",
   "statSnrByMinute": "Povprečni SNR po minutah",
-  "statSaved": "Datoteka je shranjena"
+  "statSaved": "Datoteka je shranjena",
+  "cphotoCalling": "Dokler ta telefon kliče na pomoč, se fotografije ne pošiljajo.",
+  "cphotoStopped": "Fotografija ni bila poslana v celoti. Preostanek lahko pošljete iz njenega menija v klepetu."
 }

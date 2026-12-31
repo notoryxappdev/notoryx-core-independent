@@ -9,7 +9,7 @@ import 'package:notoryx_core/app/outbox.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/radio/protocol/region_scope.dart';
 import 'package:notoryx_core/radio/radio.dart';
-import 'package:pointycastle/export.dart';
+import 'package:pointycastle/export.dart' hide PublicKey;
 
 import '../support/fake_radio_link.dart';
 import '../support/radio_frames.dart';
@@ -122,6 +122,71 @@ void main() {
         expect(radio.postScopes, [null]);
       },
     );
+  });
+
+  group('only the post goes out in its region', () {
+    /// The region set when each message left, by its text.
+    late Map<String, List<int>?> scopes;
+
+    setUp(() {
+      scopes = {};
+      final answer = link.onSend!;
+      link.onSend = (f) {
+        if (f[0] == CommandCode.sendTextMessage ||
+            f[0] == CommandCode.sendChannelText ||
+            f[0] == CommandCode.sendChannelData) {
+          final kind = f[0] == CommandCode.sendTextMessage ? 'direct' : 'post';
+          scopes['$kind ${scopes.length}'] = radio.floodScope;
+        }
+        return answer(f);
+      };
+    });
+
+    test('a direct message beside it does not', () async {
+      final to = (await store.contacts(key)).first;
+      await Future.wait([
+        sync.sendChannel(0, 'one', region: 'ny'),
+        sync.sendDirect(PublicKey.fromHex(to.publicKey), 'hello'),
+        sync.sendChannel(0, 'two', region: 'ny'),
+        RadioSession.urgently(
+          () => sync.sendDirect(PublicKey.fromHex(to.publicKey), 'SOS'),
+        ),
+        sync.sendPhoto(
+          0,
+          Uint8List.fromList([1, 2, 3]),
+          hold: () => null,
+          region: 'ny',
+          gap: Duration.zero,
+        ),
+      ]);
+      expect(scopes, hasLength(6));
+      for (final MapEntry(key: name, value: scope) in scopes.entries) {
+        expect(
+          scope,
+          name.startsWith('direct') ? isNull : regionKey('ny'),
+          reason: name,
+        );
+      }
+    });
+  });
+
+  test('a region left by a connection that broke off is cleared', () async {
+    // The link goes right after the region was set.
+    link.onSend = (f) {
+      if (f[0] != CommandCode.setFloodScope) return const [];
+      Future.microtask(link.drop);
+      return [okFrame()];
+    };
+    await expectLater(
+      sync.sendChannel(0, 'one', region: 'ny'),
+      throwsA(isA<RadioDisconnected>()),
+    );
+    await sync.stop();
+    link = FakeRadioLink();
+    radio = ScriptedRadio(link)..floodScope = regionKey('ny');
+    sync = MeshSync(RadioSession(link), store);
+    await sync.start(now: DateTime.utc(2026, 12, 30));
+    expect(radio.floodScope, isNull);
   });
 
   test('a stored message goes out in its own channel\'s region', () async {

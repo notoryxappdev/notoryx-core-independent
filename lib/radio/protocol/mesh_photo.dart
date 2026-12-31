@@ -13,7 +13,8 @@ const maxPhotoBytes = 1500;
 /// Longest side of a sent photo, in pixels.
 const photoSide = 64;
 
-const _magic = [0x4E, 0x58, 0x02]; // "NX", photo chunk
+/// How each piece of a grey photo begins.
+const greyMagic = [0x4E, 0x58, 0x02]; // "NX", photo chunk
 const _headerBytes = 3 + 4 + 1 + 1;
 
 /// The most a radio takes in one channel datagram and can hand over to an
@@ -63,7 +64,7 @@ List<Uint8List> photoChunks(int id, Uint8List jpeg) {
   return [
     for (var i = 0; i < count; i++)
       Uint8List.fromList([
-        ..._magic,
+        ...greyMagic,
         id & 0xFF,
         (id >> 8) & 0xFF,
         (id >> 16) & 0xFF,
@@ -84,7 +85,7 @@ typedef PhotoPiece = ({int id, int index, int count, Uint8List data});
 PhotoPiece? parsePhotoChunk(Uint8List payload) {
   if (payload.length <= _headerBytes) return null;
   for (var i = 0; i < 3; i++) {
-    if (payload[i] != _magic[i]) return null;
+    if (payload[i] != greyMagic[i]) return null;
   }
   final id = ByteData.sublistView(payload, 3, 7).getUint32(0, Endian.little);
   final index = payload[7];

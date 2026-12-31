@@ -3877,5 +3877,7 @@
   "statSpreadNote": "La dispersion est l’écart type. Environ deux paquets sur trois se trouvent à cette distance au plus de la moyenne.",
   "statStrengthByMinute": "Force moyenne par minute",
   "statSnrByMinute": "SNR moyen par minute",
-  "statSaved": "Fichier enregistré"
+  "statSaved": "Fichier enregistré",
+  "cphotoCalling": "Aucune photo n’est envoyée pendant que ce téléphone appelle à l’aide.",
+  "cphotoStopped": "La photo n’a pas été envoyée en entier. Vous pouvez envoyer le reste depuis son menu dans la discussion."
 }

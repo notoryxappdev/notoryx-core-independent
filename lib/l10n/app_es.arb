@@ -3877,5 +3877,7 @@
   "statSpreadNote": "La dispersión es la desviación estándar. Unos dos de cada tres paquetes quedan como mucho a esa distancia de la media.",
   "statStrengthByMinute": "Intensidad media por minuto",
   "statSnrByMinute": "SNR medio por minuto",
-  "statSaved": "Archivo guardado"
+  "statSaved": "Archivo guardado",
+  "cphotoCalling": "No se envían fotos mientras este teléfono pide ayuda.",
+  "cphotoStopped": "La foto no se envió completa. Puedes enviar el resto desde su menú en el chat."
 }

@@ -16,7 +16,9 @@ import 'package:image_picker/image_picker.dart';
 import '../radio/protocol/airtime.dart';
 import '../radio/protocol/colour_photo.dart';
 import '../radio/protocol/mesh_photo.dart';
+import '../radio/protocol/photo_sets.dart';
 import '../radio/radio.dart';
+import 'picture_check.dart';
 
 export '../radio/protocol/colour_photo.dart'
     show ColourPhotoSize, PhotoProgress, PhotoShape, anyPhotoIdIn;
@@ -173,28 +175,50 @@ final photoMakerProvider =
           (photo, shape, slide) => _away(() => makePhotos(photo, shape, slide)),
     );
 
-/// A colour photo as far as it has come, as a picture file.
-typedef ShownPhoto = ({PhotoProgress progress, Uint8List? file});
-
-/// Puts received pieces together (see [assembleColour]).
+/// Puts the received pieces of a colour photo together (see [showColour]).
 final photoAssemblerProvider =
-    Provider<
-      Future<ShownPhoto> Function(Map<int, Uint8List> pieces, int count)
-    >(
+    Provider<Future<FoundPhoto<Uint8List>?> Function(List<StoredPiece> pieces)>(
       (ref) =>
-          (pieces, count) => _away(() => showColour(pieces, count)),
+          (pieces) => _away(() => showColour(pieces)),
     );
 
-/// The photo in [pieces] ready to show.
-ShownPhoto showColour(Map<int, Uint8List> pieces, int count) {
-  final photo = assembleColour(pieces, count);
-  return (
-    progress: photo.progress,
-    file: switch (photo.picture) {
-      final picture? => pictureAsPng(picture),
-      null => null,
-    },
-  );
+/// The colour photo in [pieces] as a picture file, as far as it has come, or
+/// null without any.
+FoundPhoto<Uint8List>? showColour(List<StoredPiece> pieces) {
+  final found = bestPhoto(pieces, assembleColour);
+  return found == null
+      ? null
+      : (
+          progress: found.progress,
+          picture: switch (found.picture) {
+            final picture? => pictureAsPng(picture),
+            null => null,
+          },
+          have: found.have,
+          count: found.count,
+        );
 }
+
+/// The most a received grey photo may measure. They go out at [photoSide].
+const maxGreySide = 2 * photoSide;
+
+/// The grey photo in [pieces], or null without any. It has nothing to check
+/// it by, but whatever isn't a small JPEG is damaged.
+FoundPhoto<Uint8List>? showGrey(List<StoredPiece> pieces) =>
+    bestPhoto(pieces, (choice, count) {
+      final whole = assemblePhoto(choice, count);
+      if (whole == null) {
+        return (progress: PhotoProgress.waiting, picture: null);
+      }
+      final jpeg = checkedPicture(
+        whole,
+        maxSide: maxGreySide,
+        only: const {PictureKind.jpeg},
+      );
+      return (
+        progress: jpeg == null ? PhotoProgress.damaged : PhotoProgress.whole,
+        picture: jpeg,
+      );
+    });
 
 Future<T> _away<T>(T Function() work) => Isolate.run(work);

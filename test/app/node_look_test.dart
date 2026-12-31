@@ -9,6 +9,8 @@ import 'package:notoryx_core/app/node_look.dart';
 import 'package:notoryx_core/data/backup.dart';
 import 'package:notoryx_core/data/data.dart';
 
+import '../support/test_pictures.dart';
+
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
@@ -19,10 +21,8 @@ void main() {
     expect(colour, isA<NodeColour>());
     expect((colour! as NodeColour).colour.toARGB32(), 0xFF1565C0);
 
-    final photo = NodeLook.decode(
-      NodePhoto(Uint8List.fromList([1, 2, 3])).encode(),
-    );
-    expect((photo! as NodePhoto).jpeg, [1, 2, 3]);
+    final photo = NodeLook.decode(NodePhoto(sizedJpeg(128, 128)).encode());
+    expect((photo! as NodePhoto).jpeg, sizedJpeg(128, 128));
 
     expect(NodeLook.decode('not json'), isNull);
     expect(NodeLook.decode('{"other":1}'), isNull);

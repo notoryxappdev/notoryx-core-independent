@@ -182,16 +182,8 @@ List<Uint8List> colourPieces(int id, Uint8List stream, {bool recovery = true}) {
   if (count < 1 || count > maxColourPieces) {
     throw ArgumentError.value(stream.length, 'stream', 'length');
   }
-  Uint8List piece(int index, List<int> data) => Uint8List.fromList([
-    ..._magic,
-    id & 0xFF,
-    (id >> 8) & 0xFF,
-    (id >> 16) & 0xFF,
-    (id >> 24) & 0xFF,
-    index,
-    count,
-    ...data,
-  ]);
+  Uint8List piece(int index, List<int> data) =>
+      photoPiece(id, index, count, data, colour: true);
   final parts = [
     for (var i = 0; i < count; i++)
       Uint8List.sublistView(
@@ -206,6 +198,27 @@ List<Uint8List> colourPieces(int id, Uint8List stream, {bool recovery = true}) {
     if (recovery) piece(count, _mix(parts)),
   ];
 }
+
+/// Where a piece, colour or grey, says how many there are.
+const pieceCountAt = _headerBytes - 1;
+
+/// Piece [index] of [count] of a photo with [data], as it goes on the air.
+Uint8List photoPiece(
+  int id,
+  int index,
+  int count,
+  List<int> data, {
+  required bool colour,
+}) => Uint8List.fromList([
+  ...colour ? _magic : greyMagic,
+  id & 0xFF,
+  (id >> 8) & 0xFF,
+  (id >> 16) & 0xFF,
+  (id >> 24) & 0xFF,
+  index,
+  count,
+  ...data,
+]);
 
 /// All of [parts] laid over each other with exclusive or.
 Uint8List _mix(Iterable<Uint8List> parts) {

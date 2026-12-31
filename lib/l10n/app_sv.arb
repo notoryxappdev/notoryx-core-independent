@@ -3877,5 +3877,7 @@
   "statSpreadNote": "Spridningen är standardavvikelsen. Ungefär två av tre paket ligger högst så här långt från medelvärdet.",
   "statStrengthByMinute": "Genomsnittlig styrka per minut",
   "statSnrByMinute": "Genomsnittlig SNR per minut",
-  "statSaved": "Filen sparades"
+  "statSaved": "Filen sparades",
+  "cphotoCalling": "Inga foton skickas medan den här telefonen ropar på hjälp.",
+  "cphotoStopped": "Fotot skickades inte helt. Du kan skicka resten från dess meny i chatten."
 }

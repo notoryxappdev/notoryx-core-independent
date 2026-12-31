@@ -161,9 +161,9 @@ void main() {
             ..add(_log(-80 - i % 2, 6));
           now = now.add(const Duration(minutes: 1));
         }
-        // A clock set back doesn't start an older minute.
+        // A clock set back a little doesn't start an older minute.
         final kept = now;
-        now = now.subtract(const Duration(hours: 5));
+        now = now.subtract(const Duration(minutes: 2));
         counter.add(_log(-80, 5));
         now = kept;
         await shown();
@@ -182,6 +182,29 @@ void main() {
         expect(app.read(signalStatsProvider).since, now);
       },
     );
+
+    test('minutes go on after the clock was set back', () async {
+      final (first, _) = await radio('one');
+      connection.show(first);
+      await Future<void>.delayed(Duration.zero);
+      final counter = app.read(signalStatsProvider.notifier);
+      for (var i = 0; i < 60; i++) {
+        counter.add(_log(-80, 5));
+        now = now.add(const Duration(minutes: 1));
+      }
+      now = now.subtract(const Duration(minutes: 30));
+      final back = now;
+      for (var i = 0; i < 10; i++) {
+        counter.add(_log(-80, 5));
+        now = now.add(const Duration(minutes: 1));
+      }
+      await shown();
+      final stats = app.read(signalStatsProvider);
+      expect(stats.packets, 70);
+      expect(stats.minutes.last.start, back.add(const Duration(minutes: 9)));
+      expect(stats.minutes, hasLength(40));
+      expect(stats.within(const Duration(minutes: 5), now).rssi.count, 5);
+    });
 
     test('a day of minutes is kept, and the totals go on', () async {
       final (first, _) = await radio('one');

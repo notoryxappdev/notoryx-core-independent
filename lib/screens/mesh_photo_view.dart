@@ -11,6 +11,7 @@ import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/protocol/colour_photo.dart';
 import '../radio/protocol/mesh_photo.dart';
+import '../radio/protocol/photo_sets.dart';
 
 /// The pieces stored under a photo's file key.
 final _piecesProvider = StreamProvider.autoDispose
@@ -22,24 +23,17 @@ final _piecesProvider = StreamProvider.autoDispose
       ),
     );
 
-/// A colour photo as far as its pieces have come, and how many there are.
+List<StoredPiece> _stored(List<PhotoChunk> rows) => [
+  for (final c in rows) storedPiece(c.idx, c.count, c.data),
+];
+
+/// A colour photo as far as its pieces have come.
 final _colourProvider = FutureProvider.autoDispose
-    .family<
-      ({ShownPhoto photo, int have, int count})?,
-      ({String radioKey, int file})
-    >((ref, p) async {
-      final chunks = await ref.watch(_piecesProvider(p).future);
-      if (chunks.isEmpty) return null;
-      final count = chunks.first.count;
-      final photo = await ref.read(photoAssemblerProvider)({
-        for (final c in chunks) c.idx: c.data,
-      }, count);
-      return (
-        photo: photo,
-        have: chunks.where((c) => c.idx < count).length,
-        count: count,
-      );
-    });
+    .family<FoundPhoto<Uint8List>?, ({String radioKey, int file})>(
+      (ref, p) async => ref.read(photoAssemblerProvider)(
+        _stored(await ref.watch(_piecesProvider(p).future)),
+      ),
+    );
 
 /// How long after its post a photo may still be on its way. After this the
 /// missing pieces aren't coming.
@@ -84,45 +78,34 @@ class MeshPhotoView extends ConsumerWidget {
         ? null
         : photoFileKey(secret, id, colour: colourId != null);
 
-    if (colourId != null) {
-      final seen = file == null
-          ? null
-          : ref.watch(_colourProvider((radioKey: radioKey, file: file))).value;
-      if (seen == null) {
-        return _Note(late ? l10n.cphotoGone : l10n.photoWaiting);
-      }
-      final (:photo, :have, :count) = seen;
-      final note = switch (photo.progress) {
-        PhotoProgress.whole => null,
-        PhotoProgress.damaged => l10n.cphotoDamaged,
-        _ when late => l10n.cphotoIncomplete(have, count),
-        _ => l10n.photoArriving(have, count),
-      };
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (photo.file case final picture?) _Picture(picture),
-          if (note != null) _Note(note),
-        ],
-      );
-    }
-
-    List<PhotoChunk> pieces(int file) =>
+    FoundPhoto<Uint8List>? grey(int file) => showGrey(
+      _stored(
         ref.watch(_piecesProvider((radioKey: radioKey, file: file))).value ??
-        const [];
-    var chunks = file == null ? const <PhotoChunk>[] : pieces(file);
-    // Photos from before they were filed by channel.
-    if (chunks.isEmpty) chunks = pieces(id);
-    if (chunks.isEmpty) {
-      return _Note(late ? l10n.cphotoGone : l10n.photoWaiting);
-    }
-    final count = chunks.first.count;
-    final photo = assemblePhoto({for (final c in chunks) c.idx: c.data}, count);
-    if (photo != null) return _Picture(photo);
-    return _Note(
-      late
-          ? l10n.cphotoIncomplete(chunks.length, count)
-          : l10n.photoArriving(chunks.length, count),
+            const [],
+      ),
+    );
+    final found = colourId != null
+        ? (file == null
+              ? null
+              : ref
+                    .watch(_colourProvider((radioKey: radioKey, file: file)))
+                    .value)
+        // Photos used to be filed under their number alone.
+        : (file == null ? null : grey(file)) ?? grey(id);
+    if (found == null) return _Note(late ? l10n.cphotoGone : l10n.photoWaiting);
+    final (:progress, :picture, :have, :count) = found;
+    final note = switch (progress) {
+      PhotoProgress.whole => null,
+      PhotoProgress.damaged => l10n.cphotoDamaged,
+      _ when late => l10n.cphotoIncomplete(have, count),
+      _ => l10n.photoArriving(have, count),
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (picture != null) _Picture(picture),
+        if (note != null) _Note(note),
+      ],
     );
   }
 }

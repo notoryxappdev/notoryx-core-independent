@@ -3877,5 +3877,7 @@
   "statSpreadNote": "ばらつきは標準偏差です。パケットの約 3 分の 2 は、平均からこの範囲に収まります。",
   "statStrengthByMinute": "1 分ごとの平均強度",
   "statSnrByMinute": "1 分ごとの平均 SNR",
-  "statSaved": "ファイルを保存しました"
+  "statSaved": "ファイルを保存しました",
+  "cphotoCalling": "この電話が助けを求めている間は、写真は送信されません。",
+  "cphotoStopped": "写真をすべて送信できませんでした。残りはチャットの写真のメニューから送信できます。"
 }

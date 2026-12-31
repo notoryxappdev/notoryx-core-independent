@@ -3877,5 +3877,7 @@
   "statSpreadNote": "Rozrzut to odchylenie standardowe. Około dwóch na trzy pakiety mieści się w tej odległości od średniej.",
   "statStrengthByMinute": "Średnia siła na minutę",
   "statSnrByMinute": "Średni SNR na minutę",
-  "statSaved": "Plik zapisany"
+  "statSaved": "Plik zapisany",
+  "cphotoCalling": "Gdy ten telefon wzywa pomocy, zdjęcia nie są wysyłane.",
+  "cphotoStopped": "Zdjęcie nie zostało wysłane w całości. Resztę możesz wysłać z jego menu na czacie."
 }

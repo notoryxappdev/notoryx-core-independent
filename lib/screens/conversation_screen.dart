@@ -88,6 +88,10 @@ class ConversationScreen extends ConsumerStatefulWidget {
   final String title;
   final bool isChannel;
 
+  /// Lets the next photo go without the wait after the last one.
+  @visibleForTesting
+  static void forgetLastPhoto() => _ConversationScreenState._lastPhoto = null;
+
   @override
   ConsumerState<ConversationScreen> createState() => _ConversationScreenState();
 }
@@ -593,6 +597,11 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       return;
     }
     if (_refusedByLimit()) return;
+    final hold = _photoHold(widget.thread);
+    if (hold() == PhotoStop.calling) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.cphotoCalling)));
+      return;
+    }
     final last = _lastPhoto;
     if (last != null &&
         DateTime.now().difference(last) < const Duration(minutes: 5)) {
@@ -616,6 +625,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final state = ref.read(connectionProvider);
     if (ok != true || !mounted || state is! Connected) return;
     if (_refusedByLimit()) return;
+    if (hold() case final why?) {
+      messenger.showSnackBar(SnackBar(content: Text(_stopText(l10n, why))));
+      return;
+    }
     _lastPhoto = DateTime.now();
     messenger.showSnackBar(SnackBar(content: Text(l10n.sendingPhoto)));
     try {
@@ -627,13 +640,43 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
               bytes,
               recovery: recovery,
               region: region,
+              hold: hold,
             )
-          : state.sync.sendPhoto(slot, bytes, region: region));
-    } on Object {
+          : state.sync.sendPhoto(slot, bytes, region: region, hold: hold));
+    } on ArgumentError {
+      // The channel is gone, so there is nothing to go on with.
       messenger.showSnackBar(
         SnackBar(content: Text(l10n.theRadioCouldNotSendIt)),
       );
+    } on Object catch (e) {
+      final why = e is PhotoStopped && e.why == PhotoStop.calling
+          ? '${l10n.cphotoCalling} '
+          : '';
+      messenger.showSnackBar(
+        SnackBar(content: Text('$why${l10n.cphotoStopped}')),
+      );
     }
+  }
+
+  static String _stopText(AppLocalizations l10n, PhotoStop why) =>
+      switch (why) {
+        PhotoStop.calling => l10n.cphotoCalling,
+        PhotoStop.limited => l10n.areaCantLimit,
+      };
+
+  /// What stops a photo to [thread]. It can still be going out after this
+  /// page is closed, so it doesn't lean on the page.
+  PhotoHold _photoHold(String thread) {
+    final app = ProviderScope.containerOf(context, listen: false);
+    return () {
+      if ((app.read(safetyProvider).value?.sosActive ?? false) ||
+          app
+              .read(callingForHelpProvider)
+              .isOn(app.read(safetyClockProvider)())) {
+        return PhotoStop.calling;
+      }
+      return app.read(chatLimitedProvider(thread)) ? PhotoStop.limited : null;
+    };
   }
 
   Future<void> _toggleCompression(bool on) async {
@@ -926,6 +969,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final state = ref.read(connectionProvider);
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
+    final hold = _photoHold(message.thread);
     try {
       if (message.status != MessageStatus.held) {
         if (state is Connected) {
@@ -936,6 +980,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
               message.radioKey,
               message.thread,
             ),
+            hold: hold,
           );
         }
       } else if (state is Connected) {
@@ -946,6 +991,13 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     } on ArgumentError {
       messenger.showSnackBar(
         SnackBar(content: Text(l10n.thatMessageIsTooLongTo)),
+      );
+    } on PhotoStopped catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(_stopText(l10n, e.why))));
+    } on StateError {
+      // The photo or its channel is gone from here.
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.theRadioCouldNotSendIt)),
       );
     } on RadioAway {
       messenger.showSnackBar(SnackBar(content: Text(l10n.netWaitsForHome)));

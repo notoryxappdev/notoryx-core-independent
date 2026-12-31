@@ -3877,5 +3877,7 @@
   "statSpreadNote": "La dispersione è la deviazione standard. Circa due pacchetti su tre si trovano al massimo a questa distanza dalla media.",
   "statStrengthByMinute": "Intensità media al minuto",
   "statSnrByMinute": "SNR medio al minuto",
-  "statSaved": "File salvato"
+  "statSaved": "File salvato",
+  "cphotoCalling": "Mentre questo telefono chiede aiuto non vengono inviate foto.",
+  "cphotoStopped": "La foto non è stata inviata per intero. Puoi inviare il resto dal suo menu nella chat."
 }

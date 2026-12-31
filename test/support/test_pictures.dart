@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
 
@@ -85,3 +86,22 @@ double closeness(img.Image a, img.Image b) {
   final mean = sum / (a.width * a.height * 3);
   return mean == 0 ? 99 : 10 * math.log(255 * 255 / mean) / math.ln10;
 }
+
+/// The start of a JPEG that says it is [width] by [height], with nothing in
+/// it.
+Uint8List sizedJpeg(int width, int height) => Uint8List.fromList([
+  0xFF, 0xD8, 0xFF, 0xC0, 0, 17, 8, //
+  height >> 8, height & 0xFF, width >> 8, width & 0xFF, //
+  3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0, 0xFF, 0xD9,
+]);
+
+/// The start of a WebP that says it is [width] by [height].
+Uint8List sizedWebp(int width, int height) => Uint8List.fromList([
+  ...'RIFF'.codeUnits, 22, 0, 0, 0, ...'WEBPVP8X'.codeUnits, //
+  10, 0, 0, 0, 0, 0, 0, 0, //
+  for (final n in [width - 1, height - 1]) ...[
+    n & 0xFF,
+    n >> 8 & 0xFF,
+    n >> 16 & 0xFF,
+  ],
+]);

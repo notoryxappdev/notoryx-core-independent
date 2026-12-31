@@ -3877,5 +3877,7 @@
   "statSpreadNote": "A dispersão é o desvio padrão. Cerca de dois em cada três pacotes ficam no máximo a essa distância da média.",
   "statStrengthByMinute": "Força média por minuto",
   "statSnrByMinute": "SNR médio por minuto",
-  "statSaved": "Arquivo salvo"
+  "statSaved": "Arquivo salvo",
+  "cphotoCalling": "Nenhuma foto é enviada enquanto este telefone pede ajuda.",
+  "cphotoStopped": "A foto não foi enviada por completo. Pode enviar o resto a partir do menu dela na conversa."
 }

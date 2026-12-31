@@ -6188,5 +6188,7 @@
   "statSpreadNote": "Spread is the standard deviation. About two in three packets are within this much of the average.",
   "statStrengthByMinute": "Average strength by minute",
   "statSnrByMinute": "Average SNR by minute",
-  "statSaved": "File saved"
+  "statSaved": "File saved",
+  "cphotoCalling": "No photos go out while this phone is calling for help.",
+  "cphotoStopped": "The photo didn’t go out completely. You can send the rest from its menu in the chat."
 }

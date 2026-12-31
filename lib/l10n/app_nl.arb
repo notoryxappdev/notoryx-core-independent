@@ -3877,5 +3877,7 @@
   "statSpreadNote": "De spreiding is de standaardafwijking. Ongeveer twee op de drie pakketten liggen hooguit zo ver van het gemiddelde.",
   "statStrengthByMinute": "Gemiddelde sterkte per minuut",
   "statSnrByMinute": "Gemiddelde SNR per minuut",
-  "statSaved": "Bestand opgeslagen"
+  "statSaved": "Bestand opgeslagen",
+  "cphotoCalling": "Zolang deze telefoon om hulp roept, worden er geen foto’s verstuurd.",
+  "cphotoStopped": "De foto is niet helemaal verstuurd. De rest kun je versturen via het menu van de foto in de chat."
 }
