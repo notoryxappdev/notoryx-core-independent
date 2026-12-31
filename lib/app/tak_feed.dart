@@ -248,6 +248,9 @@ final class UdpTakSocket implements TakSocket {
 
   final RawDatagramSocket _socket;
 
+  /// The port it is bound to.
+  int get port => _socket.port;
+
   static Future<TakSocket> open(int port) async => UdpTakSocket._(
     await RawDatagramSocket.bind(
       InternetAddress.anyIPv4,

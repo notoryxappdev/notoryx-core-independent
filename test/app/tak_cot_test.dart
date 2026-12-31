@@ -59,7 +59,7 @@ void main() {
       expect(takUid('abcd'), 'MESHCORE-abcd');
       expect(isOwnTakUid('MESHCORE-a1b2c3d4e5f60718'), isTrue);
       expect(isOwnTakUid('meshcore-ff'), isTrue);
-      expect(isOwnTakUid('ANDROID-ff'), isFalse);
+      expect(isOwnTakUid('UNIT-ff'), isFalse);
     });
 
     test('times are UTC whatever the clock’s zone', () {
@@ -164,7 +164,7 @@ void main() {
 
   group('reading an event', () {
     const good =
-        '<event version="2.0" uid="ANDROID-12ab" type="a-f-G-U-C" '
+        '<event version="2.0" uid="UNIT-12ab" type="a-f-G-U-C" '
         'time="2026-12-30T09:15:00Z" start="2026-12-30T09:15:00Z" '
         'stale="2026-12-30T09:20:00Z" how="h-e">'
         '<point lat="46.5" lon="7.25" hae="812.3" ce="9.9" le="9999999"/>'
@@ -173,7 +173,7 @@ void main() {
 
     test('takes the uid, type, place, callsign and stale time', () {
       final got = read(good)!;
-      expect(got.uid, 'ANDROID-12ab');
+      expect(got.uid, 'UNIT-12ab');
       expect(got.type, 'a-f-G-U-C');
       expect(got.latitude, 46.5);
       expect(got.longitude, 7.25);

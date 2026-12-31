@@ -1469,7 +1469,10 @@ class MeshSync {
 
   Future<void> _apply(String key, Object event) async {
     switch (event) {
-      case ChannelMessage() when await openCheckIns.alreadyShown(key, event):
+      // Ordinary posts are told apart without waiting for anything.
+      case ChannelMessage()
+          when openCheckInTextId(event.senderAndBody.body) != null &&
+              await openCheckIns.alreadyShown(key, event):
         break; // The text twin of a check-in that is already in the chat.
       case ContactMessage() || ChannelMessage():
         final stored = await _store.saveIncoming(

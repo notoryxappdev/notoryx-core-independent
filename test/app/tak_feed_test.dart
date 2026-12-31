@@ -122,6 +122,31 @@ void main() {
     });
   });
 
+  test('a real socket carries each datagram on its own', () async {
+    final receiver = await UdpTakSocket.open(0) as UdpTakSocket;
+    final sender = await UdpTakSocket.open(0);
+    addTearDown(receiver.close);
+    addTearDown(sender.close);
+    final got = <String>[];
+    final two = Completer<void>();
+    final sub = receiver.datagrams.listen((d) {
+      got.add(utf8.decode(d));
+      if (got.length == 2 && !two.isCompleted) two.complete();
+    });
+    addTearDown(sub.cancel);
+    final sent = await sender.send(
+      [utf8.encode(cot('UNIT-1')), utf8.encode(cot('UNIT-2'))],
+      '127.0.0.1',
+      receiver.port,
+    );
+    expect(sent, 2);
+    await two.future.timeout(const Duration(seconds: 5));
+    expect(got.toSet(), {cot('UNIT-1'), cot('UNIT-2')});
+    // Joining a group either works or says no: it never throws.
+    expect(receiver.join(takGroup), isA<bool>());
+    expect(receiver.join('not an address'), isFalse);
+  });
+
   group('which nodes go out', () {
     SelfInfo self({double? latitude, double? longitude}) => decodeFrame(
       selfInfoFrame(name: 'Base', latitude: latitude, longitude: longitude),
@@ -526,10 +551,10 @@ void main() {
       test('keeps the newest position of each sender', () async {
         await save(const TakConfig(showOnMap: true));
         final socket = sockets.single
-          ..arrive(cot('ANDROID-1', name: 'Kim'))
-          ..arrive(cot('ANDROID-2', name: 'Lee'))
+          ..arrive(cot('UNIT-1', name: 'Kim'))
+          ..arrive(cot('UNIT-2', name: 'Lee'))
           ..arrive('rubbish')
-          ..arrive(cot('ANDROID-1', name: 'Kim 2'));
+          ..arrive(cot('UNIT-1', name: 'Kim 2'));
         await pumpEventQueue(times: 20);
         expect(
           [for (final c in heard().contacts) c.callsign],
@@ -545,7 +570,7 @@ void main() {
           sockets.single
             ..arrive(cot('MESHCORE-0102030405060708'))
             ..arrive(cot('meshcore-a1a1a1a1a1a1a1a1'))
-            ..arrive('${cot('ANDROID-9')}<!--${'x' * takMaxDatagram}-->');
+            ..arrive('${cot('UNIT-9')}<!--${'x' * takMaxDatagram}-->');
           await pumpEventQueue(times: 20);
           expect(heard().contacts, isEmpty);
         },
@@ -554,14 +579,14 @@ void main() {
       test('drops positions once they are stale', () async {
         await save(const TakConfig(showOnMap: true));
         sockets.single
-          ..arrive(cot('ANDROID-1', stale: '2026-12-30T09:01:00Z'))
-          ..arrive(cot('ANDROID-2', stale: '2026-12-30T09:10:00Z'))
-          ..arrive(cot('ANDROID-3', stale: '2026-12-30T08:59:00Z'));
+          ..arrive(cot('UNIT-1', stale: '2026-12-30T09:01:00Z'))
+          ..arrive(cot('UNIT-2', stale: '2026-12-30T09:10:00Z'))
+          ..arrive(cot('UNIT-3', stale: '2026-12-30T08:59:00Z'));
         await pumpEventQueue(times: 20);
         expect(heard().contacts, hasLength(2));
         clock = now.add(const Duration(minutes: 2));
         ticks.single();
-        expect([for (final c in heard().contacts) c.uid], ['ANDROID-2']);
+        expect([for (final c in heard().contacts) c.uid], ['UNIT-2']);
         clock = now.add(const Duration(minutes: 10));
         ticks.single();
         expect(heard().contacts, isEmpty);
@@ -571,20 +596,20 @@ void main() {
         await save(const TakConfig(showOnMap: true));
         final socket = sockets.single;
         // The first one runs out soonest, so it makes room.
-        socket.arrive(cot('ANDROID-first', stale: '2026-12-30T09:02:00Z'));
+        socket.arrive(cot('UNIT-first', stale: '2026-12-30T09:02:00Z'));
         for (var i = 0; i < takMostShown + 20; i++) {
-          socket.arrive(cot('ANDROID-$i'));
+          socket.arrive(cot('UNIT-$i'));
         }
         await pumpEventQueue(times: 50);
         final uids = {for (final c in heard().contacts) c.uid};
         expect(uids, hasLength(takMostShown));
-        expect(uids, isNot(contains('ANDROID-first')));
-        expect(uids, contains('ANDROID-${takMostShown + 19}'));
+        expect(uids, isNot(contains('UNIT-first')));
+        expect(uids, contains('UNIT-${takMostShown + 19}'));
       });
 
       test('turning it off closes the port and clears the map', () async {
         await save(const TakConfig(showOnMap: true));
-        sockets.single.arrive(cot('ANDROID-1'));
+        sockets.single.arrive(cot('UNIT-1'));
         await pumpEventQueue(times: 20);
         expect(heard().contacts, hasLength(1));
         await save(const TakConfig());

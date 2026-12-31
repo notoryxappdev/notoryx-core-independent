@@ -214,7 +214,7 @@ void main() {
             .onChanged,
         isNull,
       );
-      sockets.single.arriving.add(utf8.encode(cot('ANDROID-1', 'Kim')));
+      sockets.single.arriving.add(utf8.encode(cot('UNIT-1', 'Kim')));
       await app.settle(3);
       expect(
         find.textContaining('Listening on port 7001. Positions on the map: 1'),
@@ -290,8 +290,8 @@ void main() {
       (tester) async {
         final handle = tester.ensureSemantics();
         final container = await pumpMap(tester);
-        take(container, cot('ANDROID-1', 'Kim'));
-        take(container, cot('ANDROID-2', 'Lee', lat: 46.51, lon: 7.27));
+        take(container, cot('UNIT-1', 'Kim'));
+        take(container, cot('UNIT-2', 'Lee', lat: 46.51, lon: 7.27));
         take(container, cot('MESHCORE-0102030405060708', 'Base'));
         await tester.pump();
         expect(find.byType(TakMarker), findsNWidgets(2));
@@ -325,7 +325,7 @@ void main() {
       tester,
     ) async {
       final container = await pumpMap(tester);
-      take(container, cot('ANDROID-1', 'Kim'));
+      take(container, cot('UNIT-1', 'Kim'));
       await tester.pump();
       await tester.tap(
         find.descendant(
@@ -343,7 +343,7 @@ void main() {
 
     testWidgets('a position that ran out leaves the map', (tester) async {
       final container = await pumpMap(tester);
-      take(container, cot('ANDROID-1', 'Kim'));
+      take(container, cot('UNIT-1', 'Kim'));
       await tester.pump();
       expect(find.byType(TakMarker), findsOneWidget);
       container
