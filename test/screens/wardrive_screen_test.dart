@@ -214,7 +214,10 @@ void main() {
     );
     await tester.tapAt(tester.getTopLeft(graph) + const Offset(4, 20));
     await app.settle();
-    expect(find.textContaining('1 repeater answered. · Noise'), findsOneWidget);
+    expect(
+      find.textContaining(RegExp('1 repeater answered. .*105')),
+      findsOneWidget,
+    );
     await app.close();
   });
 
