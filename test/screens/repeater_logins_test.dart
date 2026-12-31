@@ -243,10 +243,37 @@ void main() {
       await waitOut(tester, app, 2);
       expect(tester.takeException(), isNull);
       expect(app.radio.logins, hasLength(1), reason: 'no more tries');
-      final contact = await app.run(
-        () => app.store.contact(app.radioKey, ridge.hex),
+      expect(
+        app.radio.link.sent
+            .skipWhile((f) => f[0] != CommandCode.resetPath)
+            .where((f) => f[0] == CommandCode.addUpdateContact),
+        hasLength(1),
+        reason: 'the path went back to the radio',
       );
-      expect(contact!.outPathLength, 0);
+      await app.close();
+    });
+
+    testWidgets('a radio that refuses the flood gets its path back', (
+      tester,
+    ) async {
+      final app = await open(tester, prepare: (r) => r.refuseLogin = true);
+      await app.tap(openLogin);
+      await tester.enterText(passwordField, 'secret');
+      await app.tap(find.byKey(const ValueKey('rlogin-flood')));
+      await app.tap(go);
+      await app.settle();
+      expect(app.radio.pathResets, 1);
+      expect(
+        find.byKey(const ValueKey('rlogin-help-radioRefused')),
+        findsOneWidget,
+      );
+      expect(
+        app.radio.link.sent
+            .skipWhile((f) => f[0] != CommandCode.resetPath)
+            .where((f) => f[0] == CommandCode.addUpdateContact),
+        hasLength(1),
+        reason: 'the path went back to the radio',
+      );
       await app.close();
     });
 
