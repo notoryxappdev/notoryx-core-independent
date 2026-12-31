@@ -3497,5 +3497,12 @@
   "wdFromFile": "Från en fil",
   "covShareOthers": "Skickar till: {names}",
   "covMapKeyAgain": "Adressen finns på en annan server. Ange dess API-nyckel igen om den behövs; den sparade nyckeln skickas inte dit.",
-  "covBusy": "Arbetar"
+  "covBusy": "Arbetar",
+  "netAwayScanning": "En nätverkssökning pågår. Meddelanden väntar tills radion är tillbaka på sitt eget nät.",
+  "netAwayNotBack": "Efter en sökning kan radion fortfarande vara på ett annat nät. Meddelanden väntar tills dess inställningar är tillbaka.",
+  "netSettingsFine": "Inställningarna stämmer",
+  "netWaitsForHome": "Radion är på ett annat nät för en sökning. Det här skickas när den är tillbaka.",
+  "netNotSentAway": "Inte skickat. Radion är på ett annat nät för en sökning. Försök igen när den är tillbaka.",
+  "netHelpAwayTitle": "Ditt meddelande kanske inte kom fram",
+  "netHelpAwayBody": "Radion var på ett annat nät för en sökning och hann inte tillbaka i tid, så ditt meddelande kan ha skickats där. Det skickas igen så snart radion är tillbaka på sitt eget nät."
 }

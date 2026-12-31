@@ -121,6 +121,7 @@ class ScheduledMessages extends AsyncNotifier<List<ScheduledMessage>> {
       for (final m in await future) {
         final connection = ref.read(connectionProvider);
         if (connection is! Connected) return;
+        if (connection.sync.session.away != null) return; // still due later
         if (m.radioKey != connection.radio.key ||
             !m.isDue(now) ||
             m.isMissed(now)) {

@@ -31,13 +31,15 @@ class SafetyScreen extends ConsumerStatefulWidget {
 class _SafetyScreenState extends ConsumerState<SafetyScreen> {
   bool _busy = false;
 
-  Future<void> _run(Future<void> Function() action, String done) async {
+  Future<void> _run(Future<bool> Function() action, String done) async {
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     setState(() => _busy = true);
     try {
-      await action();
-      messenger.showSnackBar(SnackBar(content: Text(done)));
+      final home = await action();
+      messenger.showSnackBar(
+        SnackBar(content: Text(home ? done : l10n.netHelpAwayBody)),
+      );
     } on SafetyException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     } on RadioRequestException {

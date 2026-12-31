@@ -8,6 +8,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
@@ -37,7 +38,8 @@ const maxNearRepeaters = 500;
 final class RepeaterAlertSettings {
   const RepeaterAlertSettings({this.quietHours = 24, this.newNearby = false});
 
-  /// How long a favourite repeater may be silent, in hours; 0 for no alert.
+  /// How long a favourite repeater may be silent while this app listens, in
+  /// hours; 0 for no alert.
   final int quietHours;
 
   /// Whether to tell about a repeater that is near for the first time.
@@ -157,6 +159,7 @@ final class RepeaterWatchState {
     this.checked = false,
     this.near = const [],
     this.told = const {},
+    this.silent = const {},
     this.changes = const [],
   });
 
@@ -175,6 +178,11 @@ final class RepeaterWatchState {
   /// then, Unix milliseconds. One heard again since can alert again.
   final Map<String, int> told;
 
+  /// For each favourite, when it was last heard and how long this app has
+  /// listened since without hearing it, both in milliseconds. Time without
+  /// a radio says nothing about the repeater.
+  final Map<String, ({int heard, int listened})> silent;
+
   /// The alerts so far, the newest first.
   final List<RepeaterChange> changes;
 
@@ -185,12 +193,14 @@ final class RepeaterWatchState {
     bool? checked,
     List<String>? near,
     Map<String, int>? told,
+    Map<String, ({int heard, int listened})>? silent,
     List<RepeaterChange>? changes,
   }) => RepeaterWatchState(
     started: started ?? this.started,
     checked: checked ?? this.checked,
     near: near ?? this.near,
     told: told ?? this.told,
+    silent: silent ?? this.silent,
     changes: changes ?? this.changes,
   );
 
@@ -203,6 +213,10 @@ final class RepeaterWatchState {
     'checked': checked,
     'near': near,
     'told': told,
+    'silent': {
+      for (final MapEntry(:key, :value) in silent.entries)
+        key: [value.heard, value.listened],
+    },
     'changes': [for (final c in changes) c._json()],
   });
 
@@ -222,6 +236,15 @@ final class RepeaterWatchState {
           if (j['told'] case final Map<Object?, Object?> told)
             for (final MapEntry(:key, :value) in told.entries)
               if (key is String && value is int) key: value,
+        },
+        silent: {
+          if (j['silent'] case final Map<Object?, Object?> silent)
+            for (final MapEntry(:key, :value) in silent.entries)
+              if ((key, value) case (
+                final String key,
+                [final int heard, final int listened],
+              ))
+                key: (heard: heard, listened: listened),
         },
         changes: [
           if (j['changes'] case final List<Object?> changes)
@@ -276,33 +299,50 @@ Future<Set<String>> directlyLogged(MeshDatabase db, String radioKey) async {
   return {for (final r in rows) r.read(db.journalSightings.nodeKey)!};
 }
 
-/// The favourites in [lastHeard] silent for [limit] or longer at [now] and
-/// not told about since they were last heard. The first time ever they are
-/// only remembered.
+/// The favourites in [lastHeard] that weren't heard in [limit] or more of
+/// listening, and not told about since they were last heard. [listened] is
+/// how long this app has listened since the last look. What was silent that
+/// long already the first time ever is only remembered.
 ({RepeaterWatchState state, Map<String, Duration> quiet}) noteQuiet(
   RepeaterWatchState before, {
   required Map<String, DateTime> lastHeard,
   required DateTime now,
   required Duration limit,
+  required Duration listened,
 }) {
   final quiet = <String, Duration>{};
   final told = <String, int>{};
+  final silent = <String, ({int heard, int listened})>{};
   for (final MapEntry(:key, value: heard) in lastHeard.entries) {
     final silence = now.difference(heard);
-    if (silence < limit) continue;
-    final ms = heard.millisecondsSinceEpoch;
-    told[key] = ms;
-    // A little later than told about is the same silence: the radio and
-    // the phone don't note it to the second.
-    final earlier = before.told[key];
-    if (before.checked && (earlier == null || ms - earlier > 60000)) {
-      quiet[key] = silence;
+    final last = before.silent[key];
+    final at = math.max(heard.millisecondsSinceEpoch, last?.heard ?? 0);
+    // A little later than before is the same silence: the radio and the
+    // phone don't note it to the second.
+    bool sameAs(int? earlier) => earlier != null && at - earlier <= 60000;
+    final since = last == null
+        ? 0
+        : sameAs(last.heard)
+        ? last.listened + listened.inMilliseconds
+        : math.min(
+            listened.inMilliseconds,
+            math.max(0, silence.inMilliseconds),
+          );
+    silent[key] = (
+      heard: sameAs(last?.heard) ? last!.heard : at,
+      listened: since,
+    );
+    if (before.told[key] case final earlier? when sameAs(earlier)) {
+      told[key] = earlier;
+    } else if (!before.checked && silence >= limit) {
+      told[key] = at;
+    } else if (since >= limit.inMilliseconds) {
+      told[key] = at;
+      quiet[key] = now.difference(DateTime.fromMillisecondsSinceEpoch(at));
     }
   }
   return (
-    state: before.checked && mapEquals(told, before.told)
-        ? before
-        : before.copyWith(checked: true, told: told),
+    state: before.copyWith(checked: true, told: told, silent: silent),
     quiet: quiet,
   );
 }
@@ -350,9 +390,17 @@ final repeaterChangeWatcherProvider = Provider<RepeaterChangeWatcher?>((ref) {
 });
 
 class RepeaterChangeWatcher {
-  RepeaterChangeWatcher._(this._ref, this.radioKey, MeshSync sync) {
+  RepeaterChangeWatcher._(this._ref, this.radioKey, MeshSync sync)
+    : _session = sync.session {
+    if (_session.away == null) _since = _now();
     _subs = [
+      _session.awayChanges.listen((away) {
+        _bank();
+        _since = away == null ? _now() : null;
+      }),
       sync.heard.listen((rx) {
+        // On someone else's network nobody heard is near home.
+        if (_session.away != null) return;
         final heard = advertIn(rx);
         if (heard == null) return;
         final (:header, :advert) = heard;
@@ -368,10 +416,13 @@ class RepeaterChangeWatcher {
         if (key == radioKey) return;
         unawaited(near({key: advert.name ?? ''}));
       }),
-      sync.session.pushes.listen((push) {
-        if (push is! ControlData) return;
+      _session.pushes.listen((push) {
+        if (push is! ControlData || _session.away != null) return;
         final answer = parseDiscoverAnswer(push.payload);
-        if (answer != null) unawaited(near({answer.publicKey: ''}));
+        if (answer == null) return;
+        final key = answer.publicKey.toLowerCase();
+        _answered[key] = _now();
+        unawaited(near({key: ''}));
       }),
     ];
     _timers = [
@@ -386,6 +437,31 @@ class RepeaterChangeWatcher {
 
   final Ref _ref;
   final String radioKey;
+  final RadioSession _session;
+
+  /// When each repeater last answered who is near. The contact list and the
+  /// journal don't note that as hearing it.
+  final _answered = <String, DateTime>{};
+
+  /// Listening since then, or null while on another network, and how much
+  /// of it isn't counted yet.
+  DateTime? _since;
+  Duration _listened = Duration.zero;
+
+  /// Counts the listening until now. The checks come every
+  /// [repeaterCheckEvery], so a longer gap means the phone was asleep, and
+  /// the rest of it isn't counted.
+  void _bank() {
+    final since = _since;
+    if (since == null) return;
+    final now = _now();
+    final gap = now.difference(since);
+    _since = now;
+    if (gap.isNegative) return; // the clock was put back
+    _listened += gap > repeaterCheckEvery * 2 ? repeaterCheckEvery : gap;
+  }
+
+  DateTime _now() => _ref.read(safetyClockProvider)();
   late final List<StreamSubscription<Object?>> _subs;
   late final List<Timer> _timers;
   Future<void> _work = Future.value();
@@ -486,6 +562,7 @@ class RepeaterChangeWatcher {
 
   /// Looks which favourite repeaters have gone quiet.
   Future<void> check() => _inTurn(() async {
+    _bank();
     final settings = await _ref.read(repeaterAlertSettingsProvider.future);
     if (settings.quietHours == 0 || !_ref.mounted) return;
     final contacts = await _store.contacts(radioKey);
@@ -502,13 +579,21 @@ class RepeaterChangeWatcher {
       logged: await loggedNodes(_ref.read(databaseProvider), radioKey),
       now: now,
     );
+    DateTime? heard(String key) =>
+        switch ((times[key], _answered[key.toLowerCase()])) {
+          (final time?, final answer?) => answer.isAfter(time) ? answer : time,
+          (final time, final answer) => time ?? answer,
+        };
     final told = <RepeaterChange>[];
+    final listened = _listened;
+    _listened = Duration.zero;
     await _store.changeSetting(RepeaterWatchState.settingFor(radioKey), (raw) {
       final before = RepeaterWatchState.decode(raw);
       final noted = noteQuiet(
         before,
-        lastHeard: {for (final key in favourites.keys) key: ?times[key]},
+        lastHeard: {for (final key in favourites.keys) key: ?heard(key)},
         now: now,
+        listened: listened,
         limit: Duration(hours: settings.quietHours),
       );
       var state = noted.state;
@@ -523,7 +608,7 @@ class RepeaterChangeWatcher {
         told.add(change);
         state = state.noting(change);
       }
-      return identical(state, before) ? raw : state.encode();
+      return state.encode();
     });
     _tell(told);
   });

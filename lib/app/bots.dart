@@ -286,6 +286,9 @@ class Bots extends AsyncNotifier<BotSettings> {
 
 final botsProvider = AsyncNotifierProvider<Bots, BotSettings>(Bots.new);
 
+/// How long an answer waits while the radio is on another network.
+const botAnswerWait = Duration(minutes: 10);
+
 /// Answers incoming messages while a radio is connected.
 final botRunnerProvider = Provider<void>((ref) {
   final engine = BotEngine();
@@ -318,6 +321,8 @@ final botRunnerProvider = Provider<void>((ref) {
     );
     if (reply == null) return;
     try {
+      // A late answer is no use, so it waits only this long for a scan.
+      if (!await state.sync.session.untilHome(botAnswerWait)) return;
       await sendToThread(state, store, m.thread, reply);
     } on Object catch (e) {
       ref.read(connectionLogProvider).add('auto-reply: $e');

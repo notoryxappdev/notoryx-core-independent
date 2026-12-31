@@ -286,7 +286,9 @@ final fleetRadioProvider = Provider<FleetRadio?>((ref) {
   final sync = ref.watch(
     connectionProvider.select((c) => c is Connected ? c.sync : null),
   );
-  if (sync == null) return null;
+  // On another network for a scan, it can't reach anyone they look after.
+  final away = ref.watch(awayFromHomeNetworkProvider.select((a) => a != null));
+  if (sync == null || away) return null;
   final radio = SyncFleetRadio(
     sync,
     ref.watch(storeProvider),

@@ -3497,5 +3497,12 @@
   "wdFromFile": "Depuis un fichier",
   "covShareOthers": "Envoie à : {names}",
   "covMapKeyAgain": "Cette adresse est sur un autre serveur. Saisissez de nouveau sa clé API s’il en faut une ; la clé enregistrée n’y est pas envoyée.",
-  "covBusy": "En cours"
+  "covBusy": "En cours",
+  "netAwayScanning": "Une recherche de réseaux est en cours. Les messages attendent que votre radio revienne sur son propre réseau.",
+  "netAwayNotBack": "Après une recherche, votre radio est peut-être encore sur un autre réseau. Les messages attendent le retour de ses réglages.",
+  "netSettingsFine": "Les réglages sont bons",
+  "netWaitsForHome": "Votre radio est sur un autre réseau pour une recherche. Ceci partira à son retour.",
+  "netNotSentAway": "Non envoyé. Votre radio est sur un autre réseau pour une recherche. Réessayez à son retour.",
+  "netHelpAwayTitle": "Votre message n’est peut-être pas arrivé",
+  "netHelpAwayBody": "Votre radio était sur un autre réseau pour une recherche et n’a pas pu revenir à temps. Votre message est donc peut-être parti là. Il sera renvoyé dès que la radio sera revenue sur son propre réseau."
 }

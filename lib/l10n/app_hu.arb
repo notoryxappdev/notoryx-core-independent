@@ -3497,5 +3497,12 @@
   "wdFromFile": "Fájlból",
   "covShareOthers": "Ide küld: {names}",
   "covMapKeyAgain": "Ez a cím egy másik kiszolgálón van. Add meg újra az API-kulcsát, ha kell hozzá; a mentett kulcsot nem küldjük oda.",
-  "covBusy": "Folyamatban"
+  "covBusy": "Folyamatban",
+  "netAwayScanning": "Hálózatkeresés fut. Az üzenetek várnak, amíg a rádió vissza nem tér a saját hálózatára.",
+  "netAwayNotBack": "Keresés után a rádió még másik hálózaton lehet. Az üzenetek várnak, amíg a beállításai vissza nem állnak.",
+  "netSettingsFine": "A beállítások jók",
+  "netWaitsForHome": "A rádió egy keresés miatt másik hálózaton van. Ez akkor megy ki, amikor visszatér.",
+  "netNotSentAway": "Nincs elküldve. A rádió egy keresés miatt másik hálózaton van. Próbáld újra, amikor visszatért.",
+  "netHelpAwayTitle": "Lehet, hogy az üzeneted nem érkezett meg",
+  "netHelpAwayBody": "A rádió egy keresés miatt másik hálózaton volt, és nem tért vissza időben, ezért az üzeneted lehet, hogy ott ment ki. Újra elküldjük, amint a rádió visszatér a saját hálózatára."
 }

@@ -252,11 +252,19 @@ class ConnectionController extends Notifier<RadioConnectionState> {
 
   /// Sends settings changes to the connected radio and shows its settings as
   /// read back afterwards, also when a change is refused (which throws).
-  Future<void> changeRadio(List<RadioCommand> commands) async {
+  ///
+  /// During a network scan only the scan itself may do this, with
+  /// [forScan]; for anyone else it throws [RadioAway].
+  Future<void> changeRadio(
+    List<RadioCommand> commands, {
+    bool forScan = false,
+  }) async {
     final current = state;
     if (current is! Connected) throw StateError('No radio is connected.');
     try {
-      await current.sync.changeRadio(commands);
+      await (forScan
+          ? RadioSession.whileAway(() => current.sync.changeRadio(commands))
+          : current.sync.changeRadio(commands));
     } finally {
       final radio = current.sync.radio;
       if (radio != null && ref.mounted && state == current) {
@@ -491,6 +499,25 @@ final radioNameProvider = Provider<String?>(
     _ => null,
   },
 );
+
+/// Why the connected radio isn't on its own network, or null when it is or
+/// there is none. While it isn't, messages wait and nobody else is asked
+/// anything: see [RadioSession.away], which keeps to it.
+final awayFromHomeNetworkProvider =
+    NotifierProvider<AwayFromHomeNetwork, AwayReason?>(AwayFromHomeNetwork.new);
+
+class AwayFromHomeNetwork extends Notifier<AwayReason?> {
+  @override
+  AwayReason? build() {
+    final session = ref.watch(
+      connectionProvider.select((s) => s is Connected ? s.sync.session : null),
+    );
+    if (session == null) return null;
+    final sub = session.awayChanges.listen((away) => state = away);
+    ref.onDispose(sub.cancel);
+    return session.away;
+  }
+}
 
 /// Every radio this phone has been connected to, most recent first.
 final savedRadiosProvider = StreamProvider<List<Radio>>(

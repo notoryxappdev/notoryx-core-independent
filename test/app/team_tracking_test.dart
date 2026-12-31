@@ -280,6 +280,23 @@ void main() {
       expect(members.single.trail, hasLength(1));
     });
 
+    test('sends nothing while a scan has the radio elsewhere', () async {
+      final (r, sync) = await radio();
+      final (c, _) = open(sync);
+      final tracking = c.read(teamTrackingProvider.notifier);
+      sync.session.away = AwayReason.scanning;
+      expect(await tracking.turnOn(toHex(teamKey)), isTrue);
+      expect(r.sentTexts, isEmpty);
+      expect(
+        await watchTeamPosts(db, sync.radio!.key).first,
+        isEmpty,
+        reason: 'no failed posts pile up in the chat',
+      );
+      sync.session.away = null;
+      await tracking.check();
+      expect(r.sentTexts, hasLength(1));
+    });
+
     test('turns itself off after 12 hours', () async {
       final (r, sync) = await radio();
       final (c, _) = open(sync);

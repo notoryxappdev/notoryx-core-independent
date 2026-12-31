@@ -3497,5 +3497,12 @@
   "wdFromFile": "Uit een bestand",
   "covShareOthers": "Stuurt naar: {names}",
   "covMapKeyAgain": "Dit adres staat op een andere server. Vul de API-sleutel opnieuw in als die nodig is; de opgeslagen sleutel wordt daar niet heen gestuurd.",
-  "covBusy": "Bezig"
+  "covBusy": "Bezig",
+  "netAwayScanning": "Er loopt een netwerkscan. Berichten wachten tot je radio terug is op zijn eigen netwerk.",
+  "netAwayNotBack": "Na een scan zit je radio misschien nog op een ander netwerk. Berichten wachten tot de instellingen terug zijn.",
+  "netSettingsFine": "De instellingen kloppen",
+  "netWaitsForHome": "Je radio zit voor een scan op een ander netwerk. Dit wordt verstuurd zodra hij terug is.",
+  "netNotSentAway": "Niet verstuurd. Je radio zit voor een scan op een ander netwerk. Probeer het opnieuw als hij terug is.",
+  "netHelpAwayTitle": "Je bericht is misschien niet aangekomen",
+  "netHelpAwayBody": "Je radio zat voor een scan op een ander netwerk en kon niet op tijd terug, dus je bericht is misschien daar verstuurd. Het wordt opnieuw verstuurd zodra de radio terug is op zijn eigen netwerk."
 }

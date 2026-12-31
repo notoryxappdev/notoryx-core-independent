@@ -14,6 +14,41 @@ sealed class RadioCommand {
 
   void _write(FrameWriter out);
 
+  /// Whether this puts something on the air. A command line can do
+  /// anything, so it counts too.
+  bool get goesOnAir => switch (this) {
+    SendSelfAdvert() ||
+    SendControlData() ||
+    SendChannelData() ||
+    SendRawPacket() ||
+    SendTextMessage() ||
+    SendChannelText() ||
+    SendChannelTextInArea() ||
+    SendLogin() ||
+    SendStatusRequest() ||
+    SendTracePath() ||
+    ShareContact() ||
+    SendBinaryRequest() ||
+    SendAnonRequest() ||
+    SendPathDiscovery() ||
+    RunCliCommand() => true,
+    // Without a node the radio reads its own sensors.
+    SendTelemetryRequest(:final node) => node != null,
+    _ => false,
+  };
+
+  /// Whether this changes how the radio talks to its network, or whom it
+  /// takes into its contacts.
+  bool get changesRadio => switch (this) {
+    SetRadioParams() ||
+    SetOtherParams() ||
+    SetAutoAddConfig() ||
+    SetTxPower() ||
+    SetPathHashSize() ||
+    ImportPrivateKey() => true,
+    _ => false,
+  };
+
   Uint8List encode() {
     final out = FrameWriter();
     _write(out);

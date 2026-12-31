@@ -3497,5 +3497,12 @@
   "wdFromFile": "Aus einer Datei",
   "covShareOthers": "Sendet an: {names}",
   "covMapKeyAgain": "Diese Adresse liegt auf einem anderen Server. Gib seinen API-Schlüssel neu ein, falls er einen braucht. Der gespeicherte Schlüssel wird nicht dorthin gesendet.",
-  "covBusy": "In Arbeit"
+  "covBusy": "In Arbeit",
+  "netAwayScanning": "Eine Netzsuche läuft. Nachrichten warten, bis dein Funkgerät wieder in seinem eigenen Netz ist.",
+  "netAwayNotBack": "Nach einer Suche ist dein Funkgerät vielleicht noch in einem anderen Netz. Nachrichten warten, bis seine Einstellungen zurück sind.",
+  "netSettingsFine": "Die Einstellungen stimmen",
+  "netWaitsForHome": "Dein Funkgerät ist für eine Suche in einem anderen Netz. Dies wird gesendet, sobald es zurück ist.",
+  "netNotSentAway": "Nicht gesendet. Dein Funkgerät ist für eine Suche in einem anderen Netz. Versuche es erneut, wenn es zurück ist.",
+  "netHelpAwayTitle": "Deine Nachricht kam vielleicht nicht an",
+  "netHelpAwayBody": "Dein Funkgerät war für eine Suche in einem anderen Netz und kam nicht rechtzeitig zurück. Deine Nachricht ging deshalb vielleicht dort hinaus. Sie wird erneut gesendet, sobald das Funkgerät wieder in seinem eigenen Netz ist."
 }

@@ -49,8 +49,26 @@ final class RadioUnexpectedReply extends RadioRequestException {
 }
 
 /// The link closed before the reply came.
-final class RadioDisconnected extends RadioRequestException {
+base class RadioDisconnected extends RadioRequestException {
   const RadioDisconnected();
+}
+
+/// Why the radio isn't on its own network.
+enum AwayReason {
+  /// A network scan has it on other people's networks.
+  scanning,
+
+  /// A scan was cut short, and the radio isn't known to be back yet.
+  notBack,
+}
+
+/// Nothing goes out, because the radio is on someone else's network. For a
+/// message that is the same as having no radio: it can wait for it.
+final class RadioAway extends RadioDisconnected {
+  const RadioAway();
+
+  @override
+  String toString() => 'The radio is on another network for a scan.';
 }
 
 /// What the radio said about itself when the session started.
@@ -110,6 +128,53 @@ class RadioSession {
 
   bool get isClosed => _closed;
 
+  AwayReason? _away;
+  final _awayChanges = StreamController<AwayReason?>.broadcast();
+
+  /// Why the radio isn't on its own network, or null when it is. While it
+  /// isn't, whatever would go on the air throws [RadioAway], and during a
+  /// scan so do changes to the radio's settings. Only what runs inside
+  /// [whileAway] gets through.
+  AwayReason? get away => _away;
+
+  set away(AwayReason? reason) {
+    if (_away == reason) return;
+    _away = reason;
+    if (!_awayChanges.isClosed) _awayChanges.add(reason);
+  }
+
+  /// [away] each time it changes.
+  Stream<AwayReason?> get awayChanges => _awayChanges.stream;
+
+  /// Waits until the radio is on its own network, [limit] at most. Says
+  /// whether it is.
+  Future<bool> untilHome(Duration limit) async {
+    if (_away == null) return true;
+    try {
+      await _awayChanges.stream.firstWhere((r) => r == null).timeout(limit);
+      return true;
+    } on Object {
+      return false; // too long, or the link is gone
+    }
+  }
+
+  static const _awayPass = #radioAwayPass;
+
+  /// Whether this runs inside [whileAway].
+  static bool get isPassed => Zone.current[_awayPass] == true;
+
+  /// Runs [body], whose commands go to the radio even while it is on
+  /// another network: the scan's own, and calls for help. Keep [body] to
+  /// just those, since everything it starts may do the same.
+  static T whileAway<T>(T Function() body) =>
+      runZoned(body, zoneValues: {_awayPass: true});
+
+  bool _held(RadioCommand command) =>
+      _away != null &&
+      !isPassed &&
+      (command.goesOnAir ||
+          (_away == AwayReason.scanning && command.changesRadio));
+
   /// Sends [command] and completes with its single reply, typed as [T].
   /// Throws a [RadioRequestException] for errors, timeouts and wrong replies.
   Future<T> request<T extends ReplyFrame>(
@@ -128,6 +193,7 @@ class RadioSession {
   /// Sends a command that gets no reply at all, such as [Reboot].
   Future<void> sendOnly(RadioCommand command) {
     if (_closed) return Future.error(const RadioDisconnected());
+    if (_held(command)) return Future.error(const RadioAway());
     return _link.send(command.encode());
   }
 
@@ -206,6 +272,7 @@ class RadioSession {
     bool Function(ReplyFrame reply, _Request request) isFinal,
   ) {
     if (_closed) return Future.error(const RadioDisconnected());
+    if (_held(command)) return Future.error(const RadioAway());
     // Encode now so an invalid command fails here instead of jamming the queue.
     final frame = command.encode();
     final request = _Request(command, frame, timeout ?? this.timeout, isFinal);
@@ -313,6 +380,7 @@ class RadioSession {
     unawaited(_messages.close());
     unawaited(_unhandled.close());
     unawaited(_received.close());
+    unawaited(_awayChanges.close());
   }
 }
 

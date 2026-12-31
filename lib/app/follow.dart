@@ -41,7 +41,7 @@ final followClockProvider = Provider<DateTime Function()>(
 final followAskProvider = Provider<Future<LatLng?>? Function(String nodeKey)>(
   (ref) => (nodeKey) {
     final state = ref.read(connectionProvider);
-    if (state is! Connected) return null;
+    if (state is! Connected || state.sync.session.away != null) return null;
     return state.sync
         .requestTelemetry(PublicKey.fromHex(nodeKey))
         .then((readings) => readings == null ? null : positionIn(readings));

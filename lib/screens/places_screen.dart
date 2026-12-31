@@ -394,6 +394,8 @@ class _WaypointSheet extends ConsumerWidget {
         await store.saveWaiting(radioKey, thread: thread, body: text);
         said = l10n.goesOutWhenBack;
       }
+    } on RadioAway {
+      said = l10n.netWaitsForHome;
     } on RadioDisconnected {
       said = l10n.goesOutWhenBack;
     } on RadioRequestException {
