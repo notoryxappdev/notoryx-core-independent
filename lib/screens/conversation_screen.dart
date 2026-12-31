@@ -14,6 +14,7 @@ import '../app/compression.dart';
 import '../app/area_messages.dart';
 import '../app/blocking.dart';
 import '../app/gifs.dart';
+import '../app/internet_posts.dart';
 import '../app/message_filters.dart';
 import '../app/outbox.dart';
 import '../app/sentinel.dart';
@@ -51,6 +52,7 @@ import 'path_map_screen.dart' show MessagePathScreen;
 import 'gif_picker.dart';
 import 'gif_view.dart';
 import 'hidden_posts_screen.dart';
+import 'internet_post_bubble.dart';
 import 'lookalike_note.dart';
 import 'mention_strip.dart';
 import 'message_actions.dart';
@@ -65,6 +67,7 @@ import 'position_map_screen.dart';
 import 'quick_messages_screen.dart';
 import 'scheduled_screen.dart';
 import '../l10n/l10n.dart';
+import '../widgets/chat_zoom.dart';
 import '../widgets/linked_text.dart';
 import '../widgets/notice.dart';
 import 'link_preview_card.dart';
@@ -1278,6 +1281,29 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         ? int.tryParse(widget.thread.substring(2))
         : null;
 
+    // Posts that came over the internet go between the messages by the time
+    // they came. They are only shown: nothing else here knows of them.
+    final secret = channelSlot == null || radioKey == null
+        ? null
+        : ref
+              .watch(channelsProvider(radioKey))
+              .value
+              ?.where((c) => c.slot == channelSlot)
+              .firstOrNull
+              ?.secret;
+    final rows = withInternetPosts(
+      items,
+      secret == null
+          ? const []
+          : internetPostsToShow(
+              ref.watch(internetPostsProvider(radioKey!)).value ?? const [],
+              messages,
+              channel: channelMark(secret),
+              blocked: blocked.names,
+            ),
+      hasOlder: hasOlder,
+    );
+
     return BackgroundLayer(
       scene: BackdropScene.chats,
       themeOnly: true,
@@ -1365,106 +1391,121 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                 ),
               ),
             Expanded(
-              child: items.isEmpty && !hasOlder
+              child: rows.isEmpty && !hasOlder
                   ? Center(child: Text(context.l10n.noMessagesYet))
                   : _WithWayDown(
                       show: _farUp,
                       onDown: () => _scroll.jumpTo(0),
-                      child: ListView.builder(
-                        controller: _scroll,
-                        reverse: true,
-                        padding: const EdgeInsets.all(12),
-                        itemCount: items.length + (hasOlder ? 1 : 0),
-                        itemBuilder: (context, i) {
-                          if (i == items.length) return _loadOlder(messages);
-                          final item = items[items.length - 1 - i];
-                          final message = item.message;
-                          final replyTo = item.replyTo;
-                          final bookmark = _bookmarkOf(message, bookmarks);
-                          final bubble = MediaQuery(
-                            data: MediaQuery.of(context).copyWith(
+                      child: ChatZoom(
+                        child: ListView.builder(
+                          controller: _scroll,
+                          reverse: true,
+                          padding: const EdgeInsets.all(12),
+                          itemCount: rows.length + (hasOlder ? 1 : 0),
+                          itemBuilder: (context, i) {
+                            if (i == rows.length) return _loadOlder(messages);
+                            final scaled = MediaQuery.of(context).copyWith(
                               textScaler: TextScaler.linear(
                                 MediaQuery.textScalerOf(context).scale(1) *
                                     chatScale,
                               ),
-                            ),
-                            child: _Bubble(
-                              message: message,
-                              flagged: sentinel.banForMessage(message),
-                              body: item.replyText ?? message.body,
-                              showSender: widget.isChannel,
-                              author: _authorName(
-                                context.l10n,
-                                message.authorPrefix,
-                                contacts,
-                              ),
-                              signedBy: _signerLabel(
-                                context,
-                                message,
-                                contacts,
-                              ),
-                              replyTo: replyTo == null
-                                  ? null
-                                  : (
-                                      name: senderOf(replyTo),
-                                      body: replyTo.body,
-                                    ),
-                              reactions: item.reactions,
-                              bookmarked: bookmark != null,
-                              mentionsMe:
-                                  !message.outgoing &&
-                                  mentions(message.body, myName),
-                              onShowPosition: switch (sharedPosition(
-                                message.body,
-                              )) {
-                                final p? => () => Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => PositionMapScreen(
-                                      position: p,
-                                      label: senderOf(message),
-                                    ),
-                                  ),
+                            );
+                            final row = rows[rows.length - 1 - i];
+                            if (row is InternetPost) {
+                              return MediaQuery(
+                                data: scaled,
+                                child: InternetPostBubble(
+                                  post: row,
+                                  radioKey: radioKey!,
                                 ),
-                                null => null,
-                              },
-                              onSavePosition: switch (sharedPosition(
-                                message.body,
-                              )) {
-                                final p? => () => saveSharedPlace(
+                              );
+                            }
+                            final item = row as ChatItem;
+                            final message = item.message;
+                            final replyTo = item.replyTo;
+                            final bookmark = _bookmarkOf(message, bookmarks);
+                            final bubble = MediaQuery(
+                              data: scaled,
+                              child: _Bubble(
+                                message: message,
+                                flagged: sentinel.banForMessage(message),
+                                body: item.replyText ?? message.body,
+                                showSender: widget.isChannel,
+                                author: _authorName(
+                                  context.l10n,
+                                  message.authorPrefix,
+                                  contacts,
+                                ),
+                                signedBy: _signerLabel(
                                   context,
-                                  p,
-                                  name: sharedPlaceName(
-                                    message.body,
-                                    senderOf(message),
-                                  ),
+                                  message,
+                                  contacts,
                                 ),
-                                null => null,
-                              },
-                              link: message.outgoing
-                                  ? null
-                                  : sharedLink(message.body),
-                              onAddLink: (link) => addLink(context, ref, link),
-                              retrying: retrying.contains(message.id),
-                              onReact: canWrite && connected && !_sending
-                                  ? (emoji) =>
-                                        _send(reactionText(emoji, message.body))
-                                  : null,
-                              onLongPress: () => _showActions(
-                                item,
-                                senderOf(message),
+                                replyTo: replyTo == null
+                                    ? null
+                                    : (
+                                        name: senderOf(replyTo),
+                                        body: replyTo.body,
+                                      ),
+                                reactions: item.reactions,
+                                bookmarked: bookmark != null,
+                                mentionsMe:
+                                    !message.outgoing &&
+                                    mentions(message.body, myName),
+                                onShowPosition: switch (sharedPosition(
+                                  message.body,
+                                )) {
+                                  final p? => () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => PositionMapScreen(
+                                        position: p,
+                                        label: senderOf(message),
+                                      ),
+                                    ),
+                                  ),
+                                  null => null,
+                                },
+                                onSavePosition: switch (sharedPosition(
+                                  message.body,
+                                )) {
+                                  final p? => () => saveSharedPlace(
+                                    context,
+                                    p,
+                                    name: sharedPlaceName(
+                                      message.body,
+                                      senderOf(message),
+                                    ),
+                                  ),
+                                  null => null,
+                                },
+                                link: message.outgoing
+                                    ? null
+                                    : sharedLink(message.body),
+                                onAddLink: (link) =>
+                                    addLink(context, ref, link),
                                 retrying: retrying.contains(message.id),
-                                canWrite: canWrite,
-                                bookmark: bookmark,
-                                contact: _contact(contacts),
+                                onReact: canWrite && connected && !_sending
+                                    ? (emoji) => _send(
+                                        reactionText(emoji, message.body),
+                                      )
+                                    : null,
+                                onLongPress: () => _showActions(
+                                  item,
+                                  senderOf(message),
+                                  retrying: retrying.contains(message.id),
+                                  canWrite: canWrite,
+                                  bookmark: bookmark,
+                                  contact: _contact(contacts),
+                                ),
                               ),
-                            ),
-                          );
-                          if (message.id != newId) return bubble;
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [const _NewLine(), bubble],
-                          );
-                        },
+                            );
+                            if (message.id != newId) return bubble;
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [const _NewLine(), bubble],
+                            );
+                          },
+                        ),
                       ),
                     ),
             ),

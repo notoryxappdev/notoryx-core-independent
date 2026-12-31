@@ -62,11 +62,11 @@ class _DemoApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = ref.watch(appearanceProvider.select((a) => a.theme));
+    final themes = appThemes(ref.watch(appearanceProvider));
     return MaterialApp(
-      theme: themeFor(theme, Brightness.light),
-      darkTheme: themeFor(theme, Brightness.dark),
-      themeMode: theme.mode,
+      theme: themes.light,
+      darkTheme: themes.dark,
+      themeMode: themes.mode,
       locale: ref.watch(languageProvider).value,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,

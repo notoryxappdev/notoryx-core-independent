@@ -445,6 +445,7 @@ class ConnectionController extends Notifier<RadioConnectionState> {
 
   static String _describe(Object error) => switch (error) {
     BluetoothUnavailable() => error.message,
+    SerialPortNotAllowed() => _serialNotAllowed,
     RadioTimeout() => _radioDidNotAnswer,
     RadioUnexpectedReply() => _unexpectedReply,
     RadioDisconnected() || LinkClosedException() => _closedBeforeSetup,
@@ -459,6 +460,9 @@ const _radioDidNotAnswer = 'The radio did not answer.';
 const _closedBeforeSetup = 'The connection closed before setup finished.';
 // Usually another app is talking to the same radio over Bluetooth.
 const _unexpectedReply = "The radio didn't reply as expected.";
+const _serialNotAllowed =
+    'This account is not allowed to use serial ports. Add it to the dialout '
+    'group, then log out and in again.';
 const _couldNotConnect = 'Could not connect: ';
 
 /// [error] from the connection state, in [l10n]'s language where known.
@@ -468,6 +472,7 @@ String connectionErrorText(AppLocalizations l10n, String error) =>
       _radioDidNotAnswer => l10n.errRadioDidNotAnswer,
       _closedBeforeSetup => l10n.errClosedBeforeSetup,
       _unexpectedReply => l10n.errRadioUnexpectedReply,
+      _serialNotAllowed => l10n.linuxSerialNotAllowed('dialout'),
       _ when error.startsWith(_couldNotConnect) => l10n.errCouldNotConnect(
         error.substring(_couldNotConnect.length),
       ),

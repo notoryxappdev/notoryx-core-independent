@@ -822,6 +822,7 @@ void main() {
         'contacts-export': 'Export contacts',
         'node-import': 'Import nodes',
         'automation': 'Automation',
+        'mqtt': 'MQTT bridge',
       };
       expect(hidden.keys.toSet(), coverHiddenTools);
       for (final MapEntry(:key, :value) in hidden.entries) {

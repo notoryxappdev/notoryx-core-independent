@@ -572,7 +572,7 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
                     MaterialPageRoute<void>(builder: (_) => const FhssScreen()),
                   ),
                 ),
-              if (!ref.watch(demoModeProvider))
+              if (!ref.watch(demoModeProvider) && !ref.watch(coverModeProvider))
                 ListTile(
                   leading: const Icon(Icons.hub_outlined),
                   title: Text(context.l10n.mqttBridge),

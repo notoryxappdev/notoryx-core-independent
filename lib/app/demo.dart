@@ -9,6 +9,7 @@
 library;
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/widgets.dart';
@@ -55,6 +56,8 @@ export 'demo_mode.dart';
 const demoSettingsTaken = [
   languageSetting,
   themeSetting,
+  darkThemeOnSetting,
+  darkThemeSetting,
   chatScaleSetting,
   coordinateFormatKey,
 ];
@@ -356,14 +359,21 @@ final class _NoMapKey implements MapKeyStore {
 
 final class _NoBroker implements MqttSink {
   @override
-  bool get connected => false;
+  Stream<({String topic, Uint8List payload})> get messages =>
+      const Stream.empty();
 
   @override
-  Future<void> connect(MqttConfig config, String password, String clientId) =>
+  Future<void> get lost => Completer<void>().future;
+
+  @override
+  Future<void> connect(MqttDial dial) =>
       Future.error(StateError('not in the demo'));
 
   @override
-  void publish(String topic, String json) {}
+  void publish(String topic, String message, {bool retain = false}) {}
+
+  @override
+  void subscribe(String topic) {}
 
   @override
   Future<void> close() async {}

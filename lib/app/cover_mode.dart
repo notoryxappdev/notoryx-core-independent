@@ -59,4 +59,6 @@ const coverHiddenTools = {
   'node-import',
   // Names chats, people and places, and what happened.
   'automation',
+  // Names servers and shows what others shared through them.
+  'mqtt',
 };

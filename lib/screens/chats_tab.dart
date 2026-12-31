@@ -7,6 +7,7 @@ import '../app/connection.dart';
 import '../app/cover_mode.dart';
 import '../app/gifs.dart';
 import '../app/inbox.dart';
+import '../app/internet_posts.dart';
 import '../app/notifications.dart';
 import '../app/quick_messages.dart';
 import '../data/data.dart';
@@ -247,6 +248,14 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
     // Their notifications go too, which needs the messages to still be there.
     await _markRead(e);
     await store.clearThread(widget.radioKey, e.thread);
+    if (e.channel case final channel?) {
+      final mark = channelMark(channel.secret);
+      await forgetInternetPosts(
+        store,
+        widget.radioKey,
+        which: (p) => p.channel == mark,
+      );
+    }
   }
 
   /// Swipe one way to mark a chat read, the other to pin it. Holding it

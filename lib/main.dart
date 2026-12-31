@@ -79,7 +79,19 @@ class NotoryxApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = ref.watch(appearanceProvider.select((a) => a.theme));
+    // Not the chat text size: that would redraw the whole app at each step.
+    final themes = appThemes(
+      ref.watch(
+        appearanceProvider.select(
+          (a) => (
+            theme: a.theme,
+            chatScale: 1.0,
+            darkOn: a.darkOn,
+            darkTheme: a.darkTheme,
+          ),
+        ),
+      ),
+    );
     // The cover opens on the first screen, not on a chat that was left open.
     ref.listen(coverModeProvider, (_, up) {
       if (!up) return;
@@ -99,9 +111,9 @@ class NotoryxApp extends ConsumerWidget {
       title: 'NOTORYX Core',
       navigatorKey: _navigator,
       scaffoldMessengerKey: _messenger,
-      theme: themeFor(theme, Brightness.light),
-      darkTheme: themeFor(theme, Brightness.dark),
-      themeMode: theme.mode,
+      theme: themes.light,
+      darkTheme: themes.dark,
+      themeMode: themes.mode,
       locale: ref.watch(languageProvider).value,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,

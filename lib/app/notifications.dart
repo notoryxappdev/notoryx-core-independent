@@ -165,6 +165,13 @@ abstract interface class MessageNotifier {
   Future<void> cancel(Iterable<int> ids);
 }
 
+/// Whether a [linux] session has no desktop to hand notifications to, as
+/// when the app is started over a remote shell. Asking then only fails.
+bool noNotificationBus({
+  required bool linux,
+  required Map<String, String> environment,
+}) => linux && (environment['DBUS_SESSION_BUS_ADDRESS'] ?? '').isEmpty;
+
 final class LocalMessageNotifier implements MessageNotifier {
   LocalMessageNotifier(this._l10n);
 
@@ -172,6 +179,12 @@ final class LocalMessageNotifier implements MessageNotifier {
   final AppLocalizations Function() _l10n;
   final _plugin = FlutterLocalNotificationsPlugin();
   void Function(NotificationPayload tapped)? _onOpen;
+
+  /// Whether this is a Linux session with nowhere to show notifications.
+  static final _nowhere = noNotificationBus(
+    linux: Platform.isLinux,
+    environment: Platform.environment,
+  );
 
   /// The language the plugin was last set up in.
   String? _language;
@@ -181,6 +194,7 @@ final class LocalMessageNotifier implements MessageNotifier {
 
   @override
   Future<void> init(void Function(NotificationPayload tapped) onOpen) async {
+    if (_nowhere) return;
     _onOpen = onOpen;
     await _setUp();
     if (Platform.isAndroid) {
@@ -223,6 +237,7 @@ final class LocalMessageNotifier implements MessageNotifier {
         android: const AndroidInitializationSettings('ic_notification'),
         iOS: darwin,
         macOS: darwin,
+        linux: LinuxInitializationSettings(defaultActionName: l10n.linuxOpen),
         windows: const WindowsInitializationSettings(
           appName: 'NOTORYX Independent',
           appUserModelId: 'BastionMesh.NotoryxIndependent',
@@ -277,6 +292,7 @@ final class LocalMessageNotifier implements MessageNotifier {
 
   @override
   Future<void> cancel(Iterable<int> ids) async {
+    if (_nowhere) return;
     for (final id in ids) {
       await _plugin.cancel(id: id);
     }
@@ -305,6 +321,7 @@ final class LocalMessageNotifier implements MessageNotifier {
     String? sender,
     String? draft,
   }) async {
+    if (_nowhere) return;
     final l10n = canReply ? _l10n() : null;
     // The systems get the names of buttons and kinds beforehand. Outside the
     // app itself, which has no [_onOpen], the language isn't known.
