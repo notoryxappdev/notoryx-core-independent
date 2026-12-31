@@ -18,6 +18,7 @@ import 'package:notoryx_core/screens/fleet_screen.dart';
 import 'package:notoryx_core/screens/history_chart.dart';
 import 'package:notoryx_core/screens/tools_screen.dart';
 
+import '../support/fake_clipboard.dart';
 import '../support/fake_fleet_radio.dart';
 
 final _radioKey = 'aa' * 32;
@@ -425,22 +426,7 @@ void main() {
   testWidgets(
     'a repeater\u2019s page: key, poll now, password, charts, remove',
     (tester) async {
-      String? copied;
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        (call) async {
-          if (call.method == 'Clipboard.setData') {
-            copied = (call.arguments as Map)['text'] as String?;
-          }
-          return null;
-        },
-      );
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          SystemChannels.platform,
-          null,
-        ),
-      );
+      final clipboard = FakeClipboard(tester);
       await open(
         tester,
         before: () async {
@@ -462,7 +448,7 @@ void main() {
       await tap(tester, card(ridge));
       expect(find.text(ridge.toUpperCase()), findsOneWidget);
       await tap(tester, find.byKey(const ValueKey('fleet-copy-key')));
-      expect(copied, ridge);
+      expect(clipboard.text, ridge);
       expect(find.text('Key copied'), findsOneWidget);
 
       // Poll now asks only this one.
