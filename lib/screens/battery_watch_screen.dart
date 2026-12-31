@@ -116,7 +116,10 @@ class BatteryAutoPanel extends ConsumerWidget {
           children: [
             Semantics(
               header: true,
-              child: Text(l10n.battAutoTitle, style: theme.textTheme.titleMedium),
+              child: Text(
+                l10n.battAutoTitle,
+                style: theme.textTheme.titleMedium,
+              ),
             ),
             if (!anyWatched)
               Padding(
@@ -496,7 +499,11 @@ class BatteryWatchCard extends ConsumerWidget {
                     ],
                     onChanged: (c) => c == null
                         ? null
-                        : _change(context, ref, (e) => e.copyWith(chemistry: c)),
+                        : _change(
+                            context,
+                            ref,
+                            (e) => e.copyWith(chemistry: c),
+                          ),
                   ),
                 ),
                 SizedBox(

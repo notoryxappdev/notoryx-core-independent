@@ -25,6 +25,9 @@ void main() {
     4, 101, 0x01, 0x2C, // 300 lx
   ];
 
+  // The tester of the test that is running, for the helpers below.
+  late WidgetTester current;
+
   Future<ConnectedApp> open(
     WidgetTester tester, {
     NodeType type = NodeType.sensor,
@@ -35,7 +38,7 @@ void main() {
     Duration second = const Duration(milliseconds: 1),
     Duration? noticeBefore,
   }) => ConnectedApp.open(
-    tester,
+    current = tester,
     home: (_) => TelemetryScreen(
       nodeKey: sensor.hex,
       name: 'Creek Sensor',
@@ -58,8 +61,7 @@ void main() {
     overrides: [
       autoRefreshSecondProvider.overrideWithValue(second),
       liveTagProvider.overrideWithValue(() => tag),
-      if (notifier != null)
-        messageNotifierProvider.overrideWithValue(notifier),
+      if (notifier != null) messageNotifierProvider.overrideWithValue(notifier),
       if (noticeBefore != null)
         liveNoticeBeforeProvider.overrideWithValue(noticeBefore),
     ],
@@ -82,15 +84,15 @@ void main() {
       await app.close();
     });
 
-    testWidgets('asks the chosen number of times, then says so', (tester) async {
+    testWidgets('asks the chosen number of times, then says so', (
+      tester,
+    ) async {
       final app = await open(
         tester,
-        before: (app) => saveAutoRefresh(
-          app.store,
-          app.radioKey,
-          sensor.hex,
-          (seconds: 10, times: 3),
-        ),
+        before: (app) => saveAutoRefresh(app.store, app.radioKey, sensor.hex, (
+          seconds: 10,
+          times: 3,
+        )),
       );
       expect(find.text('Every 10 s'), findsOneWidget);
       expect(find.text('Requests: 3'), findsOneWidget);
@@ -109,12 +111,10 @@ void main() {
       final app = await open(
         tester,
         second: const Duration(seconds: 1),
-        before: (app) => saveAutoRefresh(
-          app.store,
-          app.radioKey,
-          sensor.hex,
-          (seconds: 10, times: 4),
-        ),
+        before: (app) => saveAutoRefresh(app.store, app.radioKey, sensor.hex, (
+          seconds: 10,
+          times: 4,
+        )),
       );
       await app.scrollTo(find.byKey(const Key('auto-refresh-start')));
       await app.tap(find.byKey(const Key('auto-refresh-start')));
@@ -182,14 +182,28 @@ void main() {
   });
 
   group('live updates', () {
-    Future<void> load(ConnectedApp app) async {
-      await app.tap(find.byIcon(Icons.sensors));
-      await app.scrollTo(tick(2, 'temperature'));
+    /// Brings [finder] on screen wherever it is: the list only builds what
+    /// is near, and the live card changes height as it goes.
+    Future<void> show(ConnectedApp app, Finder finder) async {
+      final tester = current;
+      if (finder.evaluate().isEmpty) {
+        await tester.drag(
+          find.byType(Scrollable).first,
+          const Offset(0, 20000),
+        );
+        await app.settle(2);
+      }
+      await app.scrollTo(finder);
     }
 
     Future<void> choose(ConnectedApp app, Finder finder) async {
-      await app.scrollTo(finder);
+      await show(app, finder);
       await app.tap(finder);
+    }
+
+    Future<void> load(ConnectedApp app) async {
+      await choose(app, find.byIcon(Icons.sensors));
+      await show(app, tick(2, 'temperature'));
     }
 
     Future<void> start(ConnectedApp app) async {
@@ -202,7 +216,7 @@ void main() {
       tester,
     ) async {
       final app = await open(tester);
-      await app.scrollTo(find.byType(LiveSensorCard));
+      await show(app, find.byType(LiveSensorCard));
       expect(
         find.text('Request the readings first, then tick the ones to watch.'),
         findsOneWidget,
@@ -212,7 +226,7 @@ void main() {
         find.text('Sends when it moves by more than 0.5°C'),
         findsOneWidget,
       );
-      await app.scrollTo(find.byKey(const Key('live-bytes')));
+      await show(app, find.byKey(const Key('live-bytes')));
       expect(find.text('Bytes used: 0 of 14'), findsOneWidget);
       expect(
         tester
@@ -223,29 +237,29 @@ void main() {
 
       await choose(app, tick(2, 'temperature'));
       await choose(app, tick(2, 'humidity'));
-      await app.scrollTo(find.byKey(const Key('live-bytes')));
+      await show(app, find.byKey(const Key('live-bytes')));
       expect(find.text('Bytes used: 7 of 14'), findsOneWidget);
       expect(find.byKey(const Key('live-full')), findsNothing);
       await choose(app, tick(3, 'barometer'));
-      await app.scrollTo(find.byKey(const Key('live-bytes')));
+      await show(app, find.byKey(const Key('live-bytes')));
       expect(find.text('Bytes used: 11 of 14'), findsOneWidget);
 
       // A fourth reading of two bytes would make 15: it can't be ticked,
       // and the page says why.
       expect(find.byKey(const Key('live-full')), findsOneWidget);
       expect(find.textContaining('usually three readings'), findsOneWidget);
-      await app.scrollTo(tick(4, 'luminosity'));
+      await show(app, tick(4, 'luminosity'));
       expect(
         tester.widget<CheckboxListTile>(tick(4, 'luminosity')).onChanged,
         isNull,
       );
       await app.tap(tick(4, 'luminosity'));
-      await app.scrollTo(find.byKey(const Key('live-bytes')));
+      await show(app, find.byKey(const Key('live-bytes')));
       expect(find.text('Bytes used: 11 of 14'), findsOneWidget);
 
       // Unticking makes room again.
       await choose(app, tick(3, 'barometer'));
-      await app.scrollTo(find.byKey(const Key('live-bytes')));
+      await show(app, find.byKey(const Key('live-bytes')));
       expect(find.text('Bytes used: 7 of 14'), findsOneWidget);
       expect(find.byKey(const Key('live-full')), findsNothing);
       await app.close();
@@ -278,8 +292,13 @@ void main() {
         findsOneWidget,
       );
 
-      await app.scrollTo(find.byKey(const Key('live-hours')));
-      await app.tap(find.text('6 h'));
+      await show(app, find.byKey(const Key('live-hours')));
+      await app.tap(
+        find.descendant(
+          of: find.byKey(const Key('live-hours')),
+          matching: find.text('6 h'),
+        ),
+      );
       await choose(app, find.byKey(const Key('live-start')));
 
       expect(sent(app, liveSubscribeType).single, [
@@ -288,7 +307,7 @@ void main() {
         2, 104, 4,
         3, 115, 0, 10,
       ]);
-      await app.scrollTo(find.byKey(const Key('live-running')));
+      await show(app, find.byKey(const Key('live-running')));
       expect(find.text('Region: ridge'), findsOneWidget);
       expect(find.text('Updates received: 0'), findsOneWidget);
       expect(find.textContaining('No update yet'), findsOneWidget);
@@ -326,7 +345,7 @@ void main() {
 
       push(tag, [2, 103, 0x00, 0xE1]); // 22.5 °C
       await app.settle();
-      await app.scrollTo(find.byKey(const Key('live-count')));
+      await show(app, find.byKey(const Key('live-count')));
       expect(find.text('Updates received: 1'), findsOneWidget);
       expect(find.text('Latest values'), findsOneWidget);
       expect(find.text('22.5°C'), findsWidgets);
@@ -355,7 +374,7 @@ void main() {
             radio.answers[(0x51, liveSubscribeType)] = (_) => [0, 0, 0, 0],
       );
       await start(app);
-      await app.scrollTo(find.byKey(const Key('live-problem')));
+      await show(app, find.byKey(const Key('live-problem')));
       expect(find.textContaining('The sensor refused'), findsOneWidget);
       expect(find.byKey(const Key('live-running')), findsNothing);
       await app.close();
@@ -363,7 +382,7 @@ void main() {
       app = await open(tester);
       await start(app);
       await app.waitForNoAnswer();
-      await app.scrollTo(find.byKey(const Key('live-problem')));
+      await show(app, find.byKey(const Key('live-problem')));
       expect(find.textContaining('The sensor did not answer'), findsOneWidget);
       expect(find.byKey(const Key('live-running')), findsNothing);
       await app.close();
@@ -411,7 +430,7 @@ void main() {
       await choose(app, find.byKey(const Key('live-stop')));
       expect(find.byKey(const Key('live-running')), findsNothing);
       await app.waitForNoAnswer();
-      await app.scrollTo(find.byKey(const Key('live-unconfirmed')));
+      await show(app, find.byKey(const Key('live-unconfirmed')));
       expect(
         find.textContaining('keeps sending until its time runs out'),
         findsOneWidget,
@@ -435,14 +454,17 @@ void main() {
       expect(find.byKey(const Key('live-extend')), findsNothing);
       await tester.pump(const Duration(seconds: 1));
       await app.settle(2);
-      await app.scrollTo(find.byKey(const Key('live-extend')));
+      await show(app, find.byKey(const Key('live-extend')));
       expect(find.text('Live updates end soon.'), findsOneWidget);
       expect(notifier.shown.single.title, 'Live updates end soon');
       expect(notifier.shown.single.body, contains('Creek Sensor'));
 
       await app.tap(find.byKey(const Key('live-extend')));
       expect(sent(app, liveSubscribeType), hasLength(2));
-      expect(sent(app, liveSubscribeType).last, sent(app, liveSubscribeType).first);
+      expect(
+        sent(app, liveSubscribeType).last,
+        sent(app, liveSubscribeType).first,
+      );
       expect(find.byKey(const Key('live-running')), findsOneWidget);
       expect(find.byKey(const Key('live-extend')), findsNothing);
       await app.close();
@@ -451,16 +473,18 @@ void main() {
     testWidgets('when the time runs out it ends and says so', (tester) async {
       final app = await open(
         tester,
+        notifier: FakeNotifier(),
         noticeBefore: const Duration(milliseconds: 500),
         prepare: (radio) =>
             radio.answers[(0x51, liveSubscribeType)] = (_) => [2, 0],
       );
       await start(app);
-      expect(find.byKey(const Key('live-running')), findsOneWidget);
+      await show(app, find.byKey(const Key('live-running')));
       await tester.pump(const Duration(seconds: 2));
       await app.settle(2);
       expect(find.byKey(const Key('live-running')), findsNothing);
-      await app.scrollTo(
+      await show(
+        app,
         find.text('Live updates ended because the time ran out.'),
       );
       await app.close();

@@ -201,9 +201,7 @@ class _TelemetryScreenState extends ConsumerState<TelemetryScreen> {
             LiveSensorCard(
               nodeKey: widget.nodeKey,
               name: widget.name,
-              readings: latest == null
-                  ? const []
-                  : decodeLpp(latest.data),
+              readings: liveChoices(samples),
             ),
           const SizedBox(height: 8),
           if (latest != null) _Latest(sample: latest),

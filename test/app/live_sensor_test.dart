@@ -1,8 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/live_sensor.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/radio/radio.dart';
+import 'package:notoryx_core/screens/telemetry_live.dart';
 
 void main() {
   group('subscribe request', () {
@@ -98,10 +101,7 @@ void main() {
         () => liveSubscribeRequest(
           tag: 1,
           seconds: 60,
-          thresholds: const [
-            ...three,
-            LiveThreshold(2, LppKind.altitude, 10),
-          ],
+          thresholds: const [...three, LiveThreshold(2, LppKind.altitude, 10)],
         ),
         throwsArgumentError,
       );
@@ -142,13 +142,16 @@ void main() {
   });
 
   group('answer', () {
-    test('gives the seconds granted and the region after two skipped bytes', () {
-      final grant = parseLiveGrant([
-        0x10, 0x0E, 0xAA, 0xBB, ...'ridge'.codeUnits, 0, 0, 0, //
-      ])!;
-      expect(grant.seconds, 3600);
-      expect(grant.region, 'ridge');
-    });
+    test(
+      'gives the seconds granted and the region after two skipped bytes',
+      () {
+        final grant = parseLiveGrant([
+          0x10, 0x0E, 0xAA, 0xBB, ...'ridge'.codeUnits, 0, 0, 0, //
+        ])!;
+        expect(grant.seconds, 3600);
+        expect(grant.region, 'ridge');
+      },
+    );
 
     test('zero seconds is a refusal', () {
       expect(parseLiveGrant([0, 0, 0, 0])!.seconds, 0);
@@ -200,6 +203,27 @@ void main() {
       expect(parseLiveUpdate([1, 2, 3]), isNull);
       expect(parseLiveUpdate(const []), isNull);
     });
+  });
+
+  test('what can be ticked is every reading of the last replies', () {
+    TelemetrySample sample(int id, List<int> data) => TelemetrySample(
+      id: id,
+      radioKey: 'r',
+      nodeKey: 'n',
+      at: id * 60000,
+      data: Uint8List.fromList(data),
+    );
+    final choices = liveChoices([
+      // A full reply, then a live update with only the temperature.
+      sample(1, [2, 104, 90, 2, 103, 0x00, 0xD7, 1, 116, 0x01, 0x86]),
+      sample(2, [2, 103, 0x00, 0xE1]),
+    ]);
+    expect(choices, [
+      const LppReading(1, LppKind.voltage, [3.9]),
+      const LppReading(2, LppKind.temperature, [22.5]),
+      const LppReading(2, LppKind.humidity, [45]),
+    ]);
+    expect(liveChoices(const []), isEmpty);
   });
 
   group('auto refresh choices', () {

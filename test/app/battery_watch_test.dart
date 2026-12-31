@@ -16,14 +16,13 @@ final _t0 = DateTime(2026, 11, 1, 12);
 BatteryReading _r(Duration after, double volts) =>
     (at: _t0.add(after), volts: volts);
 
-TelemetrySample _sample(int id, DateTime at, List<int> data) =>
-    TelemetrySample(
-      id: id,
-      radioKey: 'r',
-      nodeKey: 'n',
-      at: at.millisecondsSinceEpoch,
-      data: Uint8List.fromList(data),
-    );
+TelemetrySample _sample(int id, DateTime at, List<int> data) => TelemetrySample(
+  id: id,
+  radioKey: 'r',
+  nodeKey: 'n',
+  at: at.millisecondsSinceEpoch,
+  data: Uint8List.fromList(data),
+);
 
 /// Cayenne LPP: [volts] on channel 1.
 List<int> _lppVolts(double volts, {int channel = 1}) {
@@ -47,10 +46,7 @@ void main() {
       expect(batteryPercent(3.0), 0);
       expect(batteryPercent(4.2), 100);
       expect(batteryPercent(3.6), closeTo(50, 1e-9));
-      expect(
-        batteryPercent(4.35, chemistry: BatteryChemistry.lipoHv),
-        100,
-      );
+      expect(batteryPercent(4.35, chemistry: BatteryChemistry.lipoHv), 100);
       expect(
         batteryPercent(3.675, chemistry: BatteryChemistry.lipoHv),
         closeTo(50, 1e-9),
@@ -59,7 +55,10 @@ void main() {
         batteryPercent(3.125, chemistry: BatteryChemistry.lifepo4),
         closeTo(50, 1e-9),
       );
-      expect(batteryPercent(3.6, chemistry: BatteryChemistry.lipo), closeTo(50, 1e-9));
+      expect(
+        batteryPercent(3.6, chemistry: BatteryChemistry.lipo),
+        closeTo(50, 1e-9),
+      );
     });
 
     test('stays within 0 and 100', () {
@@ -319,9 +318,7 @@ void main() {
     });
 
     test('too few readings for a trend is not enough readings', () {
-      final s = summarizeBattery([
-        _r(const Duration(days: 5), 4.0),
-      ], now: now);
+      final s = summarizeBattery([_r(const Duration(days: 5), 4.0)], now: now);
       expect(s.status, BatteryStatus.unknown);
       expect(s.percent, closeTo(83.33, 0.01));
     });
@@ -471,8 +468,7 @@ void main() {
 
     test('at most 6 checks in any hour, for everyone together', () {
       final six = [
-        for (var i = 0; i < 6; i++)
-          now.subtract(Duration(minutes: 5 + i * 9)),
+        for (var i = 0; i < 6; i++) now.subtract(Duration(minutes: 5 + i * 9)),
       ];
       expect(
         pickBatteryCheck(

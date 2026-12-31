@@ -58,8 +58,7 @@ const batteryReplaceWithin = Duration(minutes: 10);
 const batteryMaxRepeaters = 128;
 
 /// Volts that can be a real battery reading.
-bool batteryVoltsOk(double volts) =>
-    volts.isFinite && volts > 0 && volts <= 20;
+bool batteryVoltsOk(double volts) => volts.isFinite && volts > 0 && volts <= 20;
 
 /// The battery readings in [samples] (telemetry replies) and [checks]
 /// (status replies), oldest first: the last [batteryKeep] before [now],
@@ -542,10 +541,9 @@ final class BatteryWatchStore {
 
   final MeshStore _store;
 
-  Future<BatteryWatchSettings> settings() async =>
-      BatteryWatchSettings.decode(
-        await _store.setting(BatteryWatchSettings.key),
-      );
+  Future<BatteryWatchSettings> settings() async => BatteryWatchSettings.decode(
+    await _store.setting(BatteryWatchSettings.key),
+  );
 
   Future<void> saveSettings(BatteryWatchSettings s) =>
       _store.saveSetting(BatteryWatchSettings.key, s.encode());
@@ -553,9 +551,8 @@ final class BatteryWatchStore {
   /// Every repeater with saved choices on [radioKey], by its key.
   Future<Map<String, BatteryEntry>> entries(String radioKey) async => {
     for (final MapEntry(:key, :value)
-        in (await _store.watchSettingsWithPrefix(
-          _entryPrefix(radioKey),
-        ).first).entries)
+        in (await _store.watchSettingsWithPrefix(_entryPrefix(radioKey)).first)
+            .entries)
       key: BatteryEntry.decode(value),
   };
 
@@ -753,10 +750,7 @@ final batteryTickProvider = Provider<Duration>(
 ) => (
   title: l10n.battAlertTitle,
   body: switch (alert) {
-    BatteryAlert.low => l10n.battAlertLow(
-      name,
-      (summary.percent ?? 0).round(),
-    ),
+    BatteryAlert.low => l10n.battAlertLow(name, (summary.percent ?? 0).round()),
     BatteryAlert.falling => l10n.battAlertFalling(
       name,
       math.max(1, (summary.daysToEmpty ?? 0).round()),
@@ -923,9 +917,7 @@ final batteryWatchProvider = Provider<void>((ref) {
     lastId = sample.id;
     // What was saved before the app started was looked at then.
     if (first) return;
-    runner
-        .noteResult(sample.radioKey, sample.nodeKey, answered: true)
-        .ignore();
+    runner.noteResult(sample.radioKey, sample.nodeKey, answered: true).ignore();
   });
   ref.onDispose(() {
     timer.cancel();

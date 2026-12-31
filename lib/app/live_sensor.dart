@@ -105,7 +105,12 @@ Uint8List liveSubscribeRequest({
   }
   final out = BytesBuilder()
     ..addByte(liveSubscribeType)
-    ..add([tag & 0xFF, (tag >> 8) & 0xFF, (tag >> 16) & 0xFF, tag >>> 24 & 0xFF])
+    ..add([
+      tag & 0xFF,
+      (tag >> 8) & 0xFF,
+      (tag >> 16) & 0xFF,
+      tag >>> 24 & 0xFF,
+    ])
     ..add([seconds & 0xFF, seconds >> 8])
     ..addByte(0)
     ..addByte(length);

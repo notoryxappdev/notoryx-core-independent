@@ -80,8 +80,7 @@ void main() {
     before: before,
     clock: clock,
     overrides: [
-      if (notifier != null)
-        messageNotifierProvider.overrideWithValue(notifier),
+      if (notifier != null) messageNotifierProvider.overrideWithValue(notifier),
       if (tick != null) batteryTickProvider.overrideWithValue(tick),
     ],
   );
@@ -256,9 +255,7 @@ void main() {
     expect(find.text('83%'), findsNothing);
     expect(find.textContaining('No battery readings yet'), findsOneWidget);
     expect(
-      await app.run(
-        () => loadServerChecks(app.store, app.radioKey, creek.hex),
-      ),
+      await app.run(() => loadServerChecks(app.store, app.radioKey, creek.hex)),
       hasLength(6),
     );
     await app.close();
@@ -273,9 +270,8 @@ void main() {
       notifier: notifier,
       // 3.10 V on channel 1.
       prepare: (radio) => radio.nodeTelemetry[0x42] = [1, 116, 0x01, 0x36],
-      before: (app) => BatteryWatchStore(
-        app.store,
-      ).change(app.radioKey, ridge.hex, (e) => e.copyWith(watched: true)),
+      before: (app) => BatteryWatchStore(app.store)
+          .change(app.radioKey, ridge.hex, (e) => e.copyWith(watched: true)),
     );
     final runner = container(tester).read(batteryWatchRunnerProvider);
     expect(await tick(app, runner), ridge.hex);
@@ -331,9 +327,8 @@ void main() {
       tester,
       notifier: notifier,
       clock: () => now,
-      before: (app) => BatteryWatchStore(
-        app.store,
-      ).change(app.radioKey, ridge.hex, (e) => e.copyWith(watched: true)),
+      before: (app) => BatteryWatchStore(app.store)
+          .change(app.radioKey, ridge.hex, (e) => e.copyWith(watched: true)),
     );
     final runner = container(tester).read(batteryWatchRunnerProvider);
     for (var i = 1; i <= 4; i++) {
@@ -346,9 +341,7 @@ void main() {
       notifier.shown.single.body,
       'Ridge Relay is silent. Checks in a row without an answer: 3.',
     );
-    await app.scrollTo(
-      find.text('Checks in a row without an answer: 4'),
-    );
+    await app.scrollTo(find.text('Checks in a row without an answer: 4'));
     await app.close();
   });
 
@@ -398,7 +391,9 @@ void main() {
     await app.close();
   });
 
-  testWidgets('the repeater\u2019s status page has the same card', (tester) async {
+  testWidgets('the repeater\u2019s status page has the same card', (
+    tester,
+  ) async {
     final app = await open(
       tester,
       before: (app) => history(app, ridge, end: 3.9, perDay: -0.01),

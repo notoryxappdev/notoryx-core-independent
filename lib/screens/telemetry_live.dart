@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app/connection.dart';
 import '../app/live_sensor.dart';
 import '../app/telemetry.dart';
+import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
 
@@ -123,7 +124,10 @@ class _AutoRefreshCardState extends ConsumerState<AutoRefreshCard> {
           children: [
             Semantics(
               header: true,
-              child: Text(l10n.liveAutoTitle, style: theme.textTheme.titleMedium),
+              child: Text(
+                l10n.liveAutoTitle,
+                style: theme.textTheme.titleMedium,
+              ),
             ),
             Text(l10n.liveAutoNote, style: theme.textTheme.bodySmall),
             const SizedBox(height: 8),
@@ -138,8 +142,7 @@ class _AutoRefreshCardState extends ConsumerState<AutoRefreshCard> {
               semanticFormatterCallback: (v) => l10n.liveAutoEvery(v.round()),
               onChanged: _running
                   ? null
-                  : (v) =>
-                        _set((seconds: v.round(), times: _settings.times)),
+                  : (v) => _set((seconds: v.round(), times: _settings.times)),
             ),
             Text(l10n.liveAutoTimes(_settings.times)),
             Slider(
@@ -152,8 +155,7 @@ class _AutoRefreshCardState extends ConsumerState<AutoRefreshCard> {
               semanticFormatterCallback: (v) => l10n.liveAutoTimes(v.round()),
               onChanged: _running
                   ? null
-                  : (v) =>
-                        _set((seconds: _settings.seconds, times: v.round())),
+                  : (v) => _set((seconds: _settings.seconds, times: v.round())),
             ),
             if (_running)
               Padding(
@@ -192,13 +194,32 @@ class _AutoRefreshCardState extends ConsumerState<AutoRefreshCard> {
 /// A clock time like 14:05, with the day in front when it isn't today.
 String liveClock(BuildContext context, DateTime at, DateTime now) {
   final time = TimeOfDay.fromDateTime(at).format(context);
-  final sameDay = at.year == now.year && at.month == now.month && at.day == now.day;
+  final sameDay =
+      at.year == now.year && at.month == now.month && at.day == now.day;
   if (sameDay) return time;
   final date = MaterialLocalizations.of(context).formatShortMonthDay(at);
   return '$date $time';
 }
 
 String _stepText(LiveThreshold t) => formatValue(t.kind, t.step);
+
+/// The readings a sensor is known to have, each with its newest value, from
+/// its last few replies ([samples], oldest first). A live update only
+/// carries what moved, so the newest reply alone can miss some.
+List<LppReading> liveChoices(List<TelemetrySample> samples) {
+  final found = <LppReading>[];
+  for (final sample in samples.reversed.take(20)) {
+    for (final r in decodeLpp(sample.data)) {
+      if (!found.any((f) => f.channel == r.channel && f.kind == r.kind)) {
+        found.add(r);
+      }
+    }
+  }
+  return found..sort((a, b) {
+    final byChannel = a.channel.compareTo(b.channel);
+    return byChannel != 0 ? byChannel : a.kind.value.compareTo(b.kind.value);
+  });
+}
 
 /// Live updates from a sensor: pick the readings to watch and how far each
 /// must move, start, and see what arrives.
@@ -214,7 +235,8 @@ class LiveSensorCard extends ConsumerStatefulWidget {
   final String nodeKey;
   final String name;
 
-  /// The sensor's newest telemetry reply; what can be ticked.
+  /// What the sensor is known to measure (see [liveChoices]); what can be
+  /// ticked.
   final List<LppReading> readings;
 
   @override
@@ -243,11 +265,8 @@ class _LiveSensorCardState extends ConsumerState<LiveSensorCard> {
   Future<void> _editStep(_ReadingId id, String label) async {
     final step = await showDialog<double>(
       context: context,
-      builder: (_) => _StepDialog(
-        title: label,
-        unit: id.kind.unit,
-        current: _step(id),
-      ),
+      builder: (_) =>
+          _StepDialog(title: label, unit: id.kind.unit, current: _step(id)),
     );
     if (step != null && mounted) setState(() => _steps[id] = step);
   }
@@ -292,24 +311,23 @@ class _LiveSensorCardState extends ConsumerState<LiveSensorCard> {
                     ),
                     const SizedBox(width: 6),
                     Expanded(
-                      child: Text(
-                        switch (problem) {
-                          LiveProblem.notConnected =>
-                            l10n.connectToTheRadioFirst,
-                          LiveProblem.couldNotSend =>
-                            l10n.radioCouldNotSendRequest,
-                          LiveProblem.noAnswer => l10n.liveProblemNoAnswer,
-                          LiveProblem.refused => l10n.liveProblemRefused,
-                        },
-                        key: const Key('live-problem'),
-                      ),
+                      child: Text(switch (problem) {
+                        LiveProblem.notConnected => l10n.connectToTheRadioFirst,
+                        LiveProblem.couldNotSend =>
+                          l10n.radioCouldNotSendRequest,
+                        LiveProblem.noAnswer => l10n.liveProblemNoAnswer,
+                        LiveProblem.refused => l10n.liveProblemRefused,
+                      }, key: const Key('live-problem')),
                     ),
                   ],
                 ),
               ),
             if (state.ended) Text(l10n.liveEnded),
             if (state.stopUnconfirmed)
-              Text(l10n.liveStopUnconfirmed, key: const Key('live-unconfirmed')),
+              Text(
+                l10n.liveStopUnconfirmed,
+                key: const Key('live-unconfirmed'),
+              ),
             if (state.active)
               _LiveRunning(
                 state: state,
@@ -330,16 +348,15 @@ class _LiveSensorCardState extends ConsumerState<LiveSensorCard> {
                   ),
                   // A tick that would not fit is refused, with the reason
                   // shown below.
-                  canTick:
-                      used + 2 + r.kind.width <= liveThresholdBudget,
+                  canTick: used + 2 + r.kind.width <= liveThresholdBudget,
                   onTick: (on) => setState(() {
                     final id = (channel: r.channel, kind: r.kind);
                     on ? _ticked.add(id) : _ticked.remove(id);
                   }),
-                  onEdit: () => _editStep(
-                    (channel: r.channel, kind: r.kind),
-                    readingLabel(r, l10n),
-                  ),
+                  onEdit: () => _editStep((
+                    channel: r.channel,
+                    kind: r.kind,
+                  ), readingLabel(r, l10n)),
                 ),
               const SizedBox(height: 4),
               Text(
@@ -468,12 +485,10 @@ class _LiveRunning extends ConsumerWidget {
         Text(l10n.liveUntil(liveClock(context, state.until!, now))),
         if (state.region.isNotEmpty) Text(l10n.liveRegion(state.region)),
         Text(l10n.liveCount(state.count), key: const Key('live-count')),
-        Text(
-          switch (state.lastUpdateAt) {
-            final at? => l10n.liveLastUpdate(liveClock(context, at, now)),
-            null => l10n.liveNoUpdateYet,
-          },
-        ),
+        Text(switch (state.lastUpdateAt) {
+          final at? => l10n.liveLastUpdate(liveClock(context, at, now)),
+          null => l10n.liveNoUpdateYet,
+        }),
         if (state.latest.isNotEmpty) ...[
           const SizedBox(height: 8),
           Text(l10n.liveLatest, style: theme.textTheme.titleSmall),

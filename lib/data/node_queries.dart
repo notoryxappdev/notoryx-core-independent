@@ -136,9 +136,8 @@ class NodeQueries {
 
   /// Everything nodes send with a tag: answers to requests, and updates a
   /// node sends by itself after it was asked to.
-  Stream<BinaryResponse> get tagged => _session.pushes
-      .where((p) => p is BinaryResponse)
-      .cast<BinaryResponse>();
+  Stream<BinaryResponse> get tagged =>
+      _session.pushes.where((p) => p is BinaryResponse).cast<BinaryResponse>();
 
   Future<List<int>?> _request(PublicKey node, List<int> data) async =>
       (await _ask<BinaryResponse>(
