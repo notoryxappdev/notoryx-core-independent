@@ -73,6 +73,19 @@ class NodeQueries {
     return (neighbours: found.values.toList(), total: total);
   }
 
+  /// Asks a repeater only how many nodes it hears directly, without the
+  /// list. Any login is enough.
+  Future<int?> neighbourCount(PublicKey repeater) async {
+    final data = await _request(
+      repeater,
+      neighboursRequest(
+        count: 0,
+        nonce: [for (var i = 0; i < 4; i++) _random.nextInt(256)],
+      ),
+    );
+    return data == null ? null : NeighbourPage.parse(data)?.total;
+  }
+
   /// Asks a repeater or room server who may use it. Needs an admin login.
   Future<List<AccessEntry>?> accessList(PublicKey server) async {
     final data = await _request(server, accessListRequest());
