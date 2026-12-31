@@ -18,6 +18,7 @@ import 'package:notoryx_core/radio/radio.dart';
 
 import '../support/fake_notifier.dart';
 import '../support/fake_radio_link.dart';
+import '../support/open_settings.dart';
 import '../support/scripted_radio.dart';
 
 import 'package:notoryx_core/app/deep_link_handler.dart';
@@ -197,8 +198,7 @@ void main() {
       await connect(tester);
       expect(find.byKey(const ValueKey('area-banner')), findsNothing);
 
-      await tester.tap(find.byTooltip('Radio settings'));
-      await settle(tester);
+      await openAllSettings(tester, settle);
       await tester.scrollUntilVisible(
         find.text('Local mesh settings'),
         200,
@@ -211,8 +211,9 @@ void main() {
       expect(find.textContaining('has no position'), findsOneWidget);
       await tester.tap(find.text('Philadelphia'));
       await settle(tester);
-      // Back through Radio settings to Home, letting each screen leave.
-      for (var i = 0; i < 2; i++) {
+      // Back through All settings and Settings to Home, letting each screen
+      // leave.
+      for (var i = 0; i < 3; i++) {
         await tester.pageBack();
         await settle(tester);
         await settle(tester);

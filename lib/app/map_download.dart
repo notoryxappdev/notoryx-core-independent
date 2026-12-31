@@ -22,6 +22,7 @@ import 'capped_fetch.dart';
 import 'cover_mode.dart';
 import 'map_packs.dart';
 import 'trail_data.dart' show TrailBox;
+import 'demo_mode.dart';
 
 /// The furthest out and closest in that can be downloaded.
 const minMapZoom = 3, maxMapZoom = 18;
@@ -321,6 +322,7 @@ final listedMapAreasProvider = FutureProvider<List<MapArea>>(
 
 /// Deletes the area in [fileName].
 Future<void> deleteMapArea(WidgetRef ref, String fileName) async {
+  refuseInDemo(ref.read(demoModeProvider));
   final dir = await ref.read(mapAreaDirProvider.future);
   final path = p.join(dir.path, p.basename(fileName));
   for (final file in [File(path), File('$path-journal')]) {
@@ -383,6 +385,7 @@ class MapDownloader extends Notifier<MapDownload?> {
   /// is going on.
   Future<MapDownloadEnd?> download(MapAreaPlan plan, {String? into}) async {
     if (state != null) return null;
+    refuseInDemo(ref.read(demoModeProvider));
     final cancel = _cancel = CancelSwitch();
     final total = countTiles(plan);
     state = (name: plan.name, done: 0, failed: 0, total: total);

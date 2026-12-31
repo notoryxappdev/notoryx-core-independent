@@ -674,4 +674,11 @@ void main() {
       expect(opened.last.radioKey, 'aa');
     });
   });
+
+  test('on Linux without a session bus nothing is asked of it', () {
+    const bus = {'DBUS_SESSION_BUS_ADDRESS': 'unix:path=/run/user/1000/bus'};
+    expect(noNotificationBus(linux: true, environment: const {}), isTrue);
+    expect(noNotificationBus(linux: true, environment: bus), isFalse);
+    expect(noNotificationBus(linux: false, environment: const {}), isFalse);
+  });
 }

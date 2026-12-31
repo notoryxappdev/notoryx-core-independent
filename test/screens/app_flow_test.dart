@@ -34,6 +34,7 @@ import 'package:notoryx_core/app/area_messages.dart' show areaMessagesSetting;
 
 import '../support/fake_notifier.dart';
 import '../support/fake_radio_link.dart';
+import '../support/open_settings.dart';
 import '../support/radio_frames.dart';
 import '../support/scripted_radio.dart';
 import '../support/tabs.dart';
@@ -44,6 +45,9 @@ class _FakeConnector implements RadioConnector {
   /// Makes the link each connection gets, like a radio answering again.
   final FakeRadioLink Function() newLink;
   bool failOpen = false;
+
+  /// The one Bluetooth radio that can't be reached.
+  String? failFor;
   final opened = <RadioTarget>[];
 
   @override
@@ -72,7 +76,9 @@ class _FakeConnector implements RadioConnector {
   @override
   Future<RadioLink> open(RadioTarget target) async {
     opened.add(target);
-    if (failOpen) throw const LinkClosedException('radio out of range');
+    if (failOpen || target is BleTarget && target.deviceId == failFor) {
+      throw const LinkClosedException('radio out of range');
+    }
     return newLink();
   }
 }
@@ -222,6 +228,26 @@ void main() {
         MeshStore(db)
             .saveSetting(areaMessagesSetting, '{"on":true,"radius":8}'),
   );
+
+  testWidgets('a switch that fails says so and goes back', (tester) async {
+    await connect(tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(NotoryxApp)),
+    );
+    final name = container.read(radioNameProvider);
+    connector.failFor = 'bb';
+    unawaited(
+      container
+          .read(connectionProvider.notifier)
+          .switchTo(const BleTarget(deviceId: 'bb', label: 'Ridge')),
+    );
+    await settle(tester);
+    expect(find.textContaining('Couldn’t connect to Ridge.'), findsOneWidget);
+    expect(find.textContaining('Going back to $name.'), findsOneWidget);
+    final now = container.read(connectionProvider);
+    expect(((now as Connected).target as BleTarget).deviceId, 'aa');
+    await cleanUp(tester);
+  });
 
   testWidgets('area-limited post on corridor capable firmware', (tester) async {
     final semantics = tester.ensureSemantics();
@@ -559,8 +585,7 @@ void main() {
       await tester.pageBack();
       await settle(tester);
       await goTo(tester, 'Home', settle);
-      await tester.tap(find.byTooltip('Radio settings'));
-      await settle(tester);
+      await openAllSettings(tester, settle);
       await check(tester, 'radio settings');
       await cleanUp(tester);
     });
@@ -571,8 +596,7 @@ void main() {
       radioSetup = (r) => r.areaLimits = true;
       await connect(tester);
       await goTo(tester, 'Home', settle);
-      await tester.tap(find.byTooltip('Radio settings'));
-      await settle(tester);
+      await openAllSettings(tester, settle);
       // In the order they appear, top to bottom.
       const screens = [
         'Local mesh settings',
@@ -660,8 +684,7 @@ void main() {
         await tester.pageBack();
         await settle(tester);
         await goTo(tester, 'Home', settle);
-        await tester.tap(find.byTooltip('Radio settings'));
-        await settle(tester);
+        await openAllSettings(tester, settle);
         await contrast('radio settings');
         expect(failed, isEmpty, reason: failed.join('\n\n'));
         await cleanUp(tester);
@@ -686,8 +709,7 @@ void main() {
       await tester.pageBack();
       await settle(tester);
       await goTo(tester, 'Home', settle);
-      await tester.tap(find.byTooltip('Radio settings'));
-      await settle(tester);
+      await openAllSettings(tester, settle);
       await cleanUp(tester);
     });
 
@@ -1311,8 +1333,7 @@ void main() {
   ) async {
     await connect(tester);
     await goTo(tester, 'Home', settle);
-    await tester.tap(find.byTooltip('Radio settings'));
-    await settle(tester);
+    await openAllSettings(tester, settle);
     await tester.scrollUntilVisible(find.text('Command line'), 200);
     await tester.ensureVisible(find.text('Command line'));
     await settle(tester);
@@ -1477,7 +1498,7 @@ void main() {
     expect(find.textContaining('No radio yet'), findsOneWidget);
     expect(tab('Chats'), findsOneWidget);
     expect(tab('Map'), findsOneWidget);
-    expect(find.byTooltip('Radio settings'), findsOneWidget);
+    expect(find.byTooltip('Settings'), findsOneWidget);
     await cleanUp(tester);
   });
 
@@ -1640,6 +1661,8 @@ void main() {
     ]);
     await settle(tester);
     await goTo(tester, 'Home', settle);
+    await tester.tap(find.byTooltip('Connection'));
+    await settle(tester);
     await tester.tap(find.byTooltip('Connection log'));
     await settle(tester);
     await tester.tap(find.byTooltip('Packets heard'));

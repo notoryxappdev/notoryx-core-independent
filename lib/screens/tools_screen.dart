@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app/area_messages.dart' show areaOfferedProvider;
 import '../app/connection.dart';
 import '../app/cover_mode.dart';
+import '../app/demo_mode.dart';
 import '../app/getting_started.dart';
+import '../app/radios.dart' show maxRadios;
 import '../l10n/l10n.dart';
 import '../theme/core_palette.dart';
 import '../widgets/backdrop.dart';
@@ -20,6 +22,7 @@ import 'area_messages_screen.dart';
 import 'contacts_export_screen.dart';
 import 'corridor_preview_screen.dart';
 import 'node_import_screen.dart';
+import 'signal_stats_screen.dart';
 import 'typed_trace_screen.dart';
 import 'area_screen.dart';
 import 'background_layer.dart';
@@ -30,16 +33,20 @@ import 'channel_directory_screen.dart';
 import 'checklists_screen.dart';
 import 'communities_screen.dart';
 import 'community_presets_screen.dart';
+import 'connect_screen.dart';
 import 'connection_log_screen.dart';
 import 'coverage_page.dart';
 import 'coverage_screen.dart';
 import 'day_replay_screen.dart';
+import 'diagnostics_screen.dart';
 import 'fhss_screen.dart';
 import 'field_guide_screen.dart';
+import 'field_stats_screen.dart';
 import 'filters_screen.dart';
 import 'fleet_screen.dart';
 import 'hop_names_screen.dart';
 import 'identity_key_screen.dart';
+import 'internet_use_screen.dart';
 import 'line_of_sight_screen.dart';
 import 'map_download_screen.dart';
 import 'map_packs_screen.dart';
@@ -57,21 +64,28 @@ import 'radio_settings_screen.dart';
 import 'repeater_changes_screen.dart';
 import 'repeater_ids_screen.dart';
 import 'repeater_ota_screen.dart';
+import 'radios_screen.dart';
 import 'repeater_test_screen.dart';
+import 'rules_screen.dart';
 import 'safety_screen.dart';
 import 'saved_logins_screen.dart';
 import 'sarneg/sarneg_ui.dart';
 import 'saved_networks_screen.dart';
+import 'settings_screen.dart';
 import 'scheduled_screen.dart';
 import 'tak_screen.dart';
 import 'team_setup_screen.dart';
 import 'team_tracking_screen.dart';
+import 'setup_guide_screen.dart';
 import 'terrain_coverage_screen.dart';
 import 'timeline_screen.dart';
 import 'track_log_screen.dart';
 import 'trails_screen.dart';
 import 'trip_hub_screen.dart';
+import 'troubleshooting_screen.dart';
+import 'updates_screen.dart';
 import 'wardrive_screen.dart';
+import 'whats_new_screen.dart';
 import 'who_repeats_me_screen.dart';
 import 'zone_alerts_screen.dart';
 
@@ -143,6 +157,14 @@ final List<ToolEntry> allTools = [
     title: (l) => l.autoReplies,
     subtitle: (l) => l.botsAndAwayMessages,
     page: () => const BotsScreen(),
+  ),
+  ToolEntry(
+    id: 'automation',
+    section: ToolSection.messages,
+    icon: Icons.auto_mode_outlined,
+    title: (l) => l.ruleTitle,
+    subtitle: (l) => l.ruleSubtitle,
+    page: () => const RulesScreen(),
   ),
   ToolEntry(
     id: 'find-channels',
@@ -300,6 +322,14 @@ final List<ToolEntry> allTools = [
     page: () => const FieldGuideScreen(),
   ),
   // Network and repeaters
+  ToolEntry(
+    id: 'radios',
+    section: ToolSection.network,
+    icon: Icons.settings_input_antenna,
+    title: (l) => l.mradioTitle,
+    subtitle: (l) => l.mradioSubtitle(maxRadios),
+    page: () => const RadiosScreen(),
+  ),
   ToolEntry(
     id: 'repeater-test',
     section: ToolSection.network,
@@ -469,6 +499,23 @@ final List<ToolEntry> allTools = [
     needsRadio: true,
   ),
   ToolEntry(
+    id: 'field-stats',
+    section: ToolSection.network,
+    icon: Icons.query_stats,
+    title: (l) => l.statFieldTitle,
+    subtitle: (l) => l.statFieldSubtitle,
+    page: () => const FieldStatsScreen(),
+  ),
+  ToolEntry(
+    id: 'signal-stats',
+    section: ToolSection.network,
+    icon: Icons.signal_cellular_alt,
+    title: (l) => l.statSignalTitle,
+    subtitle: (l) => l.statSignalSubtitle,
+    page: () => const SignalStatsScreen(),
+    needsRadio: true,
+  ),
+  ToolEntry(
     id: 'battery-watch',
     section: ToolSection.network,
     icon: Icons.battery_charging_full,
@@ -511,6 +558,22 @@ final List<ToolEntry> allTools = [
     page: () => const FhssScreen(),
     needsRadio: true,
     minFirmware: cliMinVersionCode,
+  ),
+  ToolEntry(
+    id: 'connection',
+    section: ToolSection.network,
+    icon: Icons.settings_input_antenna,
+    title: (l) => l.connTitle,
+    subtitle: (l) => l.connToolSubtitle,
+    page: () => const ConnectScreen(),
+  ),
+  ToolEntry(
+    id: 'setup-guide',
+    section: ToolSection.network,
+    icon: Icons.flag_outlined,
+    title: (l) => l.setupTitle,
+    subtitle: (l) => l.setupToolSubtitle,
+    page: () => const SetupGuideScreen(),
   ),
   ToolEntry(
     id: 'connection-log',
@@ -596,6 +659,52 @@ final List<ToolEntry> allTools = [
     page: () => const SavedLoginsScreen(),
   ),
   // App
+  ToolEntry(
+    id: 'settings',
+    section: ToolSection.app,
+    icon: Icons.settings_outlined,
+    title: (l) => l.setgTitle,
+    page: () => const SettingsScreen(),
+  ),
+  ToolEntry(
+    id: 'diagnostics',
+    section: ToolSection.app,
+    icon: Icons.monitor_heart_outlined,
+    title: (l) => l.diagTitle,
+    subtitle: (l) => l.diagNote,
+    page: () => const DiagnosticsScreen(),
+  ),
+  ToolEntry(
+    id: 'troubleshooting',
+    section: ToolSection.app,
+    icon: Icons.build_outlined,
+    title: (l) => l.trblTitle,
+    subtitle: (l) => l.trblNote,
+    page: () => const TroubleshootingScreen(),
+  ),
+  ToolEntry(
+    id: 'whats-new',
+    section: ToolSection.app,
+    icon: Icons.auto_awesome_outlined,
+    title: (l) => l.newsTitle,
+    page: () => const WhatsNewScreen(),
+  ),
+  ToolEntry(
+    id: 'updates',
+    section: ToolSection.app,
+    icon: Icons.new_releases_outlined,
+    title: (l) => l.newsUpdates,
+    subtitle: (l) => l.newsUpdatesNote,
+    page: () => const UpdatesScreen(),
+  ),
+  ToolEntry(
+    id: 'privacy',
+    section: ToolSection.app,
+    icon: Icons.privacy_tip_outlined,
+    title: (l) => l.coveragePrivacyTitle,
+    subtitle: (l) => l.privNote,
+    page: () => const InternetUseScreen(),
+  ),
   ToolEntry(
     id: 'radio-settings',
     section: ToolSection.app,
@@ -693,13 +802,15 @@ class _ToolsListState extends ConsumerState<ToolsList> {
       final min => firmware != null && firmware >= min,
     };
     final cover = ref.watch(coverModeProvider);
+    final demo = ref.watch(demoModeProvider);
     final areaLimits = ref.watch(areaOfferedProvider);
     final shown = [
       for (final t in allTools)
         if (t.matches(l10n, _query) &&
             runsOn(t) &&
             (areaLimits || !t.needsAreaLimits) &&
-            !(cover && coverHiddenTools.contains(t.id)))
+            !(cover && coverHiddenTools.contains(t.id)) &&
+            !(demo && demoHiddenTools.contains(t.id)))
           t,
     ];
     return Center(

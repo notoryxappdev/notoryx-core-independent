@@ -19,6 +19,7 @@ List<int> okFrame() => [ResponseCode.ok];
 List<int> errorFrame(RadioErrorCode code) => [ResponseCode.error, code.value];
 
 List<int> selfInfoFrame({
+  List<int>? key,
   String name = 'Test Node',
   double? latitude,
   double? longitude,
@@ -37,7 +38,7 @@ List<int> selfInfoFrame({
   NodeType.chat.value,
   txPower & 0xFF,
   maxTxPower,
-  ...testKey,
+  ...key ?? testKey,
   ...i32(((latitude ?? 0) * 1e6).round()),
   ...i32(((longitude ?? 0) * 1e6).round()),
   multiAcks,

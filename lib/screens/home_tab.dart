@@ -12,6 +12,7 @@ import '../app/radio_connector.dart';
 import '../app/radio_stats.dart';
 import '../app/safety.dart';
 import '../app/telemetry.dart';
+import '../app/whats_new.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
@@ -21,7 +22,6 @@ import '../widgets/core_widgets.dart';
 import '../widgets/radio_hero_card.dart';
 import 'chats_tab.dart';
 import 'connect_screen.dart';
-import 'connection_log_screen.dart';
 import 'coverage_page.dart';
 import 'getting_started_card.dart';
 import 'manage_actions.dart';
@@ -29,8 +29,10 @@ import 'mesh_health_strip.dart';
 import 'own_status_strip.dart';
 import 'path_graph_screen.dart';
 import 'radio_noise_screen.dart';
-import 'radio_settings_screen.dart';
+import 'radios_screen.dart';
 import 'repeater_test_screen.dart';
+import 'settings_screen.dart';
+import 'updates_screen.dart';
 import 'safety_screen.dart';
 import 'search_screen.dart';
 import 'telemetry_screen.dart';
@@ -74,6 +76,7 @@ class HomeTab extends ConsumerWidget {
       if (online) _QuickRow(radioKey: radioKey, onShowNodes: onShowNodes),
       _SafetyBlock(radioKey: radioKey),
       const MeshHealthStrip(),
+      const AppUpdateNote(),
       OwnStatusStrip(radioKey: radioKey, radioName: radioName),
     ];
     final around = [
@@ -87,6 +90,7 @@ class HomeTab extends ConsumerWidget {
         children: [
           // Stays put: Radio settings and Connect are always in reach.
           const _Header(),
+          const RadioSwitcher(),
           Expanded(
             child: LayoutBuilder(
               builder: (context, room) => ListView(
@@ -154,24 +158,32 @@ class _Header extends ConsumerWidget {
             ),
           ),
           IconButton(
-            tooltip: l10n.radioSettings,
-            icon: const Icon(Icons.tune),
-            onPressed: () => _open(context, const RadioSettingsScreen()),
+            tooltip: l10n.setgTitle,
+            icon: Badge(
+              isLabelVisible: ref.watch(newsUnreadProvider).value ?? false,
+              child: const Icon(Icons.tune),
+            ),
+            onPressed: () => _open(context, const SettingsScreen()),
           ),
-          const ConnectionLogButton(),
           if (saved)
             IconButton(
               tooltip: l10n.connectARadio,
               icon: const Icon(Icons.link),
               onPressed: () => _open(context, const ConnectScreen()),
             )
-          else
+          else ...[
+            IconButton(
+              tooltip: l10n.connTitle,
+              icon: const Icon(Icons.settings_input_antenna),
+              onPressed: () => _open(context, const ConnectScreen()),
+            ),
             IconButton(
               tooltip: l10n.disconnect,
               icon: const Icon(Icons.link_off),
               onPressed: () =>
                   ref.read(connectionProvider.notifier).disconnect(),
             ),
+          ],
         ],
       ),
     );
@@ -214,7 +226,12 @@ class _Hero extends ConsumerWidget {
         online: online,
         nodes: nodes,
         volts: online ? volts : null,
-        percent: online && volts != null ? batteryPercent(volts) : null,
+        percent: online && volts != null
+            ? batteryPercent(
+                volts,
+                ref.watch(ownBatteryTypeProvider(radioKey)).value,
+              )
+            : null,
         snr: online ? packet?.snr ?? stats?.lastSnr : null,
         rssi: online ? packet?.rssi ?? stats?.lastRssi : null,
         beat: packet?.at,
@@ -236,6 +253,7 @@ class _Hero extends ConsumerWidget {
     BleTarget() => 'BLE',
     UsbTarget() => 'USB',
     TcpTarget() => 'TCP',
+    DemoTarget() => 'DEMO',
   };
 }
 

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart'
     hide Message;
@@ -14,12 +15,15 @@ import '../radio/protocol/open_check_in.dart';
 import 'app_lock.dart';
 import 'blocking.dart';
 import 'busy_channels.dart';
+import 'collected.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
 import 'gifs.dart';
+import 'heard_twice.dart';
 import 'language.dart';
 import 'message_filters.dart';
 import 'notification_replies.dart';
+import 'radios.dart';
 import 'safety.dart';
 import 'spam_filter.dart';
 
@@ -110,7 +114,10 @@ enum AlertKind {
   mesh('mesh'),
 
   /// Zones, trails and sensor limits.
-  places('places');
+  places('places'),
+
+  /// The person's own automation rules.
+  automation('automation');
 
   const AlertKind(this.id);
 
@@ -125,6 +132,7 @@ enum AlertKind {
     channel => l10n.filterChannels,
     mesh => l10n.alertKindMesh,
     places => l10n.alertKindPlaces,
+    automation => l10n.ruleTitle,
   };
 
   /// What a message or a notice in [chat] is, when nothing makes it special.
@@ -161,6 +169,13 @@ abstract interface class MessageNotifier {
   Future<void> cancel(Iterable<int> ids);
 }
 
+/// Whether a [linux] session has no desktop to hand notifications to, as
+/// when the app is started over a remote shell. Asking then only fails.
+bool noNotificationBus({
+  required bool linux,
+  required Map<String, String> environment,
+}) => linux && (environment['DBUS_SESSION_BUS_ADDRESS'] ?? '').isEmpty;
+
 final class LocalMessageNotifier implements MessageNotifier {
   LocalMessageNotifier(this._l10n);
 
@@ -168,6 +183,12 @@ final class LocalMessageNotifier implements MessageNotifier {
   final AppLocalizations Function() _l10n;
   final _plugin = FlutterLocalNotificationsPlugin();
   void Function(NotificationPayload tapped)? _onOpen;
+
+  /// Whether this is a Linux session with nowhere to show notifications.
+  static bool get _nowhere => noNotificationBus(
+    linux: defaultTargetPlatform == TargetPlatform.linux,
+    environment: Platform.environment,
+  );
 
   /// The language the plugin was last set up in.
   String? _language;
@@ -177,6 +198,7 @@ final class LocalMessageNotifier implements MessageNotifier {
 
   @override
   Future<void> init(void Function(NotificationPayload tapped) onOpen) async {
+    if (_nowhere) return;
     _onOpen = onOpen;
     await _setUp();
     if (Platform.isAndroid) {
@@ -219,6 +241,7 @@ final class LocalMessageNotifier implements MessageNotifier {
         android: const AndroidInitializationSettings('ic_notification'),
         iOS: darwin,
         macOS: darwin,
+        linux: LinuxInitializationSettings(defaultActionName: l10n.linuxOpen),
         windows: const WindowsInitializationSettings(
           appName: 'NOTORYX Independent',
           appUserModelId: 'BastionMesh.NotoryxIndependent',
@@ -273,6 +296,7 @@ final class LocalMessageNotifier implements MessageNotifier {
 
   @override
   Future<void> cancel(Iterable<int> ids) async {
+    if (_nowhere) return;
     for (final id in ids) {
       await _plugin.cancel(id: id);
     }
@@ -301,6 +325,7 @@ final class LocalMessageNotifier implements MessageNotifier {
     String? sender,
     String? draft,
   }) async {
+    if (_nowhere) return;
     final l10n = canReply ? _l10n() : null;
     // The systems get the names of buttons and kinds beforehand. Outside the
     // app itself, which has no [_onOpen], the language isn't known.
@@ -478,14 +503,39 @@ final foregroundCheckProvider = Provider<ForegroundCheck>(
 
 /// Notifies about new messages while a radio is connected.
 final messageAlertsProvider = Provider<void>((ref) {
-  final state = ref.watch(connectionProvider);
-  if (state is! Connected) return;
   final alerts = ref.read(_alertsProvider);
-  final sub = state.sync.incoming.listen(
-    (message) => alerts.onMessage(message, myName: state.radio.self.name),
-  );
-  ref.onDispose(sub.cancel);
+  StreamSubscription<Message>? sub;
+  MeshSync? heard;
+  ref.onDispose(() => unawaited(sub?.cancel()));
+  // Follows at once, so that nothing falls between what a radio had kept and
+  // what it hears next.
+  ref.listen(connectionProvider, fireImmediately: true, (_, state) {
+    final sync = state is Connected ? state.sync : null;
+    if (sync == heard) return;
+    heard = sync;
+    unawaited(sub?.cancel());
+    sub = sync?.incoming.listen((message) {
+      final now = ref.read(connectionProvider);
+      final radio = now is Connected && now.sync == sync ? now.radio : null;
+      final name = (radio ?? sync.radio)?.self.name;
+      if (name != null) unawaited(alerts.onMessage(message, myName: name));
+    });
+  });
 });
+
+/// Notifies about [message], heard by a radio called [myName] that isn't the
+/// one in use, as it would for that one.
+final otherRadioAlertsProvider =
+    Provider<Future<void> Function(Message message, {required String myName})>(
+      (ref) => ref.watch(_alertsProvider).onMessage,
+    );
+
+/// Notifies about what a radio had kept while no phone was there: one
+/// summary, and each call for help on its own.
+final collectedAlertsProvider =
+    Provider<Future<void> Function(CollectedFrom from)>(
+      (ref) => ref.watch(_alertsProvider).onCollected,
+    );
 
 /// Apart from the connection, so what a busy channel has counted is still
 /// summed up after the radio is gone.
@@ -517,18 +567,130 @@ class _MessageAlerts {
     await _sumUpDue();
   }
 
+  /// Messages looked at already: while the radio in use is being switched,
+  /// one can come both ways.
+  final _seen = <int>{};
+
+  bool _isNew(Message message) {
+    if (!_seen.add(message.id)) return false;
+    if (_seen.length > 1000) _seen.remove(_seen.first);
+    return true;
+  }
+
+  Future<void> onCollected(CollectedFrom from) async {
+    final fresh = from.messages.where(_isNew).toList();
+    // The first time all of it is from before: it only counts as unread.
+    if (from.before == null) return;
+    final now = _ref.read(safetyClockProvider)();
+    final twice = _ref.read(heardTwiceProvider);
+    final calls = {
+      for (final m in callsIn(fresh, now: now, before: from.before)) m.id,
+    };
+    final others = <Message>[];
+    for (final m in fresh) {
+      if (await twice.isOwn(m)) continue;
+      final chat = (radioKey: m.radioKey, thread: m.thread);
+      if (_onScreen(chat)) {
+        await twice.noteRead(m);
+        continue;
+      }
+      final isCall = calls.contains(m.id);
+      final how = await _wanted(m, from.radioName, asCall: isCall);
+      if (how == null) continue;
+      if (!isCall) {
+        if (m.textType != TextType.cliData.value) {
+          await twice.once(m, () async => others.add(m));
+        }
+        continue;
+      }
+      final known =
+          sentWhen(m, now: now, before: from.before) == SentWhen.lately;
+      final l10n = _ref.read(appL10nProvider);
+      await twice.once(
+        m,
+        () => _show(
+          m,
+          mentioned: how.mentioned,
+          note: known
+              ? l10n.mradioSentAt(_time(m.sentAt))
+              : l10n.mradioSentUnknown,
+        ),
+      );
+    }
+    if (others.every(
+      (m) => sentWhen(m, now: now, before: from.before) == SentWhen.longAgo,
+    )) {
+      return;
+    }
+    await _showCollected(from, others);
+  }
+
+  static String _time(int seconds) {
+    final t = DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
+    return '${'${t.hour}'.padLeft(2, '0')}:${'${t.minute}'.padLeft(2, '0')}';
+  }
+
+  /// One line for all that [from] had kept, however much it is.
+  Future<void> _showCollected(CollectedFrom from, List<Message> all) async {
+    final locked = parseAppLock(await _store.setting(appLockSetting)).enabled;
+    if (!_ref.mounted) return;
+    final name =
+        _ref.read(radioTitlesProvider)[from.radioKey] ?? from.radioName;
+    await _ref
+        .read(messageNotifierProvider)
+        .show(
+          id: summaryId(from.radioKey, ''),
+          title: locked || name.trim().isEmpty ? 'NOTORYX Core' : name,
+          body: _ref.read(appL10nProvider).mradioCollected(all.length),
+          chat: (thread: '', title: '', isChannel: false),
+          kind: all.any((m) => m.kind == MessageKind.direct)
+              ? AlertKind.direct
+              : AlertKind.channel,
+          radioKey: from.radioKey,
+        );
+  }
+
   Future<void> _alert(Message message, String myName) async {
+    if (!_isNew(message)) return;
+    final twice = _ref.read(heardTwiceProvider);
+    if (await twice.isOwn(message)) return;
     final chat = (radioKey: message.radioKey, thread: message.thread);
-    if (_onScreen(chat) || hiddenReason(message) != null) return;
-    if ((await readBlockList(_store)).blocks(message)) return;
-    final mentioned = mentions(message.body, myName);
+    if (hiddenReason(message) != null) return;
+    if (_onScreen(chat)) return twice.noteRead(message);
+    final how = await _wanted(message, myName);
+    if (how == null) return;
+    final canWait =
+        message.kind == MessageKind.channel &&
+        !how.urgent &&
+        await _store.setting(busyChannelsSetting) != '0';
+    // Two radios can hear one post. Only the first of them tells.
+    await twice.once(message, () async {
+      if (canWait && !_busy.alertsAlone(chat, message.id)) return;
+      await _show(message, mentioned: how.mentioned);
+    });
+  }
+
+  /// How [message] may alert, by what the person hides, blocks and mutes.
+  /// Null when it may not. Unless it is told [asCall], a check-in from
+  /// another app gets no further through a quiet channel than a post.
+  Future<({bool mentioned, bool urgent})?> _wanted(
+    Message message,
+    String myName, {
+    bool asCall = true,
+  }) async {
+    final chat = (radioKey: message.radioKey, thread: message.thread);
+    if (hiddenReason(message) != null) return null;
+    if ((await readBlockList(_store)).blocks(message)) return null;
+    final mentioned = _ref
+        .read(ownRadioNamesProvider(myName))
+        .any((name) => mentions(message.body, name));
     // Someone asking for help through another app is told even in a
     // muted channel.
-    final help = openCheckInNeedsHelp(message.body);
+    final help = asCall && openCheckInNeedsHelp(message.body);
     final urgent = mentioned || mentionsSos(message.body) || help;
     final wanted = await _store.alertsFor(chat.radioKey, chat.thread);
-    if (wanted == ChatAlerts.none && !help) return;
-    if (wanted == ChatAlerts.mentions && !urgent) return;
+    if (wanted == ChatAlerts.none && !help) return null;
+    if (wanted == ChatAlerts.mentions && !urgent) return null;
     // Only the check-in gets this through a quiet channel, and anyone can
     // send one, so it does that once in a while and not for every copy.
     final quiet =
@@ -536,13 +698,8 @@ class _MessageAlerts {
         (wanted == ChatAlerts.mentions &&
             !mentioned &&
             !mentionsSos(message.body));
-    if (help && quiet && !_helpMayBreakQuiet(chat)) return;
-    final canWait =
-        message.kind == MessageKind.channel &&
-        !urgent &&
-        await _store.setting(busyChannelsSetting) != '0';
-    if (canWait && !_busy.alertsAlone(chat, message.id)) return;
-    await _show(message, mentioned: mentioned);
+    if (help && quiet && !_helpMayBreakQuiet(chat)) return null;
+    return (mentioned: mentioned, urgent: urgent);
   }
 
   /// When a check-in from another app last alerted in a quiet channel.
@@ -595,17 +752,21 @@ class _MessageAlerts {
       _ref.read(radioKeyProvider) == chat.radioKey;
 
   /// Shows [message] or, given a [count], that many posts of which it's the
-  /// newest.
+  /// newest. A [note] goes on a line of its own.
   Future<void> _show(
     Message message, {
     bool mentioned = false,
     int? count,
+    String? note,
   }) async {
     final chat = await chatLinkFor(_store, message.radioKey, message.thread);
     // A locked app shouldn't show its messages on the lock screen.
     final locked = parseAppLock(await _store.setting(appLockSetting)).enabled;
     final l10n = _ref.read(appL10nProvider);
     final text = previewText(message.body);
+    // With several radios the title ends with the one that heard it.
+    final radio = _ref.read(radioTitlesProvider)[message.radioKey];
+    final on = radio == null ? '' : ' · $radio';
     final says =
         message.kind == MessageKind.channel && message.senderName != null
         ? '${message.senderName}: $text'
@@ -619,11 +780,12 @@ class _MessageAlerts {
           title: locked
               ? 'NOTORYX Core'
               : mentioned
-              ? l10n.mentionedYou(chat.title)
-              : chat.title,
+              ? '${l10n.mentionedYou(chat.title)}$on'
+              : '${chat.title}$on',
           body: [
             if (count != null) l10n.notifyNewPosts(count),
             if (!locked) says else if (count == null) l10n.newMessageHidden,
+            ?note,
           ].join('\n'),
           chat: chat,
           kind: mentionsSos(message.body) || openCheckInNeedsHelp(message.body)
@@ -659,7 +821,11 @@ Future<void> readChat(
   final showing = await notifier.showing();
   if (showing.isEmpty) return;
   final summary = summaryId(radioKey, thread);
+  final collected = summaryId(radioKey, '');
   await notifier.cancel({
+    if (showing.contains(collected) &&
+        (await store.watchUnreadCounts(radioKey).first).isEmpty)
+      collected,
     if (showing.contains(summary)) summary,
     ...await store.messagesIn(radioKey, thread, showing),
   });

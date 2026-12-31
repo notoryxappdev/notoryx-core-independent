@@ -13,6 +13,8 @@ import 'coverage_hunt_screen.dart';
 import 'hexagons_screen.dart';
 import 'wardrive_screen.dart';
 import 'terrain_coverage_screen.dart';
+import '../app/demo_mode.dart';
+import 'demo_gate.dart';
 
 /// The settings key of the tool shown last.
 const coveragePageKey = 'coverage_page_tool';
@@ -55,6 +57,7 @@ class _CoveragePageState extends ConsumerState<CoveragePage>
   @override
   void initState() {
     super.initState();
+    _tabs; // Made now: dispose may come before the first use.
     unawaited(_restore());
   }
 
@@ -115,6 +118,7 @@ class _CoveragePageState extends ConsumerState<CoveragePage>
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(demoModeProvider)) return const DemoGate();
     final l10n = context.l10n;
     final shown = _shown;
     final capturing = ref.watch(

@@ -53,4 +53,5 @@ String _transport(RadioTarget target) => switch (target) {
   BleTarget() => 'Bluetooth',
   UsbTarget() => 'USB',
   TcpTarget() => 'Wi-Fi (TCP)',
+  DemoTarget() => 'demo (no real radio)',
 };

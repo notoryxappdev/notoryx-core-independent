@@ -5,11 +5,13 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/area_messages.dart';
 import 'package:notoryx_core/app/scheduled_messages.dart';
+import 'package:notoryx_core/app/troubleshooting.dart' show Trouble;
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/radio/radio.dart';
 import 'package:notoryx_core/screens/chats_tab.dart';
 import 'package:notoryx_core/screens/conversation_screen.dart';
 import 'package:notoryx_core/screens/gif_view.dart';
+import 'package:notoryx_core/screens/troubleshooting_screen.dart';
 import 'package:notoryx_core/widgets/linked_text.dart';
 
 import '../support/connected_app.dart';
@@ -666,6 +668,31 @@ void main() {
     await pick(tester, app, 'Delivery details');
     await app.tap(find.text('Send again'));
     expect(app.radio.sentTexts, ['are you there?']);
+    await app.close();
+  });
+
+  testWidgets('a failed message leads to the checks', (tester) async {
+    final app = await openChat(
+      tester,
+      thread: alice,
+      before: (app) async {
+        final id = await app.store.saveOutgoing(
+          app.radioKey,
+          thread: alice,
+          body: 'are you there?',
+          sentAt: 1700000000,
+        );
+        await app.store.markSent(id, attempts: 5);
+        await app.store.markFailed(id);
+      },
+    );
+    await hold(tester, app, 'are you there?');
+    await pick(tester, app, 'Delivery details');
+    await app.tap(find.text('Troubleshooting'));
+    expect(
+      tester.widget<TroubleScreen>(find.byType(TroubleScreen)).trouble,
+      Trouble.notDelivered,
+    );
     await app.close();
   });
 

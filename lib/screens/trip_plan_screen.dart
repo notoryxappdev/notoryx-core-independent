@@ -10,6 +10,8 @@ import '../radio/radio.dart';
 import '../theme/core_palette.dart';
 import '../widgets/backdrop.dart';
 import 'background_layer.dart';
+import '../app/demo_mode.dart';
+import 'demo_gate.dart';
 
 /// The plan of a radio's trip: its name, who is on it, how long someone
 /// may be quiet, and how often to check in.
@@ -78,6 +80,7 @@ class _TripPlanScreenState extends ConsumerState<TripPlanScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(demoModeProvider)) return const DemoGate();
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final radioKey = widget.radioKey;

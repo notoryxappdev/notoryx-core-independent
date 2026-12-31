@@ -114,8 +114,11 @@ void main() {
     );
     final spam = msg(kind: MessageKind.channel, name: 'Spammy');
     expect(s.hides(spam), isFalse);
+    expect(s.hidesName('Spammy'), isFalse);
     await s.setHideFlagged(true);
     expect(s.hides(spam), isTrue);
+    expect(s.hidesName('Spammy'), isTrue);
+    expect(s.hidesName('Sam'), isFalse);
     s.dispose();
 
     respond = (_) => throw Exception('offline');

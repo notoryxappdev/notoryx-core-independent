@@ -15,6 +15,7 @@ import 'package:image/image.dart' as img;
 
 import '../data/data.dart';
 import 'connection.dart';
+import 'picture_check.dart';
 
 /// Settings key prefix for node looks.
 const nodeLookPrefix = 'nodeLook.';
@@ -36,7 +37,9 @@ sealed class NodeLook {
       if (map is! Map) return null;
       if (map['colour'] case final int argb) return NodeColour(Color(argb));
       if (map['photo'] case final String data) {
-        return NodePhoto(base64Decode(data));
+        // It can come from a backup file, so from anywhere.
+        final jpeg = checkedPicture(base64Decode(data), maxSide: 1024);
+        return jpeg == null ? null : NodePhoto(jpeg);
       }
     } on FormatException {
       return null;

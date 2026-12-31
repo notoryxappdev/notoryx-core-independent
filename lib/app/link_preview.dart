@@ -12,6 +12,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'connection.dart';
+import 'picture_check.dart';
 
 const linkPreviewsAutoSetting = 'link_previews_auto';
 
@@ -207,7 +208,7 @@ Future<Uint8List?> fetchLinkImage(
       bytes.add(chunk);
       if (bytes.length > maxLinkImageBytes) return null;
     }
-    return bytes.toBytes();
+    return checkedPicture(bytes.takeBytes());
   } on Object {
     return null;
   } finally {
@@ -220,5 +221,6 @@ final linkImageFetcherProvider = Provider<Future<Uint8List?> Function(Uri)>(
 );
 
 final linkImageProvider = FutureProvider.family<Uint8List?, String>(
-  (ref, url) => ref.read(linkImageFetcherProvider)(Uri.parse(url)),
+  (ref, url) async =>
+      checkedPicture(await ref.read(linkImageFetcherProvider)(Uri.parse(url))),
 );

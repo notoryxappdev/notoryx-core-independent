@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/network_stats_share.dart';
@@ -313,6 +314,25 @@ void main() {
       await sharer.send();
       expect(sent.single['packets'], 1);
       expect(sent.single['nodes'], [_idOf(2)]);
+    });
+
+    test('data in a channel of the person is left out, other data counts', () {
+      final secret = Uint8List.fromList(List.filled(16, 5));
+      Uint8List data(int channel) => Uint8List.fromList([
+        _header(PayloadKind.groupData),
+        0,
+        channel,
+        ...List.filled(20, 1),
+      ]);
+      final mine = sha256.convert(secret).bytes.first;
+      sharer
+        ..own = OwnRadio(key: _keyOf(9), channelSecrets: [secret])
+        ..heard(data(mine), 1);
+      return sharer.send().then((_) {
+        expect(sent, isEmpty);
+        sharer.heard(data(mine ^ 0xFF), 1);
+        return sharer.send().then((_) => expect(sent.single['packets'], 1));
+      });
     });
 
     test('never sends a key, only its short ID', () async {

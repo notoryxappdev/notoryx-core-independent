@@ -1,0 +1,60 @@
+name: Linux build
+
+# Shows the Linux version still builds, and keeps the result for a while. It
+# proves nothing about Bluetooth, USB or the app running on a real PC.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'linux/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/linux-build.yml'
+  pull_request:
+    paths:
+      - 'linux/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/linux-build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    # Named, not "latest": the program needs at least the C library of the
+    # system it was built on, so a newer one would shut out older PCs.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install what the build needs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config \
+            libgtk-3-dev liblzma-dev libsecret-1-dev desktop-file-utils
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.7'
+          cache: true
+
+      - run: desktop-file-validate linux/packaging/com.bastionmesh.notoryx_core.desktop
+      - run: flutter pub get
+      - run: flutter build linux --release
+
+      - name: Pack
+        run: |
+          mkdir dist
+          mv build/linux/x64/release/bundle dist/notoryx-independent
+          cp docs/linux.md LICENSE dist/notoryx-independent/
+          tar -C dist -czf notoryx-independent-linux-x64.tar.gz notoryx-independent
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: notoryx-independent-linux-x64.tar.gz
+          if-no-files-found: error
+          retention-days: 14

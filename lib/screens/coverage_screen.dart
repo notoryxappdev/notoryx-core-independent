@@ -9,6 +9,8 @@ import '../presets/area_presets_provider.dart';
 import '../data/data.dart';
 import 'map_tab.dart' show mapTilesProvider;
 import 'wardrive_screen.dart' show wardriveColor;
+import '../app/demo_mode.dart';
+import 'demo_gate.dart';
 
 /// Wardrive pings as coverage hexagons, and a line-of-sight check.
 class CoverageScreen extends ConsumerStatefulWidget {
@@ -43,6 +45,7 @@ class _CoverageScreenState extends ConsumerState<CoverageScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(demoModeProvider)) return const DemoGate();
     final pings = ref.watch(coveragePingsProvider).value ?? const [];
     final radioKey = ref.watch(radioKeyProvider) ?? '';
     final names = <String, String>{

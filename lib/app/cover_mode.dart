@@ -57,4 +57,15 @@ const coverHiddenTools = {
   // file names.
   'contacts-export',
   'node-import',
+  // Names chats, people and places, and what happened.
+  'automation',
+  // Names servers and shows what others shared through them.
+  'mqtt',
+  // Names the person's radios.
+  'radios',
+  // Tells what this phone connected to, and when.
+  'connection-log',
+  // List who is around and how far off, and what was heard when.
+  'field-stats',
+  'signal-stats',
 };

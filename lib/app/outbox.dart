@@ -82,6 +82,14 @@ final outboxSenderProvider = Provider<void>((ref) {
   final radioKey = sync?.radio?.key;
   final away = ref.watch(awayFromHomeNetworkProvider.select((a) => a != null));
   if (sync == null || radioKey == null || away) return;
+  // Under the cover nothing goes out by itself. It waits until that is off.
+  if (ref.watch(coverModeProvider)) return;
+  ref.onDispose(startOutbox(ref, sync, radioKey));
+});
+
+/// Sends what's waiting for [radioKey] through [sync], and what comes to
+/// wait after. Call what it returns to stop.
+void Function() startOutbox(Ref ref, MeshSync sync, String radioKey) {
   final store = ref.read(storeProvider);
   final gap = ref.read(outboxGapProvider);
   final clock = ref.read(safetyClockProvider);
@@ -126,8 +134,8 @@ final outboxSenderProvider = Provider<void>((ref) {
       running = false;
     }
   });
-  ref.onDispose(() {
+  return () {
     closed = true;
     unawaited(sub.cancel());
-  });
-});
+  };
+}

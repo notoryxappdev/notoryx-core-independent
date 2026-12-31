@@ -6,8 +6,10 @@ import 'package:quick_actions/quick_actions.dart';
 
 import '../app/connection.dart';
 import '../app/deep_link_handler.dart';
+import '../app/demo.dart';
 import '../app/getting_started.dart';
 import '../app/mesh_links.dart';
+import '../app/troubleshooting.dart' show Trouble;
 import '../l10n/l10n.dart';
 import '../widgets/backdrop.dart';
 import '../widgets/core_nav_bar.dart';
@@ -23,10 +25,12 @@ import 'home_tab.dart';
 import 'manage_actions.dart';
 import 'map_tab.dart';
 import 'nodes_tab.dart';
+import 'radios_screen.dart';
 import 'safety_screen.dart';
 import 'search_screen.dart';
 import 'silent_link_banner.dart';
 import 'tools_screen.dart';
+import 'troubleshooting_screen.dart';
 
 /// The main tabs, in the order of the bar along the bottom.
 enum HomeSection { home, chats, nodes, map, more }
@@ -56,7 +60,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Titles need the app's language, which isn't known until now.
-    if (!_shortcutsSet && Platform.isAndroid) {
+    if (!_shortcutsSet && Platform.isAndroid && !ref.read(demoModeProvider)) {
       _shortcutsSet = true;
       _setUpShortcuts();
     }
@@ -68,6 +72,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     const actions = QuickActions();
     actions.initialize((type) {
       if (!mounted) return;
+      ref.read(demoProvider.notifier).stop();
       switch (type) {
         case 'safety':
           Navigator.of(
@@ -201,6 +206,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           child: Column(
             children: [
               const SosBanner(),
+              const SosRadioOffer(),
+              const SafetyMovedBanner(),
               if (connection case Reconnecting(:final attempt, :final error))
                 _ReconnectBanner(attempt: attempt, error: error),
               // Home says the same in its own connect row.
@@ -315,6 +322,12 @@ class _ReconnectBanner extends ConsumerWidget {
                 ],
               ),
             ),
+            if (error != null)
+              IconButton(
+                tooltip: context.l10n.trblTitle,
+                icon: const Icon(Icons.help_outline),
+                onPressed: () => openTrouble(context, Trouble.cannotConnect),
+              ),
             TextButton(
               onPressed: () => ref.read(connectionProvider.notifier).retryNow(),
               child: Text(context.l10n.tryNow),

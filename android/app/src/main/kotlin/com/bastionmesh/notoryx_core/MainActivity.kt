@@ -92,11 +92,7 @@ class MainActivity : FlutterFragmentActivity() {
         widgetChannel?.setMethodCallHandler { call, result ->
             when (call.method) {
                 "update" -> {
-                    StatusWidget.update(
-                        this,
-                        call.argument<String>("status") ?: "",
-                        call.argument<String>("detail") ?: "",
-                    )
+                    StatusWidget.update(this, call.arguments<Map<String, Any?>>() ?: emptyMap())
                     result.success(null)
                 }
                 "takeLaunch" -> {
@@ -128,6 +124,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onDestroy() {
         releaseMulticast()
+        StatusWidget.closed(this)
         super.onDestroy()
     }
 

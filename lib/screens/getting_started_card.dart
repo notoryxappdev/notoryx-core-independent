@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,16 +8,18 @@ import '../app/getting_started.dart';
 import '../l10n/l10n.dart';
 import 'area_screen.dart';
 import 'channel_directory_screen.dart';
-import 'connect_screen.dart';
+import 'chats_tab.dart';
 import 'radio_settings_screen.dart';
 import 'safety_screen.dart';
+import 'setup_guide_screen.dart';
 import 'tools_screen.dart';
 
 String _stepTitle(AppLocalizations l10n, StartStep step) => switch (step) {
   StartStep.connect => l10n.gsConnect,
   StartStep.area => l10n.gsArea,
-  StartStep.profile => l10n.gsProfile,
+  StartStep.profile => l10n.setupNameStep,
   StartStep.channel => l10n.gsChannel,
+  StartStep.message => l10n.setupMessageStep,
   StartStep.safety => l10n.gsSafety,
   StartStep.tools => l10n.gsTools,
 };
@@ -25,15 +29,17 @@ IconData _stepIcon(StartStep step) => switch (step) {
   StartStep.area => Icons.public,
   StartStep.profile => Icons.badge_outlined,
   StartStep.channel => Icons.travel_explore,
+  StartStep.message => Icons.send_outlined,
   StartStep.safety => Icons.health_and_safety_outlined,
   StartStep.tools => Icons.apps,
 };
 
 Widget _stepPage(StartStep step) => switch (step) {
-  StartStep.connect => const ConnectScreen(),
+  StartStep.connect => const SetupGuideScreen(),
   StartStep.area => const AreaScreen(),
   StartStep.profile => const RadioSettingsScreen(),
   StartStep.channel => const ChannelDirectoryScreen(),
+  StartStep.message => const _MessageStepPage(),
   StartStep.safety => const SafetyScreen(),
   StartStep.tools => const ToolsScreen(),
 };
@@ -42,11 +48,13 @@ Widget _stepPage(StartStep step) => switch (step) {
 bool _needsRadio(StartStep step) =>
     step == StartStep.area ||
     step == StartStep.profile ||
+    step == StartStep.message ||
     step == StartStep.channel;
 
 /// A short checklist on Home for someone new: connect, use the
-/// area's settings, name the radio, find a channel, set up safety and look
-/// through the tools. Folded to one line until opened; gone once every step
+/// area's settings, name the radio, find a channel, send a message, set up
+/// safety and look through the tools. A step is ticked by what happened, not
+/// by opening it. Folded to one line until opened; gone once every step
 /// is done or the person hides it.
 class GettingStartedCard extends ConsumerStatefulWidget {
   const GettingStartedCard({super.key});
@@ -58,10 +66,24 @@ class GettingStartedCard extends ConsumerStatefulWidget {
 class _GettingStartedCardState extends ConsumerState<GettingStartedCard> {
   bool _open = false;
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _keep(ref.read(startStepsSeenProvider));
+    });
+  }
+
+  void _keep(Set<StartStep> seen) {
+    if (seen.isEmpty) return;
+    unawaited(ref.read(gettingStartedProvider.notifier).markAllDone(seen));
+  }
+
   Future<void> _openStep(StartStep step) async {
-    final steps = ref.read(gettingStartedProvider.notifier);
-    if (step != StartStep.connect) await steps.markDone(step);
-    if (!mounted) return;
+    // Looking through the tools is the one step that is only looking.
+    if (step == StartStep.tools) {
+      unawaited(ref.read(gettingStartedProvider.notifier).markDone(step));
+    }
     await Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => _stepPage(step)));
   }
@@ -70,6 +92,8 @@ class _GettingStartedCardState extends ConsumerState<GettingStartedCard> {
   Widget build(BuildContext context) {
     final state = ref.watch(gettingStartedProvider).value;
     if (state == null || state.hidden) return const SizedBox.shrink();
+    // A step done once stays done, also when its radio is put away.
+    ref.listen(startStepsSeenProvider, (_, seen) => _keep(seen));
     final done = ref.watch(startStepsDoneProvider);
     final total = StartStep.values.length;
     if (done.length >= total) return const SizedBox.shrink();
@@ -120,6 +144,17 @@ class _GettingStartedCardState extends ConsumerState<GettingStartedCard> {
       ),
     );
   }
+}
+
+/// The chats, to send a first message from.
+class _MessageStepPage extends ConsumerWidget {
+  const _MessageStepPage();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
+    appBar: AppBar(title: Text(context.l10n.chatsTitle)),
+    body: ChatsTab(radioKey: ref.watch(radioKeyProvider) ?? ''),
+  );
 }
 
 class _StepTile extends StatelessWidget {

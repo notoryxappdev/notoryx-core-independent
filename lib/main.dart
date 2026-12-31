@@ -9,6 +9,7 @@ import 'app/bots.dart';
 import 'app/channel_cleanup.dart';
 import 'app/check_in_alarm.dart';
 import 'app/cover_mode.dart';
+import 'app/demo.dart';
 import 'app/coverage_gaps.dart';
 import 'app/coverage_sharing.dart';
 import 'app/home_widget.dart';
@@ -16,9 +17,12 @@ import 'app/keep_alive.dart';
 import 'app/language.dart';
 import 'app/packet_log.dart';
 import 'app/radio_stats.dart';
+import 'app/rule_runner.dart';
+import 'app/radios.dart';
 import 'app/safety.dart';
 import 'app/sos_relay.dart';
 import 'app/scheduled_messages.dart';
+import 'app/signal_stats.dart';
 import 'app/team_tracking.dart';
 import 'app/telemetry.dart';
 import 'app/connection.dart';
@@ -28,6 +32,7 @@ import 'app/tak_feed.dart';
 import 'app/network_stats_sharing.dart';
 import 'app/network_scan.dart';
 import 'app/repeater_changes.dart';
+import 'app/updates.dart';
 import 'app/zone_alerts.dart';
 import 'app/mesh_alerts.dart';
 import 'app/node_cleanup.dart';
@@ -42,8 +47,11 @@ import 'app/outbox.dart';
 import 'l10n/l10n.dart';
 import 'screens/app_lock_screen.dart';
 import 'screens/conversation_screen.dart';
+import 'screens/demo_layer.dart';
 import 'screens/home_screen.dart';
+import 'screens/radios_screen.dart' show radioRefusalText;
 import 'screens/safety_screen.dart';
+import 'widgets/notice.dart';
 import 'app/telemetry_alerts.dart';
 import 'app/db_encryption_control.dart';
 
@@ -76,7 +84,19 @@ class NotoryxApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = ref.watch(appearanceProvider.select((a) => a.theme));
+    // Not the chat text size: that would redraw the whole app at each step.
+    final themes = appThemes(
+      ref.watch(
+        appearanceProvider.select(
+          (a) => (
+            theme: a.theme,
+            chatScale: 1.0,
+            darkOn: a.darkOn,
+            darkTheme: a.darkTheme,
+          ),
+        ),
+      ),
+    );
     // The cover opens on the first screen, not on a chat that was left open.
     ref.listen(coverModeProvider, (_, up) {
       if (!up) return;
@@ -86,17 +106,23 @@ class NotoryxApp extends ConsumerWidget {
         ?..clearSnackBars()
         ..removeCurrentSnackBar();
     });
+    // So Back works in the demo, and leaving it ends on the first screen.
+    ref.listen(demoProvider, (before, now) {
+      if (before == null && now != null) {
+        _navigator.currentState?.popUntil((route) => route.isFirst);
+      }
+    });
     return MaterialApp(
       title: 'NOTORYX Core',
       navigatorKey: _navigator,
       scaffoldMessengerKey: _messenger,
-      theme: themeFor(theme, Brightness.light),
-      darkTheme: themeFor(theme, Brightness.dark),
-      themeMode: theme.mode,
+      theme: themes.light,
+      darkTheme: themes.dark,
+      themeMode: themes.mode,
       locale: ref.watch(languageProvider).value,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      builder: (_, child) => AppLockGate(child: child!),
+      builder: (_, child) => AppLockGate(child: DemoLayer(child: child!)),
       home: const _RadioGate(),
     );
   }
@@ -130,6 +156,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
 
   void _openSafety() {
     if (!mounted) return;
+    ref.read(demoProvider.notifier).stop();
     _navigator.currentState?.popUntil((route) => route.isFirst);
     _navigator.currentState?.push(
       MaterialPageRoute<void>(builder: (_) => const SafetyScreen()),
@@ -138,6 +165,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
 
   Future<void> _openChat(NotificationPayload tapped) async {
     if (!mounted) return;
+    ref.read(demoProvider.notifier).stop();
     // Under the cover a notification opens no chat and leaves no draft.
     if (ref.read(coverModeProvider)) {
       _pending = null;
@@ -148,12 +176,24 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     // Alerts about no one chat (your own radio) just bring the app up.
     final chat = tapped.chat;
     if (!mounted || chat.thread.isEmpty) return;
-    final showing = ref.read(radioKeyProvider);
+    var showing = ref.read(radioKeyProvider);
     if (showing == null || showing.isEmpty) {
       _pending = tapped; // opened once the chats are showing
       return;
     }
     _pending = null;
+    // It came in on another radio: that one has to be in use to show it.
+    final radios = ref.read(radiosProvider);
+    if (tapped.radioKey case final other?
+        when other != showing && await radios.knows(other)) {
+      final refused = await radios.useKey(other);
+      if (!mounted) return;
+      if (refused != null) {
+        return showNotice(context, radioRefusalText(context.l10n, refused));
+      }
+      showing = other;
+    }
+    if (!mounted) return;
     if (!await replies.canOpen(tapped, showing: showing) || !mounted) return;
     _navigator.currentState?.popUntil((route) => route.isFirst);
     _navigator.currentState?.push(
@@ -173,7 +213,9 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     // is watched stands still while another page covers this one.
     ref.listen(messageAlertsProvider, (_, _) {});
     ref.listen(keepAliveWatcherProvider, (_, _) {});
+    ref.listen(radiosProvider, (_, _) {});
     ref.listen(packetLogProvider, (_, _) {});
+    ref.listen(signalStatsProvider, (_, _) {});
     ref.listen(selfTelemetrySamplerProvider, (_, _) {});
     ref.listen(radioStatsSamplerProvider, (_, _) {});
     ref.listen(checkInWatchdogProvider, (_, _) {});
@@ -184,6 +226,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(sosRelayRunnerProvider, (_, _) {});
     ref.listen(scanRestoreProvider, (_, _) {});
     ref.listen(pathRecorderProvider, (_, _) {});
+    ref.listen(updateRunnerProvider, (_, _) {});
     ref.listen(messagePathRecorderProvider, (_, _) {});
     ref.listen(routeHistoryRecorderProvider, (_, _) {});
     ref.listen(journalRecorderProvider, (_, _) {});
@@ -203,6 +246,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(notificationRepliesProvider, (_, _) {});
     ref.listen(filterKeeperProvider, (_, _) {});
     ref.listen(botRunnerProvider, (_, _) {});
+    ref.listen(ruleRunnerProvider, (_, _) {});
     ref.listen(channelCleanerProvider, (_, _) {});
     ref.listen(nodeCleanerProvider, (_, _) {});
     ref.listen(coverageSharingProvider, (_, _) {});
@@ -223,6 +267,20 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
         final tapped = _pending!;
         WidgetsBinding.instance.addPostFrameCallback((_) => _openChat(tapped));
       }
+    });
+    // Said over whatever page is open: the connection page is gone by now.
+    ref.listen(switchFailureProvider, (_, failure) {
+      if (failure == null) return;
+      final l10n = context.l10n;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${l10n.connSwitchFailed(failure.name, failure.back)} '
+            '${connectionErrorText(l10n, failure.error)}',
+          ),
+          duration: const Duration(seconds: 8),
+        ),
+      );
     });
     final state = ref.watch(connectionProvider);
     final saved = ref.watch(savedRadiosProvider);
@@ -255,7 +313,12 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
       _ => _shown,
     };
     return switch (_shown) {
-      (:final key, :final name) => HomeScreen(radioKey: key, radioName: name),
+      (:final key, :final name) => HomeScreen(
+        // Another radio in use starts the page anew.
+        key: ValueKey(ref.watch(radioSwitchesProvider)),
+        radioKey: key,
+        radioName: name,
+      ),
       null => const Scaffold(body: Center(child: CircularProgressIndicator())),
     };
   }

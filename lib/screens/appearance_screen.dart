@@ -14,6 +14,8 @@ import '../app/stale_nodes.dart';
 import 'background_layer.dart';
 import 'coordinates_view.dart';
 import 'gif_view.dart';
+import '../app/demo_mode.dart';
+import 'demo_gate.dart';
 
 /// Pick a theme and the size of chat text.
 class AppearanceScreen extends ConsumerWidget {
@@ -21,9 +23,9 @@ class AppearanceScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(demoModeProvider)) return const DemoGate();
     final look = ref.watch(appearanceProvider);
     final notifier = ref.read(appearanceProvider.notifier);
-    final index = chatScales.indexOf(look.chatScale);
     return BackgroundLayer(
       scene: BackdropScene.more,
       themeOnly: true,
@@ -52,14 +54,14 @@ class AppearanceScreen extends ConsumerWidget {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   Slider(
-                    value: (index < 0 ? 1 : index).toDouble(),
-                    max: chatScales.length - 1.0,
-                    divisions: chatScales.length - 1,
+                    value: look.chatScale,
+                    min: chatScaleMin,
+                    max: chatScaleMax,
+                    divisions: 20,
                     label: '${(look.chatScale * 100).round()}%',
-                    semanticFormatterCallback: (_) => context.l10n
-                        .percentSpoken((look.chatScale * 100).round()),
-                    onChanged: (v) =>
-                        notifier.setChatScale(chatScales[v.round()]),
+                    semanticFormatterCallback: (v) =>
+                        context.l10n.percentSpoken((v * 100).round()),
+                    onChanged: notifier.setChatScale,
                   ),
                   MediaQuery(
                     data: MediaQuery.of(context).copyWith(
@@ -76,28 +78,62 @@ class AppearanceScreen extends ConsumerWidget {
             const Divider(),
             const BackgroundSection(),
             const Divider(),
-            RadioGroup<AppThemeChoice>(
-              groupValue: look.theme,
-              onChanged: (t) {
-                if (t != null) notifier.setTheme(t);
-              },
-              child: Column(
-                children: [
-                  for (final t in AppThemeChoice.values)
-                    RadioListTile<AppThemeChoice>(
-                      value: t,
-                      title: Text(t.label(context.l10n)),
-                      subtitle: Text(t.description(context.l10n)),
-                      secondary: ThemeSwatch(t),
-                    ),
-                ],
-              ),
+            _ThemeList(chosen: look.theme, onChosen: notifier.setTheme),
+            const Divider(),
+            SwitchListTile(
+              key: const ValueKey('dark-theme'),
+              secondary: const Icon(Icons.dark_mode_outlined),
+              title: Text(context.l10n.darkSwitch),
+              subtitle: Text(context.l10n.darkSwitchNote),
+              value: look.darkOn,
+              onChanged: notifier.setDarkOn,
             ),
+            if (look.darkOn)
+              _ThemeList(
+                chosen: look.darkTheme,
+                onChosen: notifier.setDarkTheme,
+                keyPrefix: 'dark-',
+              ),
           ],
         ),
       ),
     );
   }
+}
+
+/// Every theme, with [chosen] marked.
+class _ThemeList extends StatelessWidget {
+  const _ThemeList({
+    required this.chosen,
+    required this.onChosen,
+    this.keyPrefix = '',
+  });
+
+  final AppThemeChoice chosen;
+  final void Function(AppThemeChoice theme) onChosen;
+
+  /// Tells the rows of two lists on one page apart.
+  final String keyPrefix;
+
+  @override
+  Widget build(BuildContext context) => RadioGroup<AppThemeChoice>(
+    groupValue: chosen,
+    onChanged: (t) {
+      if (t != null) onChosen(t);
+    },
+    child: Column(
+      children: [
+        for (final t in AppThemeChoice.values)
+          RadioListTile<AppThemeChoice>(
+            key: ValueKey('${keyPrefix}theme-${t.name}'),
+            value: t,
+            title: Text(t.label(context.l10n)),
+            subtitle: Text(t.description(context.l10n)),
+            secondary: ThemeSwatch(t),
+          ),
+      ],
+    ),
+  );
 }
 
 /// How long a node can go unheard before the lists and map mark it stale.

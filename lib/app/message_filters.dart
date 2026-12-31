@@ -14,7 +14,7 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/data.dart';
-import '../radio/protocol/mesh_photo.dart';
+import '../radio/protocol/colour_photo.dart';
 import 'blocking.dart';
 import 'bots.dart' show isSafetyTraffic;
 import 'connection.dart';
@@ -177,7 +177,7 @@ bool _onlyLikeItself(String text) =>
     !_letter.hasMatch(text) ||
     text.contains('meshcore://') ||
     sharedPosition(text) != null ||
-    photoIdIn(text) != null;
+    anyPhotoIdIn(text) != null;
 
 /// Three letters at a time, with every number the same, so the usual small
 /// changes to a copied text don't matter.
@@ -224,17 +224,34 @@ final class FilterSetup {
   /// sender already posted the same often enough.
   String? verdict(Message m, {String? myName, bool isRepeat = false}) {
     if (!canHide(m)) return null;
-    final post = _Folded(m.body, m.senderName);
+    return verdictOn(
+      m.body,
+      sender: m.senderName,
+      myName: myName,
+      isRepeat: isRepeat,
+    );
+  }
+
+  /// The same for a channel post from someone else that isn't a stored
+  /// message, by its [body] and [sender].
+  String? verdictOn(
+    String body, {
+    String? sender,
+    String? myName,
+    bool isRepeat = false,
+  }) {
+    if (neverHidden(body)) return null;
+    final post = _Folded(body, sender);
     for (final rule in rules) {
       if (rule.on && rule._matches(post)) {
         return '${HiddenKind.rule.name}:${rule.words}';
       }
     }
-    if (mentions(m.body, myName)) return null;
+    if (mentions(body, myName)) return null;
     if (repeats && isRepeat) return HiddenKind.repeat.name;
     // Everyone's check-ins read the same.
-    if (_spam.isEmpty || isSafetyTraffic(m.body)) return null;
-    final it = _shingles(m.body);
+    if (_spam.isEmpty || isSafetyTraffic(body)) return null;
+    final it = _shingles(body);
     double best(List<Set<String>> examples) =>
         examples.fold(0, (top, e) => math.max(top, _likeness(it, e)));
     final asSpam = best(_spam);

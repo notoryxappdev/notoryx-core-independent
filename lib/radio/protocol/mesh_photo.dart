@@ -13,17 +13,27 @@ const maxPhotoBytes = 1500;
 /// Longest side of a sent photo, in pixels.
 const photoSide = 64;
 
-const _magic = [0x4E, 0x58, 0x02]; // "NX", photo chunk
+/// How each piece of a grey photo begins.
+const greyMagic = [0x4E, 0x58, 0x02]; // "NX", photo chunk
 const _headerBytes = 3 + 4 + 1 + 1;
 
+/// The most a radio takes in one channel datagram and can hand over to an
+/// app, which is a little less than fits on the air.
+const photoPieceRoom = 163;
+
 /// Payload room in one channel datagram.
-const photoChunkBytes = 165 - _headerBytes;
+const photoChunkBytes = photoPieceRoom - _headerBytes;
 
 /// [source] (any common image format) as a tiny greyscale JPEG, or null if
 /// it can't be read or made small enough.
 Uint8List? encodeMeshPhoto(Uint8List source) {
   final decoded = img.decodeImage(source);
-  if (decoded == null) return null;
+  return decoded == null ? null : greyJpeg(img.bakeOrientation(decoded));
+}
+
+/// [decoded] as a tiny greyscale JPEG, or null if it can't be made small
+/// enough.
+Uint8List? greyJpeg(img.Image decoded) {
   final small = decoded.width >= decoded.height
       ? img.copyResize(decoded, width: photoSide)
       : img.copyResize(decoded, height: photoSide);
@@ -54,7 +64,7 @@ List<Uint8List> photoChunks(int id, Uint8List jpeg) {
   return [
     for (var i = 0; i < count; i++)
       Uint8List.fromList([
-        ..._magic,
+        ...greyMagic,
         id & 0xFF,
         (id >> 8) & 0xFF,
         (id >> 16) & 0xFF,
@@ -75,7 +85,7 @@ typedef PhotoPiece = ({int id, int index, int count, Uint8List data});
 PhotoPiece? parsePhotoChunk(Uint8List payload) {
   if (payload.length <= _headerBytes) return null;
   for (var i = 0; i < 3; i++) {
-    if (payload[i] != _magic[i]) return null;
+    if (payload[i] != greyMagic[i]) return null;
   }
   final id = ByteData.sublistView(payload, 3, 7).getUint32(0, Endian.little);
   final index = payload[7];

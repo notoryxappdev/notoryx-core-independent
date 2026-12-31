@@ -15,13 +15,17 @@ import 'package:latlong2/latlong.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
+import 'automated_text.dart';
 import 'battery_level.dart';
+import 'collected.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
 import 'notifications.dart';
 import 'position.dart';
 import 'safety.dart';
 import 'text_folding.dart';
+import 'demo_mode.dart';
+import 'language.dart';
 
 /// The longest name a trip can have, in characters.
 const maxTripNameLength = 48;
@@ -579,13 +583,17 @@ final tripNowProvider = StreamProvider.autoDispose<DateTime>((ref) async* {
   yield* Stream.periodic(const Duration(seconds: 30), (_) => clock());
 });
 
-/// The newest message that came from one person, or null.
+/// The newest message that one person wrote themself, or null.
 final tripLastMessageProvider = StreamProvider.autoDispose
     .family<Message?, ({String radioKey, String key})>(
       (ref, who) => ref
           .watch(storeProvider)
           .watchThread(who.radioKey, Threads.direct(who.key), newest: 30)
-          .map((thread) => thread.where((m) => !m.outgoing).lastOrNull),
+          .map(
+            (thread) => thread
+                .where((m) => !m.outgoing && !isAutomated(m.body))
+                .lastOrNull,
+          ),
     );
 
 final _heardTimesProvider = StreamProvider.autoDispose
@@ -633,7 +641,13 @@ final tripBatteryProvider = Provider<Future<int?> Function()>(
       final reply = await state.sync.batteryAndStorage().timeout(
         const Duration(seconds: 5),
       );
-      return batteryPercent(reply.millivolts / 1000);
+      final key = state.radio.key;
+      return batteryPercent(
+        reply.millivolts / 1000,
+        BatteryChemistry.tryFrom(
+          await ref.read(storeProvider).setting(ownBatteryTypeSetting(key)),
+        ),
+      );
     } on Object {
       return null;
     }
@@ -769,17 +783,22 @@ class TripController {
   /// Starts the trip, and the check-in timer when the plan has one. The
   /// readiness checks are the caller's to run first.
   Future<void> start() async {
+    if (_ref.read(demoModeProvider)) {
+      throw SafetyException(_ref.read(appL10nProvider).demoNoSafety);
+    }
     await loadedSafety(_ref);
     final plan = await _trips.plan();
     if (plan.started) return;
     final now = _now();
+    // First: a trip whose timer was refused must not look like one that is
+    // being watched over.
+    if (plan.every case final every?) {
+      await _ref.read(safetyProvider.notifier).startTimer(every);
+    }
     await _trips.changePlan((plan) => plan.copyWith(startedAt: now));
     await _trips.add(
       TripLogEntry(at: now, kind: TripLogKind.started, text: plan.name),
     );
-    if (plan.every case final every?) {
-      await _ref.read(safetyProvider.notifier).startTimer(every);
-    }
   }
 
   /// Ends the trip and stops the check-in timer.
@@ -839,17 +858,11 @@ final tripRecorderProvider = Provider<void>((ref) {
     String? who,
   }) async {
     if (radioKey == null) return;
+    final at = ref.read(safetyClockProvider)();
     try {
       final trips = ref.read(tripStoreProvider(radioKey));
       if (!(await trips.plan()).started) return;
-      await trips.add(
-        TripLogEntry(
-          at: ref.read(safetyClockProvider)(),
-          kind: kind,
-          text: text,
-          who: who,
-        ),
-      );
+      await trips.add(TripLogEntry(at: at, kind: kind, text: text, who: who));
     } on Object catch (e) {
       if (ref.mounted) ref.read(connectionLogProvider).add('trip log: $e');
     }
@@ -885,7 +898,18 @@ final tripRecorderProvider = Provider<void>((ref) {
   String? keyOf(RadioConnectionState? state) =>
       state is Connected ? state.radio.key : null;
 
-  ref.onDispose(() => unawaited(incoming?.cancel()));
+  // What the radio had kept was received too, when it came.
+  final collected = ref.read(collectedProvider).stream.listen((from) {
+    if (from.radioKey != ref.read(radioKeyProvider)) return;
+    for (final m in from.messages) {
+      unawaited(heard(m));
+    }
+  });
+
+  ref.onDispose(() {
+    unawaited(incoming?.cancel());
+    unawaited(collected.cancel());
+  });
   listenTo(ref.read(connectionProvider));
   ref.listen(connectionProvider, (before, now) {
     listenTo(now);

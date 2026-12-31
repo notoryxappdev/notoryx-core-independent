@@ -49,12 +49,15 @@ import '../app/wardrive.dart';
 import 'wardrive_screen.dart';
 import '../app/team_tracking.dart' show setTeamLayer, teamLayerProvider;
 import 'team_tracking_screen.dart' show TeamLayer;
+import '../app/demo_mode.dart';
+import 'demo_gate.dart';
 
 export '../app/position.dart' show phonePositionProvider;
 
 /// The map's base tiles, saved as they're viewed so they work offline
 /// later. Tests replace this with nothing so they don't hit the network.
 final mapTilesProvider = Provider<Widget?>((ref) {
+  if (ref.watch(demoModeProvider)) return const DemoMapNote();
   // Wait for the saved tiles: the first tile layer fixes where they live.
   final cache = ref.watch(mapCacheProvider).value;
   if (cache == null) return null;
@@ -485,7 +488,7 @@ class _MapTabState extends ConsumerState<MapTab> {
           ),
           children: [
             if (tiles != null)
-              theme.brightness == Brightness.dark
+              theme.brightness == Brightness.dark && !ref.read(demoModeProvider)
                   ? ColorFiltered(colorFilter: _nightTiles, child: tiles)
                   : tiles,
             if (trail.length > 1)

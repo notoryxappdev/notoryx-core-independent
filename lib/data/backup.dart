@@ -31,6 +31,10 @@ typedef BackupInfo = ({
 /// What a restore brought back.
 typedef RestoreSummary = ({int radios, int messages, int contacts});
 
+/// The start of the settings holding packets that wait for an MQTT server.
+/// They aren't restored: most went out since the backup was made.
+const mqttWaitingPrefix = 'mqttwait:';
+
 /// The plain (unsealed) payload: header, then the gzipped database.
 Future<Uint8List> backupPayload(
   MeshDatabase db, {
@@ -162,6 +166,15 @@ Future<RestoreSummary> restoreDatabase(
             updateKind: UpdateKind.insert,
           );
         }
+        await live.customUpdate(
+          'DELETE FROM main.settings WHERE substr("key", 1, ?) = ?',
+          variables: [
+            Variable.withInt(mqttWaitingPrefix.length),
+            Variable.withString(mqttWaitingPrefix),
+          ],
+          updates: {live.settings},
+          updateKind: UpdateKind.delete,
+        );
         // What was waiting when the backup was made may have gone out since,
         // so the person decides about it.
         await live.customUpdate(

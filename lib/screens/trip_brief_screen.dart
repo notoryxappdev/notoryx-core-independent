@@ -9,6 +9,8 @@ import '../data/data.dart';
 import '../radio/radio.dart';
 import '../l10n/l10n.dart';
 import 'pin_pad.dart';
+import '../app/demo_mode.dart';
+import 'demo_gate.dart';
 
 /// Writes down where you're going and sends it to your main chat and trip
 /// contacts as one message.
@@ -97,6 +99,7 @@ class _TripBriefScreenState extends ConsumerState<TripBriefScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(demoModeProvider)) return const DemoGate();
     // This screen would give the cover away, so it asks for the real PIN.
     if (ref.watch(coverModeProvider)) return const CoverGate();
     final brief = _brief;

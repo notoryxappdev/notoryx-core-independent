@@ -9,6 +9,8 @@ import '../data/core_import.dart';
 import '../l10n/l10n.dart';
 import 'key_loss_guard.dart';
 import 'pin_pad.dart';
+import '../app/demo_mode.dart';
+import 'demo_gate.dart';
 
 /// Save everything to an encrypted file, or bring it back on a new phone.
 class BackupScreen extends ConsumerStatefulWidget {
@@ -162,6 +164,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(demoModeProvider)) return const DemoGate();
     // This screen would give the cover away, so it asks for the real PIN.
     if (ref.watch(coverModeProvider)) return const CoverGate();
     final theme = Theme.of(context);

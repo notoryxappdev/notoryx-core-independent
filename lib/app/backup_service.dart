@@ -11,11 +11,16 @@ import '../data/backup_crypto.dart';
 import '../data/core_import.dart';
 import 'about.dart';
 import 'connection.dart';
+import 'demo_mode.dart';
 import 'language.dart';
 import 'db_encryption_control.dart';
 import 'message_filters.dart';
+import 'mqtt_servers.dart';
 import 'quick_messages.dart';
+import 'radios.dart';
 import 'safety.dart';
+import 'safety_radios.dart';
+import 'slot_settings.dart';
 
 /// Saving and picking backup files. The app uses the system file dialogs;
 /// tests swap in a fake.
@@ -81,6 +86,7 @@ class BackupService {
   /// Makes an encrypted backup of everything and asks where to save it.
   /// Returns false if the person cancelled the save.
   Future<bool> backUp(String password) async {
+    refuseInDemo(_ref.read(demoModeProvider));
     final db = _ref.read(databaseProvider);
     final temp = await _ref.read(backupTempProvider.future);
     final app = await _ref.read(appVersionProvider.future);
@@ -101,7 +107,10 @@ class BackupService {
   }
 
   /// Asks for a backup file. Null if cancelled.
-  Future<Uint8List?> pick() => _ref.read(backupFilesProvider).pick();
+  Future<Uint8List?> pick() async {
+    refuseInDemo(_ref.read(demoModeProvider));
+    return _ref.read(backupFilesProvider).pick();
+  }
 
   /// Opens a picked file with its password. Throws [BackupException].
   Future<OpenedBackup> open(Uint8List file, String password) async {
@@ -118,6 +127,7 @@ class BackupService {
     Uint8List file,
     String password,
   ) async {
+    refuseInDemo(_ref.read(demoModeProvider));
     final messages = await Isolate.run(
       () => coreHistory(openCoreBackup(file, password)),
     );
@@ -139,10 +149,14 @@ class BackupService {
   }
 
   Future<RestoreSummary> restore(OpenedBackup backup) async {
+    refuseInDemo(_ref.read(demoModeProvider));
     final state = _ref.read(connectionProvider);
-    if (state is! Disconnected && state is! ViewingSaved) {
+    if (state is! Disconnected && state is! ViewingSaved ||
+        _ref.read(otherRadiosProvider).any((r) => r.live)) {
       throw BackupException(_ref.read(appL10nProvider).disconnectRadioFirst);
     }
+    // While it can still be told which server it is for.
+    await _ref.read(mqttServerEditorProvider).bindEarlierPassword();
     final summary = await restoreDatabase(
       _ref.read(databaseProvider),
       backup.sqlite,
@@ -150,8 +164,13 @@ class BackupService {
     );
     // These hold settings they read once.
     _ref
+      ..invalidate(slotSettingsMovedProvider)
       ..invalidate(safetyProvider)
-      ..invalidate(quickMessagesProvider);
+      ..invalidate(quickMessagesProvider)
+      ..invalidate(sosOnAllProvider);
+    if (_ref.exists(radiosProvider)) {
+      await _ref.read(radiosProvider).readAgain();
+    }
     return summary;
   }
 }

@@ -6,10 +6,12 @@ import 'package:url_launcher/url_launcher.dart';
 import '../app/link_preview.dart';
 import '../l10n/l10n.dart';
 import 'notice.dart';
+import '../app/demo_mode.dart';
 
 /// Opens a page in the browser, and says whether that worked.
 final pageOpenerProvider = Provider<Future<bool> Function(Uri page)>(
   (ref) => (page) async {
+    if (ref.read(demoModeProvider)) return false;
     try {
       return await launchUrl(page, mode: LaunchMode.externalApplication);
     } on Object {

@@ -39,4 +39,9 @@ void main() {
     expect(linux.first, '-F');
     expect(linux, containsAll(['raw', '-echo', 'clocal']));
   });
+
+  test('a port that is there but not allowed is told apart', () {
+    expect(isPortRefusal('stty: /dev/ttyACM0: Permission denied'), isTrue);
+    expect(isPortRefusal('stty: /dev/ttyACM0: No such device'), isFalse);
+  });
 }

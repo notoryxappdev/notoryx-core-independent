@@ -107,4 +107,72 @@ void main() {
   test('a kept saved theme still loads', () async {
     expect(await loadWith('automatic'), AppThemeChoice.automatic);
   });
+
+  group('a theme of its own for dark mode', () {
+    late MeshDatabase db;
+    setUp(() {
+      db = MeshDatabase.inMemory();
+      addTearDown(db.close);
+    });
+
+    Future<ProviderContainer> open() async {
+      final c = ProviderContainer(
+        overrides: [databaseProvider.overrideWithValue(db)],
+      );
+      addTearDown(c.dispose);
+      c.read(appearanceProvider);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      return c;
+    }
+
+    test('is off at first, and then everything is as before', () async {
+      final look = (await open()).read(appearanceProvider);
+      expect(look.darkOn, isFalse);
+      expect(appThemes(look).mode, AppThemeChoice.blackout.mode);
+    });
+
+    test('follows the phone, and is remembered while off', () async {
+      final a = (await open()).read(appearanceProvider.notifier);
+      await a.setTheme(AppThemeChoice.tactical);
+      await a.setDarkOn(true);
+      await a.setDarkTheme(AppThemeChoice.okabeIto);
+      final b = await open();
+      final themes = appThemes(b.read(appearanceProvider));
+      expect(themes.mode, ThemeMode.system);
+      expect(
+        themes.light.colorScheme,
+        schemeFor(AppThemeChoice.tactical, Brightness.light),
+      );
+      expect(
+        themes.dark.colorScheme,
+        schemeFor(AppThemeChoice.okabeIto, Brightness.dark),
+      );
+      await b.read(appearanceProvider.notifier).setDarkOn(false);
+      final c = await open();
+      expect(c.read(appearanceProvider).darkOn, isFalse);
+      expect(c.read(appearanceProvider).darkTheme, AppThemeChoice.okabeIto);
+      expect(
+        appThemes(c.read(appearanceProvider)).mode,
+        AppThemeChoice.tactical.mode,
+      );
+    });
+
+    test('starts with one that differs from the main theme', () async {
+      final a = (await open()).read(appearanceProvider.notifier);
+      await a.setTheme(AppThemeChoice.nightOps);
+      await a.setDarkOn(true);
+      expect(
+        (await open()).read(appearanceProvider).darkTheme,
+        AppThemeChoice.blackout,
+      );
+    });
+  });
+
+  test('chat text stays within its limits', () {
+    expect(tidyChatScale(5), 1.8);
+    expect(tidyChatScale(0.1), 0.8);
+    expect(tidyChatScale(1.16), 1.15);
+    expect(tidyChatScale(0.8), 0.8);
+    expect(tidyChatScale(double.nan), 1);
+  });
 }

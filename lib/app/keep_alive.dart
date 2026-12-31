@@ -5,7 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'connection.dart';
+import 'cover_mode.dart';
 import 'language.dart';
+import 'radios.dart';
 import '../l10n/l10n.dart';
 
 /// Keeps the app running in the background while it holds a radio, and
@@ -77,6 +79,41 @@ String? keepAliveText(RadioConnectionState state, [AppLocalizations? l10n]) =>
       Connecting() || Disconnected() || ViewingSaved() => null,
     };
 
+/// [keepAliveText] with the radios [others] beside the one in use. It names
+/// none of them, and is there until the last one is let go of.
+String? keepAliveTextForAll(
+  RadioConnectionState state,
+  List<OtherRadio> others,
+  AppLocalizations l10n,
+) {
+  if (others.isEmpty) return keepAliveText(state, l10n);
+  // By key: for a moment while they trade places, one can be in both.
+  final connected = <String?>{}, all = <Object?>{};
+  final live = keepAliveText(state, l10n) != null;
+  if (state case Connected(:final radio)) {
+    connected.add(radio.key);
+    all.add(radio.key);
+  } else if (state case Reconnecting(:final radioKey)) {
+    all.add(radioKey);
+  }
+  for (final r in others) {
+    all.add(r.radioKey ?? r.id);
+    if (r.connected) connected.add(r.radioKey);
+  }
+  if (!live && !others.any((r) => r.live)) return null;
+  return l10n.mradioKeepAlive(connected.length, all.length);
+}
+
+/// [keepAliveTextForAll] under the cover: what one radio alone would say, as
+/// nobody may see that there are others.
+String? keepAliveTextCovered(
+  RadioConnectionState state,
+  List<OtherRadio> others,
+  AppLocalizations l10n,
+) =>
+    keepAliveText(state, l10n) ??
+    (others.any((r) => r.live) ? l10n.mradioConnected : null);
+
 /// Holds the app in the background while a radio is connected or being
 /// got back, and lets it go once the person disconnects.
 final keepAliveWatcherProvider = Provider<void>((ref) {
@@ -84,7 +121,14 @@ final keepAliveWatcherProvider = Provider<void>((ref) {
   final log = ref.read(connectionLogProvider);
   String? shown;
   void apply(RadioConnectionState state) {
-    final text = keepAliveText(state, ref.read(appL10nProvider));
+    final say = ref.read(coverModeProvider)
+        ? keepAliveTextCovered
+        : keepAliveTextForAll;
+    final text = say(
+      state,
+      ref.read(otherRadiosProvider),
+      ref.read(appL10nProvider),
+    );
     if (text == shown) return;
     shown = text;
     log.add(
@@ -96,6 +140,10 @@ final keepAliveWatcherProvider = Provider<void>((ref) {
 
   apply(ref.read(connectionProvider));
   ref.listen(connectionProvider, (_, next) => apply(next));
+  void again(Object? _, Object? _) => apply(ref.read(connectionProvider));
+  ref
+    ..listen(otherRadiosProvider, again)
+    ..listen(coverModeProvider, again);
 });
 
 /// Whether the battery saver may stop the app in the background, checked

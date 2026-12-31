@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=NOTORYX Independent
+Comment=Companion app for MeshCore radios
+Exec=notoryx_independent
+Icon=com.bastionmesh.notoryx_core
+Terminal=false
+Categories=Network;HamRadio;
+StartupNotify=true
+StartupWMClass=com.bastionmesh.notoryx_core

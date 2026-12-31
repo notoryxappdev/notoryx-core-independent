@@ -18,6 +18,8 @@ import 'repeater_changes_screen.dart';
 import 'safety_screen.dart';
 import 'telemetry_screen.dart';
 import 'zone_alerts_screen.dart';
+import '../app/demo_mode.dart';
+import 'demo_gate.dart';
 
 const _cardMargin = EdgeInsets.fromLTRB(Gap.lg, 0, Gap.lg, Gap.sm);
 
@@ -53,6 +55,7 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(demoModeProvider)) return const DemoGate();
     final l10n = context.l10n;
     final small = Theme.of(context).textTheme.bodySmall;
     final settings = ref.watch(meshAlertSettingsProvider).value;

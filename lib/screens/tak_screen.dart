@@ -6,6 +6,8 @@ import '../app/connection.dart';
 import '../app/cover_mode.dart';
 import '../app/tak_feed.dart';
 import '../l10n/l10n.dart';
+import '../app/demo_mode.dart';
+import 'demo_gate.dart';
 
 /// Sets up sharing with TAK: sending the mesh's positions out, and showing
 /// the positions TAK users send on the map.
@@ -119,6 +121,7 @@ class _TakScreenState extends ConsumerState<TakScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(demoModeProvider)) return const DemoGate();
     final config = ref.watch(takSettingsProvider).value;
     final l10n = context.l10n;
     if (config == null) {

@@ -98,11 +98,20 @@ class RadioSession {
 
   final RadioLink _link;
   final Duration timeout;
-  final bool autoSyncMessages;
+
+  /// Whether waiting messages are fetched as soon as the radio says so.
+  bool autoSyncMessages;
 
   late final StreamSubscription<Object> _subscription;
   final _queue = Queue<_Request>();
+
+  /// Commands that go before all others: see [urgently].
+  final _urgent = Queue<_Request>();
   _Request? _current;
+
+  /// The command going out in a region now, from setting the region until
+  /// it is cleared again.
+  _Regional? _regional;
   bool _closed = false;
   bool _syncing = false;
   bool _syncAgain = false;
@@ -169,6 +178,15 @@ class RadioSession {
   static T whileAway<T>(T Function() body) =>
       runZoned(body, zoneValues: {_awayPass: true});
 
+  static const _urgentPass = #radioUrgentPass;
+
+  /// Runs [body], whose commands go before everything still waiting for the
+  /// radio: calls for help. They wait only for the command the radio is busy
+  /// with and, when that one is part of a post in a region, for the region
+  /// to be cleared. A post that hasn't gone out by then follows after them.
+  static T urgently<T>(T Function() body) =>
+      runZoned(body, zoneValues: {_urgentPass: true});
+
   bool _held(RadioCommand command) =>
       _away != null &&
       !isPassed &&
@@ -189,6 +207,24 @@ class RadioSession {
   /// Sends a command that the radio answers with OK.
   Future<void> run(RadioCommand command, {Duration? timeout}) =>
       request<OkReply>(command, timeout: timeout);
+
+  /// Sends [command] in the region with [key]: sets it, sends, and clears it
+  /// again, with nothing else in between, so that no other message picks the
+  /// region up. Says whether the radio took the region; one that doesn't
+  /// know regions sends to the whole mesh. Throws when [command] fails.
+  Future<bool> runInRegion(RadioCommand command, Uint8List key) async {
+    if (_closed) throw const RadioDisconnected();
+    if (_held(command)) throw const RadioAway();
+    final request = _Request(command, command.encode(), timeout, _anyReply);
+    final job = request.regional = _Regional(request, key);
+    (Zone.current[_urgentPass] == true ? _urgent : _queue).add(request);
+    _pump();
+    final reply = await request.completer.future;
+    if (reply is! OkReply) throw RadioUnexpectedReply(reply);
+    return job.taken;
+  }
+
+  static bool _anyReply(ReplyFrame reply, _Request request) => true;
 
   /// Sends a command that gets no reply at all, such as [Reboot].
   Future<void> sendOnly(RadioCommand command) {
@@ -276,17 +312,70 @@ class RadioSession {
     // Encode now so an invalid command fails here instead of jamming the queue.
     final frame = command.encode();
     final request = _Request(command, frame, timeout ?? this.timeout, isFinal);
-    _queue.add(request);
+    (Zone.current[_urgentPass] == true ? _urgent : _queue).add(request);
     _pump();
     return request.completer.future;
   }
 
   void _pump() {
-    if (_current != null || _queue.isEmpty || _closed) return;
-    final request = _current = _queue.removeFirst();
+    if (_current != null || _closed) return;
+    if (_regional case final job?) {
+      _nextOf(job);
+    } else if (_urgent.isNotEmpty || _queue.isNotEmpty) {
+      final request = (_urgent.isNotEmpty ? _urgent : _queue).removeFirst();
+      if (request.regional case final job?) {
+        _regional = job;
+        _nextOf(job);
+      } else {
+        _put(request);
+      }
+    }
+  }
+
+  /// Sends the next command of [job], or goes on without it once it is done.
+  void _nextOf(_Regional job) {
+    switch (job.step) {
+      case _RegionStep.set:
+        _put(
+          _Request.step(SetFloodScope(job.key), timeout, (reply, error) {
+            job.taken = reply is OkReply;
+            // Without a clear no, it may have been set all the same.
+            job.mayBeSet = error is! RadioRejected;
+            job.step = _RegionStep.send;
+          }),
+        );
+      case _RegionStep.send when _urgent.isNotEmpty:
+        // A call for help came: out of the region first, this one later.
+        job.step = _RegionStep.clear;
+        job.putBack = true;
+        _nextOf(job);
+      case _RegionStep.send:
+        _put(job.request);
+      case _RegionStep.clear when job.mayBeSet:
+        _put(
+          _Request.step(const SetFloodScope(null), timeout, (_, error) {
+            // One more try when no answer came.
+            job.mayBeSet = error is RadioTimeout && !job.clearedTwice;
+            job.clearedTwice = true;
+          }),
+        );
+      case _RegionStep.clear:
+        _regional = null;
+        if (job.putBack) {
+          job.startOver();
+          _queue.addFirst(job.request);
+        } else {
+          job.finish();
+        }
+        _pump();
+    }
+  }
+
+  void _put(_Request request) {
+    _current = request;
     request.restartTimer(() => _finish(error: RadioTimeout(request.command)));
     _link.send(request.frame).catchError((Object _) {
-      _finish(error: const RadioDisconnected());
+      if (_current == request) _finish(error: const RadioDisconnected());
     });
   }
 
@@ -326,10 +415,15 @@ class RadioSession {
     if (request == null) return;
     _current = null;
     request.cancelTimer();
-    if (error != null) {
-      request.completer.completeError(error);
+    if (request.onDone case final onDone?) {
+      onDone(reply, error);
+    } else if (request.regional case final job?) {
+      job
+        ..reply = reply
+        ..error = error
+        ..step = _RegionStep.clear;
     } else {
-      request.completer.complete(reply);
+      request.answer(reply, error);
     }
     _pump();
   }
@@ -369,12 +463,21 @@ class RadioSession {
     if (_closed) return;
     _closed = true;
     unawaited(_subscription.cancel());
-    final waiting = [?_current, ..._queue];
+    final current = _current, job = _regional;
+    final waiting = [
+      if (current?.regional == null && current?.onDone == null) ?current,
+      ..._urgent,
+      ..._queue,
+    ];
+    current?.cancelTimer();
     _current = null;
+    _regional = null;
+    _urgent.clear();
     _queue.clear();
+    // One that was out already counts, even with its region not cleared.
+    job?.finish();
     for (final request in waiting) {
-      request.cancelTimer();
-      request.completer.completeError(const RadioDisconnected());
+      request.answer(null, const RadioDisconnected());
     }
     unawaited(_pushes.close());
     unawaited(_messages.close());
@@ -384,15 +487,63 @@ class RadioSession {
   }
 }
 
+enum _RegionStep { set, send, clear }
+
+/// A command that goes out in a region, and how far it is.
+class _Regional {
+  _Regional(this.request, this.key);
+
+  final _Request request;
+  final Uint8List key;
+
+  _RegionStep step = _RegionStep.set;
+
+  /// Whether the radio said yes to the region, and whether it may still be
+  /// in it.
+  bool taken = false;
+  bool mayBeSet = false;
+  bool clearedTwice = false;
+
+  /// It has to wait for a call for help, and starts again after that.
+  bool putBack = false;
+
+  ReplyFrame? reply;
+  RadioRequestException? error;
+
+  void startOver() {
+    step = _RegionStep.set;
+    taken = mayBeSet = clearedTwice = putBack = false;
+  }
+
+  void finish() => request.answer(
+    reply,
+    error ?? (reply == null ? const RadioDisconnected() : null),
+  );
+}
+
+typedef _OnDone = void Function(ReplyFrame? reply, RadioRequestException? e);
+
 class _Request {
-  _Request(this.command, this.frame, this.timeout, this.isFinal);
+  _Request(this.command, this.frame, this.timeout, this.isFinal)
+    : onDone = null;
+
+  /// One the session sends for itself, on the way to something else.
+  _Request.step(this.command, this.timeout, this.onDone)
+    : frame = command.encode(),
+      isFinal = RadioSession._anyReply;
 
   final RadioCommand command;
   final Uint8List frame;
   final Duration timeout;
   final bool Function(ReplyFrame reply, _Request request) isFinal;
+  final _OnDone? onDone;
+  _Regional? regional;
   final completer = Completer<ReplyFrame>();
   Timer? _timer;
+
+  void answer(ReplyFrame? reply, RadioRequestException? error) => error == null
+      ? completer.complete(reply)
+      : completer.completeError(error);
 
   void restartTimer(void Function() onTimeout) {
     _timer?.cancel();

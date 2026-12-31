@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,12 +15,15 @@ import '../app/app_lock.dart';
 import '../app/connection.dart';
 import '../app/cover_mode.dart';
 import '../app/safety.dart';
+import '../app/safety_radios.dart';
 import '../data/data.dart';
 import '../radio/radio.dart';
 import '../l10n/l10n.dart';
 import '../theme/core_palette.dart';
 import '../app/sos_relay.dart';
 import '../app/post_signing.dart';
+import '../app/radios.dart';
+import 'radios_screen.dart';
 
 /// SOS, "I'm OK" check-ins, and the check-in timer.
 class SafetyScreen extends ConsumerStatefulWidget {
@@ -48,6 +53,15 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
       );
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _startTimer(Duration every) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(safetyProvider.notifier).startTimer(every);
+    } on SafetyException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
     }
   }
 
@@ -154,6 +168,10 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
       trip.length,
     );
     final canSend = connected && recipients.isNotEmpty && !_busy;
+    // An SOS can also go out on another radio while this one is away.
+    final canCall =
+        canSend ||
+        (recipients.isNotEmpty && !_busy && ref.watch(othersCanCallProvider));
     final notifier = ref.read(safetyProvider.notifier);
 
     return BackgroundLayer(
@@ -223,13 +241,25 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
               ],
             ),
             const SizedBox(height: 24),
+            const SosRadioOffer(),
+            if (safety.sosActive &&
+                ref.watch(otherRadiosProvider).isNotEmpty &&
+                !ref.watch(coverModeProvider) &&
+                !ref.watch(callsReachSomeoneProvider))
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  context.l10n.mradioSosNobody,
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              ),
             if (safety.sosActive)
               _SosActiveCard(
                 safety: safety,
                 repeat: ref.watch(sosRepeatProvider),
                 time: _time,
                 busy: _busy,
-                canSend: canSend,
+                canSend: canCall,
                 onSendAgain: () =>
                     _run(notifier.sendSos, context.l10n.sosSentAgain),
                 onSafe: () => _endSos(allClear: true),
@@ -238,7 +268,7 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
             else
               HoldToSendButton(
                 label: context.l10n.holdForSos,
-                enabled: canSend,
+                enabled: canCall,
                 onSend: () => _startSos(who),
               ),
             const SizedBox(height: 12),
@@ -402,7 +432,7 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
                       if (d == null) {
                         safety.stopTimer();
                       } else {
-                        safety.startTimer(d);
+                        unawaited(_startTimer(d));
                       }
                     },
             ),

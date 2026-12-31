@@ -14,6 +14,7 @@ import 'package:latlong2/latlong.dart';
 import '../radio/radio.dart' show NodeType;
 import 'connection.dart';
 import 'range_rings.dart' show metresBetween;
+import 'demo_mode.dart';
 
 const hopNamesSetting = 'hop_names';
 const defaultHopServer = 'https://analyzer.on8ar.eu';
@@ -334,7 +335,7 @@ class HopNamesNotifier extends Notifier<HopNames> {
   /// Looks up [ids] online, once each, if that's turned on. Safe to call
   /// while building: the lookup runs afterwards.
   void want(Iterable<String> ids, {LatLng? near}) {
-    if (!state.online) return;
+    if (!state.online || ref.read(demoModeProvider)) return;
     _near = near;
     for (final id in ids) {
       final hex = id.toLowerCase();
