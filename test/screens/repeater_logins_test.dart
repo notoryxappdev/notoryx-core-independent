@@ -2,10 +2,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/repeater_logins.dart';
 import 'package:notoryx_core/app/repeater_report.dart';
 import 'package:notoryx_core/app/server_history.dart';
