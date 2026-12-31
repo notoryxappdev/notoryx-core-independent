@@ -445,10 +445,6 @@ class PlacesEditor {
       });
 }
 
-/// "41.12345, -73.54321": coordinates as shown and copied.
-String coordinatesText(PlacePoint p) =>
-    '${p.latitude.toStringAsFixed(5)}, ${p.longitude.toStringAsFixed(5)}';
-
 /// A latitude or longitude as typed, with a comma or a point; null when it
 /// isn't a number.
 double? typedCoordinate(String text) {

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/places.dart';
 import '../l10n/l10n.dart';
+import 'coordinates_view.dart';
 
 /// The saved waypoints as pins and the saved routes as dashed lines, for
 /// any map. Draws nothing while the layer is turned off. Tapping a pin
@@ -117,7 +118,7 @@ class WaypointSummary extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          SelectableText(coordinatesText(waypoint.point)),
+          PositionLine(waypoint.at, selectable: true),
           if (waypoint.elevation case final metres?)
             Text('${context.l10n.placesElevation}: ${metres.round()}'),
           if (waypoint.note.isNotEmpty) ...[

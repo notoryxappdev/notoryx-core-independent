@@ -11,6 +11,7 @@ import '../app/favourites_view.dart';
 import '../app/connection.dart';
 import '../app/map_cache.dart';
 import '../app/map_clusters.dart';
+import '../app/map_download.dart' show mapAreaPathsProvider;
 import '../app/map_packs.dart';
 import '../app/telemetry.dart';
 import '../app/track_log.dart';
@@ -24,6 +25,8 @@ import '../app/places.dart';
 import 'manage_actions.dart';
 import 'node_details.dart';
 import 'line_of_sight_screen.dart';
+import 'map_download_screen.dart';
+import 'map_list_screen.dart';
 import 'map_packs_screen.dart';
 import 'zone_alerts_screen.dart';
 import 'track_log_screen.dart';
@@ -58,13 +61,19 @@ final mapTilesProvider = Provider<Widget?>((ref) {
   );
   // An offline map pack in use is drawn first, online tiles fill the rest.
   final pack = ref.watch(activeMapPackPathProvider).value;
-  return TileLayer(
-    key: ValueKey(pack),
+  final areas = ref.watch(mapAreaPathsProvider).value ?? const [];
+  final saved = [?pack, ...areas];
+  final layer = TileLayer(
+    key: ValueKey(saved.join('\n')),
     urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     userAgentPackageName: 'com.bastionmesh.notoryx_core',
     maxZoom: 19,
-    tileProvider: pack == null ? network : MapPackTileProvider(pack, network),
+    tileProvider: saved.reversed.fold<TileProvider>(
+      network,
+      (rest, path) => MapPackTileProvider(path, rest),
+    ),
   );
+  return areas.isEmpty ? layer : DownloadedMapTiles(tiles: layer);
 });
 
 /// Contacts and nodes heard nearby that share a position, plus this radio
@@ -298,6 +307,19 @@ class _MapTabState extends ConsumerState<MapTab> {
         l10n.offlineMapPacks,
         () => push(const MapPacksScreen()),
       ),
+      _MapOption(
+        'map-list',
+        Icons.format_list_bulleted,
+        l10n.mapdlListTitle,
+        () => push(MapListScreen(radioKey: widget.radioKey)),
+      ),
+      if (!ref.watch(coverModeProvider))
+        _MapOption(
+          'map-download',
+          Icons.download_outlined,
+          l10n.mapdlTitle,
+          () => push(const MapDownloadScreen()),
+        ),
       // Left out under the cover: it would ask for the PIN.
       if (!ref.watch(coverModeProvider))
         _MapOption(

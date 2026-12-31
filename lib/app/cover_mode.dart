@@ -50,4 +50,7 @@ const coverHiddenTools = {
   'fleet',
   'battery-watch',
   'saved-logins',
+  // Name the places the person goes to.
+  'map-download',
+  'trails',
 };

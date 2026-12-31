@@ -227,6 +227,7 @@ void main() {
     await app.tap(find.text('Ridge camp'));
     expect(find.text('Height above sea level in metres: 1820'), findsOneWidget);
     await app.tap(find.byKey(const ValueKey('waypoint-copy')));
+    await app.tap(find.byKey(const ValueKey('copy-as-decimal')));
     expect(copied, ['46.50000, 8.25000']);
     expect(find.text('Copied 46.50000, 8.25000'), findsOneWidget);
 

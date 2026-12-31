@@ -1,7 +1,7 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
@@ -16,6 +16,7 @@ import '../app/track_log.dart' show trackFileSaverProvider;
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
+import 'coordinates_view.dart';
 import 'map_tab.dart' show mapTilesProvider;
 import 'position_map_screen.dart';
 
@@ -120,6 +121,16 @@ Future<void> saveTrackAsRoute(
     ),
   );
 }
+
+/// Everything about [waypoint] and what can be done with it. [index] is
+/// where it is in the saved list, so a deleted one can go back there.
+Future<void> showWaypoint(BuildContext context, Waypoint waypoint, int index) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _WaypointSheet(waypoint: waypoint, index: index),
+    );
 
 /// The saved waypoints and routes: add, import, export, and what can be
 /// done with each one.
@@ -272,13 +283,13 @@ class _Empty extends StatelessWidget {
   );
 }
 
-class _WaypointList extends StatelessWidget {
+class _WaypointList extends ConsumerWidget {
   const _WaypointList({required this.waypoints});
 
   final List<Waypoint> waypoints;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     if (waypoints.isEmpty) return _Empty(context.l10n.placesNoWaypoints);
     return ListView.builder(
       // Room for the button that floats over the end of the list.
@@ -292,18 +303,13 @@ class _WaypointList extends StatelessWidget {
           title: Text(w.name),
           subtitle: Text(
             [
-              coordinatesText(w.point),
+              positionTextFor(ref, w.at),
               if (w.note.isNotEmpty) w.note,
             ].join('\n'),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
-          onTap: () => showModalBottomSheet<void>(
-            context: context,
-            isScrollControlled: true,
-            showDragHandle: true,
-            builder: (_) => _WaypointSheet(waypoint: w, index: i),
-          ),
+          onTap: () => showWaypoint(context, w, i),
         );
       },
     );
@@ -352,13 +358,9 @@ class _WaypointSheet extends ConsumerWidget {
   final Waypoint waypoint;
   final int index;
 
-  Future<void> _copy(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final l10n = context.l10n;
-    final text = coordinatesText(waypoint.point);
-    Navigator.of(context).pop();
-    await Clipboard.setData(ClipboardData(text: text));
-    messenger.showSnackBar(SnackBar(content: Text(l10n.copied(text))));
+  void _copy(BuildContext context) {
+    final navigator = Navigator.of(context)..pop();
+    showCoordinatesSheet(navigator.context, waypoint.at);
   }
 
   Future<void> _send(BuildContext context, WidgetRef ref) async {
@@ -453,7 +455,7 @@ class _WaypointSheet extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Text(coordinatesText(waypoint.point)),
+                  PositionLine(waypoint.at),
                   if (waypoint.elevation case final metres?)
                     Text('${l10n.placesElevation}: ${metres.round()}'),
                   if (waypoint.note.isNotEmpty)
