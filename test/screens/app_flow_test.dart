@@ -825,6 +825,17 @@ void main() {
 
     await tester.longPress(find.text('buy now'));
     await settle(tester);
+    await tester.scrollUntilVisible(
+      find.text('Block Spammy'),
+      100,
+      scrollable: find
+          .descendant(
+            of: find.byType(BottomSheet),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pump();
     await tester.tap(find.text('Block Spammy'));
     await settle(tester);
     expect(find.text('buy now'), findsNothing);

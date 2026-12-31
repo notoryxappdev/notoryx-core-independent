@@ -180,7 +180,7 @@ class _Found extends StatelessWidget {
           Text(l10n.nodeioOnRadio(plan.onRadio)),
           if (read.unreadable > 0) Text(l10n.nodeioUnreadable(read.unreadable)),
           if (read.leftOut > 0)
-            Text(l10n.nodeioLeftOut(maxNodeImportRows, read.leftOut)),
+            Text(l10n.nodeioLeftOut(read.leftOut, maxNodeImportRows)),
           if (missing > 0) _Warning(l10n.nodeioUnverified(missing)),
           if (plan.wrong > 0) _Warning(l10n.nodeioWrong(plan.wrong)),
           const SizedBox(height: 16),

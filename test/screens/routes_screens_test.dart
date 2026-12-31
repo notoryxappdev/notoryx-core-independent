@@ -514,6 +514,28 @@ void main() {
       await app.close();
     });
 
+    testWidgets('says how many did not fit', (tester) async {
+      final rows = [
+        for (var i = 0; i < maxNodeImportRows + 2; i++)
+          {'key': i.toRadixString(16).padLeft(64, '0')},
+      ];
+      final app = await open(tester, [
+        nodeFilePickerProvider.overrideWithValue(
+          () async => utf8.encode(jsonEncode(rows)),
+        ),
+      ]);
+      await tester.runAsync(() async {
+        await tester.tap(find.byKey(const ValueKey('nodeio-file')));
+        await Future<void>.delayed(const Duration(seconds: 2));
+      });
+      await app.settle();
+      expect(
+        find.textContaining('$maxNodeImportRows, left out: 2'),
+        findsOneWidget,
+      );
+      await app.close();
+    });
+
     testWidgets('reads the clipboard, and says when it is no use', (
       tester,
     ) async {
@@ -577,6 +599,20 @@ void main() {
           radio.contacts.add(sam);
         },
         overrides: [noTiles],
+        before: (app) => changeRouteHistory(app.store, app.radioKey, (now) {
+          final to = '42' * 32;
+          var next = now;
+          for (final worked in [true, false, false]) {
+            next = next
+                .withTry(
+                  routeKey(to, ['a1'], 1),
+                  worked: worked,
+                  now: DateTime.now(),
+                )
+                .withTry(floodKey(to), worked: !worked, now: DateTime.now());
+          }
+          return next;
+        }),
         home: (app) => StreamBuilder(
           stream: app.store.watchContacts(app.radioKey),
           builder: (_, contacts) => switch (contacts.data) {
@@ -601,10 +637,15 @@ void main() {
         await app.run(() => app.store.setting('route_history:${app.radioKey}')),
       );
       expect(history.links.keys, [linkKey('', 'a1')]);
-      await app.scrollTo(find.textContaining('Deliveries 15 of 30'));
-      debugPrint('TEXTS ${[for (final t in tester.widgetList<Text>(find.byType(Text))) t.data]}');
-      expect(find.textContaining('Length 17 of 20'), findsOneWidget);
+      await app.scrollTo(
+        find.textContaining('Deliveries 10 of 30: 1 of 3 got through'),
+      );
+      expect(
+        find.textContaining('Length 17 of 20. Repeaters: 1'),
+        findsOneWidget,
+      );
       expect(find.textContaining('worked in the last day'), findsOneWidget);
+      await app.scrollTo(find.textContaining('Got through 2 of 3 times'));
       await app.close();
     });
 

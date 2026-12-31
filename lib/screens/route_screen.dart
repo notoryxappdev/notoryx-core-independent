@@ -676,7 +676,7 @@ class _OptionTile extends StatelessWidget {
         ],
         ..._reasons(l10n, option),
       ] else if (option.reasons.tries > 0)
-        l10n.rankFlood(option.reasons.worked, option.reasons.tries),
+        l10n.rankFlood(option.reasons.tries, option.reasons.worked),
       ?suggestion,
     ];
     final suggested = suggestion != null;
@@ -716,8 +716,8 @@ List<String> _reasons(AppLocalizations l10n, RouteOption option) {
       l10n.rankUnmeasured(r.unmeasured),
     r.tries == 0
         ? l10n.rankNoDeliveries(r.deliveryPoints)
-        : l10n.rankDeliveries(r.deliveryPoints, r.worked, r.tries),
-    l10n.rankLength(r.lengthPoints, option.hops.length),
+        : l10n.rankDeliveries(r.deliveryPoints, r.tries, r.worked),
+    l10n.rankLength(option.hops.length, r.lengthPoints),
     switch (r.recencyPoints) {
       10 => l10n.rankLatelyDay(r.recencyPoints),
       0 => l10n.rankLatelyNone,
