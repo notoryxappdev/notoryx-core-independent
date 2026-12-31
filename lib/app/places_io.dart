@@ -4,6 +4,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -14,6 +15,16 @@ import 'places.dart';
 
 /// The largest file or pasted text that's read: 5 MB.
 const maxPlacesInput = 5 * 1024 * 1024;
+
+/// The most waypoints taken from one file. The rest count as left out.
+const maxPlacesReadWaypoints = 5000;
+
+/// The most routes taken from one file. The rest count as left out.
+const maxPlacesReadRoutes = 1000;
+
+/// Text shorter than this is read where it is; longer text is read on
+/// another isolate, so a big file doesn't hold up the screen.
+const _readHereBelow = 64 * 1024;
 
 /// The file kinds this app reads and writes.
 enum PlacesFormat {
@@ -29,7 +40,7 @@ enum PlacesFormat {
 
 /// Why nothing could be read.
 enum PlacesReadProblem {
-  /// Over [maxPlacesInput].
+  /// Over [maxPlacesInput], or with more in it than can be read.
   tooBig,
 
   /// Not GPX, KML or GeoJSON.
@@ -80,6 +91,18 @@ PlacesReadResult readPlacesBytes(Uint8List bytes) {
   return readPlaces(utf8.decode(bytes, allowMalformed: true));
 }
 
+/// [readPlacesBytes] without holding up the screen when the file is big.
+Future<PlacesReadResult> readPlacesBytesAway(Uint8List bytes) =>
+    bytes.length < _readHereBelow
+    ? Future.value(readPlacesBytes(bytes))
+    : Isolate.run(() => readPlacesBytes(bytes));
+
+/// [readPlaces] without holding up the screen when the text is long.
+Future<PlacesReadResult> readPlacesAway(String text) =>
+    text.length < _readHereBelow
+    ? Future.value(readPlaces(text))
+    : Isolate.run(() => readPlaces(text));
+
 /// Reads GPX, KML or GeoJSON [text]. Which one is decided by what's in it.
 PlacesReadResult readPlaces(String text) {
   if (text.length > maxPlacesInput) {
@@ -107,6 +130,9 @@ PlacesReadResult readPlaces(String text) {
       _readGeoJson(json, found, name: '', note: '', depth: 0);
     } else if (first == '<') {
       final document = parseXml(text);
+      if (document.cutShort) {
+        return const PlacesReadFailed(PlacesReadProblem.tooBig);
+      }
       final root = document.children.firstOrNull;
       if (root?.name == 'gpx') {
         format = PlacesFormat.gpx;
@@ -167,7 +193,8 @@ final class _Found {
   }) {
     if (latitude == null ||
         longitude == null ||
-        !validCoordinates(latitude, longitude)) {
+        !validCoordinates(latitude, longitude) ||
+        waypoints.length >= maxPlacesReadWaypoints) {
       skipped++;
       return;
     }
@@ -183,7 +210,7 @@ final class _Found {
   }
 
   void route(List<PlacePoint> points, {String name = ''}) {
-    if (points.length < 2) {
+    if (points.length < 2 || routes.length >= maxPlacesReadRoutes) {
       skipped++;
       return;
     }
@@ -243,7 +270,6 @@ void _readGpx(XmlNode document, _Found found) {
 
 // KML
 
-final _aroundComma = RegExp(r'\s*,\s*');
 final _whiteSpace = RegExp(r'\s+');
 
 /// The points in a KML `coordinates` text: `lon,lat[,alt]` tuples with
@@ -251,51 +277,85 @@ final _whiteSpace = RegExp(r'\s+');
 List<PlacePoint> _kmlPoints(String? text) {
   if (text == null) return const [];
   final out = <PlacePoint>[];
-  for (final tuple in text.replaceAll(_aroundComma, ',').split(_whiteSpace)) {
-    if (tuple.isEmpty) continue;
-    final parts = tuple.split(',');
-    if (parts.length < 2) continue;
-    final lon = _number(parts[0]);
-    final lat = _number(parts[1]);
-    if (lat == null || lon == null || !validCoordinates(lat, lon)) continue;
-    out.add(
-      PlacePoint(
-        lat,
-        lon,
-        elevation: parts.length > 2 ? _number(parts[2]) : null,
-      ),
-    );
+  // The numbers of the tuple being read. White space next to a comma
+  // doesn't end a tuple, so `1, 2` is one. Read piece by piece, in one
+  // pass, so no text however odd takes long.
+  var parts = <String>[];
+  var afterComma = false;
+  void finish() {
+    if (parts.length >= 2) {
+      final lon = _number(parts[0]);
+      final lat = _number(parts[1]);
+      if (lat != null && lon != null && validCoordinates(lat, lon)) {
+        out.add(
+          PlacePoint(
+            lat,
+            lon,
+            elevation: parts.length > 2 ? _number(parts[2]) : null,
+          ),
+        );
+      }
+    }
+    parts = <String>[];
   }
+
+  for (final piece in text.split(_whiteSpace)) {
+    if (piece.isEmpty) continue;
+    if (!afterComma && !piece.startsWith(',')) finish();
+    for (final number in piece.split(',')) {
+      // Only the first three are ever used.
+      if (number.isNotEmpty && parts.length < 3) parts.add(number);
+    }
+    afterComma = piece.endsWith(',');
+  }
+  finish();
   return out;
 }
 
+void _kmlShape(XmlNode shape, String name, String note, _Found found) {
+  switch (shape.name) {
+    case 'point':
+      final points = _kmlPoints(shape.childText('coordinates'));
+      if (points.isEmpty) {
+        found.skipped++;
+      } else {
+        final p = points.first;
+        found.waypoint(
+          p.latitude,
+          p.longitude,
+          elevation: p.elevation,
+          name: name,
+          note: note,
+        );
+      }
+    case 'linestring':
+      found.route(_kmlPoints(shape.childText('coordinates')), name: name);
+    case 'polygon':
+      // The outer edge only; holes are left out.
+      final ring = shape.child('outerboundaryis')?.child('linearring');
+      found.route(_kmlPoints(ring?.childText('coordinates')), name: name);
+  }
+}
+
 void _readKml(XmlNode document, _Found found) {
-  for (final mark in document.descendants) {
-    if (mark.name != 'placemark') continue;
-    final name = mark.childText('name') ?? '';
-    final note = mark.childText('description') ?? '';
-    for (final shape in mark.descendants) {
-      switch (shape.name) {
-        case 'point':
-          final points = _kmlPoints(shape.childText('coordinates'));
-          if (points.isEmpty) {
-            found.skipped++;
-          } else {
-            final p = points.first;
-            found.waypoint(
-              p.latitude,
-              p.longitude,
-              elevation: p.elevation,
-              name: name,
-              note: note,
-            );
-          }
-        case 'linestring':
-          found.route(_kmlPoints(shape.childText('coordinates')), name: name);
-        case 'polygon':
-          // The outer edge only; holes are left out.
-          final ring = shape.child('outerboundaryis')?.child('linearring');
-          found.route(_kmlPoints(ring?.childText('coordinates')), name: name);
+  // One walk over the file. Each shape belongs to the placemark it is in;
+  // a placemark inside another one isn't gone into.
+  final waiting = <(XmlNode, ({String name, String note})?)>[(document, null)];
+  while (waiting.isNotEmpty) {
+    final (node, mark) = waiting.removeLast();
+    if (mark != null) _kmlShape(node, mark.name, mark.note, found);
+    for (var i = node.children.length - 1; i >= 0; i--) {
+      final child = node.children[i];
+      if (child.name != 'placemark') {
+        waiting.add((child, mark));
+      } else if (mark == null) {
+        waiting.add((
+          child,
+          (
+            name: child.childText('name') ?? '',
+            note: child.childText('description') ?? '',
+          ),
+        ));
       }
     }
   }

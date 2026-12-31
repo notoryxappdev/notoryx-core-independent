@@ -2444,5 +2444,7 @@
   "communityLeaveTitle": "Opustiť komunitu {name}?",
   "communityLeaveBody": "Jej kanály sa z rádia odstránia ({count}). Správy, ktoré tu už sú, zostanú. Na návrat budete znova potrebovať kód.",
   "communityLeaveNeedsRadio": "Najprv pripojte rádio, aby sa jej kanály dali odstrániť.",
-  "communityLeft": "Opustili ste komunitu {name}."
+  "communityLeft": "Opustili ste komunitu {name}.",
+  "teamLeftOutRadio": "Nastavenia rádia nie sú v tomto kóde. Hodnoty tohto rádia sú mimo toho, čo kód dokáže preniesť.",
+  "teamLeftOutChannels": "Tieto kanály nie sú v tomto kóde, lebo ich názov alebo kľúč sa nedá preniesť: {names}"
 }

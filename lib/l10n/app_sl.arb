@@ -2444,5 +2444,7 @@
   "communityLeaveTitle": "Zapustite skupnost {name}?",
   "communityLeaveBody": "Njeni kanali se odstranijo iz radia ({count}). Sporočila, ki so že tukaj, ostanejo. Za vrnitev boste spet potrebovali kodo.",
   "communityLeaveNeedsRadio": "Najprej povežite radio, da se njeni kanali lahko odstranijo.",
-  "communityLeft": "Zapustili ste skupnost {name}."
+  "communityLeft": "Zapustili ste skupnost {name}.",
+  "teamLeftOutRadio": "Nastavitev radia ni v tej kodi. Vrednosti tega radia so zunaj tega, kar koda lahko nosi.",
+  "teamLeftOutChannels": "Teh kanalov ni v tej kodi, ker njihovega imena ali ključa ni mogoče prenesti: {names}"
 }

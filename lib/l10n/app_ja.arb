@@ -2444,5 +2444,7 @@
   "communityLeaveTitle": "{name}から退出しますか？",
   "communityLeaveBody": "このコミュニティのチャンネルが無線機から削除されます（{count}）。すでにここにあるメッセージは残ります。戻るにはもう一度コードが必要です。",
   "communityLeaveNeedsRadio": "チャンネルを削除できるよう、先に無線機を接続してください。",
-  "communityLeft": "{name}から退出しました。"
+  "communityLeft": "{name}から退出しました。",
+  "teamLeftOutRadio": "無線設定はこのコードに入っていません。この無線機の値は、コードで運べる範囲の外です。",
+  "teamLeftOutChannels": "次のチャンネルは、名前または鍵を運べないため、このコードに入っていません: {names}"
 }

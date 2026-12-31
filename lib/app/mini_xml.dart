@@ -2,21 +2,37 @@
 /// run on broken or hostile text. It never throws.
 library;
 
+/// The most elements [parseXml] keeps. A file with more is cut short and
+/// marked [XmlNode.cutShort], so a small file can't fill memory.
+const xmlMaxNodes = 300000;
+
+/// How deep elements may sit inside each other. Deeper ones are kept, but
+/// as if each closed itself.
+const xmlMaxDepth = 256;
+
 /// One element. Names are lower case with any prefix removed, so `gpx:wpt`
 /// and `Wpt` are both `wpt`.
 final class XmlNode {
   XmlNode(this.name, [Map<String, String>? attributes])
-    : attributes = attributes ?? {};
+    : attributes = attributes ?? const {};
 
   final String name;
 
   /// Attribute values by lower case name, without prefixes.
   final Map<String, String> attributes;
   final List<XmlNode> children = [];
-  final StringBuffer _text = StringBuffer();
+  StringBuffer? _text;
+
+  /// On the node [parseXml] returns: whether the file had more than
+  /// [xmlMaxNodes] elements, so the rest of it was left out.
+  bool cutShort = false;
+
+  void _write(String text) {
+    if (text.isNotEmpty) (_text ??= StringBuffer()).write(text);
+  }
 
   /// The text directly inside this element, trimmed.
-  String get text => _text.toString().trim();
+  String get text => _text?.toString().trim() ?? '';
 
   /// The first child called [name], or null.
   XmlNode? child(String name) {
@@ -52,25 +68,30 @@ final class XmlNode {
 }
 
 /// Reads [source] and returns a nameless node holding the top elements.
-/// Anything that can't be understood is skipped.
-XmlNode parseXml(String source) {
+/// Anything that can't be understood is skipped. Reading stops after
+/// [maxNodes] elements, and the node returned then says [XmlNode.cutShort].
+XmlNode parseXml(String source, {int maxNodes = xmlMaxNodes}) {
   final document = XmlNode('');
   final open = <XmlNode>[document];
+  // How many open elements have each name, so an end tag that matches
+  // nothing costs nothing.
+  final openNames = <String, int>{};
+  var nodes = 0;
   final length = source.length;
   var i = 0;
   while (i < length) {
     final tag = source.indexOf('<', i);
     if (tag < 0) {
-      open.last._text.write(decodeXmlText(source.substring(i)));
+      open.last._write(decodeXmlText(source.substring(i)));
       break;
     }
-    if (tag > i) open.last._text.write(decodeXmlText(source.substring(i, tag)));
+    if (tag > i) open.last._write(decodeXmlText(source.substring(i, tag)));
     if (source.startsWith('<!--', tag)) {
       final end = source.indexOf('-->', tag + 4);
       i = end < 0 ? length : end + 3;
     } else if (source.startsWith('<![CDATA[', tag)) {
       final end = source.indexOf(']]>', tag + 9);
-      open.last._text.write(source.substring(tag + 9, end < 0 ? length : end));
+      open.last._write(source.substring(tag + 9, end < 0 ? length : end));
       i = end < 0 ? length : end + 3;
     } else if (source.startsWith('<?', tag)) {
       final end = source.indexOf('?>', tag + 2);
@@ -89,10 +110,11 @@ XmlNode parseXml(String source) {
       if (end < 0) break;
       final name = _localName(source.substring(tag + 2, end).trim());
       // Close back to the element of that name; a stray end tag is ignored.
-      for (var depth = open.length - 1; depth > 0; depth--) {
-        if (open[depth].name == name) {
-          open.length = depth;
-          break;
+      if ((openNames[name] ?? 0) > 0) {
+        while (open.length > 1) {
+          final closed = open.removeLast().name;
+          openNames[closed] = openNames[closed]! - 1;
+          if (closed == name) break;
         }
       }
       i = end + 1;
@@ -104,8 +126,15 @@ XmlNode parseXml(String source) {
       if (selfClosing) inside = inside.substring(0, inside.length - 1);
       final node = _element(inside);
       if (node != null) {
+        if (++nodes > maxNodes) {
+          document.cutShort = true;
+          break;
+        }
         open.last.children.add(node);
-        if (!selfClosing) open.add(node);
+        if (!selfClosing && open.length <= xmlMaxDepth) {
+          open.add(node);
+          openNames[node.name] = (openNames[node.name] ?? 0) + 1;
+        }
       }
       i = end + 1;
     }
@@ -152,7 +181,7 @@ XmlNode? _element(String inside) {
   }
   final name = _localName(inside.substring(0, i));
   if (name.isEmpty || !_startsName(name.codeUnitAt(0))) return null;
-  final node = XmlNode(name);
+  final attributes = <String, String>{};
   while (i < length) {
     while (i < length && _isSpace(inside.codeUnitAt(i))) {
       i++;
@@ -190,9 +219,9 @@ XmlNode? _element(String inside) {
       }
       value = inside.substring(from, i);
     }
-    if (key.isNotEmpty) node.attributes[key] = decodeXmlText(value);
+    if (key.isNotEmpty) attributes[key] = decodeXmlText(value);
   }
-  return node;
+  return XmlNode(name, attributes.isEmpty ? null : attributes);
 }
 
 final _entity = RegExp(r'&(#[xX]?[0-9a-fA-F]{1,8}|[a-zA-Z]{2,8});');

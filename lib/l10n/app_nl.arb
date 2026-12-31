@@ -2444,5 +2444,7 @@
   "communityLeaveTitle": "{name} verlaten?",
   "communityLeaveBody": "De kanalen ervan worden van de radio gehaald ({count}). Berichten die hier al staan, blijven. Om terug te komen heb je de code opnieuw nodig.",
   "communityLeaveNeedsRadio": "Verbind eerst de radio, zodat de kanalen kunnen worden verwijderd.",
-  "communityLeft": "Je hebt {name} verlaten."
+  "communityLeft": "Je hebt {name} verlaten.",
+  "teamLeftOutRadio": "De radio-instellingen zitten niet in deze code. De waarden van deze radio vallen buiten wat een code kan bevatten.",
+  "teamLeftOutChannels": "Deze kanalen zitten niet in deze code, omdat hun naam of sleutel niet kan worden meegenomen: {names}"
 }

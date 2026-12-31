@@ -2444,5 +2444,7 @@
   "communityLeaveTitle": "Quitter {name} ?",
   "communityLeaveBody": "Ses canaux sont retirés de la radio ({count}). Les messages déjà ici restent. Pour revenir, il vous faudra de nouveau le code.",
   "communityLeaveNeedsRadio": "Connectez d’abord la radio pour que ses canaux puissent être retirés.",
-  "communityLeft": "Vous avez quitté {name}."
+  "communityLeft": "Vous avez quitté {name}.",
+  "teamLeftOutRadio": "Les réglages radio ne sont pas dans ce code. Les valeurs de cette radio sortent de ce qu’un code peut contenir.",
+  "teamLeftOutChannels": "Ces canaux ne sont pas dans ce code, car leur nom ou leur clé ne peut pas être transporté : {names}"
 }

@@ -2444,5 +2444,7 @@
   "communityLeaveTitle": "Lämna {name}?",
   "communityLeaveBody": "Dess kanaler tas bort från radion ({count}). Meddelanden som redan finns här blir kvar. För att komma tillbaka behöver du koden igen.",
   "communityLeaveNeedsRadio": "Anslut radion först, så att dess kanaler kan tas bort.",
-  "communityLeft": "Du lämnade {name}."
+  "communityLeft": "Du lämnade {name}.",
+  "teamLeftOutRadio": "Radioinställningarna finns inte i den här koden. Den här radions värden ligger utanför vad en kod kan bära.",
+  "teamLeftOutChannels": "De här kanalerna finns inte i den här koden, eftersom deras namn eller nyckel inte kan föras över: {names}"
 }

@@ -163,7 +163,9 @@ class PlacesScreen extends ConsumerWidget {
       return;
     }
     if (bytes == null || !context.mounted) return;
-    await _keep(context, ref, readPlacesBytes(bytes));
+    final read = await readPlacesBytesAway(bytes);
+    if (!context.mounted) return;
+    await _keep(context, ref, read);
   }
 
   Future<void> _importText(BuildContext context, WidgetRef ref) async {
@@ -172,7 +174,9 @@ class PlacesScreen extends ConsumerWidget {
       builder: (_) => const _PasteDialog(),
     );
     if (text == null || text.trim().isEmpty || !context.mounted) return;
-    await _keep(context, ref, readPlaces(text));
+    final read = await readPlacesAway(text);
+    if (!context.mounted) return;
+    await _keep(context, ref, read);
   }
 
   @override

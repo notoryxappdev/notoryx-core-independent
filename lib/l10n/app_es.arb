@@ -2444,5 +2444,7 @@
   "communityLeaveTitle": "¿Salir de {name}?",
   "communityLeaveBody": "Sus canales se quitan de la radio ({count}). Los mensajes que ya están aquí se quedan. Para volver necesitas el código otra vez.",
   "communityLeaveNeedsRadio": "Conecta primero la radio para poder quitar sus canales.",
-  "communityLeft": "Has salido de {name}."
+  "communityLeft": "Has salido de {name}.",
+  "teamLeftOutRadio": "Los ajustes de radio no están en este código. Los valores de esta radio quedan fuera de lo que un código puede llevar.",
+  "teamLeftOutChannels": "Estos canales no están en este código, porque su nombre o su clave no se pueden llevar: {names}"
 }

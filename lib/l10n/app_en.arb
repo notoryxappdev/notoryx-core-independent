@@ -4340,5 +4340,8 @@
   "@communityLeaveBody": {"placeholders": {"count": {"type": "int"}}},
   "communityLeaveNeedsRadio": "Connect the radio first, so that its channels can be removed.",
   "communityLeft": "You left {name}.",
-  "@communityLeft": {"placeholders": {"name": {"type": "String"}}}
+  "@communityLeft": {"placeholders": {"name": {"type": "String"}}},
+  "teamLeftOutRadio": "The radio settings are not in this code. This radio’s values are outside what a code can carry.",
+  "teamLeftOutChannels": "These channels are not in this code, because their name or key cannot be carried: {names}",
+  "@teamLeftOutChannels": {"placeholders": {"names": {"type": "String"}}}
 }

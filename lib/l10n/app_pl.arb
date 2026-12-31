@@ -2444,5 +2444,7 @@
   "communityLeaveTitle": "Opuścić {name}?",
   "communityLeaveBody": "Jej kanały zostaną usunięte z radia ({count}). Wiadomości, które już tu są, zostają. Żeby wrócić, będziesz znowu potrzebować kodu.",
   "communityLeaveNeedsRadio": "Najpierw połącz radio, żeby można było usunąć jej kanały.",
-  "communityLeft": "Opuszczono {name}."
+  "communityLeft": "Opuszczono {name}.",
+  "teamLeftOutRadio": "Ustawień radia nie ma w tym kodzie. Wartości tego radia wykraczają poza to, co kod może przenieść.",
+  "teamLeftOutChannels": "Tych kanałów nie ma w tym kodzie, bo ich nazwy lub klucza nie da się przenieść: {names}"
 }

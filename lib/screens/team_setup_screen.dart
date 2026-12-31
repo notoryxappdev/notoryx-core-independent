@@ -122,6 +122,9 @@ class _ShareTabState extends ConsumerState<_ShareTab>
   String? _code;
   String? _error;
 
+  /// What the code just made had to leave out, in words; null for nothing.
+  String? _leftOut;
+
   @override
   bool get wantKeepAlive => true;
 
@@ -146,8 +149,9 @@ class _ShareTabState extends ConsumerState<_ShareTab>
       _progress = 0;
       _error = null;
       _code = null;
+      _leftOut = null;
     });
-    String? code, error;
+    String? code, error, leftOut;
     try {
       final bundle = await collectTeamBundle(
         radio: withRadio,
@@ -159,6 +163,12 @@ class _ShareTabState extends ConsumerState<_ShareTab>
             : await ref.read(storeProvider).channels(radioKey),
         teamPlaces: ref.read(teamPlacesProvider),
       );
+      final missing = teamBundleLeftOut(bundle);
+      leftOut = [
+        if (missing.radio) l10n.teamLeftOutRadio,
+        if (missing.channels.isNotEmpty)
+          l10n.teamLeftOutChannels(missing.channels.join(', ')),
+      ].join('\n');
       code = await ref.read(teamCryptoProvider).seal(bundle, _passphrase.text, (
         done,
       ) {
@@ -174,6 +184,9 @@ class _ShareTabState extends ConsumerState<_ShareTab>
       _progress = null;
       _code = code;
       _error = error;
+      _leftOut = code == null || leftOut == null || leftOut.isEmpty
+          ? null
+          : leftOut;
     });
   }
 
@@ -288,6 +301,13 @@ class _ShareTabState extends ConsumerState<_ShareTab>
             child: Text(l10n.teamCreate),
           ),
         if (code != null) ...[
+          if (_leftOut case final leftOut?) ...[
+            const SizedBox(height: 12),
+            Semantics(
+              liveRegion: true,
+              child: _Warning(leftOut, key: const Key('team-left-out')),
+            ),
+          ],
           const SizedBox(height: 20),
           if (code.length <= teamBundleQrLimit)
             Center(
@@ -436,7 +456,7 @@ class _StrengthLine extends StatelessWidget {
 
 /// A warning that stands out from the text around it.
 class _Warning extends StatelessWidget {
-  const _Warning(this.text);
+  const _Warning(this.text, {super.key});
 
   final String text;
 
