@@ -63,7 +63,7 @@ class _RepeaterPingCardState extends ConsumerState<RepeaterPingCard> {
     child: ListTile(
       leading: const Icon(Icons.network_ping),
       title: Text(context.l10n.ping2),
-      subtitle: Text(_result ?? 'Signal both ways, one hop'),
+      subtitle: Text(_result ?? context.l10n.pingBothWaysHint),
       trailing: _busy
           ? const SizedBox.square(
               dimension: 20,

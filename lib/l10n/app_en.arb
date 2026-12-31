@@ -6404,5 +6404,6 @@
   "mradioSosUse": "Use {name}",
   "@mradioSosUse": {"placeholders": {"name": {"type": "Object"}}},
   "mradioSosNobody": "This radio has none of the people or channels your SOS went to, so it can’t go on here. Choose who to call.",
-  "mradioSosElsewhere": "Your SOS goes on with this radio, but not to all the same people. Tap to check."
+  "mradioSosElsewhere": "Your SOS goes on with this radio, but not to all the same people. Tap to check.",
+  "pingBothWaysHint": "Signal both ways, one hop"
 }

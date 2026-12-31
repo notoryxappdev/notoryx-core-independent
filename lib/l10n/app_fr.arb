@@ -4064,5 +4064,6 @@
   "mradioSosOffer": "La radio utilisée est hors de portée. Utilisez-en une autre pour que votre SOS continue.",
   "mradioSosUse": "Utiliser {name}",
   "mradioSosNobody": "Cette radio n’a aucune des personnes ni aucun des canaux de votre SOS, il ne peut donc pas continuer ici. Choisissez qui appeler.",
-  "mradioSosElsewhere": "Votre SOS continue avec cette radio, mais pas vers toutes les mêmes personnes. Touchez pour vérifier."
+  "mradioSosElsewhere": "Votre SOS continue avec cette radio, mais pas vers toutes les mêmes personnes. Touchez pour vérifier.",
+  "pingBothWaysHint": "Signal dans les deux sens, un saut"
 }

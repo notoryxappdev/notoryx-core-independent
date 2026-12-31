@@ -4064,5 +4064,6 @@
   "mradioSosOffer": "사용 중인 무전기가 닿지 않습니다. SOS가 계속되도록 다른 무전기를 사용하세요.",
   "mradioSosUse": "{name} 사용",
   "mradioSosNobody": "이 무전기에는 SOS를 보낸 사람이나 채널이 없어 여기서 계속할 수 없습니다. 누구를 부를지 선택하세요.",
-  "mradioSosElsewhere": "SOS가 이 무전기로 계속되지만 같은 사람 모두에게 가지는 않습니다. 눌러서 확인하세요."
+  "mradioSosElsewhere": "SOS가 이 무전기로 계속되지만 같은 사람 모두에게 가지는 않습니다. 눌러서 확인하세요.",
+  "pingBothWaysHint": "양방향 신호, 1홉"
 }
