@@ -14,6 +14,9 @@ class ScriptedRadio {
   }
 
   final FakeRadioLink link;
+
+  /// The radio's public key.
+  List<int> key = testKey;
   final contacts = <List<int>>[
     contactFrame('Alice', keyByte: 1, lastModified: 10),
   ];
@@ -122,6 +125,7 @@ class ScriptedRadio {
     CommandCode.appStart when wrongStartReply => [okFrame()],
     CommandCode.appStart => [
       selfInfoFrame(
+        key: key,
         name: name,
         txPower: txPower,
         maxTxPower: 30,
@@ -562,12 +566,7 @@ class ScriptedRadio {
     telemetryRequests.add(frame);
     if (frame.length == 4) {
       return [
-        [
-          PushCode.telemetryResponse,
-          0,
-          ...testKey.sublist(0, 6),
-          ...selfTelemetry,
-        ],
+        [PushCode.telemetryResponse, 0, ...key.sublist(0, 6), ...selfTelemetry],
       ];
     }
     if (refuseTelemetry) return [errorFrame(RadioErrorCode.tableFull)];

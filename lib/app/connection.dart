@@ -112,6 +112,42 @@ final reconnectDelaysProvider = Provider<List<Duration>>(
   ],
 );
 
+/// One radio with everything that belongs to it, for handing it over between
+/// the place in use and the others while it stays connected.
+final class HeldRadio {
+  const HeldRadio({
+    required this.target,
+    required this.radioKey,
+    required this.radioName,
+    this.link,
+    this.session,
+    this.sync,
+  });
+
+  final RadioTarget target;
+  final String radioKey;
+  final String radioName;
+
+  /// Null while it isn't connected.
+  final RadioLink? link;
+  final RadioSession? session;
+  final MeshSync? sync;
+}
+
+/// The radios connected beside the one in use, as the connection sees them.
+abstract interface class OtherRadios {
+  /// Whether one of them is reached at [target].
+  bool holds(RadioTarget target);
+
+  /// Puts the one at [target] in use. False when it has to be connected to
+  /// like any other.
+  Future<bool> bringForward(RadioTarget target);
+
+  /// Closes the one with [radioKey], if there is one: the person connected
+  /// to that same radio in another way.
+  Future<void> letGoOf(String radioKey);
+}
+
 final connectionProvider =
     NotifierProvider<ConnectionController, RadioConnectionState>(
       ConnectionController.new,
@@ -137,6 +173,14 @@ class ConnectionController extends Notifier<RadioConnectionState> {
   /// The radio last connected this run, for saving the reconnect setting.
   String? _lastKey;
   String? _lastName;
+  RadioTarget? _lastTarget;
+
+  /// The other radios, when the app looks after several.
+  OtherRadios? others;
+
+  /// Ends when the link being opened now is open, or isn't. Null when none is.
+  Future<void>? get opening => _opening?.future;
+  Completer<void>? _opening;
 
   /// Bumped whenever the person takes over, so a reconnect in flight knows
   /// its result is no longer wanted.
@@ -177,6 +221,10 @@ class ConnectionController extends Notifier<RadioConnectionState> {
   Future<void> connect(RadioTarget target) async {
     if (state is Connecting || state is Connected) return;
     _log.add('connect tapped: ${target.label}');
+    if (others case final others? when others.holds(target)) {
+      if (await others.bringForward(target)) return;
+      if (state is Connecting || state is Connected) return;
+    }
     _retry?.cancel();
     final generation = ++_generation;
     state = Connecting(target);
@@ -208,6 +256,9 @@ class ConnectionController extends Notifier<RadioConnectionState> {
       _ => null,
     };
     if (back == null) return connect(target);
+    if (others case final others? when others.holds(target)) {
+      if (await others.bringForward(target)) return;
+    }
     _log.add('switch tapped: ${target.label}');
     _retry?.cancel();
     final generation = ++_generation;
@@ -245,6 +296,75 @@ class ConnectionController extends Notifier<RadioConnectionState> {
   /// Whether the person, or the end of the app, has overtaken what began as
   /// [generation].
   bool _stale(int generation) => !ref.mounted || generation != _generation;
+
+  /// Puts [next] in use and gives back the radio that was, still connected
+  /// if it was. Null when none was in use. Nothing is closed or opened in
+  /// between, so what either radio is doing goes on.
+  HeldRadio? trade(HeldRadio next) {
+    _log.add('switching to ${next.radioName}');
+    _retry?.cancel();
+    final generation = ++_generation;
+    final HeldRadio? given;
+    switch (state) {
+      case Connected(:final radio, :final sync, :final target):
+        given = HeldRadio(
+          target: target,
+          radioKey: radio.key,
+          radioName: sync.radio?.self.name ?? radio.self.name,
+          link: _current?.link,
+          session: _current?.session,
+          sync: sync,
+        );
+        // It goes on as it is, but no longer as an attempt made here.
+        _attempts.remove(_current);
+        _current = null;
+      case Reconnecting(:final target, :final radioKey, :final radioName):
+        given = HeldRadio(
+          target: target,
+          radioKey: radioKey,
+          radioName: radioName,
+        );
+        unawaited(_teardown());
+      case _:
+        given = null;
+        unawaited(_teardown());
+    }
+    _lastKey = next.radioKey;
+    _lastName = next.radioName;
+    _lastTarget = next.target;
+    // Everything that follows the connection sees one radio go and another
+    // come, as when the person connects to another one.
+    state = ViewingSaved(radioKey: next.radioKey, radioName: next.radioName);
+    final sync = next.sync, radio = sync?.radio;
+    if (sync != null && radio != null) {
+      final own = _current = _Attempt(next.target)
+        ..link = next.link
+        ..session = next.session
+        ..sync = sync;
+      _attempts.add(own);
+      unawaited(own.over.whenComplete(() => _attempts.remove(own)));
+      state = Connected(radio: radio, sync: sync, target: next.target);
+      if (next.link case final link?) {
+        unawaited(link.done.then((_) => _onLinkDropped(link)));
+      }
+    } else {
+      final reconnecting = Reconnecting(
+        target: next.target,
+        radioKey: next.radioKey,
+        radioName: next.radioName,
+      );
+      state = reconnecting;
+      unawaited(_tryReconnect(reconnecting, generation));
+    }
+    return given;
+  }
+
+  /// Remembers the radio put in use by [trade] as the last one.
+  Future<void> rememberInUse() async {
+    final target = _lastTarget;
+    if (target == null || state is! Connected && state is! Reconnecting) return;
+    await _saveLast(autoConnect: true, target: target, generation: _generation);
+  }
 
   /// Opens what's saved for a radio, without connecting to anything.
   void viewSaved({
@@ -384,7 +504,14 @@ class ConnectionController extends Notifier<RadioConnectionState> {
         if (stale()) return await _drop(own);
       }
       _log.add('opening ${target.label}');
-      final link = await ref.read(radioConnectorProvider).open(target);
+      final opening = _opening = Completer<void>();
+      final RadioLink link;
+      try {
+        link = await ref.read(radioConnectorProvider).open(target);
+      } finally {
+        opening.complete();
+        if (_opening == opening) _opening = null;
+      }
       own.link = link;
       if (stale()) return await _drop(own);
       // Watch for the drop straight away, so one during setup isn't missed.
@@ -395,8 +522,14 @@ class ConnectionController extends Notifier<RadioConnectionState> {
         ref.read(storeProvider),
         judge: ref.read(messageFiltersProvider).judge,
       );
-      final radio = await sync.start();
+      final radio = await sync.start(
+        accept: (key) async {
+          if (stale()) throw const RadioDisconnected();
+          await others?.letGoOf(key);
+        },
+      );
       if (stale()) return await _drop(own);
+      _lastTarget = target;
       _lastName = radio.self.name;
       _lastKey = radio.key;
       state = Connected(radio: radio, sync: sync, target: target);
@@ -468,6 +601,7 @@ class ConnectionController extends Notifier<RadioConnectionState> {
     try {
       await _open(from.target, generation);
     } on Object catch (error) {
+      if (!ref.mounted) return;
       _log.add('reconnect failed: $error');
       if (_stale(generation)) return;
       final next = Reconnecting(
@@ -496,7 +630,8 @@ class ConnectionController extends Notifier<RadioConnectionState> {
   }) async {
     final store = ref.read(storeProvider);
     final saved = target == null ? await _loadLast() : null;
-    final chosen = target ?? saved?.target;
+    final chosen =
+        target ?? (saved == null ? null : _lastTarget ?? saved.target);
     final key = _lastKey ?? saved?.radioKey;
     final name = _lastName ?? saved?.radioName;
     if (chosen == null || key == null || name == null) return;
@@ -541,6 +676,10 @@ class ConnectionController extends Notifier<RadioConnectionState> {
     _ => '$_couldNotConnect$error',
   };
 }
+
+/// What to keep in a connection state about [error].
+String describeRadioError(Object error) =>
+    ConnectionController._describe(error);
 
 // Connection errors are kept in English in the state and the connection
 // log; [connectionErrorText] puts them in the app's language for display.

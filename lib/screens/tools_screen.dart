@@ -7,6 +7,7 @@ import '../app/connection.dart';
 import '../app/cover_mode.dart';
 import '../app/demo_mode.dart';
 import '../app/getting_started.dart';
+import '../app/radios.dart' show maxRadios;
 import '../l10n/l10n.dart';
 import '../theme/core_palette.dart';
 import '../widgets/backdrop.dart';
@@ -61,6 +62,7 @@ import 'radio_settings_screen.dart';
 import 'repeater_changes_screen.dart';
 import 'repeater_ids_screen.dart';
 import 'repeater_ota_screen.dart';
+import 'radios_screen.dart';
 import 'repeater_test_screen.dart';
 import 'rules_screen.dart';
 import 'safety_screen.dart';
@@ -318,6 +320,14 @@ final List<ToolEntry> allTools = [
     page: () => const FieldGuideScreen(),
   ),
   // Network and repeaters
+  ToolEntry(
+    id: 'radios',
+    section: ToolSection.network,
+    icon: Icons.settings_input_antenna,
+    title: (l) => l.mradioTitle,
+    subtitle: (l) => l.mradioSubtitle(maxRadios),
+    page: () => const RadiosScreen(),
+  ),
   ToolEntry(
     id: 'repeater-test',
     section: ToolSection.network,

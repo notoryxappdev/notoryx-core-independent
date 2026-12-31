@@ -15,6 +15,7 @@ import '../app/app_lock.dart';
 import '../app/connection.dart';
 import '../app/cover_mode.dart';
 import '../app/safety.dart';
+import '../app/safety_radios.dart';
 import '../data/data.dart';
 import '../radio/radio.dart';
 import '../l10n/l10n.dart';
@@ -165,6 +166,10 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
       trip.length,
     );
     final canSend = connected && recipients.isNotEmpty && !_busy;
+    // An SOS can also go out on another radio while this one is away.
+    final canCall =
+        canSend ||
+        (recipients.isNotEmpty && !_busy && ref.watch(othersCanCallProvider));
     final notifier = ref.read(safetyProvider.notifier);
 
     return BackgroundLayer(
@@ -240,7 +245,7 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
                 repeat: ref.watch(sosRepeatProvider),
                 time: _time,
                 busy: _busy,
-                canSend: canSend,
+                canSend: canCall,
                 onSendAgain: () =>
                     _run(notifier.sendSos, context.l10n.sosSentAgain),
                 onSafe: () => _endSos(allClear: true),
@@ -249,7 +254,7 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
             else
               HoldToSendButton(
                 label: context.l10n.holdForSos,
-                enabled: canSend,
+                enabled: canCall,
                 onSend: () => _startSos(who),
               ),
             const SizedBox(height: 12),

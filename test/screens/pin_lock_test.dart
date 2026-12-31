@@ -823,6 +823,7 @@ void main() {
         'node-import': 'Import nodes',
         'automation': 'Automation',
         'mqtt': 'MQTT bridge',
+        'radios': 'Radios',
       };
       expect(hidden.keys.toSet(), coverHiddenTools);
       for (final MapEntry(:key, :value) in hidden.entries) {

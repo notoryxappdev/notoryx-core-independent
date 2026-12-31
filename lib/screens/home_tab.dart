@@ -29,6 +29,7 @@ import 'mesh_health_strip.dart';
 import 'own_status_strip.dart';
 import 'path_graph_screen.dart';
 import 'radio_noise_screen.dart';
+import 'radios_screen.dart';
 import 'repeater_test_screen.dart';
 import 'settings_screen.dart';
 import 'updates_screen.dart';
@@ -89,6 +90,7 @@ class HomeTab extends ConsumerWidget {
         children: [
           // Stays put: Radio settings and Connect are always in reach.
           const _Header(),
+          const RadioSwitcher(),
           Expanded(
             child: LayoutBuilder(
               builder: (context, room) => ListView(

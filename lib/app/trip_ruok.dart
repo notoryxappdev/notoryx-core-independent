@@ -14,6 +14,7 @@ import 'automated_text.dart';
 import 'connection.dart';
 import 'language.dart';
 import 'notifications.dart';
+import 'radios.dart';
 import 'reactions.dart';
 import 'safety.dart';
 import 'trip.dart';
@@ -448,7 +449,15 @@ final ruokWatcherProvider = Provider<void>((ref) {
         : null;
   }
 
-  ref.onDispose(() => unawaited(incoming?.cancel()));
+  // Also on the radios beside the one in use: someone may need help.
+  final elsewhere = ref
+      .read(otherRadiosIncomingProvider)
+      .listen((m) => unawaited(heard(m)));
+
+  ref.onDispose(() {
+    unawaited(incoming?.cancel());
+    unawaited(elsewhere.cancel());
+  });
   listenTo(ref.read(connectionProvider));
   ref.listen(connectionProvider, (_, next) => listenTo(next));
 });

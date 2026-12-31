@@ -5,10 +5,10 @@ import '../app/connection.dart';
 import '../app/cover_mode.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
+import 'radios_screen.dart';
 
-/// The person's radios on the connection page. For now these are the ones
-/// with chats saved on this phone, to read without a radio. A list of
-/// several radios in use belongs here.
+/// The person's radios on the connection page: the way to several at once,
+/// and those with chats saved on this phone, to read without a radio.
 class RadiosSection extends ConsumerWidget {
   const RadiosSection({super.key});
 
@@ -34,11 +34,12 @@ class RadiosSection extends ConsumerWidget {
     if (state is Connected ||
         state is Reconnecting ||
         ref.watch(coverModeProvider)) {
-      return const SizedBox.shrink();
+      return const RadiosCard();
     }
     final saved = ref.watch(savedRadiosProvider).value ?? const [];
     return Column(
       children: [
+        const RadiosCard(),
         for (final radio in saved.where(
           (r) => state is! ViewingSaved || state.radioKey != r.publicKey,
         ))

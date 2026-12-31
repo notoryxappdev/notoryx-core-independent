@@ -17,9 +17,11 @@ import 'busy_channels.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
 import 'gifs.dart';
+import 'heard_twice.dart';
 import 'language.dart';
 import 'message_filters.dart';
 import 'notification_replies.dart';
+import 'radios.dart';
 import 'safety.dart';
 import 'spam_filter.dart';
 
@@ -508,6 +510,13 @@ final messageAlertsProvider = Provider<void>((ref) {
   ref.onDispose(sub.cancel);
 });
 
+/// Notifies about [message], heard by a radio called [myName] that isn't the
+/// one in use, as it would for that one.
+final otherRadioAlertsProvider =
+    Provider<Future<void> Function(Message message, {required String myName})>(
+      (ref) => ref.watch(_alertsProvider).onMessage,
+    );
+
 /// Apart from the connection, so what a busy channel has counted is still
 /// summed up after the radio is gone.
 final _alertsProvider = Provider<_MessageAlerts>((ref) {
@@ -538,11 +547,22 @@ class _MessageAlerts {
     await _sumUpDue();
   }
 
+  /// Messages looked at already: while the radio in use is being switched,
+  /// one can come both ways.
+  final _seen = <int>{};
+
   Future<void> _alert(Message message, String myName) async {
+    if (!_seen.add(message.id)) return;
+    if (_seen.length > 1000) _seen.remove(_seen.first);
+    final twice = _ref.read(heardTwiceProvider);
+    if (await twice.isOwn(message)) return;
     final chat = (radioKey: message.radioKey, thread: message.thread);
-    if (_onScreen(chat) || hiddenReason(message) != null) return;
+    if (hiddenReason(message) != null) return;
+    if (_onScreen(chat)) return twice.noteRead(message);
     if ((await readBlockList(_store)).blocks(message)) return;
-    final mentioned = mentions(message.body, myName);
+    final mentioned = _ref
+        .read(ownRadioNamesProvider(myName))
+        .any((name) => mentions(message.body, name));
     // Someone asking for help through another app is told even in a
     // muted channel.
     final help = openCheckInNeedsHelp(message.body);
@@ -562,8 +582,11 @@ class _MessageAlerts {
         message.kind == MessageKind.channel &&
         !urgent &&
         await _store.setting(busyChannelsSetting) != '0';
-    if (canWait && !_busy.alertsAlone(chat, message.id)) return;
-    await _show(message, mentioned: mentioned);
+    // Two radios can hear one post. Only the first of them tells.
+    await twice.once(message, () async {
+      if (canWait && !_busy.alertsAlone(chat, message.id)) return;
+      await _show(message, mentioned: mentioned);
+    });
   }
 
   /// When a check-in from another app last alerted in a quiet channel.
@@ -627,6 +650,9 @@ class _MessageAlerts {
     final locked = parseAppLock(await _store.setting(appLockSetting)).enabled;
     final l10n = _ref.read(appL10nProvider);
     final text = previewText(message.body);
+    // With several radios the title ends with the one that heard it.
+    final radio = _ref.read(radioTitlesProvider)[message.radioKey];
+    final on = radio == null ? '' : ' · $radio';
     final says =
         message.kind == MessageKind.channel && message.senderName != null
         ? '${message.senderName}: $text'
@@ -640,8 +666,8 @@ class _MessageAlerts {
           title: locked
               ? 'NOTORYX Core'
               : mentioned
-              ? l10n.mentionedYou(chat.title)
-              : chat.title,
+              ? '${l10n.mentionedYou(chat.title)}$on'
+              : '${chat.title}$on',
           body: [
             if (count != null) l10n.notifyNewPosts(count),
             if (!locked) says else if (count == null) l10n.newMessageHidden,

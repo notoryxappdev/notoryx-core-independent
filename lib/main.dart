@@ -18,6 +18,7 @@ import 'app/language.dart';
 import 'app/packet_log.dart';
 import 'app/radio_stats.dart';
 import 'app/rule_runner.dart';
+import 'app/radios.dart';
 import 'app/safety.dart';
 import 'app/sos_relay.dart';
 import 'app/scheduled_messages.dart';
@@ -47,7 +48,9 @@ import 'screens/app_lock_screen.dart';
 import 'screens/conversation_screen.dart';
 import 'screens/demo_layer.dart';
 import 'screens/home_screen.dart';
+import 'screens/radios_screen.dart' show radioRefusalText;
 import 'screens/safety_screen.dart';
+import 'widgets/notice.dart';
 import 'app/telemetry_alerts.dart';
 import 'app/db_encryption_control.dart';
 
@@ -172,12 +175,24 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     // Alerts about no one chat (your own radio) just bring the app up.
     final chat = tapped.chat;
     if (!mounted || chat.thread.isEmpty) return;
-    final showing = ref.read(radioKeyProvider);
+    var showing = ref.read(radioKeyProvider);
     if (showing == null || showing.isEmpty) {
       _pending = tapped; // opened once the chats are showing
       return;
     }
     _pending = null;
+    // It came in on another radio: that one has to be in use to show it.
+    final radios = ref.read(radiosProvider);
+    if (tapped.radioKey case final other?
+        when other != showing && await radios.knows(other)) {
+      final refused = await radios.useKey(other);
+      if (!mounted) return;
+      if (refused != null) {
+        return showNotice(context, radioRefusalText(context.l10n, refused));
+      }
+      showing = other;
+    }
+    if (!mounted) return;
     if (!await replies.canOpen(tapped, showing: showing) || !mounted) return;
     _navigator.currentState?.popUntil((route) => route.isFirst);
     _navigator.currentState?.push(
@@ -197,6 +212,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     // is watched stands still while another page covers this one.
     ref.listen(messageAlertsProvider, (_, _) {});
     ref.listen(keepAliveWatcherProvider, (_, _) {});
+    ref.listen(radiosProvider, (_, _) {});
     ref.listen(packetLogProvider, (_, _) {});
     ref.listen(selfTelemetrySamplerProvider, (_, _) {});
     ref.listen(radioStatsSamplerProvider, (_, _) {});
@@ -295,7 +311,12 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
       _ => _shown,
     };
     return switch (_shown) {
-      (:final key, :final name) => HomeScreen(radioKey: key, radioName: name),
+      (:final key, :final name) => HomeScreen(
+        // Another radio in use starts the page anew.
+        key: ValueKey(ref.watch(radioSwitchesProvider)),
+        radioKey: key,
+        radioName: name,
+      ),
       null => const Scaffold(body: Center(child: CircularProgressIndicator())),
     };
   }

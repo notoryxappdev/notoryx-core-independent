@@ -220,7 +220,13 @@ class MeshSync {
   }
 
   /// Opens the session and brings the store up to date.
-  Future<ConnectedRadio> start({DateTime? now}) async {
+  ///
+  /// [accept] hears which radio this is before anything is stored for it. By
+  /// throwing it turns the radio down, with nothing changed here.
+  Future<ConnectedRadio> start({
+    DateTime? now,
+    Future<void> Function(String radioKey)? accept,
+  }) async {
     // Listen before anything is sent: the radio may push as soon as the
     // session opens. Events before the radio key is known are held.
     _subscriptions
@@ -229,6 +235,7 @@ class MeshSync {
 
     final started = await _session.start(appName: appName, now: now);
     final key = started.self.publicKey.hex;
+    if (accept != null) await accept(key);
     await _store.rememberRadio(started.self);
     await _store.failStalePending(key);
     _radio = (key: key, self: started.self, device: started.device);

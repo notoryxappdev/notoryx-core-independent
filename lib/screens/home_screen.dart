@@ -25,6 +25,7 @@ import 'home_tab.dart';
 import 'manage_actions.dart';
 import 'map_tab.dart';
 import 'nodes_tab.dart';
+import 'radios_screen.dart';
 import 'safety_screen.dart';
 import 'search_screen.dart';
 import 'silent_link_banner.dart';
@@ -205,6 +206,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           child: Column(
             children: [
               const SosBanner(),
+              const SafetyMovedBanner(),
               if (connection case Reconnecting(:final attempt, :final error))
                 _ReconnectBanner(attempt: attempt, error: error),
               // Home says the same in its own connect row.

@@ -61,4 +61,6 @@ const coverHiddenTools = {
   'automation',
   // Names servers and shows what others shared through them.
   'mqtt',
+  // Names the person's radios.
+  'radios',
 };

@@ -15,6 +15,8 @@ import '../data/data.dart';
 import '../radio/protocol/packet_header.dart';
 import '../radio/radio.dart';
 import 'connection.dart';
+import 'heard_twice.dart';
+import 'radios.dart';
 import 'safety.dart';
 import '../radio/protocol/region_scope.dart';
 
@@ -152,8 +154,13 @@ final sosRelayRunnerProvider = Provider<void>((ref) {
   final heard = state.sync.heard.listen(
     (rx) => relay.heard(rx.packet, secrets, now()),
   );
-  final incoming = state.sync.incoming.listen((m) {
+  final incoming = state.sync.incoming.listen((m) async {
     if (m.kind != MessageKind.channel || m.outgoing) return;
+    // The person's own SOS, sent by another of their radios.
+    if (ref.read(otherRadiosProvider).isNotEmpty &&
+        await ref.read(heardTwiceProvider).isOwn(m)) {
+      return;
+    }
     relay.received(
       slot: int.parse(m.thread.substring(2)),
       sentAt: m.sentAt,
