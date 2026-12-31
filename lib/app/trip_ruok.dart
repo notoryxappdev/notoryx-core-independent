@@ -273,6 +273,7 @@ class RuokController {
   final String _radioKey;
 
   MeshStore get _store => _ref.read(storeProvider);
+
   /// The time to the millisecond, which is how exactly it is stored.
   DateTime _now() => DateTime.fromMillisecondsSinceEpoch(
     _ref.read(safetyClockProvider)().millisecondsSinceEpoch,
