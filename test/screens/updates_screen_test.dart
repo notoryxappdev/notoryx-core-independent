@@ -20,11 +20,13 @@ void main() {
   late List<Uri> asked;
   late List<Uri> opened;
   late bool offline;
+  late bool refused;
 
   setUp(() {
     asked = [];
     opened = [];
     offline = false;
+    refused = false;
   });
 
   Future<ConnectedApp> open(
@@ -45,6 +47,7 @@ void main() {
       releaseListFetchProvider.overrideWithValue((url) async {
         asked.add(url);
         if (offline) throw Exception('offline');
+        if (refused) throw const FormatException('status 403');
         return url.path.contains('MeshCore')
             ? '[{"tag_name": "companion-v9.9.9"}]'
             : '[{"tag_name": "v0.1.0-test.59", "prerelease": true}]';
@@ -85,6 +88,17 @@ void main() {
     await app.tap(find.byKey(const ValueKey('update-check')));
     expect(find.textContaining(en.newsFailed), findsNWidgets(2));
     expect(find.textContaining(en.newsCurrent), findsNothing);
+    await app.close();
+  });
+
+  testWidgets('an answer it can’t use isn’t blamed on the internet', (
+    tester,
+  ) async {
+    refused = true;
+    final app = await open(tester, const UpdatesScreen());
+    await app.tap(find.byKey(const ValueKey('update-check')));
+    expect(find.textContaining(en.newsUnreadable), findsNWidgets(2));
+    expect(find.textContaining(en.newsFailed), findsNothing);
     await app.close();
   });
 

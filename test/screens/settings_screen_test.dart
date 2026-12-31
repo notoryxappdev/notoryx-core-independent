@@ -14,6 +14,7 @@ import 'package:notoryx_core/screens/radio_settings_screen.dart';
 import 'package:notoryx_core/screens/setting_catalog.dart';
 import 'package:notoryx_core/screens/settings_screen.dart';
 import 'package:notoryx_core/screens/support_file_screen.dart';
+import 'package:notoryx_core/screens/tools_screen.dart';
 import 'package:notoryx_core/screens/troubleshooting_screen.dart';
 import 'package:notoryx_core/screens/updates_screen.dart';
 import 'package:notoryx_core/screens/whats_new_screen.dart';
@@ -210,6 +211,116 @@ void main() {
     await app.settle();
     expect(_row('backup'), findsNothing);
     expect(_row('app-lock'), findsNothing);
+    await app.close();
+  });
+
+  /// Whether the page on screen has a row for tool [id].
+  bool shows(String id) => [
+    'setting-$id',
+    'settings-$id',
+    'offline-$id',
+    'more-$id',
+  ].any((key) => find.byKey(ValueKey(key)).evaluate().isNotEmpty);
+
+  testWidgets('search and groups offer nothing the cover hides', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 6000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final app = await ConnectedApp.open(
+      tester,
+      prepare: _ableRadio,
+      overrides: [_version],
+      home: (_) => const SettingsScreen(),
+    );
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(SettingsScreen)),
+    );
+    final search = find.byKey(const ValueKey('settings-search'));
+    final known = {for (final s in allSettings) s.id};
+    for (final covered in [false, true]) {
+      if (covered) container.read(coverModeProvider.notifier).raise();
+      var looked = 0;
+      for (final id in coverHiddenTools) {
+        final tool = allTools.firstWhere((t) => t.id == id);
+        await tester.enterText(search, tool.title(en));
+        await app.settle(4);
+        expect(shows(id), !covered && known.contains(id), reason: id);
+        if (known.contains(id)) looked++;
+      }
+      expect(looked, greaterThan(5));
+      await tester.enterText(search, '');
+      await app.settle(4);
+      // A group with nothing left in it would be a giveaway too.
+      expect(
+        find.byKey(const ValueKey('settings-group-backup')),
+        covered ? findsNothing : findsOneWidget,
+      );
+    }
+    await app.close();
+  });
+
+  for (final connected in [true, false]) {
+    testWidgets('the long page leaves out whatever is hidden, '
+        '${connected ? 'connected' : 'offline'}', (tester) async {
+      tester.view.physicalSize = const Size(800, 12000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      // Any tool can be hidden one day, so each takes its turn.
+      final tools = {for (final t in allTools) t.id};
+      var hidden = <String>{};
+      final app = await ConnectedApp.open(
+        tester,
+        prepare: _ableRadio,
+        overrides: [
+          _version,
+          hiddenSettingsProvider.overrideWith((ref) => hidden),
+        ],
+        home: (_) => const RadioSettingsScreen(),
+      );
+      if (!connected) await app.setConnected(false);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(RadioSettingsScreen)),
+      );
+      final usable = {
+        for (final s in container.read(usableSettingsProvider)) s.id,
+      };
+      final onPage = tools.where(shows).toSet();
+      expect(
+        onPage,
+        containsAll(usable.intersection(tools)),
+        reason: 'a row without its id in its key can’t be hidden',
+      );
+      for (final ids in [
+        coverHiddenTools,
+        for (final id in onPage) {id},
+      ]) {
+        hidden = ids;
+        container.invalidate(hiddenSettingsProvider);
+        await app.settle(2);
+        expect(tools.where(shows).toSet(), onPage.difference(ids));
+      }
+      await app.close();
+    });
+  }
+
+  testWidgets('the cover really hides them on the long page', (tester) async {
+    tester.view.physicalSize = const Size(800, 12000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final app = await ConnectedApp.open(
+      tester,
+      prepare: _ableRadio,
+      overrides: [_version],
+      home: (_) => const RadioSettingsScreen(),
+    );
+    expect(coverHiddenTools.where(shows), isNotEmpty);
+    ProviderScope.containerOf(tester.element(find.byType(RadioSettingsScreen)))
+        .read(coverModeProvider.notifier)
+        .raise();
+    await app.settle();
+    expect(coverHiddenTools.where(shows), isEmpty);
     await app.close();
   });
 

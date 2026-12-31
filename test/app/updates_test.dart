@@ -4,7 +4,10 @@ import 'dart:convert';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:notoryx_core/app/about.dart';
+import 'package:notoryx_core/app/capped_fetch.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/updates.dart';
 import 'package:notoryx_core/data/data.dart';
@@ -143,8 +146,8 @@ void main() {
     answer = (_) async => throw Exception('offline');
     await c.read(updatesProvider.notifier).checkNow();
     final u = c.read(updatesProvider).value!;
-    expect(u.appFailed, isTrue);
-    expect(u.firmwareFailed, isTrue);
+    expect(u.appProblem, UpdateProblem.noAnswer);
+    expect(u.firmwareProblem, UpdateProblem.noAnswer);
     expect(u.checking, isFalse);
     expect(u.appTag, 'v0.1.0-test.59');
     expect(u.checkedAt, before);
@@ -177,15 +180,126 @@ void main() {
     expect(asked, hasLength(first * 2));
   });
 
-  test('a failed daily check waits a day too', () async {
-    answer = (_) async => throw Exception('offline');
+  test(
+    'a daily check that brought nothing is tried again in 3 hours',
+    () async {
+      final good = answer;
+      answer = (_) async => throw Exception('offline');
+      var c = open();
+      await c.read(updatesProvider.notifier).setDaily(true);
+      final first = asked.length;
+      // Also after the app was closed in between.
+      c = open();
+      now = now.add(const Duration(hours: 2, minutes: 59));
+      await c.read(updatesProvider.notifier).checkIfDue();
+      expect(asked, hasLength(first));
+      now = now.add(const Duration(minutes: 1));
+      answer = good;
+      await c.read(updatesProvider.notifier).checkIfDue();
+      final second = asked.length;
+      expect(second, greaterThan(first));
+      // It worked, so the next one is a day away again.
+      now = now.add(const Duration(hours: 4));
+      await c.read(updatesProvider.notifier).checkIfDue();
+      expect(asked, hasLength(second));
+    },
+  );
+
+  test('half an answer counts as one: the next check is a day away', () async {
+    final good = answer;
+    answer = (url) async => url.path.contains('MeshCore')
+        ? throw const FormatException('odd')
+        : good(url);
     final c = open();
-    final notifier = c.read(updatesProvider.notifier);
-    await notifier.setDaily(true);
+    await c.read(updatesProvider.notifier).setDaily(true);
     final first = asked.length;
-    now = now.add(const Duration(hours: 1));
-    await notifier.checkIfDue();
+    now = now.add(const Duration(hours: 4));
+    await c.read(updatesProvider.notifier).checkIfDue();
     expect(asked, hasLength(first));
+  });
+
+  /// A release as GitHub lists it, with [files] files to download.
+  Map<String, Object?> bigRelease(String tag, int files) => {
+    'tag_name': tag,
+    'draft': false,
+    'prerelease': false,
+    'assets': [
+      for (var i = 0; i < files; i++)
+        {
+          'name': 'board-$i-$tag.bin',
+          'browser_download_url': 'https://example.org/$tag/board-$i.bin',
+          'uploader': 'x' * 1250,
+        },
+    ],
+  };
+
+  test('finds the firmware in a list as big as the real one', () async {
+    // Three kinds for each version, hundreds of files each: 50 releases
+    // come to more than 16 MB.
+    final all = [
+      for (var v = 19; v > 0; v--)
+        for (final (kind, files) in const [
+          ('room-server', 175),
+          ('repeater', 207),
+          ('companion', 361),
+        ])
+          bigRelease('$kind-v1.$v.0', files),
+    ];
+    final sizes = <int>[];
+    final client = MockClient((request) async {
+      final query = request.url.queryParameters;
+      final size = int.parse(query['per_page']!);
+      final from = (int.parse(query['page']!) - 1) * size;
+      final body = jsonEncode(all.skip(from).take(size).toList());
+      sizes.add(body.length);
+      return http.Response(body, 200);
+    });
+    expect(jsonEncode(all.take(50).toList()).length, greaterThan(16000000));
+    answer = (url) => url.path.contains('MeshCore')
+        ? downloadReleaseList(client, url)
+        : Future.value('[]');
+    final c = open();
+    await c.read(updatesProvider.notifier).checkNow();
+    final u = c.read(updatesProvider).value!;
+    expect(u.firmwareTag, 'companion-v1.19.0');
+    expect(u.firmwareProblem, UpdateProblem.none);
+    // It was on the first page, which leaves room for much longer lists.
+    expect(sizes, hasLength(1));
+    expect(sizes.single * 4, lessThan(maxReleaseListBytes));
+  });
+
+  test('an answer of no use is told apart from no answer', () async {
+    Future<UpdateProblem> after(Future<String> Function() reply) async {
+      answer = (_) => reply();
+      final c = open();
+      await c.read(updatesProvider.notifier).checkNow();
+      final u = c.read(updatesProvider).value!;
+      expect(u.appProblem, u.firmwareProblem);
+      return u.appProblem;
+    }
+
+    Future<String> from(http.Response reply) =>
+        downloadReleaseList(MockClient((_) async => reply), appReleasesApi);
+    expect(
+      await after(() => throw const FetchException(FetchProblem.tooBig)),
+      UpdateProblem.unreadable,
+    );
+    expect(
+      await after(() => from(http.Response('slow down', 403))),
+      UpdateProblem.unreadable,
+    );
+    expect(
+      await after(() => from(http.Response('<html>', 200))),
+      UpdateProblem.unreadable,
+    );
+    expect(
+      await after(() => throw const FetchException(FetchProblem.noConnection)),
+      UpdateProblem.noAnswer,
+    );
+    expect(
+      await after(() => throw const FetchException(FetchProblem.tooSlow)),
+      UpdateProblem.noAnswer,
+    );
   });
 
   test('a note put away stays away until something newer', () async {

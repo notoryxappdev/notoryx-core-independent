@@ -1,5 +1,6 @@
 // What a support file must never hold, and what it should keep.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notoryx_core/app/support_file.dart' show cleanLog;
 import 'package:notoryx_core/app/support_redact.dart';
 
 void main() {
@@ -168,9 +169,113 @@ void main() {
       'reconnect failed: The radio did not answer.',
       "the radio didn't answer, it doesn't matter",
       'started at 12:30:45',
+      'TimeoutException after 0:00:15.000000: Future not completed',
+      'firmware v1.18, battery 4.01 V, 910.525 MHz, SNR -5.25',
+      'try 12 of 300 after 1.25 s, 1500 packets, build 59',
+      'made on 2026-12-31 with 0.1.0-test.59',
+      'connected over Wi-Fi (TCP)',
       'firmware v1.18.0, 14 channels, SNR 5.2',
     ]) {
       expect(plain.clean(line), line);
     }
+  });
+
+  test('a name goes whole, whatever else is in it', () {
+    final r = SupportRedactor(
+      names: [
+        'Bob Smith',
+        'Bob "Fox" Smith',
+        'Ridge Relay',
+        'Relay North',
+        'Den 35.2271',
+        '35',
+        '192',
+        "Sam's/base/two",
+      ],
+      secrets: ['bob', 'ridge'],
+    );
+    for (final (line, parts) in [
+      ('heard Bob Smith twice', ['Bob', 'Smith']),
+      ('heard Bob "Fox" Smith twice', ['Bob', 'Fox', 'Smith']),
+      ('heard Ridge Relay twice', ['Ridge', 'Relay']),
+      ('heard Ridge Relay North twice', ['Ridge', 'Relay', 'North']),
+      ('heard Den 35.2271 twice', ['Den', '35', '2271']),
+      ("heard Sam's/base/two twice", ['Sam', 'base', 'two']),
+      // A name that is a part of something else private.
+      ('heard 35.2271, -80.8431 twice', ['2271', '8431']),
+      ('heard 192.168.4.20 twice', ['168', '.4']),
+      ('heard Bob\nSmith', ['Bob', 'Smith']),
+    ]) {
+      final clean = r.clean(line);
+      expect(clean, startsWith('heard '), reason: clean);
+      for (final part in parts) {
+        expect(clean, isNot(contains(part)), reason: '$line gave $clean');
+      }
+    }
+    // Known by its name, not as a password or an address.
+    expect(r.clean('heard Bob Smith twice'), matches(r'^heard node-\d twice$'));
+  });
+
+  test('phone numbers, short IDs and Wi-Fi names go', () {
+    for (final secret in [
+      '+1 704-555-0123',
+      '(704) 555-0123',
+      '704.555.0123',
+      '+44 20 7946 0958',
+      '020 7946 0958',
+      '3F2A',
+      'a1b2c',
+      'deadbe',
+      '35,227; -80,843',
+      '35,22 -80,84',
+      r'C:\Users\Sam Hill\AppData\mesh.sqlite',
+      r'C:\My files\Sam Hill.db',
+      '/Volumes/Sam Hill/mesh.sqlite',
+    ]) {
+      final clean = plain.clean('about $secret here');
+      expect(clean, matches(r'^about \[[a-z]+ hidden\] here$'), reason: secret);
+    }
+    for (final line in ['SSID Hill House', 'wifi name: Hill House']) {
+      expect(plain.clean(line), isNot(contains('H')), reason: line);
+    }
+  });
+
+  test('a real log keeps what helps and loses what is private', () {
+    final log = [
+      '2026-12-31T09:15:02  app started',
+      '2026-12-31T09:15:02  state: reconnecting to MeshCore-Hill House',
+      '2026-12-31T09:15:02  opening MeshCore-Hill House',
+      '2026-12-31T09:15:02  BLE connecting to C1:22:33:44:55:66',
+      '2026-12-31T09:15:22  reconnect failed: TimeoutException after '
+          '0:00:20.000000: Future not completed',
+      '2026-12-31T09:15:22  next try in 15 s',
+      '2026-12-31T09:15:40  BLE MTU 247',
+      '2026-12-31T09:15:41  state: connected to Hill House',
+      '2026-12-31T09:20:10  MQTT: SocketException: Connection refused '
+          '(OS Error: Connection refused, errno = 111), address = hilltop, '
+          'port = 50412',
+      '2026-12-31T09:21:00  waiting message: RadioTimeout: SendText',
+      '2026-12-31T09:22:00  update check: ClientException: Failed host lookup, '
+          'uri=https://example.org/x?lat=35.2',
+      '2026-12-31T09:23:00  wardrive: 3 cut short, kept',
+    ];
+    expect(cleanLog(log, names: ['Hill House'], secrets: ['hilltop']), [
+      '2026-12-31T09:15:02  app started',
+      '2026-12-31T09:15:02  state: reconnecting to node-2',
+      '2026-12-31T09:15:02  opening node-2',
+      '2026-12-31T09:15:02  BLE connecting to node-3',
+      '2026-12-31T09:15:22  reconnect failed: TimeoutException after '
+          '0:00:20.000000: Future not completed',
+      '2026-12-31T09:15:22  next try in 15 s',
+      '2026-12-31T09:15:40  BLE MTU 247',
+      '2026-12-31T09:15:41  state: connected to node-1',
+      '2026-12-31T09:20:10  MQTT: SocketException: Connection refused '
+          '(OS Error: Connection refused, errno = 111), address = '
+          '[address hidden], port = 50412',
+      '2026-12-31T09:21:00  waiting message: RadioTimeout: SendText',
+      '2026-12-31T09:22:00  update check: ClientException: Failed host lookup, '
+          'uri=[address hidden]',
+      '2026-12-31T09:23:00  wardrive: 3 cut short, kept',
+    ]);
   });
 }
