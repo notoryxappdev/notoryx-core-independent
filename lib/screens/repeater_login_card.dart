@@ -280,9 +280,7 @@ class _RepeaterLoginCardState extends ConsumerState<RepeaterLoginCard> {
             else ...[
               Text(l10n.logIn, style: theme.textTheme.titleMedium),
               const SizedBox(height: 4),
-              Text(
-                isRoom ? l10n.roomPasswordHint : l10n.adminOrGuestPassword,
-              ),
+              Text(isRoom ? l10n.roomPasswordHint : l10n.adminOrGuestPassword),
               const SizedBox(height: 12),
               FilledButton(
                 key: const ValueKey('rlogin-open'),

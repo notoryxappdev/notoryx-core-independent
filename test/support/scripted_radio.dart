@@ -403,20 +403,37 @@ class ScriptedRadio {
   /// What servers answer to console commands.
   String consoleReply = 'v1.18.0';
 
+  /// The clock servers report when a login works, in seconds since 1970.
+  int serverTime = 1700000000;
+
+  /// Whether the radio turns login requests down.
+  bool refuseLogin = false;
+
+  /// Servers, by the first key byte, that answer a wrong password with a
+  /// refusal in place of silence.
+  final refusingServers = <int>{};
+
+  /// The password of every login request, in order.
+  final logins = <String>[];
+
   List<List<int>> _login(List<int> frame) {
+    if (refuseLogin) return [errorFrame(RadioErrorCode.tableFull)];
     final server = servers[frame[1]];
     final prefix = frame.sublist(1, 7);
     final password = String.fromCharCodes(frame.sublist(33));
+    logins.add(password);
     final replies = [
-      [ResponseCode.sent, 0, ...u32(0xA0), ...u32(1000)],
+      [ResponseCode.sent, routed ? 0 : 1, ...u32(0xA0), ...u32(1000)],
     ];
-    if (server != null && server.password == password) {
+    if (refusingServers.contains(frame[1]) && server?.password != password) {
+      replies.add([PushCode.loginFail, 0, ...prefix]);
+    } else if (server != null && server.password == password) {
       // Admin, server time, ACL role admin (3), firmware level 2.
       replies.add([
         PushCode.loginSuccess,
         1,
         ...prefix,
-        ...u32(1700000000),
+        ...u32(serverTime),
         3,
         2,
       ]);

@@ -87,9 +87,8 @@ class _RepeaterLoginDialogState extends ConsumerState<RepeaterLoginDialog> {
     super.dispose();
   }
 
-  Contact? _find(List<Contact>? contacts) => contacts
-      ?.where((c) => c.publicKey == widget.node.publicKey)
-      .firstOrNull;
+  Contact? _find(List<Contact>? contacts) =>
+      contacts?.where((c) => c.publicKey == widget.node.publicKey).firstOrNull;
 
   Contact? _contact() {
     final radioKey = ref.watch(radioKeyProvider);

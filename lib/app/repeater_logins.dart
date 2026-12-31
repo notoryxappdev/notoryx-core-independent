@@ -374,9 +374,7 @@ const clockNoticeAbove = Duration(minutes: 5);
 /// null when it did not report its time.
 Duration? clockDrift(int? repeaterTime, DateTime now) => repeaterTime == null
     ? null
-    : Duration(
-        seconds: repeaterTime - now.millisecondsSinceEpoch ~/ 1000,
-      );
+    : Duration(seconds: repeaterTime - now.millisecondsSinceEpoch ~/ 1000);
 
 /// Decides from the time in the login answer. With [autoSync] on, a clock
 /// that is off by more than a minute either way, or unknown, is set. With
@@ -445,9 +443,8 @@ List<String> _clockOff(String? raw) {
 /// Whether [publicKey]'s clock is set after each login. On unless turned
 /// off for that repeater.
 Future<bool> syncsClockAfterLogin(MeshStore store, String publicKey) async =>
-    !_clockOff(
-      await store.setting(_clockOffSetting),
-    ).contains(publicKey.toLowerCase());
+    !_clockOff(await store.setting(_clockOffSetting))
+        .contains(publicKey.toLowerCase());
 
 /// Turns setting the clock after login on or off for [publicKey].
 Future<void> setSyncClockAfterLogin(
@@ -479,7 +476,11 @@ String commandTag(Random random) =>
 /// The answer to a command sent with [tag] among console [lines] stored
 /// after message [sentId], without the tag. An answer with no tag at all,
 /// as old firmware gives, counts too; one with another tag does not.
-String? answerTo(List<Message> lines, {required int sentId, required String tag}) {
+String? answerTo(
+  List<Message> lines, {
+  required int sentId,
+  required String tag,
+}) {
   for (final m in lines) {
     if (m.outgoing || m.id <= sentId) continue;
     final found = _tagged.firstMatch(m.body);
