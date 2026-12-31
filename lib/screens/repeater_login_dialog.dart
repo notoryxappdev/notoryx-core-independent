@@ -98,6 +98,10 @@ class _RepeaterLoginDialogState extends ConsumerState<RepeaterLoginDialog> {
 
   Future<void> _login() async {
     final password = _password.text;
+    // Cancel closes the dialog at once, but a request may still be out and
+    // a path to put back, so this must not need the dialog any more.
+    final container = ProviderScope.containerOf(context, listen: false);
+    final flood = _flood;
     final radioKey = ref.read(radioKeyProvider);
     final contact = radioKey == null
         ? null
@@ -110,7 +114,7 @@ class _RepeaterLoginDialogState extends ConsumerState<RepeaterLoginDialog> {
       _trouble = null;
     });
 
-    MeshSync? sync() => switch (ref.read(connectionProvider)) {
+    MeshSync? sync() => switch (container.read(connectionProvider)) {
       Connected(:final sync) => sync,
       _ => null,
     };
@@ -118,7 +122,7 @@ class _RepeaterLoginDialogState extends ConsumerState<RepeaterLoginDialog> {
     LoginOutcome outcome;
     try {
       // A flood only happens while the radio has no path, so forget it.
-      if (_flood && hadPath) await sync()?.resetRoute(_key);
+      if (flood && hadPath) await sync()?.resetRoute(_key);
       outcome = await tryLogin(
         () async {
           final radio = sync();
@@ -145,13 +149,15 @@ class _RepeaterLoginDialogState extends ConsumerState<RepeaterLoginDialog> {
 
     switch (outcome) {
       case LoginAccepted(:final role, :final serverTime):
-        final logins = ref.read(savedLoginsProvider.notifier);
+        // Let in after Cancel: nothing to save, and nobody to tell.
+        if (_closed) return;
+        final logins = container.read(savedLoginsProvider.notifier);
         var saved = true;
         if (_save) {
           saved = await logins.save(
             widget.node.publicKey,
             password,
-            ref.read(safetyClockProvider)(),
+            container.read(safetyClockProvider)(),
           );
         } else {
           await logins.forget(widget.node.publicKey);
@@ -164,8 +170,8 @@ class _RepeaterLoginDialogState extends ConsumerState<RepeaterLoginDialog> {
           saved: saved,
         ));
       case LoginGaveUp(:final trouble):
-        // The flood found nobody: give the radio its old path back.
-        if (_flood && hadPath && trouble == LoginTrouble.silentOnFlood) {
+        // The flood did not get us in: give the radio its old path back.
+        if (flood && hadPath) {
           final length = contact.outPathLength;
           final hashBytes = (length >> 6) + 1;
           try {

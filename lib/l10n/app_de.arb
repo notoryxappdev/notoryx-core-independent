@@ -2897,5 +2897,8 @@
   "liveEnded": "Die Live-Werte sind beendet, weil die Zeit abgelaufen ist.",
   "liveStopUnconfirmed": "Auf diesem Telefon gestoppt. Der Sensor hat nicht bestätigt und sendet weiter, bis seine Zeit abläuft.",
   "liveEndsSoonTitle": "Live-Werte enden bald",
-  "liveEndsSoonBody": "Die Live-Werte von {name} enden in wenigen Minuten. Öffne die Sensorwerte, um sie zu verlängern."
+  "liveEndsSoonBody": "Die Live-Werte von {name} enden in wenigen Minuten. Öffne die Sensorwerte, um sie zu verlängern.",
+  "rsetStillSaving": "Es wird noch gespeichert. Warte, bis es fertig ist, bevor du die Seite verlässt.",
+  "rgnHeldBack": "Eine Region konnte nicht hinzugefügt oder erlaubt werden. Deshalb wurde nichts gespeichert, und Beiträge ohne Region wurden nicht gestoppt. Was geklappt hat, gilt bis zum Neustart des Repeaters.",
+  "rloginSavedFor": "Verwendet auf der Seite „{page}“"
 }

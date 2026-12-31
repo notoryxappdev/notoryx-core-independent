@@ -2897,5 +2897,8 @@
   "liveEnded": "Aktualizacje na żywo skończyły się, bo upłynął czas.",
   "liveStopUnconfirmed": "Zatrzymano na tym telefonie. Czujnik nie potwierdził, więc wysyła dalej, aż upłynie jego czas.",
   "liveEndsSoonTitle": "Aktualizacje na żywo wkrótce się skończą",
-  "liveEndsSoonBody": "Aktualizacje na żywo z {name} skończą się za kilka minut. Otwórz odczyty czujnika, aby je przedłużyć."
+  "liveEndsSoonBody": "Aktualizacje na żywo z {name} skończą się za kilka minut. Otwórz odczyty czujnika, aby je przedłużyć.",
+  "rsetStillSaving": "Zapisywanie jeszcze trwa. Poczekaj na koniec, zanim wyjdziesz.",
+  "rgnHeldBack": "Jednego z regionów nie udało się dodać lub dopuścić, więc nic nie zapisano i nie zatrzymano wpisów bez regionu. To, co się udało, działa do ponownego uruchomienia przekaźnika.",
+  "rloginSavedFor": "Używane na stronie „{page}”"
 }

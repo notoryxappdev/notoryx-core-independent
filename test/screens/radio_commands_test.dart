@@ -356,7 +356,7 @@ void main() {
               .lastWhere((f) => f[0] == CommandCode.sendTextMessage)
               .sublist(13),
         ),
-        'setperm 999999999999 0',
+        endsWith('|setperm 999999999999 0'),
       );
       await app.close();
     });

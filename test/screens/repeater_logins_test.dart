@@ -13,7 +13,14 @@ import 'package:notoryx_core/screens/saved_logins_screen.dart';
 import 'package:notoryx_core/screens/server_screen.dart';
 import 'package:notoryx_core/screens/tools_screen.dart';
 
+import 'package:notoryx_core/app/fleet.dart';
+import 'package:notoryx_core/app/fleet_radio.dart';
+import 'package:notoryx_core/app/repeater_command_line.dart';
+import 'package:notoryx_core/app/repeater_settings_form.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../support/connected_app.dart';
+import '../support/fake_fleet_radio.dart';
 import '../support/memory_login_vault.dart';
 import '../support/radio_frames.dart';
 import '../support/scripted_radio.dart';
@@ -223,6 +230,52 @@ void main() {
       await app.close();
     });
 
+    testWidgets('Cancel during a flood still puts the path back', (
+      tester,
+    ) async {
+      final app = await open(tester);
+      await app.tap(openLogin);
+      await tester.enterText(passwordField, 'wrong');
+      await app.tap(find.byKey(const ValueKey('rlogin-flood')));
+      await app.tap(go);
+      expect(app.radio.pathResets, 1);
+      await app.tap(find.text('Cancel'));
+      await waitOut(tester, app, 2);
+      expect(tester.takeException(), isNull);
+      expect(app.radio.logins, hasLength(1), reason: 'no more tries');
+      final contact = await app.run(
+        () => app.store.contact(app.radioKey, ridge.hex),
+      );
+      expect(contact!.outPathLength, 0);
+      await app.close();
+    });
+
+    testWidgets('an answer after Cancel changes nothing', (tester) async {
+      vault.entries['notoryx_rlogin_v1_${ridge.hex}'] = jsonEncode({
+        'p': 'kept',
+        'at': 0,
+      });
+      final app = await open(tester, prepare: (radio) => radio.servers.clear());
+      await app.tap(openLogin);
+      await tester.enterText(passwordField, 'secret');
+      await app.tap(find.byKey(const ValueKey('rlogin-save')));
+      await app.tap(go);
+      await app.tap(find.text('Cancel'));
+      app.radio.link.emit([
+        PushCode.loginSuccess,
+        1,
+        ...List.filled(6, 0x42),
+        ...u32(nowSeconds),
+        3,
+        2,
+      ]);
+      await app.settle();
+      expect(tester.takeException(), isNull);
+      expect(vault.entries.values.single, contains('kept'));
+      expect(find.textContaining('Logged in as'), findsNothing);
+      await app.close();
+    });
+
     testWidgets('without a saved path only a flood is on offer', (
       tester,
     ) async {
@@ -425,6 +478,78 @@ void main() {
       await app.close();
     });
 
+    testWidgets('with the new password after it was changed', (tester) async {
+      final app = await open(
+        tester,
+        overrides: [
+          fleetSecretsProvider.overrideWithValue(MemoryFleetSecrets()),
+        ],
+      );
+      await logIn(tester, app, 'secret');
+      app.radio.servers[0x42] = (
+        password: 'fresh',
+        status: repeaterStatusBlock(),
+      );
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ServerScreen)),
+      );
+      await app.run(
+        () =>
+            container.read(onAdminPasswordChangedProvider)(ridge.hex, 'fresh'),
+      );
+      await app.setConnected(false);
+      await app.setConnected(true);
+      await tester.pump(const Duration(milliseconds: 60));
+      await app.settle();
+      expect(app.radio.logins, ['secret', 'fresh']);
+      expect(find.text('Logged in again.'), findsOneWidget);
+      await app.close();
+    });
+
+    testWidgets('two commands without an answer offer Log in again', (
+      tester,
+    ) async {
+      final app = await open(
+        tester,
+        prepare: (radio) => radio.consoleAnswer = (_) => null,
+        overrides: [
+          repeaterReplyWaitProvider.overrideWithValue(
+            const Duration(milliseconds: 100),
+          ),
+        ],
+      );
+      await logIn(tester, app, 'secret');
+      final doubt = find.byKey(const ValueKey('rlogin-doubt'));
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ServerScreen)),
+      );
+      final line = container.listen(
+        repeaterCommandLineProvider(ridge.hex),
+        (_, _) {},
+      );
+      Future<void> ask() async {
+        final asked = line.read()!.ask('get name');
+        await app.settle(12);
+        await app.run(() => asked);
+      }
+
+      await ask();
+      expect(doubt, findsNothing);
+      await ask();
+      expect(doubt, findsOneWidget);
+      // One turned down is one miss, not two, though the console shows it.
+      app.radio.consoleAnswer = (c) => '${c.substring(0, 3)}OK';
+      await ask();
+      expect(doubt, findsNothing);
+      app.radio.consoleAnswer = (c) => '${c.substring(0, 3)}Not logged in';
+      await ask();
+      expect(doubt, findsNothing);
+      await ask();
+      expect(doubt, findsOneWidget);
+      line.close();
+      await app.close();
+    });
+
     testWidgets('three tries without an answer, then it stops', (tester) async {
       final app = await open(tester);
       await logIn(tester, app, 'secret');
@@ -542,6 +667,27 @@ void main() {
       expect(vault.entries, isEmpty);
       expect(find.textContaining('No saved logins'), findsOneWidget);
       expect(find.text('Forget all'), findsNothing);
+      await app.close();
+    });
+
+    testWidgets('has the fleet page’s passwords, and forgets them', (
+      tester,
+    ) async {
+      final fleet = MemoryFleetSecrets()..saved[lake] = 'other';
+      final app = await open(
+        tester,
+        home: (_) => const SavedLoginsScreen(),
+        overrides: [fleetSecretsProvider.overrideWithValue(fleet)],
+        before: (app) async {
+          await FleetStore(app.store).add(lake, name: 'Lake Relay');
+        },
+      );
+      expect(find.text('Lake Relay'), findsOneWidget);
+      expect(find.text('Used on the page “My repeaters”'), findsOneWidget);
+      await app.tap(find.byKey(const ValueKey('rlogin-forget-all')));
+      await app.tap(find.widgetWithText(FilledButton, 'Forget all'));
+      expect(fleet.saved, isEmpty);
+      expect(find.textContaining('No saved logins'), findsOneWidget);
       await app.close();
     });
 

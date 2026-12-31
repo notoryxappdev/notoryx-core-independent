@@ -45,6 +45,13 @@ void main() {
     });
   });
 
+  test('a typed command gets a tag, once, when there is room', () {
+    expect(tagTyped('ver'), matches(RegExp(r'^[0-9A-F]{2}\|ver$')));
+    expect(tagTyped('4F|ver'), '4F|ver');
+    expect(tagTyped('x' * 156), hasLength(159));
+    expect(tagTyped('x' * 157), 'x' * 157);
+  });
+
   group('asking', () {
     late StreamController<String> replies;
     late List<String> sent;
@@ -114,6 +121,47 @@ void main() {
       expect(((await first) as CommandAnswered).text, '> Ridge Relay');
       expect(((await second) as CommandAnswered).text, '> 22');
       l.dispose();
+    });
+
+    test('an untagged answer is never for a question given up on', () async {
+      final l = line();
+      final late = <LateAnswer>[];
+      l.late.listen(late.add);
+      // The answer to this one is lost on the way.
+      expect(await l.ask('get name'), isA<CommandNoReply>());
+      final next = l.ask('get radio');
+      await pumpEventQueue();
+      replies.add('> 910.525,62.5,7,5');
+      expect(
+        (await next),
+        isA<CommandAnswered>().having(
+          (r) => r.text,
+          'text',
+          '> 910.525,62.5,7,5',
+        ),
+      );
+      expect(late, isEmpty);
+      // With nothing being asked, it belongs to nobody here.
+      expect(await l.ask('get tx'), isA<CommandNoReply>());
+      replies.add('v1.18.0');
+      await pumpEventQueue();
+      expect(late, isEmpty);
+      l.dispose();
+    });
+
+    test('a line closed before it could listen does not hang', () async {
+      final l = RepeaterCommandLine(
+        send: (tagged) async => sent.add(tagged),
+        replies: replies.stream,
+        wait: () => const Duration(milliseconds: 60),
+        ready: Completer<void>().future,
+      );
+      final asked = l.ask('get name');
+      final only = l.sendOnly('reboot');
+      l.dispose();
+      expect(await asked, isA<CommandNotSent>());
+      expect(await only, isFalse);
+      expect(sent, isEmpty);
     });
 
     test('no answer in time', () async {

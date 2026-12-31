@@ -2897,5 +2897,8 @@
   "liveEnded": "Gli aggiornamenti dal vivo sono finiti perché il tempo è scaduto.",
   "liveStopUnconfirmed": "Fermato su questo telefono. Il sensore non ha confermato, quindi continua a inviare finché il suo tempo non scade.",
   "liveEndsSoonTitle": "Gli aggiornamenti dal vivo stanno per finire",
-  "liveEndsSoonBody": "Gli aggiornamenti dal vivo di {name} finiscono tra pochi minuti. Apri le sue letture per prolungarli."
+  "liveEndsSoonBody": "Gli aggiornamenti dal vivo di {name} finiscono tra pochi minuti. Apri le sue letture per prolungarli.",
+  "rsetStillSaving": "Salvataggio ancora in corso. Aspetta che finisca prima di uscire.",
+  "rgnHeldBack": "Non è stato possibile aggiungere o consentire una regione, quindi non è stato salvato nulla e i messaggi senza regione non sono stati fermati. Ciò che ha funzionato vale fino al riavvio del ripetitore.",
+  "rloginSavedFor": "Usata nella pagina “{page}”"
 }

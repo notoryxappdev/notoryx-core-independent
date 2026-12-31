@@ -5000,5 +5000,9 @@
   "liveStopUnconfirmed": "Stopped on this phone. The sensor did not confirm, so it keeps sending until its time runs out.",
   "liveEndsSoonTitle": "Live updates end soon",
   "liveEndsSoonBody": "Live updates from {name} end in a few minutes. Open its sensor readings to extend them.",
-  "@liveEndsSoonBody": {"placeholders": {"name": {"type": "Object"}}}
+  "@liveEndsSoonBody": {"placeholders": {"name": {"type": "Object"}}},
+  "rsetStillSaving": "Still saving. Wait until it is done before you leave.",
+  "rgnHeldBack": "A region could not be added or allowed, so nothing was saved and posts with no region were not stopped. What did work lasts until the repeater restarts.",
+  "rloginSavedFor": "Used on the page “{page}”",
+  "@rloginSavedFor": {"placeholders": {"page": {"type": "Object"}}}
 }

@@ -2897,5 +2897,8 @@
   "liveEnded": "Uppdateringarna i realtid slutade eftersom tiden gick ut.",
   "liveStopUnconfirmed": "Stoppat på den här telefonen. Sensorn bekräftade inte, så den fortsätter skicka tills dess tid går ut.",
   "liveEndsSoonTitle": "Uppdateringarna i realtid slutar snart",
-  "liveEndsSoonBody": "Uppdateringarna i realtid från {name} slutar om några minuter. Öppna sensorvärdena för att förlänga dem."
+  "liveEndsSoonBody": "Uppdateringarna i realtid från {name} slutar om några minuter. Öppna sensorvärdena för att förlänga dem.",
+  "rsetStillSaving": "Det sparas fortfarande. Vänta tills det är klart innan du lämnar sidan.",
+  "rgnHeldBack": "En region kunde inte läggas till eller tillåtas, så inget sparades och inlägg utan region stoppades inte. Det som fungerade gäller tills repeatern startar om.",
+  "rloginSavedFor": "Används på sidan ”{page}”"
 }

@@ -2897,5 +2897,8 @@
   "liveEnded": "As atualizações ao vivo terminaram porque o tempo acabou.",
   "liveStopUnconfirmed": "Parado neste telefone. O sensor não confirmou, então continua enviando até o tempo dele acabar.",
   "liveEndsSoonTitle": "As atualizações ao vivo terminam em breve",
-  "liveEndsSoonBody": "As atualizações ao vivo de {name} terminam em poucos minutos. Abra as leituras dele para prolongar."
+  "liveEndsSoonBody": "As atualizações ao vivo de {name} terminam em poucos minutos. Abra as leituras dele para prolongar.",
+  "rsetStillSaving": "Ainda está salvando. Espere terminar antes de sair.",
+  "rgnHeldBack": "Não foi possível adicionar ou permitir uma região, por isso nada foi salvo e as mensagens sem região não foram paradas. O que funcionou vale até o repetidor reiniciar.",
+  "rloginSavedFor": "Usada na página “{page}”"
 }

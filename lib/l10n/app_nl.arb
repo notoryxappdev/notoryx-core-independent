@@ -2897,5 +2897,8 @@
   "liveEnded": "De live updates zijn gestopt omdat de tijd om is.",
   "liveStopUnconfirmed": "Gestopt op deze telefoon. De sensor bevestigde niet en blijft dus sturen tot zijn tijd om is.",
   "liveEndsSoonTitle": "Live updates stoppen binnenkort",
-  "liveEndsSoonBody": "De live updates van {name} stoppen over een paar minuten. Open de sensormetingen om ze te verlengen."
+  "liveEndsSoonBody": "De live updates van {name} stoppen over een paar minuten. Open de sensormetingen om ze te verlengen.",
+  "rsetStillSaving": "Er wordt nog opgeslagen. Wacht tot het klaar is voordat je weggaat.",
+  "rgnHeldBack": "Een regio kon niet worden toegevoegd of toegestaan. Daarom is er niets opgeslagen en zijn berichten zonder regio niet tegengehouden. Wat wel lukte, blijft gelden tot de repeater herstart.",
+  "rloginSavedFor": "Gebruikt op de pagina “{page}”"
 }

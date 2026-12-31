@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
-import '../app/repeater_logins.dart';
+import '../app/saved_password_sync.dart';
 import '../l10n/l10n.dart';
 
 /// The repeaters and room servers whose password is kept on this phone,
@@ -29,13 +29,13 @@ class SavedLoginsScreen extends ConsumerWidget {
         ],
       ),
     );
-    if (yes ?? false) await ref.read(savedLoginsProvider.notifier).forgetAll();
+    if (yes ?? false) await ref.read(passwordForgetterProvider).forgetAll();
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final logins = ref.watch(savedLoginsProvider).value ?? const [];
+    final logins = ref.watch(keptPasswordsProvider).value ?? const [];
     final radioKey = ref.watch(radioKeyProvider);
     final contacts = radioKey == null
         ? const <({String publicKey, String name})>[]
@@ -44,9 +44,13 @@ class SavedLoginsScreen extends ConsumerWidget {
                 in ref.watch(contactsProvider(radioKey)).value ?? const [])
               (publicKey: c.publicKey.toLowerCase(), name: c.name),
           ];
-    String nameOf(String key) =>
-        contacts.where((c) => c.publicKey == key).firstOrNull?.name ??
-        l10n.rloginUnknownNode(key.substring(0, 12).toUpperCase());
+    String nameOf(KeptPassword kept) =>
+        contacts
+            .where((c) => c.publicKey == kept.publicKey)
+            .firstOrNull
+            ?.name ??
+        kept.fleetName ??
+        l10n.rloginUnknownNode(kept.publicKey.substring(0, 12).toUpperCase());
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.rloginSavedTitle)),
@@ -73,20 +77,24 @@ class SavedLoginsScreen extends ConsumerWidget {
             );
           }
           final login = logins[i - 1];
-          final name = nameOf(login.publicKey);
+          final name = nameOf(login);
           return ListTile(
             key: ValueKey('rlogin-saved-${login.publicKey}'),
             leading: const Icon(Icons.key_outlined),
             title: Text(name),
             subtitle: Text(
-              l10n.rloginSavedOn(login.savedAt.toString().substring(0, 10)),
+              [
+                if (login.savedAt case final at?)
+                  l10n.rloginSavedOn(at.toString().substring(0, 10)),
+                if (login.fleetName != null)
+                  l10n.rloginSavedFor(l10n.fleetTitle),
+              ].join('\n'),
             ),
             trailing: IconButton(
               tooltip: l10n.rloginForgetNamed(name),
               icon: const Icon(Icons.delete_outline),
-              onPressed: () => ref
-                  .read(savedLoginsProvider.notifier)
-                  .forget(login.publicKey),
+              onPressed: () =>
+                  ref.read(passwordForgetterProvider).forget(login.publicKey),
             ),
           );
         },

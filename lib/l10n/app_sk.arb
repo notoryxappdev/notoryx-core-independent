@@ -2897,5 +2897,8 @@
   "liveEnded": "Aktualizácie naživo sa skončili, lebo vypršal čas.",
   "liveStopUnconfirmed": "Na tomto telefóne zastavené. Senzor nepotvrdil, takže bude posielať, kým mu nevyprší čas.",
   "liveEndsSoonTitle": "Aktualizácie naživo sa čoskoro skončia",
-  "liveEndsSoonBody": "Aktualizácie naživo z {name} sa skončia o pár minút. Otvorte údaje senzora a predĺžte ich."
+  "liveEndsSoonBody": "Aktualizácie naživo z {name} sa skončia o pár minút. Otvorte údaje senzora a predĺžte ich.",
+  "rsetStillSaving": "Ešte sa ukladá. Pred odchodom počkajte, kým sa to dokončí.",
+  "rgnHeldBack": "Niektorý región sa nepodarilo pridať alebo povoliť, preto sa nič neuložilo a príspevky bez regiónu sa nezastavili. Čo sa podarilo, platí do reštartu opakovača.",
+  "rloginSavedFor": "Používa sa na stránke „{page}“"
 }

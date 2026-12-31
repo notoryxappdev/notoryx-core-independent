@@ -1,4 +1,6 @@
 // The region picker in a channel's chat, on a connected radio.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/channel_regions.dart';
@@ -84,6 +86,22 @@ void main() {
     expect(app.radio.floodScope, isNull);
     // The post carries its region in the chat.
     expect(find.textContaining('📍 ny'), findsOneWidget);
+    await app.close();
+  });
+
+  testWidgets('the header follows when the slot gets another channel', (
+    tester,
+  ) async {
+    final app = await open(
+      tester,
+      before: (app) => setChannelRegion(app.store, app.radioKey, 1, 'ny'),
+    );
+    expect(label(tester), 'Region: ny');
+    unawaited(app.sync.leaveChannel(1));
+    await app.settle();
+    unawaited(app.sync.addChannel('#hills', List.filled(16, 0x22)));
+    await app.settle();
+    expect(label(tester), 'Whole mesh');
     await app.close();
   });
 

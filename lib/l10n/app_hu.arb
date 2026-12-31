@@ -2897,5 +2897,8 @@
   "liveEnded": "Az élő frissítések véget értek, mert lejárt az idő.",
   "liveStopUnconfirmed": "Ezen a telefonon leállítva. Az érzékelő nem erősítette meg, ezért addig küld, amíg le nem jár az ideje.",
   "liveEndsSoonTitle": "Az élő frissítések hamarosan véget érnek",
-  "liveEndsSoonBody": "{name} élő frissítései néhány perc múlva véget érnek. Nyisd meg az érzékelő méréseit a meghosszabbításhoz."
+  "liveEndsSoonBody": "{name} élő frissítései néhány perc múlva véget érnek. Nyisd meg az érzékelő méréseit a meghosszabbításhoz.",
+  "rsetStillSaving": "A mentés még tart. Várd meg a végét, mielőtt kilépsz.",
+  "rgnHeldBack": "Az egyik régiót nem sikerült hozzáadni vagy engedélyezni, ezért semmi sem lett elmentve, és a régió nélküli bejegyzések sem lettek leállítva. Ami sikerült, az átjátszó újraindításáig érvényes.",
+  "rloginSavedFor": "Ezen az oldalon használatos: „{page}”"
 }

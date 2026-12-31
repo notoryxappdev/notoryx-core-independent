@@ -2897,5 +2897,8 @@
   "liveEnded": "Les mises à jour en direct sont terminées car le temps est écoulé.",
   "liveStopUnconfirmed": "Arrêté sur ce téléphone. Le capteur n’a pas confirmé, il continue donc d’envoyer jusqu’à la fin de son temps.",
   "liveEndsSoonTitle": "Fin prochaine des mises à jour en direct",
-  "liveEndsSoonBody": "Les mises à jour en direct de {name} se terminent dans quelques minutes. Ouvrez ses relevés pour les prolonger."
+  "liveEndsSoonBody": "Les mises à jour en direct de {name} se terminent dans quelques minutes. Ouvrez ses relevés pour les prolonger.",
+  "rsetStillSaving": "Enregistrement en cours. Attendez la fin avant de quitter.",
+  "rgnHeldBack": "Une région n’a pas pu être ajoutée ou autorisée. Rien n’a donc été enregistré et les messages sans région n’ont pas été bloqués. Ce qui a fonctionné dure jusqu’au redémarrage du répéteur.",
+  "rloginSavedFor": "Utilisé sur la page « {page} »"
 }

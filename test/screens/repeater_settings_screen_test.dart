@@ -389,6 +389,24 @@ void main() {
     await app.close();
   });
 
+  testWidgets('it cannot be left while saving', (tester) async {
+    repeater.silent.add('set name Ridge Two');
+    final app = await open(tester);
+    await tester.enterText(field('name'), 'Ridge Two');
+    await app.settle(1);
+    await save(tester, app);
+    expect(find.text('Saving 0 of 1'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await app.settle(1);
+    expect(find.textContaining('Still saving.'), findsOneWidget);
+    expect(find.text('Leave without saving?'), findsNothing);
+    await until(
+      app,
+      () => find.byKey(const Key('rset-summary')).evaluate().isNotEmpty,
+    );
+    await app.close();
+  });
+
   testWidgets('with no radio nothing can be read', (tester) async {
     final app = await open(tester);
     await app.setConnected(false);
@@ -562,6 +580,50 @@ void main() {
       await app.settle(4);
       expect(find.byType(RepeaterSettingsScreen), findsOneWidget);
       expect(repeater.commands, isEmpty);
+      await app.close();
+    });
+
+    testWidgets('typed commands are tagged on the air, not on screen', (
+      tester,
+    ) async {
+      repeater.answers['ver'] = 'v1.18.0';
+      final app = await page(tester);
+      final sendButton = find.byTooltip('Send command');
+      await show(tester, app, sendButton);
+      final box = find.byType(TextField).last;
+      await tester.enterText(box, 'ver');
+      await tester.tap(sendButton);
+      await app.settle(6);
+      expect(
+        app.radio.consoleCommands.single,
+        matches(RegExp(r'^[0-9A-F]{2}\|ver$')),
+      );
+      expect(find.text('> ver'), findsOneWidget);
+      expect(find.text('v1.18.0'), findsOneWidget);
+      await app.close();
+    });
+
+    testWidgets('a risky command typed in the console asks first', (
+      tester,
+    ) async {
+      final app = await page(tester);
+      final sendButton = find.byTooltip('Send command');
+      await show(tester, app, sendButton);
+      final box = find.byType(TextField).last;
+      for (final command in ['start ota', 'region denyf *', 'reboot']) {
+        await tester.enterText(box, command);
+        await tester.tap(sendButton);
+        await app.settle(3);
+        expect(find.text('Run this command?'), findsOneWidget);
+        await tester.tap(find.text('Cancel'));
+        await app.settle(3);
+      }
+      expect(repeater.commands, isEmpty);
+      await tester.tap(sendButton);
+      await app.settle(3);
+      await tester.tap(find.byKey(const ValueKey('console-risky-confirm')));
+      await app.settle(4);
+      expect(repeater.commands, ['reboot']);
       await app.close();
     });
 

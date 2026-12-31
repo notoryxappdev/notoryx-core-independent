@@ -5,7 +5,13 @@ import 'package:notoryx_core/app/repeater_settings.dart';
 import 'package:notoryx_core/app/repeater_settings_form.dart';
 import 'package:notoryx_core/app/safety.dart';
 
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:notoryx_core/app/connection.dart';
+import 'package:notoryx_core/data/data.dart';
+import 'package:notoryx_core/radio/radio.dart';
+
 import '../support/fake_repeater.dart';
+import '../support/radio_frames.dart';
 
 const _hex = '42';
 
@@ -13,7 +19,7 @@ void main() {
   late FakeRepeater repeater;
   late ProviderContainer container;
   final passwordChanges = <(String, String)>[];
-  final forgotten = <String>[];
+  final forgotten = <(String, bool)>[];
 
   ProviderContainer open({
     Duration wait = const Duration(milliseconds: 80),
@@ -27,9 +33,11 @@ void main() {
         safetyClockProvider.overrideWithValue(
           () => DateTime.fromMillisecondsSinceEpoch(1767000000000),
         ),
-        forgetPasswordLinesProvider.overrideWithValue((hex) async {
-          forgotten.add(hex);
-        }),
+        forgetPasswordLinesProvider.overrideWithValue(
+          (hex) => ({required watchLate}) async {
+            forgotten.add((hex, watchLate));
+          },
+        ),
         onAdminPasswordChangedProvider.overrideWithValue((hex, password) async {
           passwordChanges.add((hex, password));
         }),
@@ -321,8 +329,44 @@ void main() {
       expect(repeater.commands, ['password new-pass']);
       expect(summary.saved, 1);
       expect(passwordChanges, [(_hex, 'new-pass')]);
-      expect(forgotten, [_hex]);
+      expect(forgotten, [(_hex, false)]);
       expect(state().adminAgain, '');
+    });
+
+    test('a password is cleaned up even when the page is gone', () async {
+      container.dispose();
+      container = open(answerAfter: const Duration(milliseconds: 30));
+      form().edit(RepeaterSetting.guestPassword, 'hello');
+      form().edit(RepeaterSetting.txPower, '20');
+      final saving = form().save();
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      expect(repeater.commands, ['set guest.password hello']);
+      container.dispose();
+      expect(await saving, isNull);
+      expect(forgotten, [(_hex, false)]);
+      expect(repeater.commands, hasLength(1), reason: 'the rest is not sent');
+      container = open();
+    });
+
+    test('with no answer, a late one is watched for', () async {
+      repeater.silent.add('set guest.password hello');
+      form().edit(RepeaterSetting.guestPassword, 'hello');
+      final summary = (await form().save())!;
+      expect(summary.failures.single.kind, SaveFailureKind.noReply);
+      expect(forgotten, [(_hex, true)]);
+    });
+
+    test('changes dropped while saving do not break it', () async {
+      container.dispose();
+      container = open(answerAfter: const Duration(milliseconds: 30));
+      form().edit(RepeaterSetting.name, 'Ridge Two');
+      form().edit(RepeaterSetting.txPower, '20');
+      final saving = form().save();
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      form().discard();
+      await saving;
+      expect(state().saving, isNull);
+      expect(repeater.commands, ['set name Ridge Two', 'get name']);
     });
 
     test('a refused admin password does not touch the saved login', () async {
@@ -353,6 +397,56 @@ void main() {
     expect(state().field(RepeaterSetting.txPower).value, '20');
   });
 
+  test('password lines go, also late ones and with the radio gone', () async {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    final db = MeshDatabase.inMemory();
+    final store = MeshStore(db);
+    final c = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        radioKeyProvider.overrideWith((ref) => ref.watch(_radioKey)),
+      ],
+    );
+    addTearDown(() async {
+      c.dispose();
+      await db.close();
+    });
+    final server = '42' * 32;
+    final self = decodeFrame(selfInfoFrame()) as SelfInfo;
+    await store.rememberRadio(self);
+    final radioKey = self.publicKey.hex;
+    c.read(_radioKey.notifier).use(radioKey);
+    Future<void> line(String body) => store.saveOutgoing(
+      radioKey,
+      thread: Threads.direct(server),
+      body: body,
+      sentAt: 1767000000,
+      textType: TextType.cliData.value,
+    );
+    Future<List<String>> left() async => [
+      for (final m in await store.threadSnapshot(
+        radioKey,
+        Threads.direct(server),
+        console: true,
+      ))
+        m.body,
+    ];
+
+    final forget = c.read(forgetPasswordLinesProvider)(server);
+    await line('4E|get name');
+    await line('4F|password s3cret');
+    // The radio goes before the clean-up runs.
+    c.read(_radioKey.notifier).use(null);
+    expect(c.read(radioKeyProvider), isNull);
+    await forget(watchLate: true);
+    expect(await left(), ['4E|get name']);
+    await line('50|password s3cret');
+    for (var i = 0; i < 50 && (await left()).length > 1; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(await left(), ['4E|get name']);
+  });
+
   test('which console lines give a password away', () {
     expect(revealsPassword('4F|password s3cret', outgoing: true), isTrue);
     expect(revealsPassword('50|set guest.password hi', outgoing: true), isTrue);
@@ -362,7 +456,7 @@ void main() {
     expect(revealsPassword('4F|set name Ridge', outgoing: true), isFalse);
     expect(revealsPassword('4F|get name', outgoing: true), isFalse);
     expect(revealsPassword('4F|OK', outgoing: false), isFalse);
-    // A command somebody typed in the console is theirs to keep.
+    // Typed in the console before typed commands got a tag.
     expect(revealsPassword('password s3cret', outgoing: true), isFalse);
   });
 
@@ -382,9 +476,28 @@ void main() {
     ]);
   });
 
+  test('old firmware: one lost reply does not shift the others', () async {
+    repeater
+      ..echoTags = false
+      ..silent.add('get name');
+    await form().read(RepeaterSetting.name);
+    await form().read(RepeaterSetting.radio);
+    expect(state().field(RepeaterSetting.name).value, isNull);
+    expect(state().field(RepeaterSetting.radio).value, '910.525,62.5,7,5');
+  });
+
   test('untagged replies from old firmware still work', () async {
     repeater.echoTags = false;
     await form().read(RepeaterSetting.name);
     expect(state().field(RepeaterSetting.name).value, 'Ridge Relay');
   });
+}
+
+final _radioKey = NotifierProvider<_RadioKey, String?>(_RadioKey.new);
+
+class _RadioKey extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void use(String? key) => state = key;
 }

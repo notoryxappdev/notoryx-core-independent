@@ -2897,5 +2897,8 @@
   "liveEnded": "时间已到，实时更新已结束。",
   "liveStopUnconfirmed": "已在这部手机上停止。传感器没有确认，所以它会继续发送，直到时间用完。",
   "liveEndsSoonTitle": "实时更新即将结束",
-  "liveEndsSoonBody": "{name} 的实时更新将在几分钟后结束。打开它的传感器读数即可延长。"
+  "liveEndsSoonBody": "{name} 的实时更新将在几分钟后结束。打开它的传感器读数即可延长。",
+  "rsetStillSaving": "仍在保存，请等保存完成后再离开。",
+  "rgnHeldBack": "有区域无法添加或允许，因此没有保存任何内容，也没有停止转发不带区域的帖子。已成功的更改在中继器重启前有效。",
+  "rloginSavedFor": "用于“{page}”页面"
 }

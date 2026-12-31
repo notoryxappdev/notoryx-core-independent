@@ -2897,5 +2897,8 @@
   "liveEnded": "Posodobitve v živo so se končale, ker je čas potekel.",
   "liveStopUnconfirmed": "Na tem telefonu ustavljeno. Senzor ni potrdil, zato pošilja, dokler mu ne poteče čas.",
   "liveEndsSoonTitle": "Posodobitve v živo se kmalu končajo",
-  "liveEndsSoonBody": "Posodobitve v živo iz {name} se končajo čez nekaj minut. Odprite odčitke senzorja, da jih podaljšate."
+  "liveEndsSoonBody": "Posodobitve v živo iz {name} se končajo čez nekaj minut. Odprite odčitke senzorja, da jih podaljšate.",
+  "rsetStillSaving": "Shranjevanje še poteka. Pred izhodom počakajte, da se konča.",
+  "rgnHeldBack": "Ene od regij ni bilo mogoče dodati ali dovoliti, zato ni nič shranjeno in objave brez regije niso ustavljene. Kar je uspelo, velja do ponovnega zagona repetitorja.",
+  "rloginSavedFor": "V uporabi na strani »{page}«"
 }
