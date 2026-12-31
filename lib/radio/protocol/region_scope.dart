@@ -66,6 +66,22 @@ ScopedPost? scopedPost(Uint8List raw, List<String> regions) {
   return null;
 }
 
+/// [raw] as a channel post sent in some region, whichever it is. Null for
+/// anything else. Use [scopedPost] first to put a name to the region.
+({int channelHash, Uint8List payload})? regionalPost(Uint8List raw) {
+  final header = PacketHeader.parse(raw);
+  final channelHash = header?.channelHash;
+  if (header == null ||
+      channelHash == null ||
+      header.route != RouteKind.transportFlood) {
+    return null;
+  }
+  return (
+    channelHash: channelHash,
+    payload: Uint8List.sublistView(raw, raw.length - header.payloadLength),
+  );
+}
+
 /// The sender's timestamp inside channel post [payload] (key hash, 2-byte
 /// MAC, then AES blocks), or null if it holds no whole block.
 int? channelPostTime(Uint8List payload, Uint8List secret) {
