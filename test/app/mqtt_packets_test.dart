@@ -13,7 +13,8 @@ import 'package:notoryx_core/app/internet_posts.dart';
 import 'package:notoryx_core/app/mqtt_backlog.dart';
 import 'package:notoryx_core/app/mqtt_packets.dart';
 import 'package:notoryx_core/app/mqtt_servers.dart';
-import 'package:notoryx_core/app/network_stats_share.dart' show readHeard;
+import 'package:notoryx_core/app/network_stats_share.dart'
+    show OwnRadio, readHeard;
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/radio/radio.dart';
 
@@ -120,6 +121,77 @@ void main() {
       ),
       isTrue,
     );
+  });
+
+  test('what was, or could have been, sent from here', () {
+    final own = [
+      OwnRadio(key: 'ab' * 32, name: 'Base', channelSecrets: [_secret]),
+      OwnRadio(key: 'ab' * 32, name: 'Old name', channelSecrets: [_secret]),
+    ];
+    Uint8List post(String text, {List<int> path = const []}) =>
+        postPacket(text, secret: _secret, at: 7, path: path);
+    final hash = sha256.convert(_secret).bytes.first;
+    for (final (packet, may) in [
+      (post('Sam: hi'), false),
+      (post('Base: hi'), true),
+      (post('Old name: hi'), true),
+      (post('Sam: hi', path: [0x10, 0xAB]), true), // passed on by this radio
+      (post('Sam: hi', path: [0x10, 0x11]), false),
+      (postPacket('Base: hi', secret: List.filled(16, 9), at: 7), false),
+      (rawPacket(PayloadKind.groupData, [hash, ...List.filled(18, 1)]), true),
+      (
+        rawPacket(PayloadKind.groupData, [hash ^ 1, ...List.filled(18, 1)]),
+        false,
+      ),
+      (rawPacket(PayloadKind.advert, List.filled(110, 0xAB)), true),
+      (rawPacket(PayloadKind.advert, List.filled(110, 0xCD)), false),
+      (rawPacket(PayloadKind.text, [0x01, 0x02, 3, 4]), false),
+      (rawPacket(PayloadKind.text, [0x01, 0xAB, 3, 4]), true),
+      for (final kind in [
+        PayloadKind.trace,
+        PayloadKind.control,
+        PayloadKind.ack,
+        PayloadKind.multipart,
+        PayloadKind.rawCustom,
+      ])
+        (rawPacket(kind, List.filled(20, 1)), true),
+      (Uint8List.fromList([1]), true),
+    ]) {
+      expect(mqttMayBeOwn(packet, own), may, reason: toHex(packet));
+    }
+    expect(mqttMayBeOwn(post('Sam: hi'), const []), isTrue);
+  });
+
+  test('confirmations, traces and parts are direct traffic', () {
+    final direct = MqttServer.fromJson({
+      ..._server.toJson(),
+      'shareDirect': true,
+    })!;
+    for (final kind in [
+      PayloadKind.ack,
+      PayloadKind.trace,
+      PayloadKind.multipart,
+    ]) {
+      expect(mqttMayShare(_server, kind, own: false), isFalse);
+      expect(mqttMayShare(direct, kind, own: false), isTrue);
+    }
+    expect(mqttMayShare(_server, PayloadKind.groupData, own: false), isTrue);
+  });
+
+  test('only a server that was never saved again gets really everything', () {
+    final earlier = MqttServer.fromEarlier(
+      '{"enabled":true,"host":"mqtt.example.org","topic":"a/{radio}"}',
+    )!;
+    final saved = MqttServer.fromJson({
+      ...earlier.toJson(),
+      'carriedOver': false,
+    })!;
+    expect((saved.shareDirect, saved.shareOwn), (true, true));
+    expect(saved.ownTopic, 'a/{radio}');
+    for (final kind in [null, PayloadKind.rawCustom, PayloadKind.unknown]) {
+      expect(mqttMayShare(earlier, kind, own: true), isTrue);
+      expect(mqttMayShare(saved, kind, own: true), isFalse);
+    }
   });
 
   group('from strangers', () {
@@ -306,6 +378,15 @@ void main() {
         blocked: {'Rude'},
       );
       expect([for (final p in shown) p.body], ['one']);
+      expect(
+        internetPostsToShow(
+          [post('one'), post('two', by: 'Flagged')],
+          const [],
+          channel: 'a',
+          hidesName: (name) => name == 'Flagged',
+        ).single.body,
+        'one',
+      );
     });
   });
 }

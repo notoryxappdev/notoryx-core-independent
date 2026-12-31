@@ -3,14 +3,25 @@ import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notoryx_core/app/backup_service.dart';
+import 'package:notoryx_core/app/connection.dart';
+import 'package:notoryx_core/app/mqtt_servers.dart';
+import 'package:notoryx_core/app/repeater_logins.dart' show loginVaultProvider;
 import 'package:notoryx_core/data/backup.dart';
 import 'package:notoryx_core/data/backup_crypto.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/radio/radio.dart';
 
+import '../support/memory_login_vault.dart';
 import '../support/radio_frames.dart';
 import '../support/schema_rollback.dart';
+
+class _NotConnected extends ConnectionController {
+  @override
+  RadioConnectionState build() => const Disconnected();
+}
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -115,6 +126,57 @@ void main() {
       expect(await store.setting('quick_messages'), '["from the old phone"]');
       final key = self.publicKey.hex;
       expect(await store.watchTelemetry(key, key).first, hasLength(1));
+      await target.close();
+    });
+
+    test('packets waiting for a server stay behind', () async {
+      final source = MeshDatabase.inMemory();
+      await MeshStore(source).saveSetting('mqttwait:main:ab', '[["AA==",1]]');
+      await MeshStore(source).saveSetting('mqtt_servers', '[]');
+      final payload = await backupPayload(source, temp: temp, appVersion: '1');
+      await source.close();
+      final target = MeshDatabase.inMemory();
+      final read = readPayload(payload, currentSchema: target.schemaVersion);
+      await restoreDatabase(target, read.sqlite, temp: temp);
+      final store = MeshStore(target);
+      expect(await store.setting('mqttwait:main:ab'), isNull);
+      expect(await store.setting('mqtt_servers'), '[]');
+      await target.close();
+    });
+
+    test('a password never goes to the server a backup brings', () async {
+      String server(String host) =>
+          '{"enabled":true,"host":"$host","username":"sam","topic":"a"}';
+      final source = MeshDatabase.inMemory();
+      await MeshStore(source)
+          .saveSetting(mqttSetting, server('other.example.org'));
+      final payload = await backupPayload(source, temp: temp, appVersion: '1');
+      await source.close();
+
+      final target = MeshDatabase.inMemory();
+      final store = MeshStore(target);
+      await store.saveSetting(mqttSetting, server('mqtt.example.org'));
+      // As an earlier version kept it: alone, not saying what it is for.
+      final vault = MemoryLoginVault()
+        ..entries['notoryx_mqtt_password'] = 'tree-frog';
+      final container = ProviderContainer(
+        overrides: [
+          databaseProvider.overrideWithValue(target),
+          loginVaultProvider.overrideWithValue(vault),
+          backupTempProvider.overrideWith((_) async => temp),
+          connectionProvider.overrideWith(_NotConnected.new),
+        ],
+      );
+      await container
+          .read(backupServiceProvider)
+          .restore(readPayload(payload, currentSchema: target.schemaVersion));
+      final restored = readMqttServers(
+        earlier: await store.setting(mqttSetting),
+      ).single;
+      expect(restored.host, 'other.example.org');
+      final editor = container.read(mqttServerEditorProvider);
+      expect(await editor.password(restored), isNull);
+      container.dispose();
       await target.close();
     });
 

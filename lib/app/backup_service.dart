@@ -15,6 +15,7 @@ import 'demo_mode.dart';
 import 'language.dart';
 import 'db_encryption_control.dart';
 import 'message_filters.dart';
+import 'mqtt_servers.dart';
 import 'quick_messages.dart';
 import 'radios.dart';
 import 'safety.dart';
@@ -153,6 +154,8 @@ class BackupService {
         _ref.read(otherRadiosProvider).any((r) => r.live)) {
       throw BackupException(_ref.read(appL10nProvider).disconnectRadioFirst);
     }
+    // While it can still be told which server it is for.
+    await _ref.read(mqttServerEditorProvider).bindEarlierPassword();
     final summary = await restoreDatabase(
       _ref.read(databaseProvider),
       backup.sqlite,

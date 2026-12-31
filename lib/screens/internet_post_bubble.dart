@@ -67,19 +67,26 @@ class InternetPostBubble extends ConsumerWidget {
                 ),
               ),
             ),
-            PopupMenuButton<bool>(
+            // New posts can come while the menu is open, and this place in
+            // the list is then another post's. The choices stay with the one
+            // the menu was opened for.
+            PopupMenuButton<void>(
               tooltip: l10n.mqPostMenu,
-              onSelected: (copy) => copy
-                  ? Clipboard.setData(ClipboardData(text: post.body))
-                  : forgetInternetPosts(
-                      ref.read(storeProvider),
-                      radioKey,
-                      which: post.same,
-                    ),
-              itemBuilder: (_) => [
-                PopupMenuItem(value: true, child: Text(l10n.copyText)),
-                PopupMenuItem(value: false, child: Text(l10n.delete)),
-              ],
+              itemBuilder: (_) {
+                final store = ref.read(storeProvider);
+                return [
+                  PopupMenuItem(
+                    onTap: () =>
+                        Clipboard.setData(ClipboardData(text: post.body)),
+                    child: Text(l10n.copyText),
+                  ),
+                  PopupMenuItem(
+                    onTap: () =>
+                        forgetInternetPosts(store, radioKey, which: post.same),
+                    child: Text(l10n.delete),
+                  ),
+                ];
+              },
             ),
           ],
         ),

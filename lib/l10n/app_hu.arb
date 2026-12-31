@@ -3730,7 +3730,7 @@
   "mqFeedEmpty": "Még semmi",
   "mqHeardBy": "Hallotta: {name}",
   "mqLeavesTitle": "Mi hagyja el a telefonodat",
-  "mqLeavesBasics": "Megosztáskor a szerver megkapja a rádiód által hallott nyilvános csomagokat: a hirdetéseket nevekkel, kulcsokkal és az emberek által megosztott pozíciókkal, valamint a csatornák üzeneteit, amelyek titkosítottak, de bárki elolvashatja őket, aki ismeri a csatorna kulcsát. Megkapja a rádiód nevét, nyilvános kulcsát, típusát, firmware-ét és beállításait is, és megtudja, mikor vagy elérhető.",
+  "mqLeavesBasics": "Megosztáskor a szerver megkapja a rádiód által hallott nyilvános csomagokat: a hirdetéseket nevekkel, kulcsokkal és az emberek által megosztott pozíciókkal, valamint a csatornák üzeneteit és adatait, amelyek titkosítottak, de bárki elolvashatja őket, aki ismeri a csatorna kulcsát. Megkapja a rádiód nevét, nyilvános kulcsát, típusát, firmware-ét és beállításait is, és megtudja, mikor vagy elérhető.",
   "mqLeavesName": "A külön kulcs nem rejti el, ki vagy: a rádiód neve továbbra is minden csomaggal megy.",
   "mqLeavesPlace": "A régiókód és az internetcímed nagyjából elárulja, hol vagy.",
   "mqLeavesPublic": "Mások elolvashatják, megőrizhetik és továbbadhatják, ami a szerverre jut. Nem lehet visszavonni.",
@@ -3747,11 +3747,11 @@
   "mqSeparateKey": "Külön kulcs használata",
   "mqSeparateKeyNote": "Ezen az eszközön készül, és a rádiód kulcsa helyett használatos. A rádiód neve így is elmegy.",
   "mqShare": "A rádióm által hallott csomagok megosztása",
-  "mqShareNote": "Nyilvános hirdetések, és a csatornák üzenetei titkosított formában.",
+  "mqShareNote": "Nyilvános hirdetések, valamint a csatornák üzenetei és adatai titkosított formában.",
   "mqShareDirect": "A közvetlen üzenetek is",
-  "mqShareDirectNote": "A belépések és útvonalak is. Titkosítva maradnak, de megmutatják, ki kivel áll kapcsolatban.",
+  "mqShareDirectNote": "A belépések, útvonalak, visszaigazolások, nyomkövetések és a több részből álló csomagok is. Ami titkosított, az marad, de megmutatják, ki kivel áll kapcsolatban.",
   "mqShareOwn": "A sajátjaim is",
-  "mqShareOwnNote": "A saját üzeneteid és hirdetéseid. Megmutatják, mikor vagy aktív.",
+  "mqShareOwnNote": "A saját üzeneteid, fotóid és hirdetéseid. Megmutatják, mikor vagy aktív. Ha ez ki van kapcsolva, minden itt marad, ami a tiéd lehet: a csatornáid adatai, visszaigazolások, nyomkövetések, több részből álló csomagok és vezérlőcsomagok.",
   "mqEarlier": "A korábbi téma és forma használata",
   "mqRegion": "Régiókód",
   "mqRegionHelp": "2 és 8 közötti számú betű vagy számjegy, ahogy a szerver üzemeltetőivel megegyeztetek.",
@@ -3941,5 +3941,7 @@
   "mradioRouteDirect": "Közvetlenül elérhető",
   "mradioRouteVia": "{hops, plural, one{{hops} átjátszón át} other{{hops} átjátszón át}}",
   "mradioKeepAlive": "{total} rádióból {connected} csatlakozva",
-  "mradioSafetyMoved": "Ez a rádió mást hív segítségül, vagy senkit. Koppints az ellenőrzéshez."
+  "mradioSafetyMoved": "Ez a rádió mást hív segítségül, vagy senkit. Koppints az ellenőrzéshez.",
+  "mqLeavesAlso": "A szerver minden kapcsolódáskor kap egy azonosítót, amely nem változik, így tudja, hogy megint te vagy az. A megosztott adatokkal együtt megy az alkalmazás neve és verziója, minden csomaggal pedig a pontos idő, amikor a rádiód hallotta, valamint a jel erőssége és minősége (RSSI és SNR).",
+  "mqListenWebSocket": "WebSocketen nem lehetséges: ott egy idegentől jövő túl hosszú üzenetet nem lehet félbeszakítani."
 }

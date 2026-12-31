@@ -3730,7 +3730,7 @@
   "mqFeedEmpty": "Jeszcze nic",
   "mqHeardBy": "Usłyszane przez {name}",
   "mqLeavesTitle": "Co opuszcza twój telefon",
-  "mqLeavesBasics": "Gdy udostępniasz, serwer dostaje publiczne pakiety, które słyszy twoje radio: ogłoszenia z nazwami, kluczami i pozycjami, które ludzie zdecydowali się udostępnić, oraz wiadomości z kanałów. Są zaszyfrowane, ale może je czytać każdy, kto zna klucz kanału. Dostaje też nazwę, klucz publiczny, model, oprogramowanie i ustawienia twojego radia i wie, kiedy jesteś online.",
+  "mqLeavesBasics": "Gdy udostępniasz, serwer dostaje publiczne pakiety, które słyszy twoje radio: ogłoszenia z nazwami, kluczami i pozycjami, które ludzie zdecydowali się udostępnić, oraz wiadomości i dane z kanałów. Są zaszyfrowane, ale może je czytać każdy, kto zna klucz kanału. Dostaje też nazwę, klucz publiczny, model, oprogramowanie i ustawienia twojego radia i wie, kiedy jesteś online.",
   "mqLeavesName": "Osobny klucz nie ukrywa, kim jesteś: nazwa twojego radia nadal idzie z każdym pakietem.",
   "mqLeavesPlace": "Kod regionu i twój adres internetowy mówią mniej więcej, gdzie jesteś.",
   "mqLeavesPublic": "Inni mogą czytać to, co trafia na serwer, zachować to i przekazać dalej. Nie da się tego cofnąć.",
@@ -3747,11 +3747,11 @@
   "mqSeparateKey": "Użyj osobnego klucza",
   "mqSeparateKeyNote": "Utworzony na tym urządzeniu i używany zamiast klucza twojego radia. Nazwa twojego radia i tak jest wysyłana.",
   "mqShare": "Udostępniaj pakiety, które słyszy moje radio",
-  "mqShareNote": "Publiczne ogłoszenia oraz wiadomości z kanałów w postaci zaszyfrowanej.",
+  "mqShareNote": "Publiczne ogłoszenia oraz wiadomości i dane z kanałów w postaci zaszyfrowanej.",
   "mqShareDirect": "Także wiadomości bezpośrednie",
-  "mqShareDirectNote": "Także logowania i trasy. Pozostają zaszyfrowane, ale pokazują, kto z kim ma kontakt.",
+  "mqShareDirectNote": "Także logowania, trasy, potwierdzenia, śledzenia trasy i pakiety w kilku częściach. To, co zaszyfrowane, takie pozostaje, ale pokazują, kto z kim ma kontakt.",
   "mqShareOwn": "Także moje własne",
-  "mqShareOwnNote": "Twoje własne wiadomości i ogłoszenia. Pokazują, kiedy jesteś aktywny.",
+  "mqShareOwnNote": "Twoje własne wiadomości, zdjęcia i ogłoszenia. Pokazują, kiedy jesteś aktywny. Gdy to jest wyłączone, zostaje tu także wszystko, co może być twoje: dane w twoich kanałach, potwierdzenia, śledzenia trasy, pakiety w kilku częściach i pakiety sterujące.",
   "mqEarlier": "Użyj dawnego tematu i formatu",
   "mqRegion": "Kod regionu",
   "mqRegionHelp": "Od 2 do 8 liter lub cyfr, zgodnie z ustaleniami z osobami prowadzącymi serwer.",
@@ -3941,5 +3941,7 @@
   "mradioRouteDirect": "W bezpośrednim zasięgu",
   "mradioRouteVia": "{hops, plural, one{Przez {hops} przekaźnik} few{Przez {hops} przekaźniki} many{Przez {hops} przekaźników} other{Przez {hops} przekaźnika}}",
   "mradioKeepAlive": "Połączone radia: {connected} z {total}",
-  "mradioSafetyMoved": "To radio wzywa pomoc u kogoś innego albo u nikogo. Dotknij, aby sprawdzić."
+  "mradioSafetyMoved": "To radio wzywa pomoc u kogoś innego albo u nikogo. Dotknij, aby sprawdzić.",
+  "mqLeavesAlso": "Przy każdym połączeniu serwer dostaje identyfikator, który się nie zmienia, więc wie, że to znowu ty. Z tym, co udostępniasz, idą nazwa i wersja tej aplikacji, a z każdym pakietem dokładny czas, w którym usłyszało go twoje radio, oraz siła i jakość sygnału (RSSI i SNR).",
+  "mqListenWebSocket": "Nie działa przez WebSocket: tam nie da się przerwać zbyt długiej wiadomości od obcej osoby."
 }

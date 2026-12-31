@@ -63,4 +63,6 @@ const coverHiddenTools = {
   'mqtt',
   // Names the person's radios.
   'radios',
+  // Tells what this phone connected to, and when.
+  'connection-log',
 };

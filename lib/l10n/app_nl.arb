@@ -3730,7 +3730,7 @@
   "mqFeedEmpty": "Nog niets",
   "mqHeardBy": "Gehoord door {name}",
   "mqLeavesTitle": "Wat je telefoon verlaat",
-  "mqLeavesBasics": "Als je deelt, krijgt de server de openbare pakketten die je radio hoort: aankondigingen met namen, sleutels en eventuele posities die mensen wilden delen, en kanaalberichten, die versleuteld zijn maar te lezen voor iedereen die de sleutel van het kanaal kent. Hij krijgt ook de naam, publieke sleutel, model, firmware en radio-instellingen van je radio, en weet wanneer je online bent.",
+  "mqLeavesBasics": "Als je deelt, krijgt de server de openbare pakketten die je radio hoort: aankondigingen met namen, sleutels en eventuele posities die mensen wilden delen, en kanaalberichten en kanaalgegevens, die versleuteld zijn maar te lezen voor iedereen die de sleutel van het kanaal kent. Hij krijgt ook de naam, publieke sleutel, model, firmware en radio-instellingen van je radio, en weet wanneer je online bent.",
   "mqLeavesName": "Een aparte sleutel verbergt niet wie je bent: de naam van je radio gaat nog steeds met elk pakket mee.",
   "mqLeavesPlace": "De regiocode en je internetadres vertellen ongeveer waar je bent.",
   "mqLeavesPublic": "Anderen kunnen lezen wat bij de server aankomt, het bewaren en doorgeven. Het kan niet worden teruggehaald.",
@@ -3747,11 +3747,11 @@
   "mqSeparateKey": "Een aparte sleutel gebruiken",
   "mqSeparateKeyNote": "Gemaakt op dit apparaat en gebruikt in plaats van de sleutel van je radio. De naam van je radio gaat nog steeds mee.",
   "mqShare": "Pakketten delen die mijn radio hoort",
-  "mqShareNote": "Openbare aankondigingen, en kanaalberichten in versleutelde vorm.",
+  "mqShareNote": "Openbare aankondigingen, en kanaalberichten en kanaalgegevens in versleutelde vorm.",
   "mqShareDirect": "Ook directe berichten",
-  "mqShareDirectNote": "Ook aanmeldingen en routes. Ze blijven versleuteld, maar laten zien wie met wie contact heeft.",
+  "mqShareDirectNote": "Ook aanmeldingen, routes, bevestigingen, traceringen en pakketten in meerdere delen. Wat versleuteld is blijft dat, maar ze laten zien wie met wie contact heeft.",
   "mqShareOwn": "Ook die van mij",
-  "mqShareOwnNote": "Je eigen berichten en aankondigingen. Ze laten zien wanneer je actief bent.",
+  "mqShareOwnNote": "Je eigen berichten, foto’s en aankondigingen. Ze laten zien wanneer je actief bent. Staat dit uit, dan blijft ook alles hier wat van jou kan zijn: gegevens in je kanalen, bevestigingen, traceringen, pakketten in meerdere delen en besturingspakketten.",
   "mqEarlier": "Het eerdere onderwerp en formaat gebruiken",
   "mqRegion": "Regiocode",
   "mqRegionHelp": "2 tot 8 letters of cijfers, zoals afgesproken met de beheerders van de server.",
@@ -3941,5 +3941,7 @@
   "mradioRouteDirect": "Direct bereikbaar",
   "mradioRouteVia": "{hops, plural, one{Via {hops} repeater} other{Via {hops} repeaters}}",
   "mradioKeepAlive": "{connected} van {total} radio’s verbonden",
-  "mradioSafetyMoved": "Deze radio roept iemand anders om hulp, of niemand. Tik om te controleren."
+  "mradioSafetyMoved": "Deze radio roept iemand anders om hulp, of niemand. Tik om te controleren.",
+  "mqLeavesAlso": "Bij elke verbinding krijgt de server een ID dat hetzelfde blijft, zodat hij weet dat jij het weer bent. Bij wat je deelt horen de naam en versie van deze app, en bij elk pakket het exacte tijdstip waarop je radio het hoorde en de sterkte en kwaliteit van het signaal (RSSI en SNR).",
+  "mqListenWebSocket": "Kan niet via een WebSocket: een te lang bericht van een onbekende is daar niet af te breken."
 }

@@ -31,6 +31,7 @@ const _connects = {
   'app/map_cache.dart': 'map',
   'app/map_download.dart': 'map-download',
   'app/mqtt_bridge.dart': 'mqtt',
+  'app/mqtt_client.dart': 'mqtt',
   'app/network_stats_sharing.dart': 'network-stats',
   'app/observer_reach.dart': 'observer-reach',
   'app/rule_web.dart': 'automation',

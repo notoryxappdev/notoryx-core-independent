@@ -49,7 +49,9 @@ class _MqttServerScreenState extends ConsumerState<MqttServerScreen> {
   late bool _separateKey = _first.separateKey;
   late MqttSignIn _signIn = _first.signIn;
   bool _local = false;
-  bool _hasPassword = false;
+
+  /// What the password kept for this server is for.
+  MqttTarget? _keptFor;
   bool _saving = false;
 
   /// What to put right, once saving was tried.
@@ -58,8 +60,8 @@ class _MqttServerScreenState extends ConsumerState<MqttServerScreen> {
   @override
   void initState() {
     super.initState();
-    ref.read(mqttServerEditorProvider).hasPassword(_first.id).then((has) {
-      if (mounted) setState(() => _hasPassword = has);
+    ref.read(mqttServerEditorProvider).passwordTarget(_first.id).then((kept) {
+      if (mounted) setState(() => _keptFor = kept);
     });
   }
 
@@ -109,7 +111,8 @@ class _MqttServerScreenState extends ConsumerState<MqttServerScreen> {
     );
   }
 
-  bool get _canListen => _first.id == mqttMainId && !_earlier;
+  bool get _canListen => _mayListen && !_webSocket;
+  bool get _mayListen => _first.id == mqttMainId && !_earlier;
 
   void _preset({required bool local}) => setState(() {
     _local = local;
@@ -251,11 +254,18 @@ class _MqttServerScreenState extends ConsumerState<MqttServerScreen> {
               l10n.mqttUsername,
               error: fault(MqttFault.username, l10n.mqFaultUser),
             ),
-            _Field(
-              _password,
-              l10n.mqttPassword,
-              secret: true,
-              help: _hasPassword ? l10n.mqPasswordKept : null,
+            // A kept password is only for the address and name it was
+            // entered with.
+            ListenableBuilder(
+              listenable: Listenable.merge([_host, _port, _user]),
+              builder: (_, _) => _Field(
+                _password,
+                l10n.mqttPassword,
+                secret: true,
+                help: _keptFor == mqttTarget(_entered)
+                    ? l10n.mqPasswordKept
+                    : null,
+              ),
             ),
           ],
           SwitchListTile(
@@ -316,13 +326,15 @@ class _MqttServerScreenState extends ConsumerState<MqttServerScreen> {
               error: fault(MqttFault.prefix, l10n.mqFaultPrefix),
             ),
           ],
-          if (_canListen)
+          if (_mayListen)
             SwitchListTile(
               key: const ValueKey('mqtt-listen'),
               title: Text(l10n.mqListen),
-              subtitle: Text(l10n.mqListenNote),
-              value: _listen,
-              onChanged: (v) => setState(() => _listen = v),
+              subtitle: Text(
+                _canListen ? l10n.mqListenNote : l10n.mqListenWebSocket,
+              ),
+              value: _listen && _canListen,
+              onChanged: _canListen ? (v) => setState(() => _listen = v) : null,
             ),
           Padding(
             padding: const EdgeInsets.all(16),

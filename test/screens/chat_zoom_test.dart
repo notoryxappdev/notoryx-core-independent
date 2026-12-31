@@ -96,6 +96,21 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('one still finger and one moving up or down is a pinch too', (
+    tester,
+  ) async {
+    await open(tester, chat());
+    await tester.startGesture(const Offset(300, 200), pointer: 1);
+    final b = await tester.startGesture(const Offset(300, 300), pointer: 2);
+    for (var i = 0; i < 10; i++) {
+      await b.moveBy(const Offset(0, 5));
+    }
+    await tester.pump();
+    expect(scroll.offset, 0);
+    expect(scale(), closeTo(1.5, 0.11));
+    await close(tester);
+  });
+
   testWidgets('the buttons work, also from the keyboard, and are named', (
     tester,
   ) async {

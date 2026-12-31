@@ -86,17 +86,35 @@ class RepeatFinder {
     if (m.outgoing || m.kind != MessageKind.channel || sender == null) {
       return false;
     }
-    if (neverHidden(m.body) || mentions(m.body, myName)) return false;
-    final text = m.body.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
-    final before = _seen.putIfAbsent('${m.thread}|$sender|$text', () => [])
-      ..removeWhere((o) => m.storedAt - o.storedAt > spamWindow.inMilliseconds);
+    return isRepeatPost(
+      thread: m.thread,
+      sender: sender,
+      body: m.body,
+      storedAt: m.storedAt,
+      sentAt: m.sentAt,
+    );
+  }
+
+  /// The same for a channel post that isn't a stored message. [storedAt] is
+  /// in milliseconds, [sentAt] in seconds.
+  bool isRepeatPost({
+    required String thread,
+    required String sender,
+    required String body,
+    required int storedAt,
+    required int sentAt,
+  }) {
+    if (neverHidden(body) || mentions(body, myName)) return false;
+    final text = body.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+    final before = _seen.putIfAbsent('$thread|$sender|$text', () => [])
+      ..removeWhere((o) => storedAt - o.storedAt > spamWindow.inMilliseconds);
     // A radio hands over everything it kept at once, so when they were sent
     // counts too.
     final copies = before.where(
-      (o) => (m.sentAt - o.sentAt).abs() <= spamWindow.inSeconds,
+      (o) => (sentAt - o.sentAt).abs() <= spamWindow.inSeconds,
     );
     final repeat = copies.length >= spamCopiesShown;
-    before.add((storedAt: m.storedAt, sentAt: m.sentAt));
+    before.add((storedAt: storedAt, sentAt: sentAt));
     return repeat;
   }
 }

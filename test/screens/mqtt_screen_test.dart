@@ -8,8 +8,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/about.dart';
 import 'package:notoryx_core/app/cover_mode.dart';
 import 'package:notoryx_core/app/internet_posts.dart';
+import 'package:notoryx_core/app/message_filters.dart';
 import 'package:notoryx_core/app/mqtt_bridge.dart';
 import 'package:notoryx_core/app/repeater_logins.dart' show loginVaultProvider;
+import 'package:notoryx_core/app/spam_filter.dart' show spamFilterSetting;
 import 'package:notoryx_core/radio/radio.dart';
 import 'package:notoryx_core/screens/conversation_screen.dart';
 import 'package:notoryx_core/screens/internet_post_bubble.dart';
@@ -111,7 +113,7 @@ void main() {
     final s = (await kept(app)).single;
     expect((s.enabled, s.tls, s.port, s.region), (false, true, 8883, 'XYZ'));
     expect((s.share, s.shareDirect, s.shareOwn), (true, false, false));
-    expect(vault.entries.values, ['tree-frog']);
+    expect(vault.entries.values.single, contains('tree-frog'));
     expect(broker.dials, isEmpty);
 
     await app.tap(_key('mqtt-on-main'));
@@ -267,6 +269,149 @@ void main() {
     await app.tap(find.byTooltip('Options for this post'));
     await app.tap(find.text('Delete'));
     expect(find.byType(InternetPostBubble), findsNothing);
+    await close(tester, app);
+  });
+
+  /// The trail channel with [bodies] in it from the internet, a second apart.
+  Future<(ConnectedApp, InternetPost Function(String, {int sentAt, String by}))>
+  openTrail(
+    WidgetTester tester,
+    List<(String, String)> bodies, {
+    Future<void> Function(ConnectedApp app)? before,
+  }) async {
+    late String mark;
+    var at = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 60;
+    InternetPost post(String body, {int sentAt = 5, String by = 'Sam'}) =>
+        InternetPost(
+          channel: mark,
+          sender: by,
+          body: body,
+          sentAt: sentAt,
+          gotAt: at++,
+        );
+    final app = await open(
+      tester,
+      home: const ConversationScreen(
+        thread: 'c:1',
+        title: '#trail',
+        isChannel: true,
+      ),
+      before: (app) async {
+        final channels = await app.store.watchChannels(app.radioKey).first;
+        mark = channelMark(channels.firstWhere((c) => c.slot == 1).secret);
+        await app.store.saveSetting(
+          'inetposts:${app.radioKey}',
+          jsonEncode([
+            for (final (by, body) in bodies)
+              post(body, by: by, sentAt: 1700000000).toJson(),
+          ]),
+        );
+        await before?.call(app);
+      },
+    );
+    return (app, post);
+  }
+
+  testWidgets('a deleted message doesn’t come back from the internet', (
+    tester,
+  ) async {
+    final (app, _) = await openTrail(tester, [
+      ('Sam', 'by radio too'),
+      ('Sam', 'another'),
+    ]);
+    app.radio.queue.add(channelMessageFrame('Sam: by radio too', channel: 1));
+    app.radio.link.emit([PushCode.messagesWaiting]);
+    await app.settle(12);
+    expect(find.byType(InternetPostBubble), findsOneWidget);
+    await tester.longPress(find.textContaining('by radio too'));
+    await app.settle();
+    await app.tap(find.text('Delete').last);
+    await app.tap(find.widgetWithText(TextButton, 'Delete'));
+    await app.settle(12);
+    expect(find.textContaining('by radio too'), findsNothing);
+    expect(find.byType(InternetPostBubble), findsOneWidget);
+    await close(tester, app);
+  });
+
+  testWidgets('the person’s filters count for these posts too', (tester) async {
+    final (app, _) = await openTrail(
+      tester,
+      [
+        ('Sam', 'cheap boots here'),
+        ('Boots Shop', 'hello'),
+        ('Mia', 'buy now'),
+        ('Mia', 'Buy  now'),
+        ('Mia', 'buy now'),
+        ('Sam', 'SOS boots lost'),
+        ('Sam', 'fine weather'),
+      ],
+      before: (app) async {
+        final filters = MessageFilters(app.store);
+        await filters.saveRule(FilterRule(id: 0, words: 'boots'));
+        await app.store.saveSetting(spamFilterSetting, '1');
+      },
+    );
+    Finder bubble(String text) => find.widgetWithText(InternetPostBubble, text);
+    expect(bubble('cheap boots here'), findsNothing);
+    expect(bubble('buy now'), findsOneWidget);
+    expect(bubble('Buy  now'), findsOneWidget);
+    expect(bubble('SOS boots lost'), findsOneWidget);
+    expect(bubble('fine weather'), findsOneWidget);
+    await close(tester, app);
+  });
+
+  testWidgets('the menu stays with the post it was opened for', (tester) async {
+    final (app, post) = await openTrail(tester, [('Sam', 'first')]);
+    await app.tap(find.byTooltip('Options for this post'));
+    final now = await app.run(
+      () => app.store.setting('inetposts:${app.radioKey}'),
+    );
+    await app.run(
+      () => app.store.saveSetting(
+        'inetposts:${app.radioKey}',
+        jsonEncode([...jsonDecode(now!) as List, post('second').toJson()]),
+      ),
+    );
+    await app.settle();
+    await app.tap(find.text('Delete'));
+    await app.settle();
+    expect(find.widgetWithText(InternetPostBubble, 'first'), findsNothing);
+    expect(find.widgetWithText(InternetPostBubble, 'second'), findsOneWidget);
+    await close(tester, app);
+  });
+
+  testWidgets('says when it can’t listen, and which password is kept', (
+    tester,
+  ) async {
+    final app = await open(tester);
+    expect(
+      find.textContaining('gets an ID that stays the same'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('RSSI and SNR'), findsOneWidget);
+    await app.tap(_key('mqtt-add'));
+    await fill(tester, 'Server', 'mqtt.example.org');
+    await app.tap(_key('mqtt-sign-password'));
+    await fill(tester, 'Username', 'sam');
+    await fill(tester, 'Password', 'tree-frog');
+    await app.tap(_key('mqtt-listen'));
+    await app.tap(find.text('Connect through a WebSocket'));
+    final listen = tester.widget<SwitchListTile>(_key('mqtt-listen'));
+    expect((listen.value, listen.onChanged), (false, null));
+    expect(
+      find.textContaining('Not possible over a WebSocket'),
+      findsOneWidget,
+    );
+    await app.tap(_key('mqtt-save'));
+    await app.settle();
+    expect((await kept(app)).single.listen, isFalse);
+
+    await app.tap(_key('mqtt-edit-main'));
+    await app.settle();
+    expect(find.textContaining('A password is stored'), findsOneWidget);
+    await fill(tester, 'Server', 'other.example.org');
+    await tester.pump();
+    expect(find.textContaining('A password is stored'), findsNothing);
     await close(tester, app);
   });
 

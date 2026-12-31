@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
 import '../app/connection_log.dart';
+import '../app/cover_mode.dart';
 import 'packet_log_screen.dart';
 import '../l10n/l10n.dart';
+import 'pin_pad.dart' show CoverGate;
 
 /// What the connection has been doing, newest at the bottom, with a button
 /// to copy it all for a bug report.
@@ -28,6 +30,7 @@ class _ConnectionLogScreenState extends ConsumerState<ConnectionLogScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(coverModeProvider)) return const CoverGate();
     final log = ref.watch(connectionLogProvider);
     return Scaffold(
       appBar: AppBar(
@@ -111,16 +114,20 @@ class _ConnectionLogScreenState extends ConsumerState<ConnectionLogScreen> {
   }
 }
 
-/// App-bar button that opens the [ConnectionLogScreen].
-class ConnectionLogButton extends StatelessWidget {
+/// App-bar button that opens the [ConnectionLogScreen]. Not there while the
+/// cover is up.
+class ConnectionLogButton extends ConsumerWidget {
   const ConnectionLogButton({super.key});
 
   @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: context.l10n.connectionLog,
-    icon: const Icon(Icons.receipt_long_outlined),
-    onPressed: () => Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const ConnectionLogScreen()),
-    ),
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(coverModeProvider)) return const SizedBox.shrink();
+    return IconButton(
+      tooltip: context.l10n.connectionLog,
+      icon: const Icon(Icons.receipt_long_outlined),
+      onPressed: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const ConnectionLogScreen()),
+      ),
+    );
+  }
 }

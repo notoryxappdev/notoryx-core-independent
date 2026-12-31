@@ -137,6 +137,15 @@ bool isOwnPacket(HeardPacket packet, OwnRadio own) {
   }
 }
 
+/// Data in one of [own]'s channels, such as a photo or a signature. It
+/// doesn't say who sent it, so it may be the person's own.
+bool _isDataInOwnChannel(HeardPacket packet, OwnRadio own) =>
+    packet.kind == PayloadKind.groupData &&
+    packet.payload.isNotEmpty &&
+    own.channelSecrets.any(
+      (secret) => sha256.convert(secret).bytes.first == packet.payload.first,
+    );
+
 /// The start of the text in channel post [payload] (channel ID, 2-byte
 /// check, then AES blocks holding a time, a flags byte and "name: text"),
 /// read with [secret]. Rubbish if the secret is the wrong one.
@@ -192,7 +201,9 @@ class NetworkStatsSharer {
     if (_closed) return;
     final packet = readHeard(raw);
     final own = this.own;
-    if (packet != null && own != null && isOwnPacket(packet, own)) return;
+    if (packet != null && own != null) {
+      if (isOwnPacket(packet, own) || _isDataInOwnChannel(packet, own)) return;
+    }
     _packets++;
     if (snr.isFinite && (_bestSnr == null || snr > _bestSnr!)) _bestSnr = snr;
     final hops = packet?.hops;

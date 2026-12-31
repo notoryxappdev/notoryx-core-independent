@@ -882,8 +882,30 @@ class MeshSync {
 
   /// Sends [packet] again exactly as it was heard. Throws when the radio
   /// refuses, which older firmware does.
-  Future<void> resendPacket(Uint8List packet) =>
-      _session.run(SendRawPacket(packet));
+  Future<void> resendPacket(Uint8List packet) {
+    if (_payload(packet) case final payload?) {
+      _resent
+        ..remove(payload)
+        ..add(payload);
+      if (_resent.length > 64) _resent.remove(_resent.first);
+    }
+    return _session.run(SendRawPacket(packet));
+  }
+
+  /// What [resendPacket] sent lately, without the way it took.
+  final _resent = <String>{};
+
+  static String? _payload(Uint8List packet) {
+    final length = PacketHeader.parse(packet)?.payloadLength;
+    return length == null
+        ? null
+        : toHex(packet.sublist(packet.length - length));
+  }
+
+  /// Whether [packet] is one that [resendPacket] sent lately, however it
+  /// came back.
+  bool wasResent(Uint8List packet) =>
+      _resent.isNotEmpty && _resent.contains(_payload(packet));
 
   /// Lets [publicKey] run commands on this radio, or stops them.
   Future<void> setRemoteCommandsAllowed(

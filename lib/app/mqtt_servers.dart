@@ -11,6 +11,7 @@ import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/backup.dart' show mqttWaitingPrefix;
 import '../data/data.dart';
 import '../radio/radio.dart';
 import 'connection.dart';
@@ -187,9 +188,10 @@ final class MqttServer {
   /// a change.
   final int revision;
 
-  /// Whether this server can listen at all: only the first one, and only
-  /// with the usual topics.
-  bool get canListen => id == mqttMainId && ownTopic == null;
+  /// Whether this server can listen at all: only the first one, only with the
+  /// usual topics, and not over a WebSocket. There a message is only seen
+  /// once all of it is in memory, so a stranger could fill that up.
+  bool get canListen => id == mqttMainId && ownTopic == null && !webSocket;
 
   bool get listens => canListen && listen;
 
@@ -241,6 +243,13 @@ final class MqttServer {
   @override
   int get hashCode => Object.hash(id, revision, enabled, host);
 }
+
+/// What a password is for.
+typedef MqttTarget = ({String host, int port, String user});
+
+/// Where [s] signs in, and as whom.
+MqttTarget mqttTarget(MqttServer s) =>
+    (host: s.host.trim().toLowerCase(), port: s.port, user: s.username);
 
 /// What is wrong with a server's settings.
 enum MqttFault {
@@ -381,7 +390,7 @@ class MqttServerEditor {
   static String _keyName(String id) => 'notoryx_mqtt_key_$id';
 
   /// What goes before the packets waiting for a server, in the settings.
-  static String waitingPrefix(String id) => 'mqttwait:$id:';
+  static String waitingPrefix(String id) => '$mqttWaitingPrefix$id:';
 
   /// An id no server has yet: the main one if that is free.
   static String newId(List<MqttServer> now) =>
@@ -411,25 +420,38 @@ class MqttServerEditor {
   }
 
   /// Adds or changes [server], and its [password] when given: an empty one
-  /// takes the kept one away, null leaves it. False when this device can't
-  /// keep the password securely, so it wasn't kept.
+  /// takes the kept one away, null leaves it if it is for the same address
+  /// and user name. False when this device can't keep the password securely,
+  /// so it wasn't kept.
   Future<bool> save(MqttServer server, {String? password}) async {
     var kept = true;
-    if (password != null) {
-      try {
-        await (password.isEmpty
-            ? _vault.delete(_passwordName(server.id))
-            : _vault.write(_passwordName(server.id), password));
-      } on Object {
-        kept = password.isEmpty;
+    await bindEarlierPassword();
+    try {
+      if (password == null) {
+        final target = await passwordTarget(server.id);
+        if (target != null && target != mqttTarget(server)) {
+          await _vault.delete(_passwordName(server.id));
+        }
+      } else if (password.isEmpty) {
+        await _vault.delete(_passwordName(server.id));
+      } else {
+        await _writePassword(server, password);
       }
+    } on Object {
+      kept = (password ?? '').isEmpty;
     }
     await _change((now) {
       final at = now.indexWhere((s) => s.id == server.id);
       final next = server.copyWith(
         carriedOver: false,
         revision: (at < 0 ? 0 : now[at].revision) + 1,
-        clientId: at < 0 ? null : now[at].clientId,
+        // A server that knew the radio's key by this name mustn't find out
+        // whose the separate key is, or the other way round.
+        clientId: at < 0
+            ? null
+            : now[at].separateKey == server.separateKey
+            ? now[at].clientId
+            : '',
       );
       if (at < 0) {
         return now.length >= mqttMaxServers ? now : [...now, next];
@@ -478,18 +500,78 @@ class MqttServerEditor {
     }
   }
 
-  /// The password kept for [id], or null.
-  Future<String?> password(String id) async {
-    final name = _passwordName(id);
-    return (await _vault.readAll(name))[name];
+  Future<void> _writePassword(MqttServer s, String password) {
+    final (:host, :port, :user) = mqttTarget(s);
+    return _vault.write(
+      _passwordName(s.id),
+      jsonEncode({
+        'host': host,
+        'port': port,
+        'user': user,
+        'password': password,
+      }),
+    );
   }
 
-  /// Whether a password is kept for [id].
-  Future<bool> hasPassword(String id) async {
+  /// What is kept for [id]. An earlier version kept the password alone, so
+  /// that one comes without what it is for.
+  Future<({MqttTarget? target, String password})?> _kept(String id) async {
+    final name = _passwordName(id);
+    final raw = (await _vault.readAll(name))[name];
+    if (raw == null || raw.isEmpty) return null;
     try {
-      return (await password(id) ?? '').isNotEmpty;
+      if (jsonDecode(raw) case {
+        'host': final String host,
+        'port': final int port,
+        'user': final String user,
+        'password': final String password,
+      }) {
+        return (
+          target: (host: host, port: port, user: user),
+          password: password,
+        );
+      }
+    } on FormatException {
+      // The password itself.
+    }
+    return (target: null, password: raw);
+  }
+
+  /// The password kept for [server], or null. One that was entered for
+  /// another address or user name is never given out: a restored backup can
+  /// bring back other settings than the password belongs to.
+  Future<String?> password(MqttServer server) async {
+    await bindEarlierPassword();
+    final kept = await _kept(server.id);
+    return kept?.target == mqttTarget(server) ? kept!.password : null;
+  }
+
+  /// What the password kept for [id] is for. Null when there is none.
+  Future<MqttTarget?> passwordTarget(String id) async {
+    try {
+      await bindEarlierPassword();
+      return (await _kept(id))?.target;
     } on Object {
-      return false;
+      return null;
+    }
+  }
+
+  /// Notes which server a password from an earlier version is for: the one
+  /// that version had. Do this before that server's settings change. Without
+  /// such a server the password belongs to nothing any more and goes.
+  Future<void> bindEarlierPassword() async {
+    try {
+      final kept = await _kept(mqttMainId);
+      if (kept == null || kept.target != null) return;
+      final server = readMqttServers(
+        servers: await _store.setting(mqttServersSetting),
+        earlier: await _store.setting(mqttSetting),
+      ).where((s) => s.id == mqttMainId && s.carriedOver).firstOrNull;
+      await (server == null
+          ? _vault.delete(_passwordName(mqttMainId))
+          : _writePassword(server, kept.password));
+    } on Object {
+      // No secure storage here, so nothing is in it.
     }
   }
 

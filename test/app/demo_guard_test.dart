@@ -95,7 +95,7 @@ const _known = <String, (int, _How)>{
   ),
   'app/updates.dart#_download': (1, _Replaced('releaseListFetchProvider')),
   'screens/mqtt_server_screen.dart#_MqttServerScreenState': (
-    1,
+    2,
     _Harmless('only the name of a choice; its page has a gate before it'),
   ),
   'screens/troubleshooting_screen.dart#phoneSettingsProvider': (
@@ -233,7 +233,7 @@ const _known = <String, (int, _How)>{
     1,
     _Replaced('mapPackDirProvider'),
   ),
-  'app/mqtt_bridge.dart#BrokerSink': (2, _Replaced('mqttSinkProvider')),
+  'app/mqtt_bridge.dart#BrokerSink': (1, _Replaced('mqttSinkProvider')),
   'app/multicast_lock.dart#multicastSwitchProvider': (
     1,
     _Replaced('multicastSwitchProvider'),

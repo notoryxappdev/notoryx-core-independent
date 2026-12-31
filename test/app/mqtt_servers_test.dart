@@ -54,6 +54,16 @@ void main() {
     expect(all.listens, isFalse, reason: 'not with the earlier topic');
   });
 
+  test('listening isn’t offered over a WebSocket', () {
+    MqttServer listening({required bool webSocket}) => MqttServer.fromJson({
+      ..._good.toJson(),
+      'listen': true,
+      'webSocket': webSocket,
+    })!;
+    expect(listening(webSocket: false).listens, isTrue);
+    expect(listening(webSocket: true).listens, isFalse);
+  });
+
   test('local addresses, and nothing else', () {
     for (final host in [
       'localhost',
@@ -166,13 +176,66 @@ void main() {
     test('the password is only in secure storage', () async {
       expect(await editor.save(_good, password: 'tree-frog'), isTrue);
       expect(await store.setting(mqttServersSetting), isNot(contains('frog')));
-      expect(vault.entries, {'notoryx_mqtt_password': 'tree-frog'});
-      expect(await editor.password('main'), 'tree-frog');
+      expect(vault.entries.keys, ['notoryx_mqtt_password']);
+      expect(await editor.password(_good), 'tree-frog');
       // Left alone when not given, taken away when emptied.
       await editor.save(_good);
-      expect(await editor.hasPassword('main'), isTrue);
+      expect(await editor.password(_good), 'tree-frog');
+      expect(await editor.passwordTarget('main'), mqttTarget(_good));
       await editor.save(_good, password: '');
       expect(vault.entries, isEmpty);
+    });
+
+    test('a password is only for the server it was entered for', () async {
+      final others = [
+        for (final change in [
+          {'host': 'other.example.org'},
+          {'port': 8884},
+          {'username': 'mia'},
+        ])
+          MqttServer.fromJson({..._good.toJson(), ...change})!,
+      ];
+      await editor.save(_good, password: 'tree-frog');
+      for (final other in others) {
+        expect(await editor.password(other), isNull);
+      }
+      // Changing where it goes takes it away, unless entered again.
+      await editor.save(others.first);
+      expect(vault.entries, isEmpty);
+      await editor.save(others.first, password: 'tree-frog');
+      expect(await editor.password(others.first), 'tree-frog');
+    });
+
+    test('a password from an earlier version is for that one server', () async {
+      vault.entries['notoryx_mqtt_password'] = 'tree-frog';
+      await store.saveSetting(mqttSetting, _earlier);
+      final server = readMqttServers(earlier: _earlier).single;
+      expect(await editor.password(server), 'tree-frog');
+      expect(await editor.password(_good), isNull);
+      expect(await editor.passwordTarget('main'), mqttTarget(server));
+
+      // Without that server nothing says what it is for.
+      vault.entries['notoryx_mqtt_password'] = 'tree-frog';
+      await store.removeSetting(mqttSetting);
+      expect(await editor.password(server), isNull);
+      expect(vault.entries, isEmpty);
+    });
+
+    test('another key means another client ID', () async {
+      await editor.save(_good);
+      final first = (await read()).single.clientId;
+      await editor.save(
+        MqttServer.fromJson({..._good.toJson(), 'name': 'Cabin'})!,
+      );
+      expect((await read()).single.clientId, first);
+      await editor.save(
+        MqttServer.fromJson({..._good.toJson(), 'separateKey': true})!,
+      );
+      final second = (await read()).single.clientId;
+      expect(second, isNot(first));
+      expect(second, startsWith('notoryx-'));
+      await editor.save(_good);
+      expect((await read()).single.clientId, isNot(anyOf(first, second)));
     });
 
     test('without secure storage it says so and keeps the rest', () async {

@@ -3730,7 +3730,7 @@
   "mqFeedEmpty": "Nada ainda",
   "mqHeardBy": "Ouvido por {name}",
   "mqLeavesTitle": "O que sai do seu telefone",
-  "mqLeavesBasics": "Quando você compartilha, o servidor recebe os pacotes públicos que seu rádio ouve: anúncios com nomes, chaves e as posições que as pessoas escolheram compartilhar, e mensagens de canal, que são criptografadas mas podem ser lidas por quem conhece a chave do canal. Ele também recebe o nome, a chave pública, o modelo, o firmware e as configurações do seu rádio, e sabe quando você está online.",
+  "mqLeavesBasics": "Quando você compartilha, o servidor recebe os pacotes públicos que seu rádio ouve: anúncios com nomes, chaves e as posições que as pessoas escolheram compartilhar, e mensagens e dados de canal, que são criptografados mas podem ser lidos por quem conhece a chave do canal. Ele também recebe o nome, a chave pública, o modelo, o firmware e as configurações do seu rádio, e sabe quando você está online.",
   "mqLeavesName": "Uma chave separada não esconde quem você é: o nome do seu rádio continua indo com cada pacote.",
   "mqLeavesPlace": "O código da região e seu endereço de internet dizem mais ou menos onde você está.",
   "mqLeavesPublic": "Outras pessoas podem ler o que chega ao servidor, guardar e passar adiante. Não dá para voltar atrás.",
@@ -3747,11 +3747,11 @@
   "mqSeparateKey": "Usar uma chave separada",
   "mqSeparateKeyNote": "Criada neste aparelho e usada no lugar da chave do seu rádio. O nome do seu rádio vai junto mesmo assim.",
   "mqShare": "Compartilhar os pacotes que meu rádio ouve",
-  "mqShareNote": "Anúncios públicos, e mensagens de canal em forma criptografada.",
+  "mqShareNote": "Anúncios públicos, e mensagens e dados de canal em forma criptografada.",
   "mqShareDirect": "Também as mensagens diretas",
-  "mqShareDirectNote": "Também acessos e caminhos. Continuam criptografados, mas mostram quem está em contato com quem.",
+  "mqShareDirectNote": "Também acessos, caminhos, confirmações, rastreamentos e pacotes em várias partes. O que é criptografado continua assim, mas mostram quem está em contato com quem.",
   "mqShareOwn": "Também os meus",
-  "mqShareOwnNote": "Suas próprias mensagens e anúncios. Eles mostram quando você está ativo.",
+  "mqShareOwnNote": "Suas próprias mensagens, fotos e anúncios. Eles mostram quando você está ativo. Com isto desligado, também fica aqui tudo o que pode ser seu: dados nos seus canais, confirmações, rastreamentos, pacotes em várias partes e pacotes de controle.",
   "mqEarlier": "Usar o tópico e o formato anteriores",
   "mqRegion": "Código da região",
   "mqRegionHelp": "De 2 a 8 letras ou números, como combinado com quem cuida do servidor.",
@@ -3941,5 +3941,7 @@
   "mradioRouteDirect": "Ao alcance direto",
   "mradioRouteVia": "{hops, plural, one{Por {hops} repetidor} other{Por {hops} repetidores}}",
   "mradioKeepAlive": "{connected} de {total} rádios conectados",
-  "mradioSafetyMoved": "Este rádio pede ajuda a outra pessoa, ou a ninguém. Toque para conferir."
+  "mradioSafetyMoved": "Este rádio pede ajuda a outra pessoa, ou a ninguém. Toque para conferir.",
+  "mqLeavesAlso": "A cada conexão, o servidor recebe um identificador que não muda e assim sabe que é você de novo. O que você compartilha leva o nome e a versão deste app, e cada pacote a hora exata em que seu rádio o ouviu e a força e a qualidade do sinal (RSSI e SNR).",
+  "mqListenWebSocket": "Não é possível por WebSocket: ali não dá para interromper uma mensagem longa demais de um desconhecido."
 }

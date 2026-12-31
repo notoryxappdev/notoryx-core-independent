@@ -330,6 +330,9 @@ class SentinelService extends ChangeNotifier {
   /// Whether [m] is hidden because the user chose to hide flagged senders.
   bool hides(Message m) => _hideFlagged && banForMessage(m) != null;
 
+  /// The same for a channel sender known only by [name].
+  bool hidesName(String name) => _hideFlagged && banForName(name) != null;
+
   Future<void> _set(String name, String value) async {
     try {
       await _write(name, value);

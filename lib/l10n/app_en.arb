@@ -6020,7 +6020,7 @@
   "mqHeardBy": "Heard by {name}",
   "@mqHeardBy": {"placeholders": {"name": {"type": "String"}}},
   "mqLeavesTitle": "What leaves your phone",
-  "mqLeavesBasics": "When you share, the server gets the public packets your radio hears: adverts with names, keys and any positions people chose to share, and channel messages, which are encrypted but can be read by anyone who knows the channel’s key. It also gets your radio’s name, public key, model, firmware and radio settings, and learns when you are online.",
+  "mqLeavesBasics": "When you share, the server gets the public packets your radio hears: adverts with names, keys and any positions people chose to share, and channel messages and data, which are encrypted but can be read by anyone who knows the channel’s key. It also gets your radio’s name, public key, model, firmware and radio settings, and learns when you are online.",
   "mqLeavesName": "A separate key doesn’t hide who you are: your radio’s name still goes with every packet.",
   "mqLeavesPlace": "The region code and your internet address tell roughly where you are.",
   "mqLeavesPublic": "Others can read what reaches the server, keep it and pass it on. It can’t be taken back.",
@@ -6037,11 +6037,11 @@
   "mqSeparateKey": "Use a separate key",
   "mqSeparateKeyNote": "Made on this device and used instead of your radio’s key. Your radio’s name still goes along.",
   "mqShare": "Share packets my radio hears",
-  "mqShareNote": "Public adverts, and channel messages in encrypted form.",
+  "mqShareNote": "Public adverts, and channel messages and data in encrypted form.",
   "mqShareDirect": "Also direct messages",
-  "mqShareDirectNote": "Also logins and paths. They stay encrypted, but show who is in touch with whom.",
+  "mqShareDirectNote": "Also logins, paths, confirmations, traces and packets in several parts. What is encrypted stays encrypted, but they show who is in touch with whom.",
   "mqShareOwn": "Also my own",
-  "mqShareOwnNote": "Your own messages and adverts. They show when you are active.",
+  "mqShareOwnNote": "Your own messages, photos and adverts. They show when you are active. With this off, whatever could be yours stays here too: data in your channels, confirmations, traces, packets in several parts and control packets.",
   "mqEarlier": "Use the earlier topic and format",
   "mqRegion": "Region code",
   "mqRegionHelp": "2 to 8 letters or digits, as agreed by the people who run the server.",
@@ -6257,5 +6257,7 @@
   "@mradioRouteVia": {"placeholders": {"hops": {"type": "int"}}},
   "mradioKeepAlive": "{connected} of {total} radios connected",
   "@mradioKeepAlive": {"placeholders": {"connected": {"type": "int"}, "total": {"type": "int"}}},
-  "mradioSafetyMoved": "This radio calls someone else for help, or no one. Tap to check."
+  "mradioSafetyMoved": "This radio calls someone else for help, or no one. Tap to check.",
+  "mqLeavesAlso": "Each time it connects, the server gets an ID that stays the same, so it can tell that it’s you again. What you share comes with this app’s name and version, and each packet with the exact time your radio heard it and its signal strength and quality (RSSI and SNR).",
+  "mqListenWebSocket": "Not possible over a WebSocket: a message from a stranger that is too long can’t be cut off there."
 }

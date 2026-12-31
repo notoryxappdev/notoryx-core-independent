@@ -18,7 +18,6 @@ import 'dart:typed_data';
 import 'package:ed25519_edwards/ed25519_edwards.dart' as ed;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mqtt_client/mqtt_client.dart';
-import 'package:mqtt_client/mqtt_server_client.dart';
 
 import '../data/data.dart';
 import '../radio/radio.dart';
@@ -29,9 +28,10 @@ import 'cover_mode.dart';
 import 'internet_posts.dart';
 import 'demo_mode.dart';
 import 'mqtt_backlog.dart';
+import 'mqtt_client.dart';
 import 'mqtt_packets.dart';
 import 'mqtt_servers.dart';
-import 'network_stats_share.dart' show OwnRadio, isOwnPacket, readHeard;
+import 'network_stats_share.dart' show OwnRadio, readHeard;
 import 'safety.dart';
 
 export 'mqtt_servers.dart';
@@ -109,22 +109,28 @@ abstract interface class MqttSink {
   void publish(String topic, String message, {bool retain = false});
   void subscribe(String topic);
 
-  /// What the server sends for the topics subscribed to.
+  /// What the server sends for the topics subscribed to. A message that was
+  /// too long to be taken in comes as an empty one.
   Stream<({String topic, Uint8List payload})> get messages;
 
   /// Done when the connection is lost without [close].
   Future<void> get lost;
+
+  /// Also ends a connection that is still being made.
   Future<void> close();
 }
 
 final class BrokerSink implements MqttSink {
-  MqttServerClient? _client;
+  BoundedMqttClient? _client;
   final _messages =
       StreamController<({String topic, Uint8List payload})>.broadcast();
   final _lost = Completer<void>();
   bool _closing = false;
 
   static const _timeout = Duration(seconds: 10);
+
+  /// The longest message let in: [mqttMaxIncoming] and room for its topic.
+  static const _longest = mqttMaxIncoming + 1024;
 
   @override
   Stream<({String topic, Uint8List payload})> get messages => _messages.stream;
@@ -152,7 +158,7 @@ final class BrokerSink implements MqttSink {
   @override
   Future<void> connect(MqttDial dial) async {
     final s = dial.server;
-    MqttServerClient? client;
+    BoundedMqttClient? client;
     try {
       final host = await _address(s);
       final server = s.webSocket
@@ -162,24 +168,19 @@ final class BrokerSink implements MqttSink {
               path: s.path,
             ).toString()
           : host;
-      client =
-          MqttServerClient.withPort(
-              server,
-              dial.clientId,
-              s.port,
-              maxConnectionAttempts: 1,
-            )
-            // For a WebSocket the address says whether it is encrypted.
-            ..secure = s.tls && !s.webSocket
-            ..useWebSocket = s.webSocket
-            ..keepAlivePeriod = 30
-            ..disconnectOnNoResponsePeriod = 20
-            ..connectTimeoutPeriod = _timeout.inMilliseconds
-            ..connectionTimeout = _timeout.inMilliseconds
-            ..autoReconnect = false
-            ..onDisconnected = _onDisconnected
-            ..setProtocolV311()
-            ..logging(on: false);
+      client = BoundedMqttClient(server, dial.clientId, s.port)
+        ..bound = _buffer
+        // For a WebSocket the address says whether it is encrypted.
+        ..secure = s.tls && !s.webSocket
+        ..useWebSocket = s.webSocket
+        ..keepAlivePeriod = 30
+        ..disconnectOnNoResponsePeriod = 20
+        ..connectTimeoutPeriod = _timeout.inMilliseconds
+        ..connectionTimeout = _timeout.inMilliseconds
+        ..autoReconnect = false
+        ..onDisconnected = _onDisconnected
+        ..setProtocolV311()
+        ..logging(on: false);
       if (s.webSocket) client.websocketProtocols = const ['mqtt'];
       final hello = MqttConnectMessage()
           .withClientIdentifier(dial.clientId)
@@ -195,10 +196,7 @@ final class BrokerSink implements MqttSink {
       if (_closing) throw const MqttFailure(MqttProblem.unreachable);
       _client = client;
       await client.connect(dial.username, dial.password);
-      if (_closing) {
-        client.disconnect();
-        throw const MqttFailure(MqttProblem.unreachable);
-      }
+      if (_closing) throw const MqttFailure(MqttProblem.unreachable);
       client.updates?.listen((batch) {
         for (final m in batch) {
           final message = m.payload;
@@ -213,7 +211,7 @@ final class BrokerSink implements MqttSink {
       _closing = true;
       final code = client?.connectionStatus?.returnCode;
       try {
-        client?.disconnect();
+        client?.letGo();
       } on Object {
         // Never got as far as a connection.
       }
@@ -229,10 +227,21 @@ final class BrokerSink implements MqttSink {
     }
     // One cut short is a bad connection, not a bad certificate.
     if (e is TlsException && !e.message.contains('terminated')) {
-      return MqttFailure(MqttProblem.certificate, '${e.osError ?? e.message}');
+      // Only the reason's code: the rest may name the server.
+      final code = RegExp('[A-Z]+(_[A-Z]+)+').stringMatch('${e.osError}');
+      return MqttFailure(MqttProblem.certificate, code ?? '');
     }
     return MqttFailure(MqttProblem.unreachable, '${e.runtimeType}');
   }
+
+  BoundedBuffer _buffer() => BoundedBuffer(
+    most: _longest,
+    onTooLong: ({required published}) {
+      if (!published || _messages.isClosed) return;
+      _messages.add((topic: '', payload: Uint8List(0)));
+    },
+    onNonsense: () => _client?.disconnect(),
+  );
 
   void _onDisconnected() {
     if (!_closing && !_lost.isCompleted) _lost.complete();
@@ -255,7 +264,7 @@ final class BrokerSink implements MqttSink {
   @override
   Future<void> close() async {
     _closing = true;
-    _client?.disconnect();
+    _client?.letGo();
     _client = null;
     await _messages.close();
   }
@@ -426,7 +435,7 @@ final class MqttSessionTools {
     required this.sign,
     required this.self,
     required this.device,
-    required this.own,
+    required this.mayBeOwn,
     required this.version,
     required this.log,
     required this.onStatus,
@@ -444,8 +453,8 @@ final class MqttSessionTools {
   final SelfInfo? Function() self;
   final DeviceInfo? Function() device;
 
-  /// The radio and its channels, for telling its own traffic apart.
-  final OwnRadio Function() own;
+  /// Whether a packet was, or could have been, sent by this app or its radio.
+  final bool Function(Uint8List raw) mayBeOwn;
   final Future<String> Function() version;
   final void Function(String line) log;
   final void Function(MqttStatus status) onStatus;
@@ -459,9 +468,14 @@ final class MqttSession {
     required this.server,
     required this.radioKey,
     required this._tools,
+    this._after,
   });
 
   final MqttServer server;
+
+  /// The end of the session before this one for the same server, which
+  /// still saves what is waiting.
+  final Future<void>? _after;
 
   /// The radio's public key in hex.
   final String radioKey;
@@ -474,6 +488,9 @@ final class MqttSession {
   final _takenIn = MinuteLimit(mqttMaxTakenIn);
 
   MqttSink? _sink;
+
+  /// The connection being made.
+  MqttSink? _opening;
 
   /// The next try, or the next look for Wi-Fi.
   Timer? _next;
@@ -505,13 +522,7 @@ final class MqttSession {
   /// Starts for the first time. Call it once.
   Future<void> start() async {
     _set(_status.copyWith(phase: MqttPhase.connecting));
-    try {
-      final stored = await _tools.store.setting(_waitingSetting);
-      if (_closed) return;
-      _backlog.restore(stored, _now);
-    } on Object catch (e) {
-      _tools.log('MQTT: waiting packets unreadable (${e.runtimeType})');
-    }
+    await _takeOver();
     if (_closed) return;
     _save = Timer.periodic(
       const Duration(seconds: 30),
@@ -519,6 +530,19 @@ final class MqttSession {
     );
     await _connect();
   }
+
+  /// Puts the packets saved before in front of the ones heard since. Once,
+  /// and only when the session before has saved its own.
+  Future<void> _takeOver() => _takenOver ??= () async {
+    await _after;
+    try {
+      final stored = await _tools.store.setting(_waitingSetting);
+      _backlog.restore(stored, _now);
+    } on Object catch (e) {
+      _tools.log('MQTT: waiting packets unreadable (${e.runtimeType})');
+    }
+  }();
+  Future<void>? _takenOver;
 
   /// Tries now instead of waiting for the next time.
   void tryNow() {
@@ -553,7 +577,7 @@ final class MqttSession {
       final version = await _tools.version();
       if (stale()) return;
       _version = version;
-      sink = _tools.sink();
+      sink = _opening = _tools.sink();
       final announces = server.share && server.ownTopic == null;
       await sink.connect(
         MqttDial(
@@ -571,6 +595,7 @@ final class MqttSession {
         return;
       }
       _sink = sink;
+      _opening = null;
       final current = sink;
       unawaited(
         sink.lost.then((_) {
@@ -588,7 +613,7 @@ final class MqttSession {
         sink.subscribe(mqttListenTopic(server));
       }
       _set(_status.copyWith(phase: MqttPhase.connected, problem: () => null));
-      _tools.log('MQTT: connected to ${server.name}');
+      _tools.log('MQTT server ${server.id}: connected');
       // A server that lets us in and at once throws us out again still
       // counts as failing.
       _steady = Timer(const Duration(seconds: 30), () {
@@ -611,6 +636,7 @@ final class MqttSession {
     } on Object catch (e) {
       if (sink != null) unawaited(sink.close());
       if (stale()) return;
+      _opening = null;
       _failed(
         e is MqttFailure
             ? e
@@ -644,7 +670,7 @@ final class MqttSession {
       case MqttSignIn.password:
         String? password;
         try {
-          password = await _tools.editor.password(server.id);
+          password = await _tools.editor.password(server);
         } on Object {
           // Nothing kept: the server says whether that is enough.
         }
@@ -718,8 +744,9 @@ final class MqttSession {
 
   void _failed(MqttFailure failure) {
     _failures++;
+    // By its id: the name and address say where the person connects to.
     _tools.log(
-      'MQTT: ${server.name}: ${failure.problem.name} ${failure.detail}',
+      'MQTT server ${server.id}: ${failure.problem.name} ${failure.detail}',
     );
     final again = failure.problem.passes;
     _set(
@@ -756,7 +783,7 @@ final class MqttSession {
   void heard(RxLog rx) {
     if (_closed || !server.share) return;
     final packet = readHeard(rx.packet);
-    final own = packet != null && isOwnPacket(packet, _tools.own());
+    final own = _tools.mayBeOwn(rx.packet);
     if (!mqttMayShare(server, packet?.kind, own: own)) {
       _set(_status.copyWith(leftOut: _status.leftOut + 1));
       return;
@@ -895,12 +922,14 @@ final class MqttSession {
   }
 
   /// Stops. With [goodbye] the server is told that this observer left;
-  /// without it nothing more is sent. [forget] drops what is waiting.
-  Future<void> close({required bool goodbye, bool forget = false}) async {
+  /// without it nothing more is sent. [forget] is asked last, and says
+  /// whether to drop what is waiting instead of keeping it.
+  Future<void> close({required bool goodbye, bool Function()? forget}) async {
     if (_closed) return;
     final sink = _sink;
     _closed = true;
     _drop();
+    unawaited(_opening?.close());
     for (final t in [_next, _save, _tell]) {
       t?.cancel();
     }
@@ -917,7 +946,13 @@ final class MqttSession {
       }
       await sink.close();
     }
-    if (!forget) await _keep();
+    await _takeOver();
+    if (!(forget?.call() ?? false)) return _keep();
+    try {
+      await _tools.store.removeSetting(_waitingSetting);
+    } on Object catch (e) {
+      _tools.log('MQTT: waiting packets not dropped (${e.runtimeType})');
+    }
   }
 }
 
@@ -944,12 +979,18 @@ class MqttBridge {
 
   final Ref _ref;
   final _sessions = <String, ({MqttSession session, MqttServer server})>{};
+
+  /// Sessions on their way out, by their server's id.
+  final _ending = <String, Future<void>>{};
   StreamSubscription<RxLog>? _heard;
   StreamSubscription<List<Channel>>? _channels;
   InternetPostKeeper? _posts;
   MeshSync? _sync;
-  OwnRadio _own = const OwnRadio(key: '');
-  List<Channel> _known = const [];
+
+  /// The radio's channels, or null until they are known, and every name it
+  /// had since it connected.
+  List<Channel>? _known;
+  final _names = <String>{};
   bool _stopped = false;
 
   /// Tries server [id] now instead of waiting.
@@ -984,8 +1025,7 @@ class MqttBridge {
       final running = _sessions[id]!;
       if (!changedRadio && wanted[id] == running.server) continue;
       _sessions.remove(id);
-      final off = !servers.any((s) => s.id == id && s.enabled);
-      unawaited(running.session.close(goodbye: !cover, forget: off));
+      _end(id, running.session, goodbye: !cover);
     }
     for (final s in servers) {
       if (wanted.containsKey(s.id)) continue;
@@ -1008,12 +1048,47 @@ class MqttBridge {
     }
   }
 
+  /// Closes [session] and remembers that until it is done.
+  void _end(String id, MqttSession session, {required bool goodbye}) {
+    late final Future<void> done;
+    done = session
+        .close(
+          goodbye: goodbye,
+          // Switched off or removed, maybe only since.
+          forget: () {
+            if (_stopped) return false;
+            final now = _ref.read(mqttServersProvider).value;
+            return now != null && !now.any((s) => s.id == id && s.enabled);
+          },
+        )
+        .whenComplete(() {
+          if (_ending[id] == done) unawaited(_ending.remove(id));
+        });
+    _ending[id] = done;
+  }
+
+  /// This app's own radio under each of its names, for [mqttMayBeOwn].
+  List<OwnRadio> _own(Connected radio) {
+    final channels = _known;
+    if (channels == null) return const [];
+    _names.add(radio.sync.radio?.self.name ?? radio.radio.self.name);
+    return [
+      for (final name in _names)
+        OwnRadio(
+          key: radio.radio.key,
+          name: name,
+          channelSecrets: [for (final c in channels) c.secret],
+        ),
+    ];
+  }
+
   MqttSession _session(MqttServer server, Connected radio) {
     // The name can be changed while connected, so it is asked for each time.
     ConnectedRadio? now() => radio.sync.radio;
     return MqttSession(
       server: server,
       radioKey: radio.radio.key,
+      after: _ending[server.id],
       tools: MqttSessionTools(
         store: _ref.read(storeProvider),
         editor: _ref.read(mqttServerEditorProvider),
@@ -1023,7 +1098,8 @@ class MqttBridge {
         sign: radio.sync.sign,
         self: () => now()?.self,
         device: () => now()?.device,
-        own: () => _own,
+        mayBeOwn: (raw) =>
+            radio.sync.wasResent(raw) || mqttMayBeOwn(raw, _own(radio)),
         version: () async {
           try {
             final about = _ref.read(appVersionProvider.future);
@@ -1054,17 +1130,12 @@ class MqttBridge {
     _heard = null;
     _channels = null;
     _posts = null;
-    _known = const [];
+    _known = null;
+    _names.clear();
     _sync = radio?.sync;
     if (radio == null) return;
     final key = radio.radio.key;
     final store = _ref.read(storeProvider);
-    void own() => _own = OwnRadio(
-      key: key,
-      name: radio.sync.radio?.self.name ?? radio.radio.self.name,
-      channelSecrets: [for (final c in _known) c.secret],
-    );
-    own();
     final posts = _posts = InternetPostKeeper(
       store: store,
       radioKey: key,
@@ -1073,11 +1144,8 @@ class MqttBridge {
     _channels = store.watchChannels(key).listen((list) {
       _known = list;
       posts.channels = list;
-      own();
     }, onError: (Object _) {});
     _heard = radio.sync.heard.listen((rx) {
-      if (_sessions.isEmpty) return;
-      own();
       for (final s in _sessions.values) {
         s.session.heard(rx);
       }

@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -54,6 +55,9 @@ const _shares = MqttServer(
   share: true,
 );
 
+MqttServer _named(String name) =>
+    MqttServer.fromJson({..._shares.toJson(), 'name': name})!;
+
 /// One session with everything around it made up.
 class _Rig {
   _Rig(this.time, MqttServer server, {MemoryLoginVault? vault})
@@ -79,6 +83,7 @@ class _Rig {
   int signed = 0;
   MqttStatus status = const MqttStatus();
   final heard = <MqttHeard>[];
+  final log = <String>[];
 
   MqttSession open(MqttServer server) => MqttSession(
     server: server,
@@ -96,10 +101,11 @@ class _Rig {
       },
       self: () => null,
       device: () => null,
-      own: () =>
-          OwnRadio(key: _key, name: 'Ridge Relay', channelSecrets: [_secret]),
+      mayBeOwn: (raw) => mqttMayBeOwn(raw, [
+        OwnRadio(key: _key, name: 'Ridge Relay', channelSecrets: [_secret]),
+      ]),
       version: () async => '1.2.3',
-      log: (_) {},
+      log: log.add,
       onStatus: (s) => status = s,
       onHeard: heard.add,
     ),
@@ -177,6 +183,76 @@ void main() {
         expect(rig.broker.packets, hasLength(count), reason: '$extra');
       });
     }
+  });
+
+  test('what could be the person’s own stays here without their yes', () {
+    final hash = sha256.convert(_secret).bytes.first;
+    final unclear = [
+      for (final (kind, payload) in [
+        (PayloadKind.groupData, [hash, 1, 2, ...List.filled(16, 3)]),
+        (PayloadKind.trace, List.filled(12, 4)),
+        (PayloadKind.control, List.filled(6, 5)),
+        (PayloadKind.ack, List.filled(4, 6)),
+        (PayloadKind.multipart, List.filled(9, 7)),
+      ])
+        RxLog(snr: 5, rssi: -90, packet: rawPacket(kind, payload)),
+    ];
+    final others = RxLog(
+      snr: 5,
+      rssi: -90,
+      packet: rawPacket(PayloadKind.groupData, [
+        hash ^ 1,
+        1,
+        2,
+        ...List.filled(16, 3),
+      ]),
+    );
+    for (final (own, count) in [(false, 1), (true, 6)]) {
+      _run(
+        MqttServer.fromJson({
+          ..._shares.toJson(),
+          'shareDirect': true,
+          'shareOwn': own,
+        })!,
+        (rig) {
+          rig.start();
+          [...unclear, others].forEach(rig.session.heard);
+          rig.pass(const Duration(seconds: 3));
+          expect(rig.broker.packets, hasLength(count));
+          expect(
+            rig.broker.packets.last,
+            contains(toHex(others.packet).toUpperCase()),
+          );
+        },
+      );
+    }
+  });
+
+  test('closing also ends a connection that is still being made', () {
+    _run(_shares, (rig) {
+      rig.broker.slow = true;
+      rig.start();
+      expect(rig.broker.dials, hasLength(1));
+      expect(rig.broker.cutShort, 0);
+      unawaited(rig.session.close(goodbye: false));
+      rig.pass();
+      expect(rig.broker.cutShort, 1);
+      rig.pass(const Duration(minutes: 1));
+      expect(rig.broker.dials, hasLength(1));
+    });
+  });
+
+  test('the log names no server', () {
+    _run(_shares, (rig) {
+      rig.start();
+      rig.broker.problem = MqttProblem.unreachable;
+      rig.broker.drop();
+      rig.pass(const Duration(seconds: 10));
+      expect(rig.log, isNotEmpty);
+      final all = rig.log.join('\n');
+      expect(all, isNot(contains('Home')));
+      expect(all, isNot(contains('example.org')));
+    });
   });
 
   test('what is over the limit waits and isn’t lost', () {
@@ -416,6 +492,100 @@ void main() {
       await pump();
       expect(broker.open, 1);
     });
+
+    void hear(RxLog rx) => app.link.emit([
+      PushCode.rxLog,
+      (rx.snr * 4).round(),
+      rx.rssi & 0xFF,
+      ...rx.packet,
+    ]);
+
+    test('the cover, switching off and removing it also stop a connection '
+        'being made', () async {
+      await open(_shares);
+      final editor = app.container.read(mqttServerEditorProvider);
+      for (final (stop, again)
+          in <(Future<void> Function(), Future<void> Function())>[
+            (
+              () async =>
+                  app.container.read(coverModeProvider.notifier).raise(),
+              () async => app.container.read(coverModeProvider.notifier).drop(),
+            ),
+            (
+              () => editor.setEnabled('main', on: false),
+              () => editor.setEnabled('main', on: true),
+            ),
+            (() => editor.remove('main'), () async {}),
+          ]) {
+        broker.slow = true;
+        broker.drop();
+        await Future<void>.delayed(const Duration(milliseconds: 1300));
+        final before = broker.cutShort;
+        await stop();
+        await pump();
+        expect(broker.cutShort, before + 1);
+        broker.slow = false;
+        await again();
+        await pump();
+        await pump();
+      }
+    });
+
+    test('what waits goes over to the changed settings, once', () async {
+      await open(_shares);
+      await Future<void>.delayed(const Duration(seconds: 2));
+      for (var i = 0; i < 70; i++) {
+        hear(_post(i));
+      }
+      await pump();
+      expect(
+        broker.packets,
+        hasLength(60),
+        reason: 'the rest is over the limit',
+      );
+      final editor = app.container.read(mqttServerEditorProvider);
+      await editor.save(_named('Cabin'));
+      await editor.save(_named('Garden'));
+      hear(_post(70));
+      await Future<void>.delayed(const Duration(seconds: 3));
+      final raws = [
+        for (final p in broker.packets) (jsonDecode(p) as Map)['raw'],
+      ];
+      expect(raws, hasLength(71));
+      expect(raws.toSet(), hasLength(71));
+    });
+
+    test(
+      'a packet this app sent again for someone counts as its own',
+      () async {
+        await open(_shares);
+        final resent = _post(1);
+        unawaited(
+          app.sync.resendPacket(resent.packet).then((_) {}, onError: (_) {}),
+        );
+        await pump();
+        // Back with a hop more, as others passed it on.
+        hear(
+          RxLog(
+            snr: 5,
+            rssi: -90,
+            packet: postPacket(
+              'Sam: number 1',
+              secret: _secret,
+              at: 1001,
+              path: [0x77],
+            ),
+          ),
+        );
+        hear(_post(2));
+        await Future<void>.delayed(const Duration(seconds: 3));
+        expect(broker.packets, hasLength(1));
+        expect(
+          broker.packets.single,
+          contains(toHex(_post(2).packet).toUpperCase()),
+        );
+      },
+    );
 
     test('a practice radio never starts it', () async {
       broker = FakeBroker();

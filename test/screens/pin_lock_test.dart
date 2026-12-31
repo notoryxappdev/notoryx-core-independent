@@ -11,6 +11,7 @@ import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/cover_mode.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/l10n/l10n.dart';
+import 'package:notoryx_core/screens/connection_log_screen.dart';
 import 'package:notoryx_core/screens/app_lock_screen.dart';
 import 'package:notoryx_core/screens/backup_screen.dart';
 import 'package:notoryx_core/screens/chats_tab.dart';
@@ -788,6 +789,25 @@ void main() {
       await app.close();
     });
 
+    testWidgets('the connection log is shut, and its button gone', (
+      tester,
+    ) async {
+      final app = await ConnectedApp.open(
+        tester,
+        home: (app) => Scaffold(
+          appBar: AppBar(actions: const [ConnectionLogButton()]),
+          body: const ConnectionLogScreen(),
+        ),
+      );
+      expect(find.byType(IconButton), findsWidgets);
+      expect(find.byTooltip('Connection log'), findsOneWidget);
+      expect(find.byType(CoverGate), findsNothing);
+      await raise(tester, app, ConnectionLogScreen);
+      expect(find.byTooltip('Connection log'), findsNothing);
+      expect(find.byType(CoverGate), findsOneWidget);
+      await app.close();
+    });
+
     testWidgets('Tools leaves out what would give it away', (tester) async {
       final app = await ConnectedApp.open(
         tester,
@@ -824,6 +844,7 @@ void main() {
         'automation': 'Automation',
         'mqtt': 'MQTT bridge',
         'radios': 'Radios',
+        'connection-log': 'Connection log',
       };
       expect(hidden.keys.toSet(), coverHiddenTools);
       for (final MapEntry(:key, :value) in hidden.entries) {

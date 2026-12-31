@@ -38,6 +38,18 @@ Uint8List postPacket(
   ]);
 }
 
+/// A packet of [kind] with [payload], after the one byte IDs in [path].
+Uint8List rawPacket(
+  PayloadKind kind,
+  List<int> payload, {
+  List<int> path = const [],
+}) => Uint8List.fromList([
+  (kind.value << 2) | 1, // flooded
+  path.length,
+  ...path,
+  ...payload,
+]);
+
 /// The packet a node puts on the air about itself, signed with its own key
 /// unless [forged]. [seed] stands for the node.
 ({Uint8List packet, String publicKey}) signedAdvert(
