@@ -149,7 +149,6 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                   ),
                 ActionRow(
                   title: l10n.battTitle,
-                  note: l10n.battAlertsDetail,
                   icon: Icons.battery_charging_full,
                   onTap: () => _open(const BatteryWatchScreen()),
                 ),
