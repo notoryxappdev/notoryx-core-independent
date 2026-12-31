@@ -148,11 +148,6 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                     ),
                   ),
                 ActionRow(
-                  title: l10n.battTitle,
-                  icon: Icons.battery_charging_full,
-                  onTap: () => _open(const BatteryWatchScreen()),
-                ),
-                ActionRow(
                   title: l10n.zoneAlerts,
                   icon: Icons.fence_outlined,
                   onTap: () => _open(const ZoneAlertsScreen()),
@@ -162,6 +157,11 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                   note: l10n.alertSafetyDetail,
                   icon: Icons.health_and_safety_outlined,
                   onTap: () => _open(const SafetyScreen()),
+                ),
+                ActionRow(
+                  title: l10n.battTitle,
+                  icon: Icons.battery_charging_full,
+                  onTap: () => _open(const BatteryWatchScreen()),
                 ),
               ],
             ),
