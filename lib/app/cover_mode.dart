@@ -57,4 +57,6 @@ const coverHiddenTools = {
   // file names.
   'contacts-export',
   'node-import',
+  // Names servers and shows what others shared through them.
+  'mqtt',
 };

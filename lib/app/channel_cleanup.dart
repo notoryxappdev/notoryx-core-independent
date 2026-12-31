@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'connection.dart';
+import 'internet_posts.dart' show forgetOldInternetPosts;
 
 const channelKeepDaysSetting = 'channel_keep_days';
 
@@ -34,6 +35,7 @@ class ChannelKeepDays extends Notifier<int> {
     final store = ref.read(storeProvider);
     await store.saveSetting(channelKeepDaysSetting, '$days');
     if (days > 0) await store.deleteOldChannelMessages(Duration(days: days));
+    await forgetOldInternetPosts(store, DateTime.now());
   }
 }
 
@@ -47,6 +49,7 @@ final channelCleanerProvider = Provider<void>((ref) {
     if (days != null && days > 0) {
       await store.deleteOldChannelMessages(Duration(days: days));
     }
+    await forgetOldInternetPosts(store, DateTime.now());
   }
 
   void run() => unawaited(

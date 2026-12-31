@@ -556,15 +556,16 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
                     MaterialPageRoute<void>(builder: (_) => const FhssScreen()),
                   ),
                 ),
-              ListTile(
-                leading: const Icon(Icons.hub_outlined),
-                title: Text(context.l10n.mqttBridge),
-                subtitle: Text(context.l10n.mqttBridgeSubtitle),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const MqttScreen()),
+              if (!ref.watch(coverModeProvider))
+                ListTile(
+                  leading: const Icon(Icons.hub_outlined),
+                  title: Text(context.l10n.mqttBridge),
+                  subtitle: Text(context.l10n.mqttBridgeSubtitle),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const MqttScreen()),
+                  ),
                 ),
-              ),
               ListTile(
                 leading: const Icon(Icons.cell_tower),
                 title: Text(context.l10n.nearbyRepeaterTest),
