@@ -90,10 +90,13 @@ const _known = <String, (int, _How)>{
     _Replaced('supportFileSaverProvider'),
   ),
   'app/troubleshooting.dart#bluetoothAccessProvider': (
-    1,
+    2,
     _Replaced('bluetoothAccessProvider'),
   ),
-  'app/updates.dart#_download': (1, _Replaced('releaseListFetchProvider')),
+  'app/updates.dart#releaseListFetchProvider': (
+    1,
+    _Replaced('releaseListFetchProvider'),
+  ),
   'screens/mqtt_server_screen.dart#_MqttServerScreenState': (
     2,
     _Harmless('only the name of a choice; its page has a gate before it'),

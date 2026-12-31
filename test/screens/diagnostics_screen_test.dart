@@ -116,6 +116,29 @@ void main() {
     await app.close();
   });
 
+  testWidgets('counts no channels under the cover, as Chats shows none', (
+    tester,
+  ) async {
+    final app = await open(tester);
+    String channels() =>
+        ((tester
+                            .widget<ListTile>(
+                              find.widgetWithText(ListTile, en.filterChannels),
+                            )
+                            .trailing!
+                        as ConstrainedBox)
+                    .child!
+                as Text)
+            .data!;
+    expect(channels(), '2');
+    ProviderScope.containerOf(tester.element(find.byType(DiagnosticsScreen)))
+        .read(coverModeProvider.notifier)
+        .raise();
+    await app.settle();
+    expect(channels(), '0');
+    await app.close();
+  });
+
   testWidgets('without a radio it says so', (tester) async {
     final app = await open(tester);
     await app.setConnected(false);

@@ -3796,7 +3796,7 @@
   "diagTapCopy": "Tippe auf eine Zeile, um sie zu kopieren.",
   "diagFile": "Hilfedatei",
   "diagFileNote": "Ein Text über App und Funkgerät für alle, die dir helfen",
-  "diagFileIntro": "Lies sie, bevor du sie teilst. Namen, Schlüssel, Orte, Adressen, Passwörter und Nachrichtentexte sind verborgen. Die App schickt sie nirgendwohin: Du speicherst oder kopierst sie selbst.",
+  "diagFileIntro": "Lies sie, bevor du sie teilst. Namen, Schlüssel, Orte, Adressen, Passwörter und Nachrichtentexte verbirgt die App, so gut sie kann. Sie schickt die Datei nirgendwohin: Du speicherst oder kopierst sie selbst.",
   "diagFileSave": "Datei speichern",
   "diagFileFailed": "Die Datei konnte nicht gespeichert werden. Du kannst stattdessen den Text kopieren.",
   "trblTitle": "Fehlersuche",
@@ -3943,5 +3943,6 @@
   "mradioKeepAlive": "{connected} von {total} Funkgeräten verbunden",
   "mradioSafetyMoved": "Dieses Funkgerät ruft jemand anderen oder niemanden zu Hilfe. Tippe zum Prüfen.",
   "mqLeavesAlso": "Bei jeder Verbindung bekommt der Server eine Kennung, die gleich bleibt, und erkennt dich daran wieder. Zu dem, was du teilst, gehören Name und Version dieser App und bei jedem Paket die genaue Zeit, zu der dein Funkgerät es gehört hat, sowie Signalstärke und Signalqualität (RSSI und SNR).",
-  "mqListenWebSocket": "Nicht über WebSocket möglich: Dort lässt sich eine zu lange Nachricht von Fremden nicht abbrechen."
+  "mqListenWebSocket": "Nicht über WebSocket möglich: Dort lässt sich eine zu lange Nachricht von Fremden nicht abbrechen.",
+  "newsUnreadable": "GitHub hat geantwortet, aber die App kann mit der Antwort nichts anfangen. Versuch es später noch einmal."
 }

@@ -88,3 +88,14 @@ const demoHiddenTools = {
   'team-tracking',
   'appearance',
 };
+
+/// Settings left out in the demo, by setting id: those tools, and what would
+/// ask or tell a server about a radio that isn't there.
+const demoHiddenSettings = {
+  ...demoHiddenTools,
+  'network-stats',
+  'observer-reach',
+  'sentinel',
+  'coverage-share',
+  'updates',
+};

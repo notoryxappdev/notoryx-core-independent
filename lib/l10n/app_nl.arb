@@ -3796,7 +3796,7 @@
   "diagTapCopy": "Tik op een regel om die te kopiëren.",
   "diagFile": "Hulpbestand",
   "diagFileNote": "Een tekst over de app en de radio voor wie je helpt",
-  "diagFileIntro": "Lees het voordat je het deelt. Namen, sleutels, plaatsen, adressen, wachtwoorden en berichtteksten zijn verborgen. De app stuurt het nergens heen: je bewaart of kopieert het zelf.",
+  "diagFileIntro": "Lees het voordat je het deelt. De app verbergt namen, sleutels, plaatsen, adressen, wachtwoorden en berichtteksten zo goed als hij kan. Hij stuurt het nergens heen: je bewaart of kopieert het zelf.",
   "diagFileSave": "Bestand opslaan",
   "diagFileFailed": "Het bestand kon niet worden opgeslagen. Je kunt de tekst kopiëren.",
   "trblTitle": "Problemen oplossen",
@@ -3943,5 +3943,6 @@
   "mradioKeepAlive": "{connected} van {total} radio’s verbonden",
   "mradioSafetyMoved": "Deze radio roept iemand anders om hulp, of niemand. Tik om te controleren.",
   "mqLeavesAlso": "Bij elke verbinding krijgt de server een ID dat hetzelfde blijft, zodat hij weet dat jij het weer bent. Bij wat je deelt horen de naam en versie van deze app, en bij elk pakket het exacte tijdstip waarop je radio het hoorde en de sterkte en kwaliteit van het signaal (RSSI en SNR).",
-  "mqListenWebSocket": "Kan niet via een WebSocket: een te lang bericht van een onbekende is daar niet af te breken."
+  "mqListenWebSocket": "Kan niet via een WebSocket: een te lang bericht van een onbekende is daar niet af te breken.",
+  "newsUnreadable": "GitHub antwoordde, maar de app kan niets met het antwoord. Probeer het later opnieuw."
 }

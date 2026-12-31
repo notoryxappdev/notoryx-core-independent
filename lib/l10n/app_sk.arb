@@ -3796,7 +3796,7 @@
   "diagTapCopy": "Ťuknutím skopírujete riadok.",
   "diagFile": "Súbor pre podporu",
   "diagFileNote": "Text o aplikácii a rádiu pre toho, kto vám pomáha",
-  "diagFileIntro": "Prečítajte si ho, než ho budete zdieľať. Mená, kľúče, miesta, adresy, heslá a texty správ sú skryté. Aplikácia ho nikam neposiela: uložíte alebo skopírujete si ho sami.",
+  "diagFileIntro": "Prečítajte si ho, než ho budete zdieľať. Aplikácia skrýva mená, kľúče, miesta, adresy, heslá a texty správ, ako najlepšie vie. Nikam ho neposiela: uložíte alebo skopírujete si ho sami.",
   "diagFileSave": "Uložiť súbor",
   "diagFileFailed": "Súbor sa nepodarilo uložiť. Môžete skopírovať text.",
   "trblTitle": "Riešenie problémov",
@@ -3943,5 +3943,6 @@
   "mradioKeepAlive": "Pripojené rádiá: {connected} z {total}",
   "mradioSafetyMoved": "Toto rádio volá o pomoc niekoho iného alebo nikoho. Ťuknutím to skontrolujete.",
   "mqLeavesAlso": "Pri každom pripojení dostane server identifikátor, ktorý sa nemení, takže vie, že ste to znova vy. S tým, čo zdieľate, idú názov a verzia tejto aplikácie a s každým paketom presný čas, kedy ho vaše rádio zachytilo, a sila a kvalita signálu (RSSI a SNR).",
-  "mqListenWebSocket": "Cez WebSocket to nejde: príliš dlhú správu od cudzieho človeka tam nemožno prerušiť."
+  "mqListenWebSocket": "Cez WebSocket to nejde: príliš dlhú správu od cudzieho človeka tam nemožno prerušiť.",
+  "newsUnreadable": "GitHub odpovedal, ale aplikácia odpoveď nevie použiť. Skúste to znova neskôr."
 }

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app/area_messages.dart' show areaOfferedProvider;
 import '../app/connection.dart';
 import '../app/cover_mode.dart';
+import '../app/demo_mode.dart';
 import '../app/whats_new.dart';
 import '../l10n/l10n.dart';
 import '../theme/core_palette.dart';
@@ -17,6 +18,27 @@ import 'setting_catalog.dart';
 import 'updates_screen.dart';
 import 'whats_new_screen.dart';
 
+/// The ids of what no settings page may show now: everything the cover
+/// hides on the Tools page, while it is up, and what the demo leaves out.
+/// All of them go by this.
+final hiddenSettingsProvider = Provider.autoDispose<Set<String>>(
+  (ref) => {
+    if (ref.watch(coverModeProvider)) ...coverHiddenTools,
+    if (ref.watch(demoModeProvider)) ...demoHiddenSettings,
+  },
+);
+
+/// [rows] of the long page without those in [hidden]. A row says which
+/// setting it is in its key, after the first dash: "settings-backup".
+List<Widget> withoutHidden(Set<String> hidden, List<Widget> rows) => [
+  for (final row in rows)
+    if (row.key case ValueKey(:final String value)
+        when hidden.contains(value.substring(value.indexOf('-') + 1)))
+      ...const <Widget>[]
+    else
+      row,
+];
+
 /// The settings that can be used now: not those for firmware the radio
 /// doesn't have, or that would give the person away under the cover.
 final usableSettingsProvider = Provider.autoDispose<List<SettingEntry>>((ref) {
@@ -26,12 +48,12 @@ final usableSettingsProvider = Provider.autoDispose<List<SettingEntry>>((ref) {
     ),
   );
   final areaLimits = ref.watch(areaOfferedProvider);
-  final cover = ref.watch(coverModeProvider);
+  final hidden = ref.watch(hiddenSettingsProvider);
   return [
     for (final s in allSettings)
       if ((s.minFirmware == null || (firmware ?? 0) >= s.minFirmware!) &&
           (areaLimits || !s.needsAreaLimits) &&
-          !(cover && coverHiddenTools.contains(s.id)))
+          !hidden.contains(s.id))
         s,
   ];
 });
@@ -101,18 +123,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ] else ...[
                   const AppUpdateNote(),
                   for (final group in SettingGroup.values)
-                    ActionRow(
-                      key: ValueKey('settings-group-${group.name}'),
-                      icon: group.icon,
-                      title: group.title(l10n),
-                      // What is in it, so nobody has to guess.
-                      note: [
-                        for (final s
-                            in settings.where((s) => s.group == group).take(3))
-                          s.title(l10n),
-                      ].join(', '),
-                      onTap: () => _open(SettingGroupScreen(group)),
-                    ),
+                    // The cover can leave a group with nothing in it.
+                    if (settings.any((s) => s.group == group))
+                      ActionRow(
+                        key: ValueKey('settings-group-${group.name}'),
+                        icon: group.icon,
+                        title: group.title(l10n),
+                        // What is in it, so nobody has to guess.
+                        note: [
+                          for (final s
+                              in settings
+                                  .where((s) => s.group == group)
+                                  .take(3))
+                            s.title(l10n),
+                        ].join(', '),
+                        onTap: () => _open(SettingGroupScreen(group)),
+                      ),
                   const SizedBox(height: Gap.md),
                   const _NewsRow(),
                   ActionRow(

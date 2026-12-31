@@ -32,11 +32,19 @@ const firmwareReleasesUrl = 'https://github.com/meshcore-dev/MeshCore/releases';
 Uri firmwareReleasesApi(int page) => Uri.https(
   'api.github.com',
   '/repos/meshcore-dev/MeshCore/releases',
-  {'per_page': '50', 'page': '$page'},
+  {'per_page': '$firmwarePageSize', 'page': '$page'},
 );
 
-/// How many pages are looked through for the radio's kind of firmware.
-const firmwarePages = 4;
+/// How many releases a page has. Few, as each one lists hundreds of files:
+/// five came to more than 2 MB at the end of 2026.
+const firmwarePageSize = 5;
+
+/// How many pages are looked through for the radio's kind of firmware. The
+/// first one nearly always has it.
+const firmwarePages = 8;
+
+/// The biggest answer that is read.
+const maxReleaseListBytes = 16 * 1024 * 1024;
 
 /// The start of the name of a release for radios that talk to an app.
 const _companionTag = 'companion-';
@@ -44,31 +52,56 @@ const _companionTag = 'companion-';
 /// How long there is between two checks the app makes by itself.
 const dailyCheckEvery = Duration(hours: 24);
 
+/// How long until it tries again when neither list could be had.
+const failedCheckRetry = Duration(hours: 3);
+
 /// Downloads one list as text. Throws when that fails. Tests replace this.
 final releaseListFetchProvider = Provider<Future<String> Function(Uri)>(
-  (ref) => _download,
+  (ref) => (url) async {
+    final client = http.Client();
+    try {
+      return await downloadReleaseList(client, url);
+    } finally {
+      client.close();
+    }
+  },
 );
 
-Future<String> _download(Uri url) async {
-  final client = http.Client();
-  try {
-    final reply = await fetchCapped(
-      client,
-      http.Request('GET', url)
-        ..headers['Accept'] = 'application/vnd.github+json'
-        ..headers['User-Agent'] = 'NOTORYX-Independent update check',
-      maxBytes: 4 * 1024 * 1024,
-      timeout: const Duration(seconds: 20),
-      cancel: CancelSwitch(),
-    );
-    if (reply.status != 200) {
-      throw const FetchException(FetchProblem.noConnection);
-    }
-    return utf8.decode(reply.bytes, allowMalformed: true);
-  } finally {
-    client.close();
+/// Gets the list at [url] as text. Throws a [FetchException] when no whole
+/// answer came, and a [FormatException] when it was a refusal.
+Future<String> downloadReleaseList(http.Client client, Uri url) async {
+  final reply = await fetchCapped(
+    client,
+    http.Request('GET', url)
+      ..headers['Accept'] = 'application/vnd.github+json'
+      ..headers['User-Agent'] = 'NOTORYX-Independent update check',
+    maxBytes: maxReleaseListBytes,
+    timeout: const Duration(seconds: 30),
+    cancel: CancelSwitch(),
+  );
+  if (reply.status != 200) {
+    throw FormatException('answered with status ${reply.status}');
   }
+  return utf8.decode(reply.bytes, allowMalformed: true);
 }
+
+/// Why a check brought nothing.
+enum UpdateProblem {
+  none,
+
+  /// No answer came: most likely there is no internet.
+  noAnswer,
+
+  /// There was an answer, but too big, a refusal, or without what was
+  /// looked for.
+  unreadable,
+}
+
+UpdateProblem _problem(Object error) => switch (error) {
+  FormatException() ||
+  FetchException(problem: FetchProblem.tooBig) => UpdateProblem.unreadable,
+  _ => UpdateProblem.noAnswer,
+};
 
 /// The time checks go by. Tests replace this.
 final updateClockProvider = Provider<DateTime Function()>(
@@ -122,8 +155,8 @@ final class Updates {
     this.firmwareTag,
     this.hidden = const {},
     this.checking = false,
-    this.appFailed = false,
-    this.firmwareFailed = false,
+    this.appProblem = UpdateProblem.none,
+    this.firmwareProblem = UpdateProblem.none,
   });
 
   factory Updates.fromJson(String? raw) {
@@ -161,9 +194,12 @@ final class Updates {
 
   final bool checking;
 
-  /// Whether the last question went unanswered.
-  final bool appFailed;
-  final bool firmwareFailed;
+  /// What went wrong the last time.
+  final UpdateProblem appProblem;
+  final UpdateProblem firmwareProblem;
+
+  /// Whether neither list could be had the last time.
+  bool get nothingCame => triedAt != null && triedAt != checkedAt;
 
   Updates copyWith({
     bool? daily,
@@ -173,8 +209,8 @@ final class Updates {
     String? firmwareTag,
     Set<String>? hidden,
     bool? checking,
-    bool? appFailed,
-    bool? firmwareFailed,
+    UpdateProblem? appProblem,
+    UpdateProblem? firmwareProblem,
   }) => Updates(
     daily: daily ?? this.daily,
     triedAt: triedAt ?? this.triedAt,
@@ -183,8 +219,8 @@ final class Updates {
     firmwareTag: firmwareTag ?? this.firmwareTag,
     hidden: hidden ?? this.hidden,
     checking: checking ?? this.checking,
-    appFailed: appFailed ?? this.appFailed,
-    firmwareFailed: firmwareFailed ?? this.firmwareFailed,
+    appProblem: appProblem ?? this.appProblem,
+    firmwareProblem: firmwareProblem ?? this.firmwareProblem,
   );
 
   String toJson() => jsonEncode({
@@ -232,7 +268,8 @@ class UpdatesNotifier extends AsyncNotifier<Updates> {
     );
   }
 
-  /// Checks if the daily check is on and a day has gone by.
+  /// Checks if the daily check is on and a day has gone by, or a few hours
+  /// when the last one brought nothing.
   Future<void> checkIfDue() async {
     final now = await future;
     if (!ref.mounted || !now.daily) return;
@@ -240,7 +277,7 @@ class UpdatesNotifier extends AsyncNotifier<Updates> {
     // The other way round too: the phone's clock may have been set back.
     if (tried != null &&
         ref.read(updateClockProvider)().difference(tried).abs() <
-            dailyCheckEvery) {
+            (now.nothingCame ? failedCheckRetry : dailyCheckEvery)) {
       return;
     }
     await checkNow();
@@ -252,7 +289,10 @@ class UpdatesNotifier extends AsyncNotifier<Updates> {
     if (!ref.mounted || before.checking) return;
     state = AsyncData(before.copyWith(checking: true));
     final fetch = ref.read(releaseListFetchProvider);
-    final (app, firmware) = await (_app(fetch), _firmware(fetch)).wait;
+    final ((app, appProblem), (firmware, firmwareProblem)) = await (
+      _app(fetch),
+      _firmware(fetch),
+    ).wait;
     if (!ref.mounted) return;
     final time = ref.read(updateClockProvider)();
     // Read again: the switch may have been turned meanwhile.
@@ -264,33 +304,41 @@ class UpdatesNotifier extends AsyncNotifier<Updates> {
         checkedAt: app == null && firmware == null ? null : time,
         appTag: app?.tag,
         firmwareTag: firmware?.tag,
-        appFailed: app == null,
-        firmwareFailed: firmware == null,
+        appProblem: appProblem,
+        firmwareProblem: firmwareProblem,
       ),
     );
   }
 
-  static Future<FoundRelease?> _app(Future<String> Function(Uri) fetch) async {
+  static Future<(FoundRelease?, UpdateProblem)> _app(
+    Future<String> Function(Uri) fetch,
+  ) async {
     try {
-      return newestApp(await fetch(appReleasesApi));
-    } on Object {
-      return null;
+      final found = newestApp(await fetch(appReleasesApi));
+      return (
+        found,
+        found == null ? UpdateProblem.unreadable : UpdateProblem.none,
+      );
+    } on Object catch (e) {
+      return (null, _problem(e));
     }
   }
 
-  static Future<FoundRelease?> _firmware(
+  static Future<(FoundRelease?, UpdateProblem)> _firmware(
     Future<String> Function(Uri) fetch,
   ) async {
     try {
       for (var page = 1; page <= firmwarePages; page++) {
         final body = await fetch(firmwareReleasesApi(page));
-        if (newestFirmware(body) case final found?) return found;
-        if (parseReleaseList(body).isEmpty) return null;
+        if (newestFirmware(body) case final found?) {
+          return (found, UpdateProblem.none);
+        }
+        if (parseReleaseList(body).isEmpty) break;
       }
-    } on Object {
-      // Said to have failed.
+      return (null, UpdateProblem.unreadable);
+    } on Object catch (e) {
+      return (null, _problem(e));
     }
-    return null;
   }
 }
 

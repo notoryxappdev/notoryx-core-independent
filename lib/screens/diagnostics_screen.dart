@@ -58,10 +58,14 @@ class DiagnosticsScreen extends ConsumerWidget {
     final app = ref.watch(appVersionProvider).value;
     final contacts = ref.watch(contactsProvider(key)).value?.length ?? 0;
     final others = ref.watch(discoveredProvider(key)).value?.length ?? 0;
-    final channels = ref.watch(channelsProvider(key)).value?.length ?? 0;
     final packets = ref.watch(packetLogProvider.select((p) => p.length));
     final history = ref.watch(connectionHistoryProvider).value ?? const [];
     final cover = ref.watch(coverModeProvider);
+    // The cover shows no chats, so it counts none either.
+    final channels = cover
+        ? 0
+        : ref.watch(channelsProvider(key)).value?.length ?? 0;
+    final hidden = ref.watch(hiddenSettingsProvider);
 
     void open(Widget page) => unawaited(
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page)),
@@ -144,7 +148,8 @@ class DiagnosticsScreen extends ConsumerWidget {
           'repeater-test',
           'who-repeats-me',
         ])
-          SettingRow(SettingEntry.tool(id, SettingGroup.diagnostics)),
+          if (!hidden.contains(id))
+            SettingRow(SettingEntry.tool(id, SettingGroup.diagnostics)),
       ],
     );
   }

@@ -6086,7 +6086,7 @@
   "diagTapCopy": "Tap a line to copy it.",
   "diagFile": "Support file",
   "diagFileNote": "A text about the app and the radio for whoever is helping you",
-  "diagFileIntro": "Read it before you share it. Names, keys, places, addresses, passwords and message text are hidden. The app sends it nowhere: you save or copy it yourself.",
+  "diagFileIntro": "Read it before you share it. Names, keys, places, addresses, passwords and message text are hidden as well as the app can. The app sends it nowhere: you save or copy it yourself.",
   "diagFileSave": "Save the file",
   "diagFileFailed": "The file couldn’t be saved. You can copy the text instead.",
   "trblTitle": "Troubleshooting",
@@ -6259,5 +6259,6 @@
   "@mradioKeepAlive": {"placeholders": {"connected": {"type": "int"}, "total": {"type": "int"}}},
   "mradioSafetyMoved": "This radio calls someone else for help, or no one. Tap to check.",
   "mqLeavesAlso": "Each time it connects, the server gets an ID that stays the same, so it can tell that it’s you again. What you share comes with this app’s name and version, and each packet with the exact time your radio heard it and its signal strength and quality (RSSI and SNR).",
-  "mqListenWebSocket": "Not possible over a WebSocket: a message from a stranger that is too long can’t be cut off there."
+  "mqListenWebSocket": "Not possible over a WebSocket: a message from a stranger that is too long can’t be cut off there.",
+  "newsUnreadable": "GitHub answered, but this app can’t use the answer. Try again later."
 }

@@ -3796,7 +3796,7 @@
   "diagTapCopy": "Toca una línea para copiarla.",
   "diagFile": "Archivo de ayuda",
   "diagFileNote": "Un texto sobre la app y la radio para quien te ayude",
-  "diagFileIntro": "Léelo antes de compartirlo. Los nombres, claves, lugares, direcciones, contraseñas y textos de mensajes están ocultos. La app no lo envía a ningún sitio: lo guardas o copias tú.",
+  "diagFileIntro": "Léelo antes de compartirlo. La app oculta lo mejor que puede los nombres, claves, lugares, direcciones, contraseñas y textos de mensajes. No lo envía a ningún sitio: lo guardas o copias tú.",
   "diagFileSave": "Guardar el archivo",
   "diagFileFailed": "No se pudo guardar el archivo. Puedes copiar el texto.",
   "trblTitle": "Solución de problemas",
@@ -3943,5 +3943,6 @@
   "mradioKeepAlive": "{connected} de {total} radios conectadas",
   "mradioSafetyMoved": "Esta radio pide ayuda a otra persona, o a nadie. Toca para revisarlo.",
   "mqLeavesAlso": "En cada conexión, el servidor recibe un identificador que no cambia, así que sabe que eres tú otra vez. Lo que compartes lleva el nombre y la versión de esta app, y cada paquete la hora exacta en que lo oyó tu radio y la intensidad y calidad de la señal (RSSI y SNR).",
-  "mqListenWebSocket": "No es posible por WebSocket: allí no se puede cortar un mensaje demasiado largo de un desconocido."
+  "mqListenWebSocket": "No es posible por WebSocket: allí no se puede cortar un mensaje demasiado largo de un desconocido.",
+  "newsUnreadable": "GitHub respondió, pero la app no puede usar la respuesta. Prueba más tarde."
 }

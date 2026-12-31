@@ -3796,7 +3796,7 @@
   "diagTapCopy": "点按一行即可复制。",
   "diagFile": "支持文件",
   "diagFileNote": "给帮助你的人看的应用和电台说明",
-  "diagFileIntro": "分享前请先阅读。名称、密钥、地点、地址、密码和消息内容都已隐藏。应用不会把它发到任何地方：由你自己保存或复制。",
+  "diagFileIntro": "分享前请先阅读。应用会尽力隐藏名称、密钥、地点、地址、密码和消息内容。应用不会把它发到任何地方：由你自己保存或复制。",
   "diagFileSave": "保存文件",
   "diagFileFailed": "无法保存文件。你可以改为复制文字。",
   "trblTitle": "故障排除",
@@ -3943,5 +3943,6 @@
   "mradioKeepAlive": "已连接 {connected} / {total} 台电台",
   "mradioSafetyMoved": "这台电台会向其他人求助，或没有求助对象。点按查看。",
   "mqLeavesAlso": "每次连接时，服务器都会收到一个不变的标识，因此知道又是你。你分享的内容会附带此应用的名称和版本，每个数据包还会附带你的电台听到它的准确时间，以及信号强度和质量（RSSI 和 SNR）。",
-  "mqListenWebSocket": "无法通过 WebSocket 使用：在那里无法中断陌生人发来的过长消息。"
+  "mqListenWebSocket": "无法通过 WebSocket 使用：在那里无法中断陌生人发来的过长消息。",
+  "newsUnreadable": "GitHub 有回应，但应用无法使用该内容。请稍后重试。"
 }

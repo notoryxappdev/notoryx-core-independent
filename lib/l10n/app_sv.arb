@@ -3796,7 +3796,7 @@
   "diagTapCopy": "Tryck på en rad för att kopiera den.",
   "diagFile": "Hjälpfil",
   "diagFileNote": "En text om appen och radion till den som hjälper dig",
-  "diagFileIntro": "Läs den innan du delar den. Namn, nycklar, platser, adresser, lösenord och meddelandetexter är dolda. Appen skickar den ingenstans: du sparar eller kopierar den själv.",
+  "diagFileIntro": "Läs den innan du delar den. Appen döljer namn, nycklar, platser, adresser, lösenord och meddelandetexter så gott den kan. Den skickas ingenstans: du sparar eller kopierar den själv.",
   "diagFileSave": "Spara filen",
   "diagFileFailed": "Filen kunde inte sparas. Du kan kopiera texten i stället.",
   "trblTitle": "Felsökning",
@@ -3943,5 +3943,6 @@
   "mradioKeepAlive": "{connected} av {total} radior anslutna",
   "mradioSafetyMoved": "Den här radion ropar på hjälp från någon annan, eller ingen. Tryck för att kontrollera.",
   "mqLeavesAlso": "Vid varje anslutning får servern ett ID som är detsamma, så den vet att det är du igen. Med det du delar följer appens namn och version, och med varje paket den exakta tiden då din radio hörde det samt signalens styrka och kvalitet (RSSI och SNR).",
-  "mqListenWebSocket": "Går inte över WebSocket: där kan ett för långt meddelande från en främling inte avbrytas."
+  "mqListenWebSocket": "Går inte över WebSocket: där kan ett för långt meddelande från en främling inte avbrytas.",
+  "newsUnreadable": "GitHub svarade, men appen kan inte använda svaret. Försök igen senare."
 }

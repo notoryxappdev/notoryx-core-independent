@@ -3796,7 +3796,7 @@
   "diagTapCopy": "Tapnite vrstico, da jo kopirate.",
   "diagFile": "Datoteka za pomoč",
   "diagFileNote": "Besedilo o aplikaciji in radiu za tistega, ki vam pomaga",
-  "diagFileIntro": "Preberite jo, preden jo delite. Imena, ključi, kraji, naslovi, gesla in besedila sporočil so skriti. Aplikacija je ne pošlje nikamor: shranite ali kopirate jo sami.",
+  "diagFileIntro": "Preberite jo, preden jo delite. Aplikacija po najboljših močeh skrije imena, ključe, kraje, naslove, gesla in besedila sporočil. Ne pošlje je nikamor: shranite ali kopirate jo sami.",
   "diagFileSave": "Shrani datoteko",
   "diagFileFailed": "Datoteke ni bilo mogoče shraniti. Besedilo lahko kopirate.",
   "trblTitle": "Odpravljanje težav",
@@ -3943,5 +3943,6 @@
   "mradioKeepAlive": "Povezani radii: {connected} od {total}",
   "mradioSafetyMoved": "Ta radio kliče na pomoč nekoga drugega ali nikogar. Tapnite za preverjanje.",
   "mqLeavesAlso": "Ob vsaki povezavi strežnik dobi oznako, ki se ne spreminja, zato ve, da ste spet vi. S tem, kar delite, gresta ime in različica te aplikacije, z vsakim paketom pa točen čas, ko ga je vaš radio slišal, ter moč in kakovost signala (RSSI in SNR).",
-  "mqListenWebSocket": "Prek WebSocketa ni mogoče: predolgega sporočila neznanca tam ni mogoče prekiniti."
+  "mqListenWebSocket": "Prek WebSocketa ni mogoče: predolgega sporočila neznanca tam ni mogoče prekiniti.",
+  "newsUnreadable": "GitHub je odgovoril, vendar aplikacija odgovora ne more uporabiti. Poskusite znova pozneje."
 }

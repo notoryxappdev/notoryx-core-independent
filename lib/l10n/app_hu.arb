@@ -3796,7 +3796,7 @@
   "diagTapCopy": "Koppints egy sorra a másoláshoz.",
   "diagFile": "Segítségfájl",
   "diagFileNote": "Szöveg az alkalmazásról és a rádióról annak, aki segít neked",
-  "diagFileIntro": "Olvasd el, mielőtt megosztod. A nevek, kulcsok, helyek, címek, jelszavak és üzenetszövegek el vannak rejtve. Az alkalmazás sehová sem küldi: te mented vagy másolod.",
+  "diagFileIntro": "Olvasd el, mielőtt megosztod. Az alkalmazás a tőle telhető legjobban elrejti a neveket, kulcsokat, helyeket, címeket, jelszavakat és üzenetszövegeket. Sehová sem küldi: te mented vagy másolod.",
   "diagFileSave": "Fájl mentése",
   "diagFileFailed": "A fájlt nem sikerült menteni. A szöveget kimásolhatod.",
   "trblTitle": "Hibaelhárítás",
@@ -3943,5 +3943,6 @@
   "mradioKeepAlive": "{total} rádióból {connected} csatlakozva",
   "mradioSafetyMoved": "Ez a rádió mást hív segítségül, vagy senkit. Koppints az ellenőrzéshez.",
   "mqLeavesAlso": "A szerver minden kapcsolódáskor kap egy azonosítót, amely nem változik, így tudja, hogy megint te vagy az. A megosztott adatokkal együtt megy az alkalmazás neve és verziója, minden csomaggal pedig a pontos idő, amikor a rádiód hallotta, valamint a jel erőssége és minősége (RSSI és SNR).",
-  "mqListenWebSocket": "WebSocketen nem lehetséges: ott egy idegentől jövő túl hosszú üzenetet nem lehet félbeszakítani."
+  "mqListenWebSocket": "WebSocketen nem lehetséges: ott egy idegentől jövő túl hosszú üzenetet nem lehet félbeszakítani.",
+  "newsUnreadable": "A GitHub válaszolt, de az alkalmazás nem tudja használni a választ. Próbáld újra később."
 }

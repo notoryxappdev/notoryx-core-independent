@@ -159,7 +159,8 @@ final supportFileProvider = FutureProvider.autoDispose<String>((ref) async {
   final lines = <String>[
     'NOTORYX Independent support file',
     'Made: ${stamp(now.toLocal())}',
-    'Names, keys, places, addresses, passwords and message text are hidden.',
+    'Names, keys, places, addresses, passwords and message text are hidden '
+        'as well as the app can. Read it before you share it.',
     '',
     'APP',
     reportDetails(app: app, platform: platform, connection: connection),
