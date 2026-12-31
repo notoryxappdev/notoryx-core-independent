@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:notoryx_core/app/connection.dart';
+import 'package:notoryx_core/app/grid.dart';
 import 'package:notoryx_core/app/places.dart';
 import 'package:notoryx_core/app/places_io.dart';
 import 'package:notoryx_core/app/shared_items.dart';
@@ -66,7 +67,7 @@ void main() {
       ).elevation,
       isNull,
     );
-    expect(coordinatesText(w.point), '46.12346, -8.98765');
+    expect(decimalText(w.at), '46.12346, -8.98765');
   });
 
   test('coordinates are checked', () {

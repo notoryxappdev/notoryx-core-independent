@@ -34,6 +34,7 @@ import 'filters_screen.dart';
 import 'fleet_screen.dart';
 import 'hop_names_screen.dart';
 import 'identity_key_screen.dart';
+import 'map_download_screen.dart';
 import 'map_packs_screen.dart';
 import 'mqtt_screen.dart';
 import 'my_regions_screen.dart';
@@ -58,6 +59,7 @@ import 'team_setup_screen.dart';
 import 'team_tracking_screen.dart';
 import 'timeline_screen.dart';
 import 'track_log_screen.dart';
+import 'trails_screen.dart';
 import 'trip_hub_screen.dart';
 import 'wardrive_screen.dart';
 import 'who_repeats_me_screen.dart';
@@ -184,6 +186,25 @@ final List<ToolEntry> allTools = [
     title: (l) => l.offlineMapPacks,
     page: () => const MapPacksScreen(),
   ),
+  // Files on the phone, which browsers don't have.
+  if (!kIsWeb) ...[
+    ToolEntry(
+      id: 'map-download',
+      section: ToolSection.mapAndField,
+      icon: Icons.download_outlined,
+      title: (l) => l.mapdlTitle,
+      subtitle: (l) => l.mapdlSubtitle,
+      page: () => const MapDownloadScreen(),
+    ),
+    ToolEntry(
+      id: 'trails',
+      section: ToolSection.mapAndField,
+      icon: Icons.hiking,
+      title: (l) => l.trailTitle,
+      subtitle: (l) => l.trailSubtitle,
+      page: () => const TrailsScreen(),
+    ),
+  ],
   ToolEntry(
     id: 'track-log',
     section: ToolSection.mapAndField,

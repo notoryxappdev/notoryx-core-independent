@@ -10,6 +10,7 @@ import '../presets/area_presets_provider.dart';
 import '../radio/radio.dart';
 import 'contact_groups_screen.dart';
 import 'conversation_screen.dart';
+import 'coordinates_view.dart';
 import 'lookalike_note.dart';
 import 'manage_actions.dart';
 import 'server_screen.dart';
@@ -191,8 +192,7 @@ Future<void> showNodeDetails(
                   context.l10n.positionLabel,
                   position == null
                       ? context.l10n.notShared
-                      : '${position.latitude.toStringAsFixed(5)}, '
-                            '${position.longitude.toStringAsFixed(5)}',
+                      : positionTextFor(sheetRef, position),
                   icon: Icons.navigation_outlined,
                   iconLabel: l10n.compassButton,
                   onTap: position == null ? null : openCompass,
@@ -241,6 +241,16 @@ Future<void> showNodeDetails(
                               ),
                             ),
                           );
+                        },
+                      ),
+                    if (position != null)
+                      OutlinedButton.icon(
+                        key: const Key('node-copy-position'),
+                        icon: const Icon(Icons.copy),
+                        label: Text(l10n.copyCoordinates),
+                        onPressed: () {
+                          Navigator.pop(sheet);
+                          showCoordinatesSheet(context, position);
                         },
                       ),
                     if (node.isContact && position != null)
