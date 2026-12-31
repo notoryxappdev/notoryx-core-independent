@@ -19,6 +19,7 @@ import 'area_messages_screen.dart';
 import 'area_screen.dart';
 import 'background_layer.dart';
 import 'backup_screen.dart';
+import 'battery_watch_screen.dart';
 import 'bots_screen.dart';
 import 'channel_directory_screen.dart';
 import 'checklists_screen.dart';
@@ -30,10 +31,12 @@ import 'day_replay_screen.dart';
 import 'fhss_screen.dart';
 import 'field_guide_screen.dart';
 import 'filters_screen.dart';
+import 'fleet_screen.dart';
 import 'hop_names_screen.dart';
 import 'identity_key_screen.dart';
 import 'map_packs_screen.dart';
 import 'mqtt_screen.dart';
+import 'my_regions_screen.dart';
 import 'network_scan_screen.dart';
 import 'node_journal_screen.dart';
 import 'packet_log_screen.dart';
@@ -44,8 +47,10 @@ import 'radio_console_screen.dart';
 import 'radio_noise_screen.dart';
 import 'radio_settings_screen.dart';
 import 'repeater_ids_screen.dart';
+import 'repeater_ota_screen.dart';
 import 'repeater_test_screen.dart';
 import 'safety_screen.dart';
+import 'saved_logins_screen.dart';
 import 'sarneg/sarneg_ui.dart';
 import 'scheduled_screen.dart';
 import 'tak_screen.dart';
@@ -294,6 +299,14 @@ final List<ToolEntry> allTools = [
     page: () => const TimelineScreen(),
   ),
   ToolEntry(
+    id: 'fleet',
+    section: ToolSection.network,
+    icon: Icons.cell_tower,
+    title: (l) => l.fleetTitle,
+    subtitle: (l) => l.fleetSubtitle,
+    page: () => const FleetScreen(),
+  ),
+  ToolEntry(
     id: 'repeater-names',
     section: ToolSection.network,
     icon: Icons.alt_route,
@@ -310,6 +323,23 @@ final List<ToolEntry> allTools = [
     page: () => const RepeaterIdsScreen(),
   ),
   ToolEntry(
+    id: 'my-regions',
+    section: ToolSection.network,
+    icon: Icons.place_outlined,
+    title: (l) => l.rgnMyRegions,
+    subtitle: (l) => l.rgnMyRegionsSubtitle,
+    page: () => const MyRegionsScreen(),
+  ),
+  ToolEntry(
+    id: 'repeater-update',
+    section: ToolSection.network,
+    icon: Icons.system_update_alt,
+    title: (l) => l.rotaTitle,
+    subtitle: (l) => l.rotaSubtitle,
+    page: () => const RepeaterOtaScreen(),
+    needsRadio: true,
+  ),
+  ToolEntry(
     id: 'packets-heard',
     section: ToolSection.network,
     icon: Icons.podcasts,
@@ -324,6 +354,14 @@ final List<ToolEntry> allTools = [
     title: (l) => l.noiseFloorHistory,
     page: () => const RadioNoiseScreen(),
     needsRadio: true,
+  ),
+  ToolEntry(
+    id: 'battery-watch',
+    section: ToolSection.network,
+    icon: Icons.battery_charging_full,
+    title: (l) => l.battTitle,
+    subtitle: (l) => l.battSubtitle,
+    page: () => const BatteryWatchScreen(),
   ),
   ToolEntry(
     id: 'mqtt',
@@ -435,6 +473,14 @@ final List<ToolEntry> allTools = [
     subtitle: (l) => l.identityKeySubtitle,
     page: () => const IdentityKeyScreen(),
     needsRadio: true,
+  ),
+  ToolEntry(
+    id: 'saved-logins',
+    section: ToolSection.privacy,
+    icon: Icons.password,
+    title: (l) => l.rloginSavedTitle,
+    subtitle: (l) => l.rloginSavedSubtitle,
+    page: () => const SavedLoginsScreen(),
   ),
   // App
   ToolEntry(

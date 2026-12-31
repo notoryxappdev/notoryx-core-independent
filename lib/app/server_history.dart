@@ -33,7 +33,7 @@ double serverValue(ServerCheck c, ServerValue v) => switch (v) {
 
 /// How long and how many status replies are kept per server.
 const serverHistoryKeep = Duration(days: 30);
-const serverHistoryMax = 400;
+const serverHistoryMax = 500;
 
 String _key(String radioKey, String nodeKey) =>
     'server_status_v1:$radioKey:$nodeKey';
@@ -68,7 +68,10 @@ Future<List<ServerCheck>> loadServerChecks(
   String radioKey,
   String nodeKey,
 ) async {
-  final raw = await store.setting(_key(radioKey, nodeKey));
+  return _decodeAll(await store.setting(_key(radioKey, nodeKey)));
+}
+
+List<ServerCheck> _decodeAll(String? raw) {
   if (raw == null || raw.isEmpty) return const [];
   try {
     final list = jsonDecode(raw);
@@ -97,18 +100,18 @@ Future<void> keepServerCheck(
     upSeconds: status.upTimeSeconds,
   );
   final cutoff = at.subtract(serverHistoryKeep);
-  final all = [
-    for (final c in await loadServerChecks(store, radioKey, nodeKey))
-      if (!c.at.isBefore(cutoff)) c,
-    check,
-  ]..sort((a, b) => a.at.compareTo(b.at));
-  final kept = all.length > serverHistoryMax
-      ? all.sublist(all.length - serverHistoryMax)
-      : all;
-  await store.saveSetting(
-    _key(radioKey, nodeKey),
-    jsonEncode([for (final c in kept) _encode(c)]),
-  );
+  // In one step: a repeater's page and the fleet page may both be asking.
+  await store.changeSetting(_key(radioKey, nodeKey), (now) {
+    final all = [
+      for (final c in _decodeAll(now))
+        if (!c.at.isBefore(cutoff)) c,
+      check,
+    ]..sort((a, b) => a.at.compareTo(b.at));
+    final kept = all.length > serverHistoryMax
+        ? all.sublist(all.length - serverHistoryMax)
+        : all;
+    return jsonEncode([for (final c in kept) _encode(c)]);
+  });
 }
 
 /// How well the repeater heard the neighbour [prefix] each time the

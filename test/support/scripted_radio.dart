@@ -160,7 +160,7 @@ class ScriptedRadio {
     CommandCode.sendTextMessage => _text(frame),
     CommandCode.resetPath => _resetPath(),
     CommandCode.sendChannelText => _post(frame),
-    CommandCode.setFloodScope => [okFrame()],
+    CommandCode.setFloodScope => _scope(frame),
     CommandCode.sendChannelTextInArea ||
     CommandCode.getAreaRegion ||
     CommandCode.setAreaRegion ||
@@ -403,20 +403,45 @@ class ScriptedRadio {
   /// What servers answer to console commands.
   String consoleReply = 'v1.18.0';
 
+  /// Answers console commands one by one instead of with [consoleReply]:
+  /// given the command as sent, returns the reply, or null to stay silent.
+  String? Function(String command)? consoleAnswer;
+
+  /// Every console command sent, in order.
+  final consoleCommands = <String>[];
+  int _consoleClock = 1700000100;
+
+  /// The clock servers report when a login works, in seconds since 1970.
+  int serverTime = 1700000000;
+
+  /// Whether the radio turns login requests down.
+  bool refuseLogin = false;
+
+  /// Servers, by the first key byte, that answer a wrong password with a
+  /// refusal in place of silence.
+  final refusingServers = <int>{};
+
+  /// The password of every login request, in order.
+  final logins = <String>[];
+
   List<List<int>> _login(List<int> frame) {
+    if (refuseLogin) return [errorFrame(RadioErrorCode.tableFull)];
     final server = servers[frame[1]];
     final prefix = frame.sublist(1, 7);
     final password = String.fromCharCodes(frame.sublist(33));
+    logins.add(password);
     final replies = [
-      [ResponseCode.sent, 0, ...u32(0xA0), ...u32(1000)],
+      [ResponseCode.sent, routed ? 0 : 1, ...u32(0xA0), ...u32(1000)],
     ];
-    if (server != null && server.password == password) {
+    if (refusingServers.contains(frame[1]) && server?.password != password) {
+      replies.add([PushCode.loginFail, 0, ...prefix]);
+    } else if (server != null && server.password == password) {
       // Admin, server time, ACL role admin (3), firmware level 2.
       replies.add([
         PushCode.loginSuccess,
         1,
         ...prefix,
-        ...u32(1700000000),
+        ...u32(serverTime),
         3,
         2,
       ]);
@@ -488,6 +513,9 @@ class ScriptedRadio {
   final nodeTelemetry = <int, List<int>>{};
   final telemetryRequests = <List<int>>[];
 
+  /// Whether the radio itself turns telemetry requests to nodes down.
+  bool refuseTelemetry = false;
+
   List<List<int>> _telemetry(List<int> frame) {
     telemetryRequests.add(frame);
     if (frame.length == 4) {
@@ -500,6 +528,7 @@ class ScriptedRadio {
         ],
       ];
     }
+    if (refuseTelemetry) return [errorFrame(RadioErrorCode.tableFull)];
     final data = nodeTelemetry[frame[4]];
     return [
       [ResponseCode.sent, 0, ...u32(0xC0), ...u32(1000)],
@@ -576,6 +605,28 @@ class ScriptedRadio {
     if (refuseText) return [errorFrame(RadioErrorCode.tableFull)];
     if (frame[1] == TextType.cliData.value) {
       // Console command: no ack; the server's reply queues as console text.
+      final command = utf8.decode(frame.sublist(13));
+      consoleCommands.add(command);
+      if (consoleAnswer case final answer?) {
+        final reply = answer(command);
+        if (reply != null) {
+          queue.add([
+            ResponseCode.contactMessageV3,
+            0,
+            0,
+            0,
+            ...frame.sublist(7, 13),
+            0,
+            TextType.cliData.value,
+            ...u32(_consoleClock++),
+            ...utf8.encode(reply),
+          ]);
+        }
+        return [
+          [ResponseCode.sent, 0, ...u32(0), ...u32(1000)],
+          if (reply != null) [PushCode.messagesWaiting],
+        ];
+      }
       queue.add([
         ResponseCode.contactMessageV3,
         0,
@@ -600,10 +651,23 @@ class ScriptedRadio {
     ];
   }
 
+  /// The region key floods go out under now, or null for none.
+  List<int>? floodScope;
+
+  /// The region key each channel post went out under, in order; null for
+  /// a post with no region.
+  final postScopes = <List<int>?>[];
+
+  List<List<int>> _scope(List<int> frame) {
+    floodScope = frame.length > 2 ? frame.sublist(2) : null;
+    return [okFrame()];
+  }
+
   List<List<int>> _post(List<int> frame) {
     if (refusePosts ?? refuseText) {
       return [errorFrame(RadioErrorCode.tableFull)];
     }
+    postScopes.add(floodScope);
     sentTexts.add(utf8.decode(frame.sublist(7)));
     return [okFrame()];
   }

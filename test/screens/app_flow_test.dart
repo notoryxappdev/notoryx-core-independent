@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -1042,13 +1044,16 @@ void main() {
     );
     final drafts = container.read(chatDraftsProvider);
     final key = container.read(radioKeyProvider)!;
-    await tester.runAsync(
-      () => drafts.add(key, Threads.channel(0), 'for everyone'),
-    );
-    await tester.runAsync(
-      () => drafts.add(key, Threads.channel(1), 'too long'),
-    );
-    await settle(tester);
+    // Not awaited inside runAsync: the open chat reads the database on the
+    // test's clock, and a write waiting behind such a read would never end.
+    var added = 0;
+    for (final (slot, text) in [(0, 'for everyone'), (1, 'too long')]) {
+      unawaited(
+        drafts.add(key, Threads.channel(slot), text).then((_) => added++),
+      );
+      await settle(tester);
+    }
+    expect(added, 2);
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
       'Nearly there too long',
@@ -1227,6 +1232,8 @@ void main() {
     tester,
   ) async {
     radioSetup = (r) => r
+      // Its clock is right, so nothing is sent to set it.
+      ..serverTime = DateTime.now().millisecondsSinceEpoch ~/ 1000
       ..servers[0x42] = (password: 'secret', status: repeaterStatusBlock())
       ..contacts.add(
         contactFrame(
@@ -1243,8 +1250,10 @@ void main() {
     await settle(tester);
 
     expect(find.widgetWithText(AppBar, 'Hill RPT'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'secret');
     await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), 'secret');
+    await tester.tap(find.widgetWithText(FilledButton, 'Log in').last);
     await settle(tester);
     expect(find.text('Logged in as Admin'), findsOneWidget);
 

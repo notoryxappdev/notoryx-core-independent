@@ -4,6 +4,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app/appearance.dart';
+import 'app/battery_watch.dart';
 import 'app/bots.dart';
 import 'app/channel_cleanup.dart';
 import 'app/check_in_alarm.dart';
@@ -20,6 +21,7 @@ import 'app/scheduled_messages.dart';
 import 'app/team_tracking.dart';
 import 'app/telemetry.dart';
 import 'app/connection.dart';
+import 'app/fleet_poll.dart';
 import 'app/mqtt_bridge.dart';
 import 'app/tak_feed.dart';
 import 'app/network_stats_sharing.dart';
@@ -171,10 +173,12 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(journalRecorderProvider, (_, _) {});
     ref.listen(zoneWatcherProvider, (_, _) {});
     ref.listen(telemetryAlertWatcherProvider, (_, _) {});
+    ref.listen(batteryWatchProvider, (_, _) {});
     ref.listen(meshAlertWatcherProvider, (_, _) {});
     ref.listen(silentLinkProvider, (_, _) {});
     ref.listen(dbEncryptionDefaultProvider, (_, _) {});
     ref.listen(mqttBridgeProvider, (_, _) {});
+    ref.listen(fleetSchedulerProvider, (_, _) {});
     ref.listen(takRunnerProvider, (_, _) {});
     ref.listen(homeWidgetSyncProvider, (_, _) {});
     ref.listen(scheduledSenderProvider, (_, _) {});

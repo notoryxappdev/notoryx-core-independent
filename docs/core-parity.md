@@ -105,16 +105,20 @@ Team tracking runs only while the app is open.
 
 ## Batch 5: repeaters and fleet
 
-| Feature | Now | Size |
-|---|---|---|
-| Repeater settings form | console only | L |
-| Saved logins, login help, logging back in, clock fix | missing | M |
-| Battery watch: trend and days to empty | missing | M |
-| Fleet page and one change on many repeaters | missing | L |
-| Repeater report card, path size filter help | missing | S each |
-| Repeater firmware update over the air | missing | L |
-| Per-channel regions, one list from several repeaters | partial | S-M |
-| Live sensor updates | missing | M |
+Tested against a scripted radio, not yet on a real repeater. The exact replies
+of repeater firmware, waits over several hops and the phone's password store
+all need real devices.
+
+- [x] Repeater settings form: reads each setting, saves only what changed and
+      reads it back
+- [x] Saved logins, help when a login fails, logging back in, setting a
+      repeater's clock
+- [x] Battery watch: trend and days to empty, with alerts
+- [x] Fleet page, and one change on many repeaters with undo
+- [x] Repeater report card, help with the path width filter
+- [x] Starting a repeater's firmware update over the air
+- [x] A region for each channel, and one region list from several repeaters
+- [x] Live sensor updates, and refreshing telemetry by itself
 
 ## Batch 6: map, coverage and routes
 

@@ -10,6 +10,11 @@ void main() {
     expect(list.first.snr, -5.5);
   });
 
+  test('the tag in front of an answer is no part of it', () {
+    expect(parseNeighbors('4F|AABBCCDD:90:-22')!.single.snr, -5.5);
+    expect(parseNeighbors('4F|-none-'), isEmpty);
+  });
+
   test('none, and replies to other commands', () {
     expect(parseNeighbors('-none-'), isEmpty);
     expect(parseNeighbors('v1.18.0'), isNull);

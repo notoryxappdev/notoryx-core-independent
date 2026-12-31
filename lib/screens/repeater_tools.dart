@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/repeater_command_line.dart';
+import '../app/repeater_logins.dart' show loginDoubtProvider;
 import '../app/repeater_tools.dart';
 import '../data/data.dart';
 import '../radio/radio.dart';
@@ -99,7 +101,12 @@ class RepeaterAdminTools extends ConsumerWidget {
       return;
     }
     try {
-      await state.sync.sendCommand(server, text);
+      await sendTypedCommand(
+        state.sync,
+        ref.read(loginDoubtProvider(server.hex).notifier),
+        server,
+        text,
+      );
     } on RadioRequestException {
       messenger.showSnackBar(
         SnackBar(content: Text(l10n.theRadioCouldNotSendIt)),

@@ -73,6 +73,20 @@ class NodeQueries {
     return (neighbours: found.values.toList(), total: total);
   }
 
+  /// Asks a repeater only how many nodes it hears directly, without the
+  /// list. Any login is enough.
+  Future<int?> neighbourCount(PublicKey repeater) async {
+    final data = await _request(
+      repeater,
+      neighboursRequest(
+        count: 0,
+        nonce: [for (var i = 0; i < 4; i++) _random.nextInt(256)],
+      ),
+    );
+    // The answer starts with how many there are in all.
+    return data == null || data.length < 2 ? null : data[0] | data[1] << 8;
+  }
+
   /// Asks a repeater or room server who may use it. Needs an admin login.
   Future<List<AccessEntry>?> accessList(PublicKey server) async {
     final data = await _request(server, accessListRequest());
@@ -89,7 +103,13 @@ class NodeQueries {
   /// Asks a repeater which regions it passes on. No login needed, but the
   /// question has to travel along a route: throws [NoRouteToNode] for a
   /// contact without one. Repeaters answer only a few of these in a row.
-  Future<RepeaterRegions?> regions(PublicKey repeater) async {
+  ///
+  /// With [inRange] the repeater was just heard directly, so a contact
+  /// without a route is asked with no hops in between instead of throwing.
+  Future<RepeaterRegions?> regions(
+    PublicKey repeater, {
+    bool inRange = false,
+  }) async {
     final contact = await _store.contact(_radioKey(), repeater.hex);
     final int hashBytes;
     final List<int> route;
@@ -100,9 +120,11 @@ class NodeQueries {
       route = const [];
     } else {
       final length = contact.outPathLength;
-      if (length == pathUnknown) throw const NoRouteToNode();
-      hashBytes = (length >> 6) + 1;
-      route = contact.outPath.sublist(0, (length & 0x3F) * hashBytes);
+      if (length == pathUnknown && !inRange) throw const NoRouteToNode();
+      hashBytes = length == pathUnknown ? 1 : (length >> 6) + 1;
+      route = length == pathUnknown
+          ? const []
+          : contact.outPath.sublist(0, (length & 0x3F) * hashBytes);
     }
     final answer = await _ask<BinaryResponse>(
       SendAnonRequest(
@@ -127,6 +149,17 @@ class NodeQueries {
       (push, _) => toHex(push.contactPrefix) == prefix,
     );
   }
+
+  /// Sends [data] to [node] as a request this class has no method of its
+  /// own for, and returns the bytes of the answer, or null when none comes
+  /// in time.
+  Future<List<int>?> request(PublicKey node, List<int> data) =>
+      _request(node, data);
+
+  /// Everything nodes send with a tag: answers to requests, and updates a
+  /// node sends by itself after it was asked to.
+  Stream<BinaryResponse> get tagged =>
+      _session.pushes.where((p) => p is BinaryResponse).cast<BinaryResponse>();
 
   Future<List<int>?> _request(PublicKey node, List<int> data) async =>
       (await _ask<BinaryResponse>(

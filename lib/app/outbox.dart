@@ -12,12 +12,11 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/data.dart';
-import '../radio/protocol/region_scope.dart';
 import '../radio/radio.dart';
+import 'channel_regions.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
 import 'post_signing.dart';
-import 'region_tag.dart';
 import 'safety.dart';
 
 /// How long a message may wait and still go out by itself.
@@ -66,7 +65,11 @@ Future<bool> chatStillThere(MeshStore store, Message message) async {
 Future<void> sendStoredMessage(MeshSync sync, MeshStore store, int id) async =>
     sync.sendStored(
       id,
-      region: cleanRegionName(await store.setting(regionSendSetting)),
+      region: await sendRegionForThread(
+        store,
+        sync.radio?.key,
+        (await store.message(id))?.thread ?? '',
+      ),
       signed: await store.setting(signAllSetting) == '1',
     );
 

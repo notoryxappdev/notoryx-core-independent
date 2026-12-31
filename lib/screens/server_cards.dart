@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
 import '../app/region_tag.dart';
+import '../app/repeater_command_line.dart';
+import '../app/repeater_logins.dart' show loginDoubtProvider;
+import '../app/repeater_report.dart';
 import '../app/repeater_tools.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
@@ -168,6 +173,18 @@ class _NeighboursCardState extends ConsumerState<NeighboursCard>
   Future<void> _load() async {
     final list = await _ask((nodes) => nodes.neighbours(widget.repeater));
     if (list == null) return;
+    unawaited(
+      keepNeighboursSeen(
+        ref.read(storeProvider),
+        widget.radioKey,
+        widget.repeater.hex,
+        [
+          for (final n in list.neighbours)
+            (prefix: n.prefix, secondsAgo: n.secondsAgo),
+        ],
+        DateTime.now(),
+      ),
+    );
     setState(() {
       _list = list;
       _at = DateTime.now();
@@ -294,7 +311,9 @@ class _AccessListCardState extends ConsumerState<AccessListCard>
     }
     String done;
     try {
-      await state.sync.sendCommand(
+      await sendTypedCommand(
+        state.sync,
+        ref.read(loginDoubtProvider(widget.server.hex).notifier),
         widget.server,
         setPermissionCommand(key, permission),
       );
