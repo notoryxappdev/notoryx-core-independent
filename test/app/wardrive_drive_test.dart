@@ -314,8 +314,6 @@ void main() {
         channel: '#trail',
         agreedChannel: _agreed,
       ),
-      prepare: (app) =>
-          app.radio.channels[3] = ('#trail', List.filled(16, 0x33)),
     );
     expect(await drive().start(), WardriveStart.askChannel);
   });
@@ -340,7 +338,7 @@ void main() {
         mode: WardriveMode.channel,
         channel: '#mine',
       ),
-      prepare: (app) => app.radio.channels[3] = ('#mine', publicChannelSecret),
+      prepare: (app) => app.radio.channels[2] = ('#mine', publicChannelSecret),
     );
     expect(await drive().start(), WardriveStart.noChannel);
   });
