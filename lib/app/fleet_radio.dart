@@ -183,7 +183,8 @@ final class SyncFleetRadio implements FleetRadio {
     required this._clock,
     this._timer = Timer.new,
     this._wait = commandWait,
-  }) {
+    math.Random? random,
+  }) : _matcher = CommandMatcher(random: random) {
     _listening = _sync.incoming.listen((m) {
       if (m.outgoing || m.textType != TextType.cliData.value) return;
       if (!m.thread.startsWith('d:')) return;
@@ -197,7 +198,7 @@ final class SyncFleetRadio implements FleetRadio {
   final FleetTimer _timer;
   final Duration Function({required Duration airtime, required int? hops})
   _wait;
-  final _matcher = CommandMatcher();
+  final CommandMatcher _matcher;
   late final StreamSubscription<Message> _listening;
 
   String get _radioKey => _sync.radio!.key;
