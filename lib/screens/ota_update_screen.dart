@@ -31,11 +31,17 @@ class OtaUpdateScreen extends ConsumerStatefulWidget {
     required this.deviceId,
     required this.deviceName,
     required this.firmwareVersionCode,
+    this.forRepeater = false,
   });
 
   final String deviceId;
   final String deviceName;
   final int firmwareVersionCode;
+
+  /// True when the device is a repeater that was put in update mode over
+  /// the mesh, not the radio this phone is connected to. Its firmware
+  /// version isn't known here, and the wording speaks of the repeater.
+  final bool forRepeater;
 
   @override
   ConsumerState<OtaUpdateScreen> createState() => _OtaUpdateScreenState();
@@ -65,6 +71,33 @@ class _OtaUpdateScreenState extends ConsumerState<OtaUpdateScreen> {
   Future<void> _confirmAndStart() async {
     if (_filePath == null) return;
     final l10n = context.l10n;
+    if (widget.forRepeater) {
+      // The repeater's key can't be backed up from here, so there is no
+      // backup step to offer.
+      final sure = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(l10n.otaConfirmTitle),
+          content: Text(
+            '${l10n.rotaConfirmFile(_fileName!)}\n\n${l10n.rotaCableWarning}',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l10n.cancel),
+            ),
+            TextButton(
+              key: const ValueKey('rota-flash-confirm'),
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(l10n.otaFlashIt),
+            ),
+          ],
+        ),
+      );
+      if (sure != true || !mounted) return;
+      _startDfu();
+      return;
+    }
     final confirmed = await confirmOwnKeyLoss(
       context,
       title: l10n.otaConfirmTitle,
@@ -121,7 +154,8 @@ class _OtaUpdateScreenState extends ConsumerState<OtaUpdateScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final tooOld = widget.firmwareVersionCode < _minDfuVersionCode;
+    final tooOld =
+        !widget.forRepeater && widget.firmwareVersionCode < _minDfuVersionCode;
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.otaTitle)),
@@ -146,7 +180,9 @@ class _OtaUpdateScreenState extends ConsumerState<OtaUpdateScreen> {
 
             if (!tooOld) ...[
               Text(
-                l10n.otaIntro(widget.deviceName),
+                widget.forRepeater
+                    ? l10n.rotaFlashIntro(widget.deviceName)
+                    : l10n.otaIntro(widget.deviceName),
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               const SizedBox(height: 24),
@@ -165,13 +201,21 @@ class _OtaUpdateScreenState extends ConsumerState<OtaUpdateScreen> {
                     textColor: Theme.of(context)
                         .colorScheme
                         .onSecondaryContainer,
-                    text: l10n.otaDone,
+                    text: widget.forRepeater ? l10n.rotaDone : l10n.otaDone,
                   ),
                 if (_state == _OtaState.error && _errorMessage != null)
                   _StatusCard(
                     color: Theme.of(context).colorScheme.errorContainer,
                     textColor: Theme.of(context).colorScheme.onErrorContainer,
                     text: l10n.otaError(_errorMessage!),
+                  ),
+                if (_state == _OtaState.error && widget.forRepeater)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      l10n.rotaFailAdvice,
+                      key: const ValueKey('rota-fail-advice'),
+                    ),
                   ),
                 if (_filePath != null) ...[
                   const SizedBox(height: 8),
@@ -192,7 +236,7 @@ class _OtaUpdateScreenState extends ConsumerState<OtaUpdateScreen> {
                 LinearProgressIndicator(value: _progress / 100),
                 const SizedBox(height: 8),
                 Text(
-                  l10n.otaKeepClose,
+                  widget.forRepeater ? l10n.rotaKeepClose : l10n.otaKeepClose,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
