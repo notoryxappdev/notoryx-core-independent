@@ -488,7 +488,6 @@ class BatteryWatchCard extends ConsumerWidget {
                   width: 170,
                   key: const Key('battery-chemistry'),
                   child: BatteryTypeField(
-                    key: const Key('battery-chemistry'),
                     value: entry.typed ? entry.chemistry : null,
                     onChanged: (type) => _change(
                       context,

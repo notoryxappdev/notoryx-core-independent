@@ -145,6 +145,15 @@ void main() {
   test('a message counts once the radio sent it', () async {
     final db = MeshDatabase.inMemory();
     final store = MeshStore(db);
+    await db
+        .into(db.radios)
+        .insert(
+          RadiosCompanion.insert(
+            publicKey: 'aa',
+            name: 'Ridge Relay',
+            lastConnectedAt: 1,
+          ),
+        );
     Future<int> add(MessageStatus status, {bool outgoing = true}) => db
         .into(db.messages)
         .insert(

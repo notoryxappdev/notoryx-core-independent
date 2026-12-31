@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'connection.dart';
+import 'cover_mode.dart';
 import 'mdns.dart';
 import 'multicast_lock.dart';
 import 'radio_connector.dart';
@@ -97,7 +98,9 @@ String wifiAddressText(TcpTarget target) {
 
 /// The address last used, or null.
 final lastWifiAddressProvider = FutureProvider<String?>(
-  (ref) => ref.watch(storeProvider).setting(wifiAddressSetting),
+  (ref) async => ref.watch(coverModeProvider)
+      ? null
+      : await ref.watch(storeProvider).setting(wifiAddressSetting),
 );
 
 // The search
