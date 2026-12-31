@@ -4067,7 +4067,6 @@
   "@rloginSavedOn": {"placeholders": {"date": {"type": "String"}}},
   "rloginUnknownNode": "Not in contacts: {key}",
   "@rloginUnknownNode": {"placeholders": {"key": {"type": "String"}}},
-  "rloginForget": "Forget",
   "rloginForgetNamed": "Forget the login for {name}",
   "@rloginForgetNamed": {"placeholders": {"name": {"type": "String"}}},
   "rloginForgetAll": "Forget all",

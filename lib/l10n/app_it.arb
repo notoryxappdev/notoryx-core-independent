@@ -2208,7 +2208,6 @@
   "rloginSavedNote": "Le password restano nell’archivio sicuro di questo telefono. Non sono nei backup.",
   "rloginSavedOn": "Salvato il {date}",
   "rloginUnknownNode": "Non è nei contatti: {key}",
-  "rloginForget": "Dimentica",
   "rloginForgetNamed": "Dimentica l’accesso per {name}",
   "rloginForgetAll": "Dimentica tutti",
   "rloginForgetAllQ": "Dimenticare tutti gli accessi salvati?",

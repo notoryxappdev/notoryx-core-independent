@@ -2208,7 +2208,6 @@
   "rloginSavedNote": "Las contraseñas se quedan en el almacenamiento seguro de este teléfono. No están en las copias de seguridad.",
   "rloginSavedOn": "Guardado el {date}",
   "rloginUnknownNode": "No está en los contactos: {key}",
-  "rloginForget": "Olvidar",
   "rloginForgetNamed": "Olvidar el inicio de sesión de {name}",
   "rloginForgetAll": "Olvidar todos",
   "rloginForgetAllQ": "¿Olvidar todos los inicios de sesión guardados?",

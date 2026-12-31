@@ -42,7 +42,12 @@ class RepeaterReportCard extends ConsumerStatefulWidget {
 
 typedef _Kept = ({List<ServerCheck> checks, Map<String, NeighbourSeen> seen});
 
-class _RepeaterReportCardState extends ConsumerState<RepeaterReportCard> {
+class _RepeaterReportCardState extends ConsumerState<RepeaterReportCard>
+    with AutomaticKeepAliveClientMixin {
+  /// The repeating check goes on while the card is scrolled out of view.
+  @override
+  bool get wantKeepAlive => _repeat != null;
+
   late Future<_Kept> _kept = _load();
   Timer? _repeat;
 
@@ -76,6 +81,7 @@ class _RepeaterReportCardState extends ConsumerState<RepeaterReportCard> {
             )
           : null;
     });
+    updateKeepAlive();
   }
 
   Future<void> _export(List<ServerCheck> checks) async {
@@ -106,6 +112,7 @@ class _RepeaterReportCardState extends ConsumerState<RepeaterReportCard> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final l10n = context.l10n;
     return FutureBuilder<_Kept>(
       future: _kept,

@@ -2208,7 +2208,6 @@
   "rloginSavedNote": "Паролите остават в защитеното хранилище на този телефон. Няма ги в резервните копия.",
   "rloginSavedOn": "Запазено на {date}",
   "rloginUnknownNode": "Не е в контактите: {key}",
-  "rloginForget": "Забравяне",
   "rloginForgetNamed": "Забравяне на входа за {name}",
   "rloginForgetAll": "Забравяне на всички",
   "rloginForgetAllQ": "Да се забравят ли всички запазени входове?",

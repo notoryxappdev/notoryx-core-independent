@@ -2208,7 +2208,6 @@
   "rloginSavedNote": "Lösenorden ligger kvar i telefonens säkra lagring. De finns inte i säkerhetskopior.",
   "rloginSavedOn": "Sparad {date}",
   "rloginUnknownNode": "Finns inte bland kontakterna: {key}",
-  "rloginForget": "Glöm",
   "rloginForgetNamed": "Glöm inloggningen för {name}",
   "rloginForgetAll": "Glöm alla",
   "rloginForgetAllQ": "Glömma alla sparade inloggningar?",

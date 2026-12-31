@@ -2208,7 +2208,6 @@
   "rloginSavedNote": "Passwörter bleiben im sicheren Speicher dieses Telefons. Sie sind nicht in Sicherungen enthalten.",
   "rloginSavedOn": "Gespeichert am {date}",
   "rloginUnknownNode": "Nicht in den Kontakten: {key}",
-  "rloginForget": "Vergessen",
   "rloginForgetNamed": "Anmeldung für {name} vergessen",
   "rloginForgetAll": "Alle vergessen",
   "rloginForgetAllQ": "Alle gespeicherten Anmeldungen vergessen?",

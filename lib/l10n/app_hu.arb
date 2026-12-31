@@ -2208,7 +2208,6 @@
   "rloginSavedNote": "A jelszavak a telefon biztonságos tárolójában maradnak. A biztonsági mentésekben nincsenek benne.",
   "rloginSavedOn": "Mentve: {date}",
   "rloginUnknownNode": "Nincs a névjegyek között: {key}",
-  "rloginForget": "Elfelejtés",
   "rloginForgetNamed": "{name} bejelentkezésének elfelejtése",
   "rloginForgetAll": "Összes elfelejtése",
   "rloginForgetAllQ": "Elfelejted az összes mentett bejelentkezést?",

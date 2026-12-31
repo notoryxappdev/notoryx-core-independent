@@ -2208,7 +2208,6 @@
   "rloginSavedNote": "密码保存在这部手机的安全存储中，不会进入备份。",
   "rloginSavedOn": "保存于 {date}",
   "rloginUnknownNode": "不在联系人中：{key}",
-  "rloginForget": "忘记",
   "rloginForgetNamed": "忘记 {name} 的登录",
   "rloginForgetAll": "全部忘记",
   "rloginForgetAllQ": "忘记所有已保存的登录？",

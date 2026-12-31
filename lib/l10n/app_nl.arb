@@ -2208,7 +2208,6 @@
   "rloginSavedNote": "Wachtwoorden blijven in de beveiligde opslag van deze telefoon. Ze zitten niet in back-ups.",
   "rloginSavedOn": "Bewaard op {date}",
   "rloginUnknownNode": "Niet in contacten: {key}",
-  "rloginForget": "Vergeten",
   "rloginForgetNamed": "Aanmelding voor {name} vergeten",
   "rloginForgetAll": "Alles vergeten",
   "rloginForgetAllQ": "Alle bewaarde aanmeldingen vergeten?",

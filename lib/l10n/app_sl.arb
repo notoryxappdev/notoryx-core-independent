@@ -2208,7 +2208,6 @@
   "rloginSavedNote": "Gesla ostanejo v varni shrambi tega telefona. V varnostnih kopijah jih ni.",
   "rloginSavedOn": "Shranjeno {date}",
   "rloginUnknownNode": "Ni med stiki: {key}",
-  "rloginForget": "Pozabi",
   "rloginForgetNamed": "Pozabi prijavo za {name}",
   "rloginForgetAll": "Pozabi vse",
   "rloginForgetAllQ": "Pozabim vse shranjene prijave?",

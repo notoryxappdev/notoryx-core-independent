@@ -2208,7 +2208,6 @@
   "rloginSavedNote": "Heslá zostávajú v zabezpečenom úložisku tohto telefónu. V zálohách nie sú.",
   "rloginSavedOn": "Uložené {date}",
   "rloginUnknownNode": "Nie je v kontaktoch: {key}",
-  "rloginForget": "Zabudnúť",
   "rloginForgetNamed": "Zabudnúť prihlásenie do {name}",
   "rloginForgetAll": "Zabudnúť všetky",
   "rloginForgetAllQ": "Zabudnúť všetky uložené prihlásenia?",

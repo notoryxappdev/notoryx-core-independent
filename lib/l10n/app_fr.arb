@@ -2208,7 +2208,6 @@
   "rloginSavedNote": "Les mots de passe restent dans le stockage sécurisé de ce téléphone. Ils ne sont pas dans les sauvegardes.",
   "rloginSavedOn": "Enregistré le {date}",
   "rloginUnknownNode": "Absent des contacts : {key}",
-  "rloginForget": "Oublier",
   "rloginForgetNamed": "Oublier la connexion pour {name}",
   "rloginForgetAll": "Tout oublier",
   "rloginForgetAllQ": "Oublier toutes les connexions enregistrées ?",

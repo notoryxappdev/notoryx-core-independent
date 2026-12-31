@@ -25,7 +25,12 @@ class RepeaterLoginCard extends ConsumerStatefulWidget {
   ConsumerState<RepeaterLoginCard> createState() => _RepeaterLoginCardState();
 }
 
-class _RepeaterLoginCardState extends ConsumerState<RepeaterLoginCard> {
+class _RepeaterLoginCardState extends ConsumerState<RepeaterLoginCard>
+    with AutomaticKeepAliveClientMixin {
+  /// Scrolled out of view, the card still has to log back in.
+  @override
+  bool get wantKeepAlive => true;
+
   /// The password that last worked on this page, kept only while it is
   /// open, for logging back in.
   String _password = '';
@@ -239,6 +244,7 @@ class _RepeaterLoginCardState extends ConsumerState<RepeaterLoginCard> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final role = ref.watch(serverRolesProvider)[_hex];

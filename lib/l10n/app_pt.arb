@@ -2208,7 +2208,6 @@
   "rloginSavedNote": "As senhas ficam no armazenamento seguro deste telefone. Não entram nas cópias de segurança.",
   "rloginSavedOn": "Guardado em {date}",
   "rloginUnknownNode": "Não está nos contatos: {key}",
-  "rloginForget": "Esquecer",
   "rloginForgetNamed": "Esquecer o acesso de {name}",
   "rloginForgetAll": "Esquecer todos",
   "rloginForgetAllQ": "Esquecer todos os acessos guardados?",

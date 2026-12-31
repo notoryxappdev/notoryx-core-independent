@@ -2208,7 +2208,6 @@
   "rloginSavedNote": "Hasła zostają w bezpiecznym magazynie tego telefonu. Nie ma ich w kopiach zapasowych.",
   "rloginSavedOn": "Zapisano {date}",
   "rloginUnknownNode": "Nie ma w kontaktach: {key}",
-  "rloginForget": "Zapomnij",
   "rloginForgetNamed": "Zapomnij logowanie do {name}",
   "rloginForgetAll": "Zapomnij wszystkie",
   "rloginForgetAllQ": "Zapomnieć wszystkie zapisane logowania?",

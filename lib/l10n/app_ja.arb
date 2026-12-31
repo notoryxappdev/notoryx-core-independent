@@ -2208,7 +2208,6 @@
   "rloginSavedNote": "パスワードはこのスマートフォンの安全な保管場所に残ります。バックアップには含まれません。",
   "rloginSavedOn": "{date} に保存",
   "rloginUnknownNode": "連絡先にありません: {key}",
-  "rloginForget": "削除",
   "rloginForgetNamed": "{name} のログインを削除",
   "rloginForgetAll": "すべて削除",
   "rloginForgetAllQ": "保存済みのログインをすべて削除しますか?",
