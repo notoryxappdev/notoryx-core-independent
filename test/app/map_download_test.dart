@@ -1,4 +1,5 @@
 // Downloading map areas: the sums, the rules, stopping, and going on.
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -7,8 +8,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:notoryx_core/app/cover_mode.dart';
 import 'package:notoryx_core/app/map_download.dart';
 import 'package:notoryx_core/app/map_packs.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 import 'map_packs_test.dart' show makePack;
 
@@ -216,6 +219,94 @@ void main() {
       expect(waited, hasLength(lessThanOrEqualTo(5)));
     });
 
+    test('a long download may be slowed down many times', () async {
+      // Every fifth answer asks for a rest.
+      server = (_) async => asked.length % 5 == 0
+          ? http.Response('', 429)
+          : http.Response.bytes(tile(asked.length), 200);
+      expect(await download(), MapDownloadEnd.finished);
+      expect(waited.length, greaterThan(5));
+    });
+
+    test('when told to slow down, nobody goes on asking', () async {
+      final rest = Completer<void>();
+      final paused = ProviderContainer(
+        overrides: [
+          mapAreaDirProvider.overrideWith((ref) async => dir),
+          mapKeyStoreProvider.overrideWithValue(key),
+          mapAreaPauseProvider.overrideWithValue((d) {
+            waited.add(d);
+            return rest.future;
+          }),
+          mapAreaClientProvider.overrideWithValue(
+            () => MockClient((request) {
+              asked.add(request.url);
+              return server(request);
+            }),
+          ),
+        ],
+      );
+      addTearDown(paused.dispose);
+      // All four at once are told to rest.
+      server = (_) async => asked.length <= 4
+          ? http.Response('', 429)
+          : http.Response.bytes(tile(asked.length), 200);
+      final end = paused.read(mapDownloadProvider.notifier).download(plan);
+      await pumpEventQueue(times: 200);
+      expect(asked.length, 4);
+      expect(waited, hasLength(1), reason: 'one rest for all of them');
+      rest.complete();
+      expect(await end, MapDownloadEnd.finished);
+    });
+
+    test('a file is described whole or not at all', () async {
+      await download();
+      final name = (await areas()).single.pack.fileName;
+      // The phone fails half way through the description.
+      sqlite3.open('${dir.path}/$name')
+        ..execute(
+          "CREATE TRIGGER fails BEFORE INSERT ON metadata "
+          "WHEN NEW.name = 'bounds' BEGIN SELECT RAISE(ABORT, 'full'); END",
+        )
+        ..close();
+      expect(await download(into: name), MapDownloadEnd.notSaved);
+      expect((await areas()).single.plan, plan);
+    });
+
+    test('an area left half saved is repaired', () async {
+      await download();
+      final name = (await areas()).single.pack.fileName;
+      final whole = (await areas()).single;
+      // What is on the phone when the app is killed while saving: the file
+      // partly changed, and the notes on how to undo that beside it.
+      final db = sqlite3.open('${dir.path}/$name')
+        ..execute('PRAGMA cache_size = 1')
+        ..execute('BEGIN')
+        ..execute('DELETE FROM metadata');
+      for (var i = 0; i < 200; i++) {
+        db.execute('INSERT INTO tiles VALUES (18, ?, 1, ?)', [
+          i,
+          Uint8List(4000),
+        ]);
+      }
+      for (final end in ['', '-journal']) {
+        File('${dir.path}/$name$end').copySync('${dir.path}/k.mbtiles$end');
+      }
+      db
+        ..execute('ROLLBACK')
+        ..close();
+      expect(readMapArea('${dir.path}/k.mbtiles'), isNull);
+      container.dispose();
+      container = ProviderContainer(
+        overrides: [mapAreaDirProvider.overrideWith((ref) async => dir)],
+      );
+      final repaired = (await areas()).firstWhere(
+        (a) => a.pack.fileName == 'k.mbtiles',
+      );
+      expect(repaired.plan, plan);
+      expect(repaired.pack.tileCount, whole.pack.tileCount);
+    });
+
     test('too many tiles are refused before anything is asked', () async {
       final end = await container.read(mapDownloadProvider.notifier).download((
         name: 'All',
@@ -232,6 +323,15 @@ void main() {
       File('${dir.path}/broken.mbtiles').writeAsStringSync('nope');
       makePack(dir, 'plain.mbtiles');
       expect(await areas(), isEmpty);
+      // They take up room, so they can be deleted, but not under the cover.
+      Future<Set<String>> damaged() async => {
+        for (final f in await container.read(damagedMapAreasProvider.future))
+          f.fileName,
+      };
+      expect(await damaged(), {'broken.mbtiles', 'plain.mbtiles'});
+      expect(await container.read(mapAreaPathsProvider.future), isEmpty);
+      container.read(coverModeProvider.notifier).raise();
+      expect(await damaged(), isEmpty);
     });
   });
 }

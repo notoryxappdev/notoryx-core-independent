@@ -9,7 +9,12 @@ WalkNode node(String key, String name, [double? lat, double? lon]) => (
   publicKey: key.padRight(64, '0'),
   name: name,
   at: lat == null ? null : LatLng(lat, lon!),
+  unproven: false,
 );
+
+/// The same node, from a file nobody signed.
+WalkNode imported(WalkNode n) =>
+    (publicKey: n.publicKey, name: n.name, at: n.at, unproven: true);
 
 const here = (label: 'You', at: LatLng(35, -80));
 const there = (label: 'Sam', at: LatLng(35.4, -80));
@@ -37,6 +42,41 @@ void main() {
     expect([for (final l in walk.lines) l.guessed], [false, true]);
     expect(walk.lines.last.from, const LatLng(35.1, -80));
     expect(walk.lines.last.to, there.at);
+  });
+
+  test('a node nothing vouches for is a guess at most', () {
+    final walk = buildWalk(
+      start: here,
+      hops: ['a1', 'b2', 'c3'],
+      end: there,
+      nodes: [
+        imported(node('a1', 'Fake', 35.1, -80)),
+        imported(node('b2', 'Barn')),
+        imported(node('c3aa', 'Fake too', 35.1, -80)),
+        node('c3bb', 'Heard', 35.3, -80),
+      ],
+    );
+    expect(
+      [for (final s in walk.stops) (s.label, s.match, s.unproven)],
+      [
+        ('You', StopMatch.end, false),
+        ('Fake', StopMatch.likely, true),
+        ('Barn', StopMatch.noPosition, true),
+        ('Heard', StopMatch.likely, false),
+        ('Sam', StopMatch.end, false),
+      ],
+    );
+    expect(walk.lines.first.guessed, isTrue);
+  });
+
+  test('a node on the far side of the world breaks nothing', () {
+    final walk = buildWalk(
+      start: (label: 'You', at: const LatLng(0, 0)),
+      hops: ['a1'],
+      end: there,
+      nodes: [node('a1', 'Far', 0.5, 179.7)],
+    );
+    expect(walk.stops[1].match, StopMatch.unknown);
   });
 
   test('several with one ID: the nearest to the hop before, in range', () {

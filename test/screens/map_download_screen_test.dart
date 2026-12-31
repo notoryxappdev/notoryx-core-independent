@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:notoryx_core/app/cover_mode.dart';
 import 'package:notoryx_core/app/map_cache.dart';
 import 'package:notoryx_core/app/map_download.dart';
 import 'package:notoryx_core/app/map_packs.dart';
@@ -159,6 +160,41 @@ void main() {
     await app.settle(20);
     expect(find.text('Get the missing tiles'), findsNothing);
     expect(find.text('Ridge is ready to use with no signal.'), findsOneWidget);
+    await app.close();
+  });
+
+  testWidgets('a damaged file can only be deleted', (tester) async {
+    File('${dir.path}/half.mbtiles').writeAsStringSync('nope');
+    final app = await open(tester);
+    await tester.scrollUntilVisible(
+      find.text('Damaged map'),
+      100,
+      scrollable: list(),
+    );
+    await tester.pump();
+    await app.tap(find.byTooltip('Delete Damaged map?'));
+    await app.tap(find.byKey(const ValueKey('area-delete-ok')));
+    expect(dir.listSync(), isEmpty);
+    expect(find.text('Damaged map'), findsNothing);
+    await app.close();
+  });
+
+  testWidgets('a download that ends under the cover says nothing', (
+    tester,
+  ) async {
+    key.key = 'test-key-0000';
+    final app = await open(tester);
+    final hold = Completer<http.Response>();
+    server = () => hold.future;
+    await download(app, tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(MapDownloadScreen)),
+    )..read(coverModeProvider.notifier).raise();
+    hold.complete(http.Response.bytes(tile(1), 200));
+    server = () async => http.Response.bytes(tile(1), 200);
+    await app.settle(20);
+    expect(container.read(mapDownloadProvider), isNull);
+    expect(find.byType(SnackBar), findsNothing);
     await app.close();
   });
 

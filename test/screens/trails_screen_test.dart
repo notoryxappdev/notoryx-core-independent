@@ -6,10 +6,12 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:notoryx_core/app/cover_mode.dart';
 import 'package:notoryx_core/app/distance_text.dart';
 import 'package:notoryx_core/app/places.dart';
 import 'package:notoryx_core/app/position.dart';
@@ -89,6 +91,28 @@ void main() {
     );
     await app.settle(10);
   }
+
+  testWidgets('a download that ends under the cover says nothing', (
+    tester,
+  ) async {
+    final app = await open(tester);
+    final reply = await server();
+    final hold = Completer<http.StreamedResponse>();
+    server = () => hold.future;
+    await download(app, tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(TrailsScreen)),
+    )..read(coverModeProvider.notifier).raise();
+    hold.complete(reply);
+    await app.settle(20);
+    expect(container.read(trailDownloadProvider), isNull);
+    expect(
+      await app.run(() => container.read(trailAreasProvider.future)),
+      isA<List<TrailArea>>(),
+    );
+    expect(find.byType(SnackBar), findsNothing);
+    await app.close();
+  });
 
   testWidgets('it opens where the phone is, else where the radio is', (
     tester,

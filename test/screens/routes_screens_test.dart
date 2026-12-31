@@ -15,6 +15,7 @@ import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/radio/radio.dart';
 import 'package:notoryx_core/screens/contacts_export_screen.dart';
 import 'package:notoryx_core/screens/corridor_preview_screen.dart';
+import 'package:notoryx_core/screens/map_list_screen.dart';
 import 'package:notoryx_core/screens/map_tab.dart' show mapTilesProvider;
 import 'package:notoryx_core/screens/node_import_screen.dart';
 import 'package:notoryx_core/screens/path_map_screen.dart';
@@ -511,6 +512,90 @@ void main() {
       expect(find.text('Added: 2. Updated: 0.'), findsOneWidget);
       expect(await list(), hasLength(2));
       expect(app.radio.contacts, hasLength(writes));
+      await app.close();
+    });
+
+    testWidgets('what nobody signed says so everywhere', (tester) async {
+      final app = await ConnectedApp.open(
+        tester,
+        prepare: someRepeaters,
+        overrides: [noTiles],
+        before: (app) => applyNodeImport(app.store, app.radioKey, [
+          (
+            publicKey: 'd4' * 32,
+            name: 'Fake Relay',
+            type: NodeType.repeater,
+            latitude: 35.12,
+            longitude: -80.02,
+            lastSeen: null,
+            proof: NodeProof.missing,
+          ),
+        ]),
+        home: (app) => Builder(
+          builder: (context) => Column(
+            children: [
+              for (final (name, screen) in [
+                ('list', MapListScreen(radioKey: app.radioKey)),
+                ('picker', const TracePickScreen()),
+                (
+                  'path',
+                  PathMapScreen(
+                    radioKey: app.radioKey,
+                    title: 'Path',
+                    paths: const [
+                      ['d4'],
+                    ],
+                    start: (label: 'You', at: const LatLng(35, -80)),
+                    end: (label: 'Sam', at: const LatLng(35.2, -80)),
+                  ),
+                ),
+              ])
+                TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => Scaffold(body: screen),
+                    ),
+                  ),
+                  child: Text(name),
+                ),
+            ],
+          ),
+        ),
+      );
+      Future<void> back() async {
+        tester.state<NavigatorState>(find.byType(Navigator)).pop();
+        await app.settle();
+      }
+
+      final semantics = tester.ensureSemantics();
+      await app.tap(find.text('picker'));
+      expect(find.bySemanticsLabel('Fake Relay, not verified'), findsOne);
+      expect(find.bySemanticsLabel('Ridge Relay'), findsOne);
+      await tester.tap(find.bySemanticsLabel('Fake Relay, not verified'));
+      await app.settle();
+      expect(find.text('Fake Relay (not verified)'), findsOne);
+      semantics.dispose();
+      await back();
+
+      await app.tap(find.text('path'));
+      expect(find.textContaining('isn’t verified'), findsOne);
+      await back();
+
+      await app.tap(find.text('list'));
+      final row = find.ancestor(
+        of: find.text('Fake Relay'),
+        matching: find.byType(ListTile),
+      );
+      expect(find.textContaining('not verified'), findsOne);
+      await app.tap(row);
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.textContaining('not verified'),
+        ),
+        findsOne,
+      );
+      await back();
       await app.close();
     });
 

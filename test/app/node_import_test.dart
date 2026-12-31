@@ -208,6 +208,18 @@ void main() {
         ]),
       );
       expect((own.name, own.proof), ('Ridge Relay', NodeProof.signed));
+      // What it didn't sign makes the whole unproven.
+      final [filled] = nodesIn(
+        jsonEncode([
+          {
+            'key': good.publicKey,
+            'lat': 10,
+            'lon': 10,
+            'link': 'meshcore://${toHex(good.packet)}',
+          },
+        ]),
+      );
+      expect((filled.latitude, filled.proof), (10, NodeProof.missing));
     });
   });
 
@@ -261,24 +273,77 @@ void main() {
         (c.name, c.latitude, c.lastAdvert, c.heardAt),
         ('Barn', 10, 60, 99),
       );
-      expect(p.unproven, [key('b2'), key('e5')]);
+      // The gap in c3 was filled with something nobody signed.
+      expect(p.unproven, [key('b2'), key('c3'), key('e5')]);
       expect(p.wrong, 1);
       expect(p.rows.last.name, 'Node E5000000');
     });
 
-    test('is written with marks, and the stalest make room', () async {
+    Future<MeshStore> openStore() async {
       final db = MeshDatabase.inMemory();
       addTearDown(db.close);
-      final store = MeshStore(db);
       await db.customStatement('PRAGMA foreign_keys = OFF');
-      await applyNodeImport(
-        store,
-        'r',
-        plan([
-          node('a1', lastSeen: seenAt),
-          node('b2', proof: NodeProof.signed),
-        ]),
-      );
+      return MeshStore(db);
+    }
+
+    Future<Set<String>> marked(MeshStore store) async => {
+      ...?(jsonDecode(
+        await store.setting('unproven_nodes:r') ?? 'null',
+      ) as Map<String, Object?>?)?.keys,
+    };
+
+    test('what the radio heard since is not written over', () async {
+      final store = await openStore();
+      final nodes = [node('c3', lastSeen: seenAt)];
+      expect(plan(nodes).added, 1);
+      // Heard while the plan was on the screen.
+      await store.mergeDiscovered('r', [
+        known(key('c3'), latitude: 20),
+      ], keep: maxHeardNodes);
+      final done = await applyNodeImport(store, 'r', nodes);
+      expect((done.added, done.updated), (0, 1));
+      final [row] = await store.discoveredNow('r');
+      expect((row.name, row.latitude, row.heardAt), ('Barn', 20, 99));
+      expect(await marked(store), isEmpty, reason: 'only a later time came');
+    });
+
+    test('a filled gap is marked until the radio hears the node', () async {
+      final store = await openStore();
+      await store.mergeDiscovered('r', [known(key('c3'))], keep: maxHeardNodes);
+      await applyNodeImport(store, 'r', [node('c3')]);
+      expect(await marked(store), {key('c3').substring(0, 16)});
+      final heard = (await store.discoveredNow('r')).single;
+      expect((heard.latitude, heard.heardAt), (10, 99));
+    });
+
+    test('exactly the marks of nodes still in the list are kept', () async {
+      final store = await openStore();
+      String at(int i) => i.toRadixString(16).padLeft(8, '0');
+      // A full list of marked nodes, the first ones seen last.
+      await applyNodeImport(store, 'r', [
+        for (var i = 0; i < maxHeardNodes; i++)
+          node(at(i), lastSeen: seenAt.subtract(Duration(minutes: i))),
+      ]);
+      await applyNodeImport(store, 'r', [
+        for (var i = 0; i < 3; i++)
+          node('ff${at(i)}', lastSeen: seenAt.add(const Duration(minutes: 1))),
+      ]);
+      final list = await store.discoveredNow('r');
+      expect(list, hasLength(maxHeardNodes));
+      expect(await marked(store), {
+        for (final d in list) d.publicKey.substring(0, 16),
+      });
+      await store.removeDiscovered('r', key('ff${at(0)}'));
+      await applyNodeImport(store, 'r', const []);
+      expect(await marked(store), hasLength(maxHeardNodes - 1));
+    });
+
+    test('is written with marks, and the stalest make room', () async {
+      final store = await openStore();
+      await applyNodeImport(store, 'r', [
+        node('a1', lastSeen: seenAt),
+        node('b2', proof: NodeProof.signed),
+      ]);
       final list = await store.watchDiscovered('r').first;
       expect(list, hasLength(2));
       expect(await store.setting('unproven_nodes:r'), contains('a1'));

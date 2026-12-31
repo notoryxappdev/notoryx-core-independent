@@ -9,6 +9,7 @@ import '../support/open_connect.dart';
 
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/notifications.dart';
+import 'package:notoryx_core/app/cover_mode.dart';
 import 'package:notoryx_core/app/radio_connector.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/main.dart';
@@ -162,6 +163,14 @@ void main() {
       find.text('Radio set to Phoenix, Arizona settings.'),
       findsOneWidget,
     );
+
+    // The cover takes the notice away at once.
+    ProviderScope.containerOf(tester.element(find.byType(MaterialApp)))
+        .read(coverModeProvider.notifier)
+        .raise();
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(SnackBar), findsNothing);
     await cleanUp(tester);
   });
 

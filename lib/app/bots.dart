@@ -295,6 +295,8 @@ final botRunnerProvider = Provider<void>((ref) {
   Future<void> handle(Connected state, Message m) async {
     final settings = await ref.read(botsProvider.future);
     if (!settings.enabled) return;
+    // An answer can't keep to the limit the person chose for this chat.
+    if (ref.read(chatLimitedProvider(m.thread))) return;
     final store = ref.read(storeProvider);
     final blocks = await readBlockList(store);
     final name = m.kind == MessageKind.channel
@@ -318,8 +320,6 @@ final botRunnerProvider = Provider<void>((ref) {
       },
     );
     if (reply == null) return;
-    // An answer can't keep to the limit the person chose for this chat.
-    if (ref.read(chatLimitedProvider(m.thread))) return;
     try {
       await sendToThread(state, store, m.thread, reply);
     } on Object catch (e) {

@@ -85,30 +85,34 @@ class AreaMessagesNotifier extends Notifier<AreaMessages> {
   }
 }
 
-/// The open chats in which the next messages are limited to an area, by
-/// thread. Whatever would post there from elsewhere must ask this first,
-/// because only the chat itself can keep to the limit.
-final limitedChatsProvider = NotifierProvider<LimitedChats, Set<String>>(
-  LimitedChats.new,
-);
+/// The open chats in which the next messages are limited to an area: the
+/// thread, by the screen showing it. Whatever would post there from elsewhere
+/// must ask [chatLimitedProvider] first, because only the chat itself can
+/// keep to the limit.
+final limitedChatsProvider =
+    NotifierProvider<LimitedChats, Map<Object, String>>(LimitedChats.new);
 
-class LimitedChats extends Notifier<Set<String>> {
+class LimitedChats extends Notifier<Map<Object, String>> {
   @override
-  Set<String> build() => const {};
+  Map<Object, String> build() => const {};
 
-  void setLimited(String thread, bool limited) => state = limited
-      ? {...state, thread}
-      : {
-          for (final t in state)
-            if (t != thread) t,
-        };
+  /// Says that [screen] limits what it sends to [thread], or with null that
+  /// it doesn't any more. The same chat can be open twice.
+  void setLimited(Object screen, String? thread) {
+    if (!ref.mounted) return;
+    state = {
+      for (final MapEntry(:key, :value) in state.entries)
+        if (key != screen) key: value,
+      screen: ?thread,
+    };
+  }
 }
 
 /// Whether the limit to an area is on in the chat [thread] right now.
 final chatLimitedProvider = Provider.family<bool, String>(
   (ref, thread) =>
       ref.watch(areaMessagesProvider.select((a) => a.on)) &&
-      ref.watch(limitedChatsProvider).contains(thread),
+      ref.watch(limitedChatsProvider).containsValue(thread),
 );
 
 /// Whether the connected radio supports area limits; unknown with no radio.

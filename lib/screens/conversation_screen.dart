@@ -164,7 +164,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final limitedChats = _limitedChats, wasLimited = _inArea;
     Future(() {
       openThread.close(thread);
-      if (wasLimited) limitedChats.setLimited(thread, false);
+      if (wasLimited) limitedChats.setLimited(this, null);
     });
     unawaited(_draftAdded.cancel());
     _flushDraft();
@@ -356,7 +356,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
 
   void _setInArea(bool on) {
     setState(() => _inArea = on);
-    _limitedChats.setLimited(widget.thread, on);
+    _limitedChats.setLimited(this, on ? widget.thread : null);
   }
 
   /// Whether the next messages here are meant to be limited to an area.
