@@ -108,9 +108,7 @@ String contactsGpx(
       ..writeln('    <desc>${escapeXml(c.publicKey)}</desc>')
       ..writeln('    <type>${_kind(c.type)}</type>')
       ..writeln('    <extensions>')
-      ..writeln(
-        '      <nx:publicKey>${escapeXml(c.publicKey)}</nx:publicKey>',
-      )
+      ..writeln('      <nx:publicKey>${escapeXml(c.publicKey)}</nx:publicKey>')
       ..writeln('      <nx:card>${escapeXml(_link(c, cards))}</nx:card>')
       ..writeln('    </extensions>')
       ..writeln('  </wpt>');

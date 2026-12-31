@@ -1,4 +1,4 @@
-/// Area-limited channel messages ("flood corridor"): a channel post that
+/// Area-limited channel messages: a channel post that
 /// carries one or more circles, and repeaters outside every circle don't
 /// pass it on.
 ///

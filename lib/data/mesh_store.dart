@@ -297,11 +297,7 @@ SELECT k FROM asked WHERE short IN (
   }) => _db.transaction(() async {
     await _db.batch((batch) {
       for (final row in rows) {
-        batch.insert(
-          _db.discovered,
-          row,
-          mode: InsertMode.insertOrReplace,
-        );
+        batch.insert(_db.discovered, row, mode: InsertMode.insertOrReplace);
       }
     });
     final surplus =

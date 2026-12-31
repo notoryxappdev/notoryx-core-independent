@@ -50,4 +50,8 @@ const coverHiddenTools = {
   'fleet',
   'battery-watch',
   'saved-logins',
+  // Would write everyone's name, key and place to a file, or list who a
+  // file names.
+  'contacts-export',
+  'node-import',
 };

@@ -299,9 +299,7 @@ DateTime? readNodeTime(Object? value, DateTime now) {
 
 String? _name(Object? value) {
   if (value == null) return null;
-  final text = '$value'
-      .replaceAll(RegExp(r'[\x00-\x1F\x7F]+'), ' ')
-      .trim();
+  final text = '$value'.replaceAll(RegExp(r'[\x00-\x1F\x7F]+'), ' ').trim();
   if (text.isEmpty) return null;
   return String.fromCharCodes(text.runes.take(_maxName));
 }
@@ -596,7 +594,8 @@ final unprovenNodeProvider =
       ref,
       radioKey,
     ) {
-      final marks = ref.watch(_unprovenMarksProvider(radioKey)).value ?? const {};
+      final marks =
+          ref.watch(_unprovenMarksProvider(radioKey)).value ?? const {};
       return (node) => marks[_short(node.publicKey)] == node.heardAt;
     });
 

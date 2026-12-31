@@ -12,7 +12,8 @@ bool _startsFormula(String text) =>
 String csvCell(String text) {
   // An apostrophe already there is kept apart from the one added here.
   final first = text.replaceFirst(RegExp("^'+"), '');
-  final safe = _startsFormula(text.trimLeft()) ||
+  final safe =
+      _startsFormula(text.trimLeft()) ||
           _startsFormula(text) ||
           (text.startsWith("'") && _startsFormula(first))
       ? "'$text"

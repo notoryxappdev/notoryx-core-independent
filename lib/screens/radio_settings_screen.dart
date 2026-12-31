@@ -6,6 +6,7 @@ import '../widgets/choice_tile.dart';
 import '../widgets/utf8_limit.dart';
 import 'background_layer.dart';
 
+import '../app/area_messages.dart' show areaOfferedProvider;
 import '../app/refresh_rate.dart';
 import '../app/cover_mode.dart';
 import '../app/connection.dart';
@@ -442,18 +443,19 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
                   ),
                 ),
               ),
-              ListTile(
-                key: const ValueKey('settings-area-messages'),
-                leading: const Icon(Icons.radar),
-                title: Text(context.l10n.areaMessages),
-                subtitle: Text(context.l10n.areaMessagesSubtitle),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const AreaMessagesScreen(),
+              if (ref.watch(areaOfferedProvider))
+                ListTile(
+                  key: const ValueKey('settings-area-messages'),
+                  leading: const Icon(Icons.radar),
+                  title: Text(context.l10n.areaMessages),
+                  subtitle: Text(context.l10n.areaMessagesSubtitle),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AreaMessagesScreen(),
+                    ),
                   ),
                 ),
-              ),
               // Left out under the cover: it would ask for the PIN.
               if (!ref.watch(coverModeProvider))
                 ListTile(
@@ -835,13 +837,14 @@ class _OfflineSettings extends ConsumerWidget {
                 l10n.whoUsesAnIDAndWhich,
                 () => const RepeaterIdsScreen(),
               ),
-              open(
-                'area-messages',
-                Icons.radar,
-                l10n.areaMessages,
-                l10n.areaMessagesSubtitle,
-                () => const AreaMessagesScreen(),
-              ),
+              if (ref.watch(areaOfferedProvider))
+                open(
+                  'area-messages',
+                  Icons.radar,
+                  l10n.areaMessages,
+                  l10n.areaMessagesSubtitle,
+                  () => const AreaMessagesScreen(),
+                ),
               const NetworkStatsShareTile(),
               open(
                 'about',

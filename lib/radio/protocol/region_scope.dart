@@ -97,7 +97,7 @@ int? channelPostTime(Uint8List payload, Uint8List secret) {
 /// Who sent channel post [payload] and when, by the sender's clock. Null
 /// when it doesn't open with [secret]: the text has to start with a name, a
 /// colon and a space, as the firmware writes it.
-({int sentAt, String sender})? channelPost(
+({int sentAt, String sender})? openChannelPost(
   Uint8List payload,
   Uint8List secret,
 ) {

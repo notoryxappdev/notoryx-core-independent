@@ -139,7 +139,8 @@ TypedTracePlan planTypedTrace(
     for (final id in ids) {
       final starts = {
         for (final key in knownKeys)
-          if (key.toLowerCase().startsWith(id)) key.toLowerCase().substring(0, 8),
+          if (key.toLowerCase().startsWith(id))
+            key.toLowerCase().substring(0, 8),
       };
       if (starts.isEmpty) {
         return TypedTraceRefused(TypedTraceProblem.idNotKnown, id: id);

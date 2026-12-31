@@ -68,7 +68,7 @@ String? keyOfMessage(Message message, {required String radioName}) {
   );
   for (final c in channels) {
     if (sha256.convert(c.secret).bytes.first != hash) continue;
-    final post = channelPost(payload, c.secret);
+    final post = openChannelPost(payload, c.secret);
     if (post == null) continue;
     return (
       key: messagePathKey(c.slot, post.sentAt, post.sender),

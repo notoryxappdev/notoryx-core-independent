@@ -45,7 +45,9 @@ import '../radio/radio.dart';
 import '../theme/core_palette.dart';
 import 'area_messages_screen.dart' show areaKmLabel;
 import 'chat_alerts.dart';
+import 'corridor_send.dart';
 import 'delivery_help.dart';
+import 'path_map_screen.dart' show MessagePathScreen;
 import 'gif_picker.dart';
 import 'gif_view.dart';
 import 'hidden_posts_screen.dart';
@@ -801,6 +803,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
           MessageAction.readAloud,
         ],
         if (incoming) MessageAction.markUnread else MessageAction.details,
+        if (channel) MessageAction.path,
         if (incoming && channel && !mentionsSos(message.body))
           MessageAction.hideAsSpam,
         if (incoming && named) ...[MessageAction.report, MessageAction.block],
@@ -849,6 +852,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
           retrying: retrying,
           contact: contact,
           onSend: () => _sendAgain(message),
+        );
+      case MessageAction.path:
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => MessagePathScreen(message: message, sender: sender),
+          ),
         );
       case MessageAction.hideAsSpam:
         await _hideAsSpam(message);
@@ -1038,9 +1047,21 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         areaAround(connection.radio.self, settings.radiusCode) != null;
   }
 
-  /// The "limit to area" toggle beside the box, when the experimental
-  /// option is on. Disabled, with the reason as its tooltip, when the
-  /// firmware can't or the radio has no position.
+  /// Picks how far the next messages go, then turns the limit on.
+  Future<void> _limitArea() async {
+    final notifier = ref.read(areaMessagesProvider.notifier);
+    final code = await pickCorridorSize(
+      context,
+      current: ref.read(areaMessagesProvider).radiusCode,
+    );
+    if (code == null || !mounted) return;
+    await notifier.setRadius(code);
+    if (mounted) setState(() => _inArea = true);
+  }
+
+  /// The "limit to area" button beside the box, when the experimental option
+  /// is on and the radio's firmware can do it. Disabled, with the reason as
+  /// its tooltip, when the radio has no position.
   Widget? _areaToggle(bool canWrite, RadioConnectionState connection) {
     final settings = ref.watch(areaMessagesProvider);
     if (!settings.on) return null;
@@ -1052,12 +1073,13 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final km = areaKmLabel(settings.radiusKm);
     final usable = support == AreaSupport.supported && circle != null;
     final on = _areaShownOn(connection);
-    final tooltip = switch (support) {
+    if (connection is Connected ? support != AreaSupport.supported : !on) {
+      return null;
+    }
+    final tooltip = switch (circle) {
       _ when on => l.areaLimitOn(km),
-      AreaSupport.unsupported => l.areaNotOnThisFirmware,
-      AreaSupport.unknown || null => l.areaSupportUnknown,
-      AreaSupport.supported when circle == null => l.areaNeedsPosition,
-      _ => l.areaLimitOff(km),
+      null => l.areaNeedsPosition,
+      _ => l.corridorOff,
     };
     // isSelected tells screen readers whether the limit is on.
     return IconButton(
@@ -1067,7 +1089,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       // With the radio away it can only be turned off, so the post can wait.
       onPressed:
           canWrite && !_sending && (connection is Connected ? usable || on : on)
-          ? () => setState(() => _inArea = !_inArea)
+          ? on
+                ? () => setState(() => _inArea = false)
+                : _limitArea
           : null,
       icon: const Icon(Icons.public),
       selectedIcon: const Icon(Icons.radar),
@@ -1406,6 +1430,11 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                 name: reply.name,
                 body: reply.message.body,
                 onCancel: () => setState(() => _replyTo = null),
+              ),
+            if (widget.isChannel && _areaShownOn(connection))
+              CorridorBanner(
+                km: areaKmLabel(ref.watch(areaMessagesProvider).radiusKm),
+                onRemove: () => setState(() => _inArea = false),
               ),
             SafeArea(
               top: false,
