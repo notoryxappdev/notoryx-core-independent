@@ -5,6 +5,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notoryx_core/app/mini_xml.dart';
 import 'package:notoryx_core/app/places.dart';
 import 'package:notoryx_core/app/places_io.dart';
 
@@ -605,4 +606,104 @@ void main() {
       isA<PlacesRead>(),
     );
   });
+
+  group('hostile files of about 1 MB are answered quickly', () {
+    void quick(String name, String text, void Function(PlacesReadResult) then) {
+      test(name, () {
+        expect(text.length, inInclusiveRange(900000, 1300000));
+        final clock = Stopwatch()..start();
+        final result = readPlaces(text);
+        expect(clock.elapsed, lessThan(const Duration(seconds: 2)));
+        then(result);
+      });
+    }
+
+    quick(
+      'KML coordinates with a long run of white space',
+      '<kml><Placemark><name>Gap</name><LineString><coordinates>'
+          '8,46${' ' * 500000}\n${'\t' * 500000}8.1 , 46.1'
+          '</coordinates></LineString></Placemark></kml>',
+      (result) {
+        final route = (result as PlacesRead).routes.single;
+        expect(route.points, [PlacePoint(46, 8), PlacePoint(46.1, 8.1)]);
+      },
+    );
+
+    quick(
+      'end tags that match nothing',
+      '<gpx>${'<a>' * 160000}<wpt lat="1" lon="2"/>${'</b>' * 130000}</gpx>',
+      (result) => expect((result as PlacesRead).waypoints, hasLength(1)),
+    );
+
+    quick(
+      'placemarks inside placemarks',
+      '<kml>${'<Placemark>' * 90000}'
+          '<Point><coordinates>8,46</coordinates></Point>'
+          '${'</Placemark>' * 2}</kml>',
+      // Placemarks inside a placemark aren't gone into, so nothing is found.
+      (result) => expect(
+        (result as PlacesReadFailed).problem,
+        PlacesReadProblem.nothingFound,
+      ),
+    );
+  });
+
+  test('a shape in a nested placemark is not read again for each one', () {
+    final result = readPlaces(
+      '<kml><Placemark><name>Outer</name>'
+      '<Point><coordinates>8,46</coordinates></Point>'
+      '<Placemark><name>Inner</name>'
+      '<Point><coordinates>9,47</coordinates></Point>'
+      '</Placemark></Placemark>'
+      '<Placemark><name>Next</name>'
+      '<Point><coordinates>10 , 48 , 5</coordinates></Point>'
+      '</Placemark></kml>',
+    ) as PlacesRead;
+    expect(
+      [for (final w in result.waypoints) '${w.name} ${w.latitude}'],
+      ['Outer 46.0', 'Next 48.0'],
+    );
+    expect(result.waypoints.last.elevation, 5);
+  });
+
+  test('a file with too many elements is turned down as too big', () {
+    final result = readPlaces('<gpx>${'<a/>' * (xmlMaxNodes + 1)}</gpx>');
+    expect((result as PlacesReadFailed).problem, PlacesReadProblem.tooBig);
+  });
+
+  test('only so many waypoints and routes are taken from one file', () {
+    final points = [
+      for (var i = 0; i < maxPlacesReadWaypoints + 40; i++)
+        '[${(i % 300) / 10},${i ~/ 300}]',
+    ].join(',');
+    final lines = [
+      for (var i = 0; i < maxPlacesReadRoutes + 7; i++)
+        '[[0,${i / 100}],[1,${i / 100}]]',
+    ].join(',');
+    final result = readPlaces(
+      '{"type":"GeometryCollection","geometries":['
+      '{"type":"MultiPoint","coordinates":[$points]},'
+      '{"type":"MultiLineString","coordinates":[$lines]}]}',
+    ) as PlacesRead;
+    expect(result.waypoints, hasLength(maxPlacesReadWaypoints));
+    expect(result.routes, hasLength(maxPlacesReadRoutes));
+    expect(result.skipped, 47);
+  });
+
+  test(
+    'a long file is read on another isolate, with the same answer',
+    () async {
+      final text =
+          '<gpx>${'<wpt lat="1" lon="2"><name>Far</name></wpt>'}'
+          '${' ' * 200000}</gpx>';
+      final here = readPlaces(text) as PlacesRead;
+      final away = await readPlacesAway(text) as PlacesRead;
+      expect(away.waypoints.single.name, here.waypoints.single.name);
+      expect(away.waypoints.single.point, here.waypoints.single.point);
+      final bytes = await readPlacesBytesAway(
+        Uint8List.fromList(utf8.encode(text)),
+      );
+      expect((bytes as PlacesRead).waypoints, hasLength(1));
+    },
+  );
 }

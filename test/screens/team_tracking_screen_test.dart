@@ -10,6 +10,7 @@ import 'package:notoryx_core/app/mesh_links.dart';
 import 'package:notoryx_core/app/position.dart';
 import 'package:notoryx_core/app/team_tracking.dart';
 import 'package:notoryx_core/app/time_ago.dart';
+import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/l10n/l10n.dart';
 import 'package:notoryx_core/radio/radio.dart';
 import 'package:notoryx_core/screens/conversation_screen.dart';
@@ -45,14 +46,16 @@ void main() {
     String text,
     Duration ago, {
     int slot = 2,
-  }) => app.store.saveIncoming(
-    app.radioKey,
-    channelPost(
-      text,
-      now.subtract(ago).millisecondsSinceEpoch ~/ 1000,
-      slot: slot,
-    ),
-  );
+  }) =>
+      // Arrived that long ago too: a post is as old as when it got here.
+      MeshStore(app.db, clock: () => now.subtract(ago)).saveIncoming(
+        app.radioKey,
+        channelPost(
+          text,
+          now.subtract(ago).millisecondsSinceEpoch ~/ 1000,
+          slot: slot,
+        ),
+      );
 
   String ago(Duration d) =>
       timeAgo(now.subtract(d).millisecondsSinceEpoch ~/ 1000, now, l10n);

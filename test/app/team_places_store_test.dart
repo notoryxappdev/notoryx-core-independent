@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/places.dart';
+import 'package:notoryx_core/app/places_io.dart';
 import 'package:notoryx_core/app/team_bundle.dart';
 import 'package:notoryx_core/data/data.dart';
 
@@ -102,4 +103,25 @@ void main() {
       expect(await places.add(waypoints: [camp], routes: const []), 0);
     },
   );
+
+  test('only so many received places are looked at', () async {
+    final places = container.read(teamPlacesProvider);
+    const same = (name: 'Camp', lat: 46.5, lon: 8.25, ele: null, note: '');
+    const late = (name: 'Late', lat: 47.0, lon: 9.0, ele: null, note: '');
+    final added = await places.add(
+      waypoints: [for (var i = 0; i < maxPlacesReadWaypoints; i++) same, late],
+      routes: [
+        for (var i = 0; i < maxPlacesReadRoutes; i++)
+          (
+            name: 'Loop',
+            points: [(lat: 46.0, lon: 8.0), (lat: 46.1, lon: 8.1)],
+          ),
+        (name: 'Late', points: [(lat: 47.0, lon: 9.0), (lat: 47.1, lon: 9.1)]),
+      ],
+    );
+    expect(added, 2);
+    final kept = await container.read(placesEditorProvider).all();
+    expect([for (final w in kept.waypoints) w.name], ['Camp']);
+    expect([for (final r in kept.routes) r.name], ['Loop']);
+  });
 }

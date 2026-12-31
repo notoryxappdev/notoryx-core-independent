@@ -253,6 +253,44 @@ void main() {
       await app.close();
     });
 
+    testWidgets('says so when the radio settings can’t go in the code', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(800, 2600)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final app = await ConnectedApp.open(
+        tester,
+        home: (_) => const TeamSetupScreen(),
+        // Lower than a code carries.
+        prepare: (radio) => radio.txPower = -20,
+        overrides: seams(),
+      );
+      await tester.enterText(
+        find.byKey(const Key('team-share-passphrase')),
+        _pass,
+      );
+      await tester.pump();
+      await app.tap(find.byKey(const Key('team-create')));
+      expect(find.byKey(const Key('team-left-out')), findsOneWidget);
+      expect(find.text(l10n.teamLeftOutRadio), findsOneWidget);
+      await app.close();
+    });
+
+    testWidgets('says nothing was left out when nothing was', (tester) async {
+      final app = await open(tester);
+      await tester.enterText(
+        find.byKey(const Key('team-share-passphrase')),
+        _pass,
+      );
+      await tester.pump();
+      await app.tap(find.byKey(const Key('team-create')));
+      expect(find.byKey(const Key('team-qr')), findsOneWidget);
+      expect(find.byKey(const Key('team-left-out')), findsNothing);
+      await app.close();
+    });
+
     testWidgets('a code too long for a QR code is offered as a file only', (
       tester,
     ) async {
