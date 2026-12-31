@@ -784,8 +784,8 @@ typedef RepeaterStats = ({
 
 /// What a repeater is called and where it is.
 @immutable
-final class KnownRepeater {
-  const KnownRepeater({required this.key, required this.name, this.place});
+final class NamedRepeater {
+  const NamedRepeater({required this.key, required this.name, this.place});
 
   final String key;
   final String name;
@@ -794,7 +794,7 @@ final class KnownRepeater {
 
 /// The one repeater of [known] that [id] can be, or null when there is none
 /// or more than one.
-KnownRepeater? knownRepeater(List<KnownRepeater> known, String id) {
+NamedRepeater? knownRepeater(List<NamedRepeater> known, String id) {
   final matches = {
     for (final k in known)
       if (sameRepeater(k.key, id)) k.key: k,
@@ -806,7 +806,7 @@ KnownRepeater? knownRepeater(List<KnownRepeater> known, String id) {
 List<RepeaterStats> repeaterStats(
   Iterable<WardriveRecord> records,
   int size, {
-  List<KnownRepeater> known = const [],
+  List<NamedRepeater> known = const [],
 }) {
   final squares = <String, Set<MapSquare>>{};
   final links = <String, List<double>>{};
@@ -844,7 +844,7 @@ List<RepeaterStats> repeaterStats(
 }
 
 /// The repeaters the connected radio knows, for names and positions.
-final knownRepeatersProvider = Provider<List<KnownRepeater>>((ref) {
+final knownRepeatersProvider = Provider<List<NamedRepeater>>((ref) {
   final radioKey = ref.watch(radioKeyProvider) ?? '';
   LatLng? place(double? lat, double? lon) =>
       lat == null || lon == null || (lat == 0 && lon == 0)
@@ -857,7 +857,7 @@ final knownRepeatersProvider = Provider<List<KnownRepeater>>((ref) {
         in ref.watch(discoveredProvider(radioKey)).value ??
             const <DiscoveredData>[])
       if (passesOn(d.type))
-        d.publicKey.toLowerCase(): KnownRepeater(
+        d.publicKey.toLowerCase(): NamedRepeater(
           key: d.publicKey.toLowerCase(),
           name: d.name,
           place: place(d.latitude, d.longitude),
@@ -865,7 +865,7 @@ final knownRepeatersProvider = Provider<List<KnownRepeater>>((ref) {
     for (final c
         in ref.watch(contactsProvider(radioKey)).value ?? const <Contact>[])
       if (passesOn(c.type))
-        c.publicKey.toLowerCase(): KnownRepeater(
+        c.publicKey.toLowerCase(): NamedRepeater(
           key: c.publicKey.toLowerCase(),
           name: c.name,
           place: place(c.latitude, c.longitude),
@@ -874,6 +874,6 @@ final knownRepeatersProvider = Provider<List<KnownRepeater>>((ref) {
 });
 
 /// [id] by name when it's known, else the start of its key.
-String repeaterLabel(List<KnownRepeater> known, String id) =>
+String repeaterLabel(List<NamedRepeater> known, String id) =>
     knownRepeater(known, id)?.name ??
     id.substring(0, math.min(8, id.length)).toUpperCase();
