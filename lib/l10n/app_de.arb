@@ -2444,5 +2444,7 @@
   "communityLeaveTitle": "{name} verlassen?",
   "communityLeaveBody": "Ihre Kanäle werden vom Funkgerät entfernt ({count}). Nachrichten, die schon hier sind, bleiben. Um zurückzukommen, brauchst du den Code noch einmal.",
   "communityLeaveNeedsRadio": "Verbinde zuerst das Funkgerät, damit seine Kanäle entfernt werden können.",
-  "communityLeft": "Du hast {name} verlassen."
+  "communityLeft": "Du hast {name} verlassen.",
+  "teamLeftOutRadio": "Die Funkeinstellungen sind nicht in diesem Code. Die Werte dieses Funkgeräts liegen außerhalb dessen, was ein Code enthalten kann.",
+  "teamLeftOutChannels": "Diese Kanäle sind nicht in diesem Code, weil ihr Name oder Schlüssel nicht übertragen werden kann: {names}"
 }

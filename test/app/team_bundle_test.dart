@@ -373,6 +373,48 @@ void main() {
     expect(isOpenChannel('#trail', hashtagSecret('#trail')), isTrue);
     expect(isOpenChannel('#trail', List.filled(16, 5)), isFalse);
     expect(isOpenChannel('Team', List.filled(16, 5)), isFalse);
+    // Named without the #, the key still gives it away.
+    expect(isOpenChannel('Trail', hashtagSecret('#trail')), isTrue);
+    // A well-known hashtag channel that was given another name.
+    expect(isOpenChannel('Hike team', hashtagSecret('#hiking')), isTrue);
+  });
+
+  test('says what a code would have to leave out', () {
+    const fine = (
+      frequencyMhz: 869.618,
+      bandwidthKhz: 62.5,
+      spreadingFactor: 8,
+      codingRate: 8,
+      powerDbm: 14,
+    );
+    final good = (
+      name: 'Ridge team',
+      key: Uint8List.fromList(List.filled(16, 7)),
+    );
+    final nothing = teamBundleLeftOut(
+      TeamBundle(radio: fine, channels: [good]),
+    );
+    expect(nothing.radio, isFalse);
+    expect(nothing.channels, isEmpty);
+    expect(teamBundleLeftOut(const TeamBundle()).radio, isFalse);
+    final missing = teamBundleLeftOut(
+      TeamBundle(
+        radio: (
+          frequencyMhz: 869.618,
+          bandwidthKhz: 62.5,
+          spreadingFactor: 8,
+          codingRate: 8,
+          powerDbm: -20,
+        ),
+        channels: [
+          good,
+          (name: 'Long key', key: Uint8List.fromList(List.filled(32, 7))),
+          (name: 'Empty key', key: Uint8List(16)),
+        ],
+      ),
+    );
+    expect(missing.radio, isTrue);
+    expect(missing.channels, ['Long key', 'Empty key']);
   });
 
   group('with a radio', () {

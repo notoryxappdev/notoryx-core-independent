@@ -104,4 +104,42 @@ void main() {
       }
     }
   });
+
+  test('end tags that match nothing cost nothing, however many', () {
+    // About 1 MB: elements left open, then end tags for none of them.
+    final clock = Stopwatch()..start();
+    final doc = parseXml('<r>${'<a>' * 150} ${'</b>' * 250000}');
+    expect(clock.elapsed, lessThan(const Duration(seconds: 2)));
+    expect(doc.descendants.length, 151);
+
+    // And with far more left open than the depth that is kept.
+    clock.reset();
+    final deep = parseXml('${'<a>' * 160000}${'</b>' * 130000}');
+    expect(clock.elapsed, lessThan(const Duration(seconds: 2)));
+    expect(deep.descendants.length, 160000);
+  });
+
+  test('elements deeper than the limit are kept, side by side', () {
+    final doc = parseXml('${'<a>' * (xmlMaxDepth + 50)}<leaf/>');
+    var depth = 0;
+    var node = doc;
+    while (node.children.isNotEmpty) {
+      node = node.children.first;
+      depth++;
+    }
+    expect(depth, xmlMaxDepth + 1);
+    expect(doc.descendants.length, xmlMaxDepth + 51);
+    expect(doc.descendants.where((n) => n.name == 'leaf'), hasLength(1));
+  });
+
+  test('a file with too many elements is cut short and says so', () {
+    final doc = parseXml('<r>${'<a/>' * 50}</r>', maxNodes: 20);
+    expect(doc.cutShort, isTrue);
+    expect(doc.descendants.length, 20);
+    expect(parseXml('<r>${'<a/>' * 50}</r>').cutShort, isFalse);
+    // The real limit, with a file of about 1.3 MB.
+    final big = parseXml('<a/>' * (xmlMaxNodes + 10));
+    expect(big.cutShort, isTrue);
+    expect(big.children.length, xmlMaxNodes);
+  });
 }

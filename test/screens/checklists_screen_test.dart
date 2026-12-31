@@ -401,4 +401,22 @@ void main() {
     expect((await read(tester, (e) => e.lists())).length, 2);
     await close(tester);
   });
+
+  testWidgets('tapping a list twice starts one run, not two', (tester) async {
+    await open(
+      tester,
+      before: (e) async {
+        await noStarters(e);
+        await e.saveList(Checklist(name: 'Kit', items: ['Boots', 'Map']));
+      },
+    );
+    await tester.tap(find.text('Kit'));
+    await tester.tap(find.text('Kit'), warnIfMissed: false);
+    await settle(tester);
+    await tester.pump(const Duration(milliseconds: 600));
+    await settle(tester);
+    expect(find.text('0 of 2 done'), findsOneWidget);
+    expect(await read(tester, (e) => e.runs()), hasLength(1));
+    await close(tester);
+  });
 }

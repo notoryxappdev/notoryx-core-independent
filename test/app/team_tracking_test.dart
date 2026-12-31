@@ -487,7 +487,7 @@ void main() {
       );
     });
 
-    test('a sender’s clock that runs ahead is not believed', () {
+    test('a sender’s clock that is ahead or far behind is not believed', () {
       Message m(int sentAt, int storedAt) => Message(
         id: 1,
         radioKey: 'r',
@@ -510,6 +510,71 @@ void main() {
         teamPostTime(m(900, 1000 * 1000)),
         DateTime.fromMillisecondsSinceEpoch(900 * 1000),
       );
+      // Five minutes behind is still believed; an hour behind is a clock
+      // that is wrong, so the post counts from when it arrived.
+      expect(
+        teamPostTime(m(10000 - 300, 10000 * 1000)),
+        DateTime.fromMillisecondsSinceEpoch((10000 - 300) * 1000),
+      );
+      expect(
+        teamPostTime(m(10000 - 3600, 10000 * 1000)),
+        DateTime.fromMillisecondsSinceEpoch(10000 * 1000),
+      );
+      expect(
+        teamPostTime(m(0, 10000 * 1000)),
+        DateTime.fromMillisecondsSinceEpoch(10000 * 1000),
+      );
+      final late = teamMembers([m(10000 - 3600, 10000 * 1000)], myName: 'Me');
+      expect(
+        teamFixIsStale(
+          late.single.latest.at,
+          DateTime.fromMillisecondsSinceEpoch(10000 * 1000 + 60000),
+        ),
+        isFalse,
+      );
+    });
+
+    test('posts that arrived before the day began are left out', () {
+      Message m(int id, String name, int storedAt) => Message(
+        id: id,
+        radioKey: 'r',
+        kind: MessageKind.channel,
+        thread: 'c:2',
+        outgoing: false,
+        body: 'm:1.00000,2.00000|$name|t',
+        senderName: name,
+        sentAt: storedAt ~/ 1000,
+        storedAt: storedAt,
+        status: MessageStatus.received,
+        attempts: 0,
+        textType: 0,
+      );
+      final now = DateTime(2026, 12, 30, 12);
+      final posts = [
+        m(
+          1,
+          'Gone',
+          now.subtract(const Duration(hours: 30)).millisecondsSinceEpoch,
+        ),
+        m(
+          2,
+          'Sam',
+          now.subtract(const Duration(hours: 30)).millisecondsSinceEpoch,
+        ),
+        m(
+          3,
+          'Sam',
+          now.subtract(const Duration(hours: 2)).millisecondsSinceEpoch,
+        ),
+      ];
+      expect(teamMembers(posts, myName: 'Me'), hasLength(2));
+      final day = teamMembers(
+        posts,
+        myName: 'Me',
+        since: now.subtract(teamTrailLength),
+      );
+      expect(day.single.name, 'Sam');
+      expect(day.single.trail, hasLength(1));
     });
 
     test('a trail keeps its newest points', () {
@@ -524,7 +589,7 @@ void main() {
             body: 'm:1.00000,${(i / 1000).toStringAsFixed(5)}|Sam|t',
             senderName: 'Sam',
             sentAt: 1000 + i,
-            storedAt: (2000 + i) * 1000,
+            storedAt: (1060 + i) * 1000,
             status: MessageStatus.received,
             attempts: 0,
             textType: 0,

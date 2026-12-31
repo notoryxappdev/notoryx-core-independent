@@ -2444,5 +2444,7 @@
   "communityLeaveTitle": "退出 {name}？",
   "communityLeaveBody": "它的频道会从电台上移除（{count} 个）。这里已有的消息会保留。要回来需要再次使用代码。",
   "communityLeaveNeedsRadio": "请先连接电台，才能移除它的频道。",
-  "communityLeft": "你已退出 {name}。"
+  "communityLeft": "你已退出 {name}。",
+  "teamLeftOutRadio": "无线电设置不在这个代码里。这台电台的数值超出了代码能携带的范围。",
+  "teamLeftOutChannels": "这些频道不在这个代码里，因为它们的名称或密钥无法携带：{names}"
 }

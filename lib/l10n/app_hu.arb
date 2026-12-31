@@ -2444,5 +2444,7 @@
   "communityLeaveTitle": "Kilépsz innen: {name}?",
   "communityLeaveBody": "A csatornái lekerülnek a rádióról ({count}). A már itt lévő üzenetek megmaradnak. A visszatéréshez újra kell a kód.",
   "communityLeaveNeedsRadio": "Előbb csatlakoztasd a rádiót, hogy a csatornáit el lehessen távolítani.",
-  "communityLeft": "Kiléptél innen: {name}."
+  "communityLeft": "Kiléptél innen: {name}.",
+  "teamLeftOutRadio": "A rádióbeállítások nincsenek benne ebben a kódban. Ennek a rádiónak az értékei kívül esnek azon, amit egy kód hordozni tud.",
+  "teamLeftOutChannels": "Ezek a csatornák nincsenek benne ebben a kódban, mert a nevük vagy a kulcsuk nem vihető át: {names}"
 }

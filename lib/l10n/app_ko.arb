@@ -2444,5 +2444,7 @@
   "communityLeaveTitle": "{name}에서 나갈까요?",
   "communityLeaveBody": "이 커뮤니티의 채널이 무전기에서 삭제됩니다({count}개). 이미 여기 있는 메시지는 남습니다. 돌아오려면 코드가 다시 필요합니다.",
   "communityLeaveNeedsRadio": "채널을 삭제할 수 있도록 먼저 무전기를 연결하세요.",
-  "communityLeft": "{name}에서 나갔습니다."
+  "communityLeft": "{name}에서 나갔습니다.",
+  "teamLeftOutRadio": "무선 설정은 이 코드에 들어 있지 않습니다. 이 무전기의 값이 코드에 담을 수 있는 범위를 벗어납니다.",
+  "teamLeftOutChannels": "다음 채널은 이름이나 키를 담을 수 없어서 이 코드에 들어 있지 않습니다: {names}"
 }

@@ -42,6 +42,7 @@ import 'package:pointycastle/export.dart';
 
 import '../data/data.dart';
 import '../radio/radio.dart';
+import 'channel_directory.dart' show channelDirectory;
 import 'mesh_links.dart';
 import 'places.dart';
 import 'team_places_store.dart';
@@ -646,8 +647,34 @@ void _openAway(_Job job) {
 
 /// Whether [channel] is the public channel or a hashtag channel, whose
 /// keys anyone can work out. Those are never shared or tracked on.
+///
+/// A hashtag channel's key comes from its name, so one that was renamed
+/// can't be told from a private channel by its name. The well-known
+/// hashtag channels the app lists are still caught, whatever they are
+/// called now.
 bool isOpenChannel(String name, List<int> key) =>
-    _same(key, publicChannelSecret) || _same(key, hashtagSecret(name));
+    _same(key, publicChannelSecret) ||
+    _same(key, hashtagSecret(name)) ||
+    _knownHashtagKeys.any((known) => _same(key, known));
+
+final _knownHashtagKeys = [
+  for (final group in channelDirectory)
+    for (final name in group.names) hashtagSecret(name),
+];
+
+/// What [TeamBundle.fromJson] would drop from [bundle], and so what a code
+/// made from it would be missing: the radio settings when they are outside
+/// what a code carries, and the channels whose name or key can't go in.
+({bool radio, List<String> channels}) teamBundleLeftOut(TeamBundle bundle) {
+  final json = bundle.toJson();
+  return (
+    radio: bundle.radio != null && TeamBundle._radio(json['r']) == null,
+    channels: [
+      for (final c in bundle.channels ?? const <TeamChannel>[])
+        if (TeamBundle._channel([c.name, base64.encode(c.key)]) == null) c.name,
+    ],
+  );
+}
 
 bool _same(List<int> a, List<int> b) {
   if (a.length != b.length) return false;

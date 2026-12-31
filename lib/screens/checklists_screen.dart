@@ -31,14 +31,24 @@ class _ChecklistsScreenState extends ConsumerState<ChecklistsScreen> {
         .addStartersOnce(() => starterChecklists(l10n));
   }
 
+  /// Whether a list is being opened, so a second tap doesn't start a
+  /// second run of it.
+  bool _opening = false;
+
   Future<void> _open(Checklist list) async {
-    final navigator = Navigator.of(context);
-    final run = await ref.read(checklistEditorProvider).startOrResume(list);
-    await navigator.push(
-      MaterialPageRoute<void>(
-        builder: (_) => ChecklistRunScreen(runId: run.id),
-      ),
-    );
+    if (_opening) return;
+    _opening = true;
+    try {
+      final navigator = Navigator.of(context);
+      final run = await ref.read(checklistEditorProvider).startOrResume(list);
+      await navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => ChecklistRunScreen(runId: run.id),
+        ),
+      );
+    } finally {
+      _opening = false;
+    }
   }
 
   void _edit(Checklist? list) => Navigator.of(context).push(

@@ -2,6 +2,7 @@
 library;
 
 import 'places.dart';
+import 'places_io.dart' show maxPlacesReadRoutes, maxPlacesReadWaypoints;
 import 'team_bundle.dart';
 
 /// The phone's own waypoints and routes, as team setup shares and receives
@@ -46,7 +47,9 @@ final class SavedTeamPlaces implements TeamPlaces {
   }) async {
     final added = await _editor.addAll(
       waypoints: [
-        for (final w in waypoints)
+        // A code can hold far more than the lists keep; only so many are
+        // looked at, the same as when a file is read.
+        for (final w in waypoints.take(maxPlacesReadWaypoints))
           if (_onEarth(w.lat, w.lon))
             Waypoint(
               name: w.name,
@@ -57,7 +60,7 @@ final class SavedTeamPlaces implements TeamPlaces {
             ),
       ],
       routes: [
-        for (final r in routes)
+        for (final r in routes.take(maxPlacesReadRoutes))
           if ([
                 for (final p in r.points)
                   if (_onEarth(p.lat, p.lon)) PlacePoint(p.lat, p.lon),

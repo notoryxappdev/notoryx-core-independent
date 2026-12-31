@@ -113,29 +113,40 @@ final class TeamMember {
 bool teamFixIsStale(DateTime at, DateTime now) =>
     now.difference(at) >= teamStaleAfter;
 
+/// How far behind this phone's clock a sender's may be and still be
+/// believed.
+const teamClockTolerance = Duration(minutes: 5);
+
 /// When a stored post says its sender was there. The sender's clock is
-/// used unless it runs ahead of when the post arrived here.
+/// used only when it is at most [teamClockTolerance] behind the moment the
+/// post arrived here, and not ahead of it. A radio whose clock is wrong
+/// would otherwise look hours old the moment it shares.
 DateTime teamPostTime(Message m) {
   final sent = m.sentAt * 1000;
-  return DateTime.fromMillisecondsSinceEpoch(
-    sent > m.storedAt || sent <= 0 ? m.storedAt : sent,
-  );
+  final believed =
+      sent <= m.storedAt &&
+      sent >= m.storedAt - teamClockTolerance.inMilliseconds;
+  return DateTime.fromMillisecondsSinceEpoch(believed ? sent : m.storedAt);
 }
 
 /// Groups tracked positions in [posts] (channel posts, any order) by who
 /// shared them and on which channel. Your own are named [myName]. Sorted
 /// by name. Each trail keeps its newest [trailPoints]; null keeps them all.
+/// Posts that arrived before [since] are left out.
 List<TeamMember> teamMembers(
   List<Message> posts, {
   required String myName,
   int? trailPoints = teamTrailPoints,
+  DateTime? since,
 }) {
+  final from = since?.millisecondsSinceEpoch;
   final found =
       <
         String,
         ({String name, String thread, bool mine, List<TeamFix> trail})
       >{};
   for (final m in posts) {
+    if (from != null && m.storedAt < from) continue;
     final post = parseTeamPost(m.body);
     if (post == null) continue;
     if (m.outgoing &&
@@ -222,12 +233,20 @@ final teamPositionsProvider = StreamProvider.family<List<TeamMember>, String>((
   final db = ref.watch(databaseProvider);
   final myName = ref.watch(radioNameProvider) ?? '';
   ref.watch(_blockListsProvider);
-  final since = ref.read(teamClockProvider)().subtract(teamTrailLength);
+  final clock = ref.read(teamClockProvider);
+  // The day is counted back from now each time the posts are read again,
+  // not from when the app was opened.
   return watchTeamPosts(
     db,
     radioKey,
-    since: since,
-  ).map((posts) => teamMembers(posts, myName: myName));
+    since: clock().subtract(teamTrailLength),
+  ).map(
+    (posts) => teamMembers(
+      posts,
+      myName: myName,
+      since: clock().subtract(teamTrailLength),
+    ),
+  );
 });
 
 /// Whether the map shows the team. On unless turned off.
