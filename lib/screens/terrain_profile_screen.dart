@@ -199,7 +199,9 @@ class FresnelVerdictRow extends StatelessWidget {
       FresnelVerdict.unknown => (
         Icons.help_outline,
         scheme.onSurfaceVariant,
-        l10n.terrainFailed,
+        profile.samples.isEmpty
+            ? l10n.losNoEnds
+            : l10n.losMissing(profile.missing),
       ),
     };
     return Row(

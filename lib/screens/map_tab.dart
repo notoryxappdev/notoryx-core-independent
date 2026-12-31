@@ -23,6 +23,7 @@ import '../app/path_graph.dart';
 import '../app/places.dart';
 import 'manage_actions.dart';
 import 'node_details.dart';
+import 'line_of_sight_screen.dart';
 import 'map_packs_screen.dart';
 import 'zone_alerts_screen.dart';
 import 'track_log_screen.dart';
@@ -324,6 +325,12 @@ class _MapTabState extends ConsumerState<MapTab> {
         tracking ? Icons.radio_button_on : Icons.route,
         tracking ? l10n.recordingTrack : l10n.trackLog,
         () => push(const TrackLogScreen()),
+      ),
+      _MapOption(
+        'map-line-of-sight',
+        Icons.terrain,
+        l10n.lineOfSight,
+        () => push(const LineOfSightScreen()),
       ),
     ];
   }
