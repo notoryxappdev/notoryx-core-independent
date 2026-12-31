@@ -15,6 +15,8 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'map_packs_test.dart' show makePack;
 
+import '../support/test_pictures.dart';
+
 class FakeMapKey implements MapKeyStore {
   FakeMapKey(this.key);
 
@@ -35,8 +37,7 @@ class FakeMapKey implements MapKeyStore {
 }
 
 /// The start of a PNG, then something of its own.
-Uint8List tile(int n) =>
-    Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, n % 256, n ~/ 256]);
+Uint8List tile(int n) => sizedJpeg(n % 1000 + 1, n ~/ 1000 + 1);
 
 const MapAreaPlan plan = (
   name: 'Ridge',

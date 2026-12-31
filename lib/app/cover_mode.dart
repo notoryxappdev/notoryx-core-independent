@@ -65,4 +65,7 @@ const coverHiddenTools = {
   'radios',
   // Tells what this phone connected to, and when.
   'connection-log',
+  // List who is around and how far off, and what was heard when.
+  'field-stats',
+  'signal-stats',
 };

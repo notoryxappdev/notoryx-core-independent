@@ -22,6 +22,7 @@ import 'area_messages_screen.dart';
 import 'contacts_export_screen.dart';
 import 'corridor_preview_screen.dart';
 import 'node_import_screen.dart';
+import 'signal_stats_screen.dart';
 import 'typed_trace_screen.dart';
 import 'area_screen.dart';
 import 'background_layer.dart';
@@ -40,6 +41,7 @@ import 'day_replay_screen.dart';
 import 'diagnostics_screen.dart';
 import 'fhss_screen.dart';
 import 'field_guide_screen.dart';
+import 'field_stats_screen.dart';
 import 'filters_screen.dart';
 import 'fleet_screen.dart';
 import 'hop_names_screen.dart';
@@ -494,6 +496,23 @@ final List<ToolEntry> allTools = [
     icon: Icons.graphic_eq,
     title: (l) => l.noiseFloorHistory,
     page: () => const RadioNoiseScreen(),
+    needsRadio: true,
+  ),
+  ToolEntry(
+    id: 'field-stats',
+    section: ToolSection.network,
+    icon: Icons.query_stats,
+    title: (l) => l.statFieldTitle,
+    subtitle: (l) => l.statFieldSubtitle,
+    page: () => const FieldStatsScreen(),
+  ),
+  ToolEntry(
+    id: 'signal-stats',
+    section: ToolSection.network,
+    icon: Icons.signal_cellular_alt,
+    title: (l) => l.statSignalTitle,
+    subtitle: (l) => l.statSignalSubtitle,
+    page: () => const SignalStatsScreen(),
     needsRadio: true,
   ),
   ToolEntry(

@@ -45,6 +45,7 @@ const _connects = {
   'radio/link/tcp_radio_link.dart': 'radio-wifi',
   'screens/coverage_share_screen.dart': 'coverage',
   'screens/gif_picker.dart': 'gifs',
+  'app/picture_check.dart': 'map',
   'screens/map_tab.dart': 'map',
   'screens/mqtt_server_screen.dart': 'mqtt',
   'screens/sarneg/sarneg_ui.dart': 'map',

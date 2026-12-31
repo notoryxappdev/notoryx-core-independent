@@ -41,7 +41,7 @@
 		<string>bluetooth-central</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>NOTORYX Independent uses the camera to scan contact and channel QR codes.</string>
+	<string>NOTORYX Independent uses the camera to scan contact and channel QR codes, and to take photos you choose to send.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

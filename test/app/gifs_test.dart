@@ -11,7 +11,11 @@ import 'package:notoryx_core/app/gifs.dart';
 import 'package:notoryx_core/app/link_preview.dart';
 import 'package:notoryx_core/data/data.dart';
 
+import '../support/test_pictures.dart';
+
 const _id = '3o7aD2saalBwwftBIY';
+
+final _dots = sizedJpeg(4, 3);
 
 /// A server on this computer that every request goes to instead of the
 /// address it was meant for, as plain HTTP so the test can read it.
@@ -39,7 +43,7 @@ class _StandIn extends HttpOverrides {
 
   static void _picture(HttpResponse response) => response
     ..headers.contentType = ContentType('image', 'webp')
-    ..add([1, 2, 3]);
+    ..add(_dots);
 
   static List<String> _headerNames(HttpRequest request) {
     final names = <String>[];
@@ -319,8 +323,8 @@ void main() {
         response.headers.add('set-cookie', 'who=you; Domain=giphy.com');
         _StandIn._picture(response);
       };
-      expect(await look(_id), [1, 2, 3]);
-      expect(await look('abcdef'), [1, 2, 3]);
+      expect(await look(_id), _dots);
+      expect(await look('abcdef'), _dots);
       expect(giphy.asked, [gifAddress(_id), gifAddress('abcdef')]);
       expect(giphy.headers, hasLength(2));
       for (final sent in giphy.headers) {
@@ -350,7 +354,7 @@ void main() {
       giphy.answer = (r) => r.statusCode = HttpStatus.notFound;
       expect(await look(_id), isNull);
       giphy.answer = _StandIn._picture;
-      expect(await look(_id), [1, 2, 3]);
+      expect(await look(_id), _dots);
       expect(giphy.asked, hasLength(2));
     });
 

@@ -18,6 +18,7 @@ final _reaches = RegExp(
     r'sqlite3\.open\(',
     r'\b(File|Directory)\(',
     r'FilePicker\.',
+    r'ImagePicker\(',
     // Secrets and settings kept by the phone.
     r'FlutterSecureStorage\(',
     'SharedPreferences',
@@ -85,6 +86,19 @@ final class _Harmless extends _How {
 /// Every place that reaches out: file#declaration, how often, and how the
 /// demo stays clear of it.
 const _known = <String, (int, _How)>{
+  'app/field_stats.dart#statsFileSaverProvider': (
+    1,
+    _Replaced('statsFileSaverProvider'),
+  ),
+  'app/photo_making.dart#photoCameraProvider': (
+    1,
+    _Harmless('only asks whether there is a camera'),
+  ),
+  'app/photo_making.dart#photoPickerProvider': (
+    2,
+    _Replaced('photoPickerProvider'),
+  ),
+  'screens/sarneg/sarneg_ui.dart#_SmallMapTilesState': (2, _Gated()),
   'app/support_file.dart#supportFileSaverProvider': (
     1,
     _Replaced('supportFileSaverProvider'),
@@ -373,18 +387,14 @@ const _known = <String, (int, _How)>{
     1,
     _Replaced('backgroundDirProvider'),
   ),
-  'screens/conversation_screen.dart#_ConversationScreenState': (
-    1,
-    _ChecksItself(),
-  ),
   'screens/coverage_share_screen.dart#_CoverageShareScreenState': (1, _Gated()),
   'screens/gif_picker.dart#_GifSheetState': (1, _ChecksItself()),
   'screens/home_screen.dart#_HomeScreenState': (1, _ChecksItself()),
   'screens/map_tab.dart#mapTilesProvider': (1, _ChecksItself()),
   'screens/ota_update_screen.dart#_OtaUpdateScreenState': (7, _Gated()),
   'screens/qr_widgets.dart#_QrScanScreenState': (
-    2,
-    _Harmless('a camera view that keeps nothing'),
+    3,
+    _Harmless('reads a code from the camera or a photo and keeps nothing'),
   ),
   'screens/sarneg/sarneg_ui.dart#SecureSarnegStorage': (1, _Gated()),
   'screens/sarneg/sarneg_ui.dart#_SarnegImportScreenState': (1, _Gated()),

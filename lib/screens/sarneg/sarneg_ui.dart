@@ -10,13 +10,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' show Client;
+import 'package:http/retry.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../l10n/l10n.dart';
 import '../../app/demo_mode.dart';
+import '../../app/map_cache.dart';
 import '../../app/no_screenshots.dart';
+import '../../app/picture_check.dart';
 import '../demo_gate.dart';
 import 'sarneg.dart';
 import 'secret_clipboard.dart';
@@ -1290,6 +1294,37 @@ class _SarnegDecodeLineState extends State<SarnegDecodeLine> {
 /// Package name sent with map tile requests.
 const String _tileAgent = 'com.bastionmesh.notoryx_core';
 
+/// The tiles of the small map, checked like those of the big one.
+class _SmallMapTiles extends StatefulWidget {
+  const _SmallMapTiles();
+
+  @override
+  State<_SmallMapTiles> createState() => _SmallMapTilesState();
+}
+
+class _SmallMapTilesState extends State<_SmallMapTiles> {
+  final _client = CheckedTileClient(RetryClient(Client()));
+  late final _tiles = NetworkTileProvider(
+    httpClient: _client,
+    cachingProvider: KeepStaleTiles(
+      BuiltInMapCachingProvider.getOrCreateInstance(),
+    ),
+  );
+
+  @override
+  void dispose() {
+    _client.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => TileLayer(
+    urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    userAgentPackageName: _tileAgent,
+    tileProvider: _tiles,
+  );
+}
+
 /// Shows [point] on a small map, with its coordinates and a copy button.
 Future<void> showSarnegMap(BuildContext context, (double, double) point) {
   final t = _t(context);
@@ -1313,11 +1348,7 @@ Future<void> showSarnegMap(BuildContext context, (double, double) point) {
                   child: FlutterMap(
                     options: MapOptions(initialCenter: at, initialZoom: 14),
                     children: [
-                      TileLayer(
-                        urlTemplate:
-                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                        userAgentPackageName: _tileAgent,
-                      ),
+                      const _SmallMapTiles(),
                       MarkerLayer(
                         markers: [
                           Marker(

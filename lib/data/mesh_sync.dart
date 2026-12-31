@@ -8,7 +8,10 @@ import 'package:crypto/crypto.dart';
 import '../app/channel_conflicts.dart';
 import '../app/open_check_ins.dart';
 import '../app/region_tag.dart';
+import '../radio/protocol/airtime.dart';
+import '../radio/protocol/colour_photo.dart';
 import '../radio/protocol/mesh_photo.dart';
+import '../radio/protocol/photo_sets.dart';
 import '../radio/protocol/open_check_in.dart';
 import '../radio/protocol/region_scope.dart';
 import '../radio/protocol/signed_post.dart';
@@ -109,6 +112,32 @@ const maxDirectTextBytes = 159;
 
 /// What the app knows once a radio is connected and synced.
 typedef ConnectedRadio = ({String key, SelfInfo self, DeviceInfo device});
+
+/// Why a photo doesn't go out, or not any further.
+enum PhotoStop {
+  /// This phone is calling for help, and the air belongs to that.
+  calling,
+
+  /// The chat was limited to an area, which photos can't keep to.
+  limited,
+}
+
+/// Asked before each packet of a photo: a reason to stop, or null to go on.
+typedef PhotoHold = PhotoStop? Function();
+
+/// A photo was held up by its [PhotoHold].
+final class PhotoStopped implements Exception {
+  const PhotoStopped(this.why);
+
+  final PhotoStop why;
+
+  @override
+  String toString() => 'PhotoStopped: ${why.name}';
+}
+
+/// How much of a photo is out: [done] packets, its caption first, of that
+/// and [pieces] more. Each piece says there are [count] of them.
+typedef _PhotoLeft = ({int done, int pieces, int count});
 
 /// Keeps the [MeshStore] in step with one connected radio. On [start] it
 /// downloads contacts, channels and queued messages; afterwards it saves
@@ -238,6 +267,8 @@ class MeshSync {
     if (accept != null) await accept(key);
     await _store.rememberRadio(started.self);
     await _store.failStalePending(key);
+    // Before anything can go out.
+    await _clearLeftRegion(key);
     _radio = (key: key, self: started.self, device: started.device);
     // Before anyone can send: a scan may have left the radio elsewhere.
     if (await radioMayBeAway(_store, key)) _session.away = AwayReason.notBack;
@@ -247,6 +278,7 @@ class MeshSync {
     final fetched = await _session.fetchChannels(slots);
     await _noteChannelMismatches(key, fetched, slots);
     await _holdMovedPosts(key, fetched);
+    await _dropLostPhotos(key, [for (final c in fetched) c.secret]);
     await _store.saveChannels(key, fetched);
 
     for (final event in List.of(_early)) {
@@ -461,7 +493,15 @@ class MeshSync {
   /// not at all: if they aren't known any more, or this radio can't keep to
   /// them, it stays failed and this throws [AreaLimitLost]. Any other channel
   /// post goes out in [region], or to the whole mesh when that is null.
-  Future<void> resend(int id, {String? region}) async {
+  ///
+  /// A photo goes on from the piece it stopped at, as [sendPhoto] does, with
+  /// [hold] and [gap].
+  Future<void> resend(
+    int id, {
+    String? region,
+    PhotoHold? hold,
+    Duration gap = photoGap,
+  }) async {
     final key = _requireKey();
     final message = await _store.message(id);
     if (message == null ||
@@ -471,6 +511,14 @@ class MeshSync {
       return;
     }
     final target = message.thread.substring(2);
+    if (message.kind == MessageKind.channel &&
+        anyPhotoIdIn(message.body) != null) {
+      final asked = hold ?? () => null;
+      if (asked() case final why?) throw PhotoStopped(why);
+      await _store.markPending(id);
+      await _sendPhotoPost(id, region: region, hold: asked, gap: gap);
+      return;
+    }
     if (message.kind == MessageKind.channel) {
       final area = await _store.areaOf(id);
       if (area != null &&
@@ -740,7 +788,25 @@ class MeshSync {
     final key = _requireKey();
     await _session.run(SetChannel(index: slot, name: name, secret: secret));
     await _dropMismatch(key, slot);
-    await _store.saveChannels(key, await _session.fetchChannels(channelSlots));
+    final fetched = await _session.fetchChannels(channelSlots);
+    await _dropLostPhotos(key, [for (final c in fetched) c.secret]);
+    await _store.saveChannels(key, fetched);
+  }
+
+  /// A photo belongs to its channel's key and goes with it: only those of
+  /// [secrets], the channels there are now, stay. So do those of a channel
+  /// this device still keeps to put it back, other than the one for [given].
+  Future<void> _dropLostPhotos(
+    String key,
+    List<List<int>> secrets, {
+    int? given,
+  }) async {
+    final kept = decodeMismatches(await _store.setting(mismatchKey(key)));
+    await _store.keepPhotosOf(key, [
+      ...secrets,
+      for (final m in kept)
+        if (m.mine.slot != given) m.mine.secret,
+    ]);
   }
 
   /// Keeps aside every slot where the radio no longer holds what this
@@ -811,7 +877,12 @@ class MeshSync {
   }
 
   /// Keeps what the radio has in [slot]; this device's old copy goes.
-  Future<void> keepRadioChannel(int slot) => _dropMismatch(_requireKey(), slot);
+  Future<void> keepRadioChannel(int slot) async {
+    final key = _requireKey();
+    final now = [for (final c in await _store.channels(key)) c.secret];
+    await _dropLostPhotos(key, now, given: slot);
+    await _dropMismatch(key, slot);
+  }
 
   /// Writes this device's saved copy of [slot] back to the radio.
   Future<void> restoreSavedChannel(int slot) async {
@@ -1309,23 +1380,10 @@ class MeshSync {
     DateTime? now,
   }) async {
     final sentAt = _seconds(now);
-    // In turn with other posts, for the same reason as in [_post].
-    final before = _posting;
-    final turn = Completer<void>();
-    _posting = turn.future;
-    await before;
-    try {
-      final scoped = region != null && await _setScope(regionKey(region));
-      try {
-        await _session.run(
-          SendChannelText(channel: slot, text: text, timestamp: sentAt),
-        );
-      } finally {
-        if (scoped) await _setScope(null);
-      }
-    } finally {
-      turn.complete();
-    }
+    await _runIn(
+      region,
+      SendChannelText(channel: slot, text: text, timestamp: sentAt),
+    );
     return sentAt;
   }
 
@@ -1337,33 +1395,49 @@ class MeshSync {
     String? region,
     bool signed = false,
   }) async {
-    // One post at a time: a second one must not go out under the first
-    // one's region, or clear it too early.
-    final before = _posting;
-    final turn = Completer<void>();
-    _posting = turn.future;
-    await before;
-    final bool scoped;
-    try {
-      scoped = region != null && await _setScope(regionKey(region));
-      try {
-        await _session.run(command);
-      } finally {
-        // Direct messages and SOS must never pick up the region.
-        if (scoped) await _setScope(null);
-      }
-    } finally {
-      turn.complete();
+    if (await _runIn(region, command)) {
+      await _store.setMessageRegion(id, region!);
     }
-    if (scoped) await _store.setMessageRegion(id, region);
     await _store.markSent(id);
     // The post is out. Signing follows on its own, so it never holds up an
     // SOS, and a failed signature can't make the post look unsent.
     if (signed) _signLater(id, command.channel, command.timestamp, text);
   }
 
-  /// Done when the channel post now going out, region and all, is out.
-  Future<void> _posting = Future.value();
+  /// Sends [command] in [region], or to the whole mesh without one. The
+  /// session keeps everything else out of the region: direct messages and
+  /// SOS must never pick it up. Says whether the radio took the region.
+  Future<bool> _runIn(String? region, RadioCommand command) async {
+    if (region == null) {
+      await _session.run(command);
+      return false;
+    }
+    if (!_regionNoted) {
+      // The link or the app can go before the region is cleared, so the
+      // next connection clears it first.
+      await _store.saveSetting(_regionLeftKey(_requireKey()), 'on');
+      _regionNoted = true;
+    }
+    return _session.runInRegion(command, regionKey(region));
+  }
+
+  bool _regionNoted = false;
+
+  static String _regionLeftKey(String key) => 'region_left:$key';
+
+  /// Takes the radio out of a region an earlier connection may have left it
+  /// in.
+  Future<void> _clearLeftRegion(String key) async {
+    if (await _store.setting(_regionLeftKey(key)) == null) return;
+    try {
+      await _session.run(const SetFloodScope(null));
+    } on RadioRejected {
+      // It doesn't know regions, so it is in none.
+    } on RadioTimeout {
+      return; // Tried again on the next connection.
+    }
+    await _store.removeSetting(_regionLeftKey(key));
+  }
 
   void _signLater(int id, int slot, int sentAt, String text) => unawaited(
     _signPost(id, slot, sentAt, text).catchError((Object e) {
@@ -1504,33 +1578,284 @@ class MeshSync {
     return id;
   }
 
-  /// Sends [jpeg] to channel [slot]: a caption post first, then the pieces,
-  /// [gap] apart so they don't crowd the channel. The photo is stored here
-  /// too, so it shows in this chat.
+  /// Sends the grey photo [jpeg] to channel [slot], in [region] if one is
+  /// given: a caption post first, then the pieces, at least [gap] apart so
+  /// they don't crowd the channel. The photo is stored here too, so it
+  /// shows in this chat, as going out until the last piece is.
+  ///
+  /// [hold] is asked before every packet; once it gives a reason the photo
+  /// stops and this throws [PhotoStopped]. One that stops partway, for that
+  /// or anything else, is marked failed, and [resend] sends the rest. A
+  /// network scan is waited out.
   Future<void> sendPhoto(
     int slot,
     Uint8List jpeg, {
-    Duration gap = const Duration(milliseconds: 1500),
+    required PhotoHold hold,
+    String? region,
+    Duration gap = photoGap,
+  }) {
+    final id = newPhotoId();
+    return _sendNewPhoto(
+      slot,
+      id: id,
+      caption: photoCaption(id),
+      colour: false,
+      pieces: photoChunks(id, jpeg),
+      region: region,
+      hold: hold,
+      gap: gap,
+    );
+  }
+
+  /// Like [sendPhoto] for a colour photo from `encodeColourPhoto`, with a
+  /// piece more that makes up for a lost one when [recovery] is set.
+  Future<void> sendColourPhoto(
+    int slot,
+    Uint8List stream, {
+    required PhotoHold hold,
+    bool recovery = true,
+    String? region,
+    Duration gap = photoGap,
+  }) {
+    final id = newPhotoId();
+    return _sendNewPhoto(
+      slot,
+      id: id,
+      caption: colourCaption(id),
+      colour: true,
+      pieces: colourPieces(id, stream, recovery: recovery),
+      region: region,
+      hold: hold,
+      gap: gap,
+    );
+  }
+
+  /// The least time between two pieces of a photo.
+  static const photoGap = Duration(milliseconds: 1500);
+
+  /// How long a photo waits for the radio to come back from a scan.
+  static const photoScanWait = Duration(minutes: 30);
+
+  Future<List<int>?> _channelSecret(String key, int slot) async =>
+      (await _store.channels(key))
+          .where((c) => c.slot == slot)
+          .firstOrNull
+          ?.secret;
+
+  Future<void> _sendNewPhoto(
+    int slot, {
+    required int id,
+    required String caption,
+    required bool colour,
+    required List<Uint8List> pieces,
+    required String? region,
+    required PhotoHold hold,
+    required Duration gap,
   }) async {
     final key = _requireKey();
-    final id = newPhotoId();
-    final chunks = photoChunks(id, jpeg);
-    for (final c in chunks) {
-      final p = parsePhotoChunk(c)!;
-      await _store.savePhotoChunk(key, id, p.index, p.count, p.data);
+    final secret = await _channelSecret(key, slot);
+    if (secret == null) throw ArgumentError.value(slot, 'slot', 'no channel');
+    if (hold() case final why?) throw PhotoStopped(why);
+    final message = await _store.saveOutgoing(
+      key,
+      thread: Threads.channel(slot),
+      body: caption,
+      sentAt: _seconds(null),
+    );
+    final file = photoFileKey(secret, id, colour: colour);
+    for (final piece in pieces) {
+      final p = (colour ? parseColourPiece : parsePhotoChunk)(piece)!;
+      await _store.savePhotoChunk(key, file, p.index, p.count, p.data);
     }
-    await sendChannel(slot, photoCaption(id));
-    for (final c in chunks) {
-      await Future<void>.delayed(gap);
-      await _session.run(
+    await _setPhotoLeft(key, message, (
+      done: 0,
+      pieces: pieces.length,
+      count: pieces.last[pieceCountAt],
+    ));
+    await _sendPhotoPost(message, region: region, hold: hold, gap: gap);
+  }
+
+  Future<void> _photoTurn = Future.value();
+
+  /// Sends what is left of the photo whose caption is message [id], one
+  /// photo at a time. The message is sent once all of it is out, and failed
+  /// when it stops before that.
+  Future<void> _sendPhotoPost(
+    int id, {
+    required String? region,
+    required PhotoHold hold,
+    required Duration gap,
+  }) async {
+    final before = _photoTurn;
+    final turn = Completer<void>();
+    _photoTurn = turn.future;
+    await before;
+    try {
+      await _sendPhotoRest(id, region: region, hold: hold, gap: gap);
+    } on Object {
+      await _store.markFailed(id);
+      rethrow;
+    } finally {
+      turn.complete();
+    }
+  }
+
+  Future<void> _sendPhotoRest(
+    int id, {
+    required String? region,
+    required PhotoHold hold,
+    required Duration gap,
+  }) async {
+    final key = _requireKey();
+    final message = await _store.message(id);
+    if (message == null) return; // Deleted while it waited.
+    final slot = int.parse(message.thread.substring(2));
+    final secret = await _channelSecret(key, slot);
+    if (secret == null) throw StateError('the channel is gone');
+    final colour = colourPhotoIdIn(message.body) != null;
+    final photo = anyPhotoIdIn(message.body)!;
+    // What was made here was stored first.
+    final stored = [
+      for (final c in await _store.photoChunks(
+        key,
+        photoFileKey(secret, photo, colour: colour),
+      ))
+        if (storedPiece(c.idx, c.count, c.data) case final p
+            when p.variant == 0)
+          p,
+    ];
+    var left = (await _photosLeft(key))[id];
+    if (left == null) {
+      // One that failed before there was a note of how far it came.
+      final count = stored.firstOrNull?.count ?? 0;
+      left = (
+        done: 0,
+        pieces: stored.where((p) => p.count == count).length,
+        count: count,
+      );
+    }
+    final (:done, :pieces, :count) = left;
+    final data = {
+      for (final p in stored)
+        if (p.count == count) p.index: p.data,
+    };
+    if (pieces < 1 ||
+        Iterable<int>.generate(pieces).any((i) => data[i] == null)) {
+      throw StateError('the photo is no longer here');
+    }
+
+    // Runs [send] once the radio is there and nothing holds the photo up.
+    // False when it was deleted meanwhile.
+    Future<bool> next(RadioCommand command) async {
+      while (true) {
+        await _untilPhotoMayGo(hold);
+        // Someone may have put another channel there in the meantime.
+        final now = await _channelSecret(key, slot);
+        if (now == null || !_sameBytes(now, secret)) {
+          throw StateError('the channel is gone');
+        }
+        if (await _store.message(id) == null) return false;
+        if (hold() case final why?) throw PhotoStopped(why);
+        try {
+          if (await _runIn(region, command) && command is SendChannelText) {
+            await _store.setMessageRegion(id, region!);
+          }
+          return true;
+        } on RadioAway {
+          continue; // A scan began just now.
+        }
+      }
+    }
+
+    // [done] counts the caption too.
+    if (done == 0) {
+      final post = SendChannelText(
+        channel: slot,
+        text: await _onAir(message.thread, message.body),
+        timestamp: message.sentAt,
+      );
+      if (!await next(post)) return _setPhotoLeft(key, id, null);
+      await _setPhotoLeft(key, id, (done: 1, pieces: pieces, count: count));
+    }
+    for (var i = math.max(done - 1, 0); i < pieces; i++) {
+      final piece = photoPiece(photo, i, count, data[i]!, colour: colour);
+      // Some radios keep still after a packet for as long as it took. Going
+      // any faster would fill up the radio's own queue, and whatever is
+      // sent next, an SOS too, would wait behind that.
+      final airtime = loraAirtime(
+        channelDataPacketBytes(piece.length, region: region != null),
+        _radio!.self,
+      );
+      final wait = gap == Duration.zero
+          ? gap
+          : airtime * 2 + const Duration(milliseconds: 500);
+      await Future<void>.delayed(wait > gap ? wait : gap);
+      final sent = await next(
         SendChannelData(
           channel: slot,
           dataType: signedPostDataType,
-          payload: c,
+          payload: piece,
         ),
       );
+      if (!sent) return _setPhotoLeft(key, id, null);
+      await _setPhotoLeft(
+        key,
+        id,
+        i + 1 == pieces ? null : (done: i + 2, pieces: pieces, count: count),
+      );
+    }
+    await _store.markSent(id);
+  }
+
+  /// Waits until the radio is back from a scan, or throws when [hold] stops
+  /// the photo or it takes too long.
+  Future<void> _untilPhotoMayGo(PhotoHold hold) async {
+    const step = Duration(seconds: 5);
+    for (var waited = Duration.zero; ; waited += step) {
+      if (hold() case final why?) throw PhotoStopped(why);
+      if (_stopped || _session.isClosed) throw const RadioDisconnected();
+      if (_session.away == null) return;
+      if (waited >= photoScanWait) throw const RadioAway();
+      await _session.untilHome(step);
     }
   }
+
+  static String _photosLeftKey(String key) => 'photos_left:$key';
+
+  /// How far the photos went that aren't all out, by message id.
+  Future<Map<int, _PhotoLeft>> _photosLeft(String key) async =>
+      _decodePhotosLeft(await _store.setting(_photosLeftKey(key)));
+
+  static Map<int, _PhotoLeft> _decodePhotosLeft(String? raw) {
+    if (raw == null) return {};
+    try {
+      return {
+        for (final e in (jsonDecode(raw) as Map<String, Object?>).entries)
+          if (e.value case [final int done, final int pieces, final int count])
+            int.parse(e.key): (done: done, pieces: pieces, count: count),
+      };
+    } on Object {
+      return {};
+    }
+  }
+
+  /// Unfinished photos remembered; of older ones, all of it goes again.
+  static const _photosLeftKept = 50;
+
+  Future<void> _setPhotoLeft(String key, int id, _PhotoLeft? left) =>
+      _store.changeSetting(_photosLeftKey(key), (raw) {
+        final all = _decodePhotosLeft(raw)..remove(id);
+        if (left != null) all[id] = left;
+        final kept = all.entries.skip(
+          math.max(all.length - _photosLeftKept, 0),
+        );
+        return kept.isEmpty
+            ? null
+            : jsonEncode({
+                for (final MapEntry(:key, value: l) in kept)
+                  '$key': [l.done, l.pieces, l.count],
+              });
+      });
 
   /// Has the radio sign [data] with its own key.
   Future<Uint8List> sign(List<int> data) async {
@@ -1610,16 +1935,6 @@ class MeshSync {
     await _store.setSignature(post.id, toHex(s.signer), valid: valid);
   }
 
-  /// Whether the radio accepted scope [key].
-  Future<bool> _setScope(Uint8List? key) async {
-    try {
-      await _session.run(SetFloodScope(key));
-      return true;
-    } on Object {
-      return false;
-    }
-  }
-
   /// Remembers which region a heard post was in, so the message can be
   /// tagged when the radio hands it over.
   Future<void> _noteRegion(String key, RxLog log) async {
@@ -1682,11 +1997,15 @@ class MeshSync {
             await _checkSignature(key, event.channel, waiting);
           }
         }
-      case ChannelData(:final dataType, :final payload)
+      case ChannelData(:final channel, :final dataType, :final payload)
           when dataType == signedPostDataType &&
-              parsePhotoChunk(payload) != null:
-        final c = parsePhotoChunk(payload)!;
-        await _store.savePhotoChunk(key, c.id, c.index, c.count, c.data);
+              (parsePhotoChunk(payload) ?? parseColourPiece(payload)) != null:
+        final grey = parsePhotoChunk(payload);
+        final c = grey ?? parseColourPiece(payload)!;
+        final secret = await _channelSecret(key, channel);
+        if (secret == null) break;
+        final file = photoFileKey(secret, c.id, colour: grey == null);
+        await _store.savePhotoChunk(key, file, c.index, c.count, c.data);
       case ChannelData(:final channel, :final dataType, :final payload)
           when dataType == signedPostDataType:
         final s = decodePostSignature(payload);

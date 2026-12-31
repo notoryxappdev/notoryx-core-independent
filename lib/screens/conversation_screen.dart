@@ -3,7 +3,6 @@ import 'dart:async';
 import '../widgets/backdrop.dart';
 import 'background_layer.dart';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -42,7 +41,7 @@ import '../app/translate.dart';
 import '../app/shared_items.dart';
 import '../app/team_tracking.dart' show parseTeamPost;
 import '../data/data.dart';
-import '../radio/protocol/mesh_photo.dart';
+import '../radio/protocol/colour_photo.dart' show anyPhotoIdIn;
 import '../radio/radio.dart';
 import '../theme/core_palette.dart';
 import 'area_messages_screen.dart' show areaKmLabel;
@@ -74,6 +73,7 @@ import '../widgets/linked_text.dart';
 import '../widgets/notice.dart';
 import 'link_preview_card.dart';
 import 'mesh_photo_view.dart';
+import 'photo_composer_screen.dart';
 import 'sarneg/sarneg.dart';
 import 'sarneg/sarneg_ui.dart';
 import '../app/demo_mode.dart';
@@ -90,6 +90,10 @@ class ConversationScreen extends ConsumerStatefulWidget {
   final String thread;
   final String title;
   final bool isChannel;
+
+  /// Lets the next photo go without the wait after the last one.
+  @visibleForTesting
+  static void forgetLastPhoto() => _ConversationScreenState._lastPhoto = null;
 
   @override
   ConsumerState<ConversationScreen> createState() => _ConversationScreenState();
@@ -256,7 +260,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
               ListTile(
                 leading: const Icon(Icons.photo_outlined),
                 title: Text(context.l10n.photo),
-                subtitle: Text(context.l10n.photoSubtitle),
+                subtitle: Text(context.l10n.cphotoSubtitle),
                 onTap: () => Navigator.pop(context, 'photo'),
               ),
             ListTile(
@@ -592,8 +596,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   /// When this app last sent a photo, to keep to one every 5 minutes.
   static DateTime? _lastPhoto;
 
-  /// Picks a picture, shrinks it for the mesh, shows what it costs, and
-  /// sends it on this channel if the person agrees.
+  /// Lets the person pick a photo and see what it costs, and sends it on
+  /// this channel if they agree.
   Future<void> _sendPhoto() async {
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
@@ -602,6 +606,11 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       return;
     }
     if (_refusedByLimit()) return;
+    final hold = _photoHold(widget.thread);
+    if (hold() == PhotoStop.calling) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.cphotoCalling)));
+      return;
+    }
     final last = _lastPhoto;
     if (last != null &&
         DateTime.now().difference(last) < const Duration(minutes: 5)) {
@@ -612,52 +621,75 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       ref.read(demoRefusalsProvider.notifier).add();
       return;
     }
-    final file = await FilePicker.pickFile(type: FileType.image);
-    if (file == null || !mounted) return;
-    final source = await file.readAsBytes();
-    final jpg = encodeMeshPhoto(source);
+    final navigator = Navigator.of(context);
+    final region = await sendRegionForThread(
+      _store,
+      ref.read(radioKeyProvider),
+      widget.thread,
+    );
     if (!mounted) return;
-    if (jpg == null) {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.photoNotImage)));
-      return;
-    }
-    final packets = photoChunks(0, jpg).length;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.sendPhotoTitle),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Image.memory(jpg, width: 192, filterQuality: FilterQuality.medium),
-            const SizedBox(height: 12),
-            Text(l10n.sendPhotoBody(jpg.length, packets)),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.send),
-          ),
-        ],
+    final photo = await navigator.push(
+      MaterialPageRoute<PhotoToSend>(
+        builder: (_) => PhotoComposerScreen(inRegion: region != null),
       ),
     );
+    if (!mounted) return;
+    final ok = photo != null;
     final state = ref.read(connectionProvider);
     if (ok != true || !mounted || state is! Connected) return;
     if (_refusedByLimit()) return;
+    if (hold() case final why?) {
+      messenger.showSnackBar(SnackBar(content: Text(_stopText(l10n, why))));
+      return;
+    }
     _lastPhoto = DateTime.now();
     messenger.showSnackBar(SnackBar(content: Text(l10n.sendingPhoto)));
     try {
-      await state.sync.sendPhoto(int.parse(widget.thread.substring(2)), jpg);
-    } on Object {
+      final slot = int.parse(widget.thread.substring(2));
+      final (:bytes, :colour, :recovery) = photo!;
+      await (colour
+          ? state.sync.sendColourPhoto(
+              slot,
+              bytes,
+              recovery: recovery,
+              region: region,
+              hold: hold,
+            )
+          : state.sync.sendPhoto(slot, bytes, region: region, hold: hold));
+    } on ArgumentError {
+      // The channel is gone, so there is nothing to go on with.
       messenger.showSnackBar(
         SnackBar(content: Text(l10n.theRadioCouldNotSendIt)),
       );
+    } on Object catch (e) {
+      final why = e is PhotoStopped && e.why == PhotoStop.calling
+          ? '${l10n.cphotoCalling} '
+          : '';
+      messenger.showSnackBar(
+        SnackBar(content: Text('$why${l10n.cphotoStopped}')),
+      );
     }
+  }
+
+  static String _stopText(AppLocalizations l10n, PhotoStop why) =>
+      switch (why) {
+        PhotoStop.calling => l10n.cphotoCalling,
+        PhotoStop.limited => l10n.areaCantLimit,
+      };
+
+  /// What stops a photo to [thread]. It can still be going out after this
+  /// page is closed, so it doesn't lean on the page.
+  PhotoHold _photoHold(String thread) {
+    final app = ProviderScope.containerOf(context, listen: false);
+    return () {
+      if ((app.read(safetyProvider).value?.sosActive ?? false) ||
+          app
+              .read(callingForHelpProvider)
+              .isOn(app.read(safetyClockProvider)())) {
+        return PhotoStop.calling;
+      }
+      return app.read(chatLimitedProvider(thread)) ? PhotoStop.limited : null;
+    };
   }
 
   Future<void> _toggleCompression(bool on) async {
@@ -841,7 +873,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final channel = message.kind == MessageKind.channel;
     // Channel posts are blocked and reported by the name in front of them.
     final named = !channel || (message.senderName ?? '').trim().isNotEmpty;
-    final isPhoto = photoIdIn(message.body) != null;
+    final isPhoto = anyPhotoIdIn(message.body) != null;
     final isPicture = isPhoto || gifIdIn(message.body) != null;
     final action = await showMessageActions(
       context,
@@ -950,6 +982,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final state = ref.read(connectionProvider);
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
+    final hold = _photoHold(message.thread);
     try {
       if (message.status != MessageStatus.held) {
         if (state is Connected) {
@@ -960,6 +993,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
               message.radioKey,
               message.thread,
             ),
+            hold: hold,
           );
         }
       } else if (state is Connected) {
@@ -970,6 +1004,13 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     } on ArgumentError {
       messenger.showSnackBar(
         SnackBar(content: Text(l10n.thatMessageIsTooLongTo)),
+      );
+    } on PhotoStopped catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(_stopText(l10n, e.why))));
+    } on StateError {
+      // The photo or its channel is gone from here.
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.theRadioCouldNotSendIt)),
       );
     } on RadioAway {
       messenger.showSnackBar(SnackBar(content: Text(l10n.netWaitsForHome)));
@@ -1784,8 +1825,12 @@ class _Bubble extends StatelessWidget {
                             name: quoted.name,
                             body: previewText(quoted.body),
                           ),
-                        if (photoIdIn(body) case final id?)
-                          MeshPhotoView(id: id)
+                        if (anyPhotoIdIn(body) != null)
+                          MeshPhotoView(
+                            caption: body,
+                            thread: message.thread,
+                            storedAt: message.storedAt,
+                          )
                         else if (gifIdIn(body) case final id?)
                           GifView(id: id)
                         else if (parseTeamPost(body) != null)

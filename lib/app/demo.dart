@@ -35,6 +35,7 @@ import 'coverage_targets.dart';
 import 'deep_link_handler.dart';
 import 'demo_mode.dart';
 import 'elevation.dart';
+import 'field_stats.dart' show statsFileSaverProvider;
 import 'fleet_radio.dart';
 import 'grid.dart';
 import 'keep_alive.dart';
@@ -44,6 +45,7 @@ import 'map_download.dart';
 import 'mqtt_bridge.dart';
 import 'network_stats_sharing.dart';
 import 'notifications.dart';
+import 'photo_making.dart' show photoPickerProvider;
 import 'radio_connector.dart';
 import 'repeater_logins.dart';
 import 'rule_web.dart';
@@ -234,9 +236,16 @@ List<Override> demoOverrides(
   nodeFilePickerProvider.overrideWith(_noFile),
   nodePhotoPickerProvider.overrideWith(_noFile),
   backgroundPhotoPickerProvider.overrideWith(_noFile),
+  photoPickerProvider.overrideWith(
+    (ref) => ({required camera}) async {
+      demoRefuses(ref);
+      return null;
+    },
+  ),
   placesFilePickerProvider.overrideWith(_noFile),
   wardriveFilePickerProvider.overrideWith(_noFile),
   checklistFileSaverProvider.overrideWith(_notSaved),
+  statsFileSaverProvider.overrideWith(_notSaved),
   contactsFileSaverProvider.overrideWith(_notSaved),
   coverageFileSaverProvider.overrideWith(_notSaved),
   reportFileSaverProvider.overrideWith(_notSaved),

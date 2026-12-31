@@ -845,6 +845,8 @@ void main() {
         'mqtt': 'MQTT bridge',
         'radios': 'Radios',
         'connection-log': 'Connection log',
+        'field-stats': 'Field statistics',
+        'signal-stats': 'Signal statistics',
       };
       expect(hidden.keys.toSet(), coverHiddenTools);
       for (final MapEntry(:key, :value) in hidden.entries) {

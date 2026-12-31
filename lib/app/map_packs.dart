@@ -21,6 +21,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'connection.dart';
 import 'demo_mode.dart';
+import 'picture_check.dart';
 
 /// Setting holding the file name of the pack in use, or nothing.
 const activeMapPackSetting = 'map_pack_active';
@@ -222,7 +223,9 @@ class MapPackTileProvider extends TileProvider {
             'WHERE zoom_level = ? AND tile_column = ? AND tile_row = ?',
           );
       final rows = query.select([c.z, c.x, row]);
-      return rows.isEmpty ? null : rows.first['tile_data'] as Uint8List?;
+      return rows.isEmpty
+          ? null
+          : checkedTile(rows.first['tile_data'] as Uint8List?);
     } on SqliteException {
       return null; // Deleted or damaged since: the online tiles are used.
     }

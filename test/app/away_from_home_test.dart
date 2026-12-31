@@ -122,6 +122,20 @@ void main() {
     expect(away(), AwayReason.scanning);
   }
 
+  test('an SOS goes before posts that wait for the radio', () async {
+    await open();
+    final posts = [
+      for (var i = 0; i < 20; i++)
+        app.sync.sendChannel(0, 'post $i', region: 'ny'),
+    ];
+    final sos = safety().sendSos();
+    expect(await sos, isTrue);
+    final at = sent.indexWhere((s) => s.$2.startsWith('SOS'));
+    expect(at, lessThan(15));
+    await Future.wait(posts);
+    expect(sent, hasLength(21));
+  });
+
   test('an SOS ends the scan and goes out on the home network', () async {
     await open();
     await scanning();

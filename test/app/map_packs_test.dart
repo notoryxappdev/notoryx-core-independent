@@ -5,6 +5,9 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/map_packs.dart';
+
+import '../support/test_pictures.dart';
+
 import 'package:sqlite3/sqlite3.dart';
 
 /// Writes a small raster MBTiles file with one tile per [tiles] entry
@@ -32,12 +35,15 @@ String makePack(
       z,
       x,
       (1 << z) - 1 - y,
-      Uint8List.fromList([z, x, y]),
+      _tile(z, x, y),
     ]);
   }
   db.close();
   return path;
 }
+
+/// A tile that says which one it is by its size.
+Uint8List _tile(int z, int x, int y) => sizedJpeg(z * 100 + x, y + 1);
 
 class _Fallback extends TileProvider {
   int asked = 0;
@@ -57,6 +63,15 @@ class _Fallback extends TileProvider {
 }
 
 void main() {
+  test('a tile in a pack that is no sensible picture is left out', () {
+    final packs = Directory.systemTemp.createTempSync('packs');
+    addTearDown(() => packs.delete(recursive: true));
+    final path = makePack(packs, 'big.mbtiles', tiles: [(12, 2, 1)]);
+    final provider = MapPackTileProvider(path, _Fallback());
+    addTearDown(provider.dispose);
+    expect(provider.tile(const TileCoordinates(2, 1, 12)), isNull);
+  });
+
   late Directory dir;
   setUp(() async => dir = await Directory.systemTemp.createTemp('packs'));
   tearDown(() => dir.delete(recursive: true));
@@ -118,7 +133,7 @@ void main() {
     final path = makePack(dir, 'ridge.mbtiles', tiles: [(3, 2, 1)]);
     final fallback = _Fallback();
     final provider = MapPackTileProvider(path, fallback);
-    expect(provider.tile(const TileCoordinates(2, 1, 3)), [3, 2, 1]);
+    expect(provider.tile(const TileCoordinates(2, 1, 3)), _tile(3, 2, 1));
     expect(provider.tile(const TileCoordinates(2, 6, 3)), isNull);
     final layer = TileLayer(urlTemplate: 'x');
     expect(
