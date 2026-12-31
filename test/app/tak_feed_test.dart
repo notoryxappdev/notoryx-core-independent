@@ -300,6 +300,8 @@ void main() {
     late List<FakeTakSocket> sockets;
     late List<void Function()> ticks;
     late List<bool> cancelled;
+    late List<({Duration wait, void Function() then})> laters;
+    late List<bool> groupLock;
     late DateTime clock;
     Object? openError;
     var canJoin = true;
@@ -323,6 +325,12 @@ void main() {
           cancelled.add(false);
           return _FakeTimer(() => cancelled[index] = true);
         }),
+        takDelayProvider.overrideWithValue((wait, then) {
+          final later = (wait: wait, then: then);
+          laters.add(later);
+          return _FakeTimer(() => laters.remove(later));
+        }),
+        takGroupLockProvider.overrideWithValue(groupLock.add),
       ],
     );
 
@@ -331,6 +339,8 @@ void main() {
       sockets = [];
       ticks = [];
       cancelled = [];
+      laters = [];
+      groupLock = [];
       openError = null;
       canJoin = true;
       db = MeshDatabase.inMemory();
@@ -385,6 +395,15 @@ void main() {
 
     TakSendStatus status() => container.read(takSendStatusProvider);
     TakHeard heard() => container.read(takHeardProvider);
+
+    /// Lets what arrived be read, and the wait before the map gets it pass.
+    Future<void> settle() async {
+      await pumpEventQueue(times: 50);
+      for (final later in laters.toList()) {
+        laters.remove(later);
+        later.then();
+      }
+    }
 
     test('nothing is opened or sent until it is turned on', () async {
       await container.read(takSettingsProvider.future);
@@ -555,7 +574,7 @@ void main() {
           ..arrive(cot('UNIT-2', name: 'Lee'))
           ..arrive('rubbish')
           ..arrive(cot('UNIT-1', name: 'Kim 2'));
-        await pumpEventQueue(times: 20);
+        await settle();
         expect(
           [for (final c in heard().contacts) c.callsign],
           ['Kim 2', 'Lee'],
@@ -582,7 +601,7 @@ void main() {
           ..arrive(cot('UNIT-1', stale: '2026-12-30T09:01:00Z'))
           ..arrive(cot('UNIT-2', stale: '2026-12-30T09:10:00Z'))
           ..arrive(cot('UNIT-3', stale: '2026-12-30T08:59:00Z'));
-        await pumpEventQueue(times: 20);
+        await settle();
         expect(heard().contacts, hasLength(2));
         clock = now.add(const Duration(minutes: 2));
         ticks.single();
@@ -595,24 +614,95 @@ void main() {
       test('never keeps more than the limit', () async {
         await save(const TakConfig(showOnMap: true));
         final socket = sockets.single;
-        // The first one runs out soonest, so it makes room.
-        socket.arrive(cot('UNIT-first', stale: '2026-12-30T09:02:00Z'));
+        // The first one claims to last longest, and still makes room: it
+        // was heard from longest ago.
+        socket.arrive(cot('UNIT-first', stale: '2026-12-30T09:59:00Z'));
         for (var i = 0; i < takMostShown + 20; i++) {
           socket.arrive(cot('UNIT-$i'));
         }
-        await pumpEventQueue(times: 50);
+        await settle();
         final uids = {for (final c in heard().contacts) c.uid};
         expect(uids, hasLength(takMostShown));
         expect(uids, isNot(contains('UNIT-first')));
+        expect(uids, isNot(contains('UNIT-19')));
+        expect(uids, contains('UNIT-20'));
         expect(uids, contains('UNIT-${takMostShown + 19}'));
+      });
+
+      test(
+        'a flood claiming a long life can’t push out who is there',
+        () async {
+          await save(const TakConfig(showOnMap: true));
+          final socket = sockets.single;
+          for (var i = 0; i < takMostShown; i++) {
+            socket.arrive(cot('FAKE-$i', stale: '2026-12-31T09:00:00Z'));
+          }
+          // Two real ones that last a few minutes, and keep reporting.
+          socket
+            ..arrive(cot('UNIT-1', name: 'Kim'))
+            ..arrive(cot('UNIT-2', name: 'Lee'))
+            ..arrive(cot('UNIT-1', name: 'Kim'))
+            ..arrive(cot('UNIT-3', name: 'Ola'));
+          await settle();
+          final uids = {for (final c in heard().contacts) c.uid};
+          expect(uids, hasLength(takMostShown));
+          expect(uids, containsAll(['UNIT-1', 'UNIT-2', 'UNIT-3']));
+          // And the made up ones are gone within the hour.
+          clock = now.add(const Duration(hours: 1));
+          ticks.single();
+          expect(heard().contacts, isEmpty);
+        },
+      );
+
+      test('the map gets the list at most once a second', () async {
+        await save(const TakConfig(showOnMap: true));
+        var published = 0;
+        container.listen(
+          takHeardProvider.select((h) => h.contacts),
+          (_, _) => published++,
+        );
+        final socket = sockets.single;
+        for (var i = 0; i < 200; i++) {
+          socket.arrive(cot('UNIT-$i'));
+        }
+        await pumpEventQueue(times: 50);
+        // The first shows at once; the rest wait for one later hand over.
+        expect(published, 1);
+        expect(heard().contacts, hasLength(1));
+        expect(laters, hasLength(1));
+        expect(laters.single.wait, const Duration(seconds: 1));
+        await settle();
+        expect(published, 2);
+        expect(heard().contacts, hasLength(200));
+        // After a second of quiet the next one shows at once again.
+        clock = clock.add(const Duration(seconds: 1));
+        socket.arrive(cot('UNIT-late'));
+        await pumpEventQueue(times: 50);
+        expect(published, 3);
+        expect(laters, isEmpty);
+      });
+
+      test('holds the phone’s group traffic open only while listening on the '
+          'group', () async {
+        await save(const TakConfig(showOnMap: true));
+        expect(groupLock, [true]);
+        await save(const TakConfig());
+        expect(groupLock, [true, false]);
+        await save(const TakConfig(showOnMap: true, joinGroup: false));
+        expect(groupLock, [true, false]);
       });
 
       test('turning it off closes the port and clears the map', () async {
         await save(const TakConfig(showOnMap: true));
-        sockets.single.arrive(cot('UNIT-1'));
+        sockets.single
+          ..arrive(cot('UNIT-1'))
+          ..arrive(cot('UNIT-2'));
         await pumpEventQueue(times: 20);
         expect(heard().contacts, hasLength(1));
+        expect(laters, hasLength(1));
         await save(const TakConfig());
+        // The wait for the second one was called off too.
+        expect(laters, isEmpty);
         expect(sockets.single.closed, isTrue);
         expect(heard().listening, isFalse);
         expect(heard().contacts, isEmpty);

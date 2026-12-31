@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,10 +10,12 @@ import 'package:notoryx_core/app/message_filters.dart';
 import 'package:notoryx_core/app/notifications.dart';
 import 'package:notoryx_core/app/open_check_ins.dart';
 import 'package:notoryx_core/app/radio_connector.dart';
+import 'package:notoryx_core/app/safety.dart';
 import 'package:notoryx_core/app/shared_items.dart';
 import 'package:notoryx_core/app/spam_filter.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/radio/protocol/open_check_in.dart';
+import 'package:notoryx_core/radio/protocol/signed_post.dart';
 import 'package:notoryx_core/radio/radio.dart';
 
 import '../support/fake_notifier.dart';
@@ -250,6 +253,15 @@ void main() {
       expect(status('On the way.'), OpenCheckInStatus.onTheWay);
       expect(status('At the meeting point.'), OpenCheckInStatus.atMeetingPoint);
       expect(status('Something else'), isNull);
+      // Only the exact words are a call for help.
+      expect(status('NEEDS HELP.'), OpenCheckInStatus.needsHelp);
+      expect(status('Needless to say, buy now'), isNull);
+      expect(status('Need a lift'), isNull);
+      expect(status('Needs helpers for the stall'), isNull);
+      expect(
+        openCheckInNeedsHelp('CHECK-IN: Needless offers [fs:0001]'),
+        isFalse,
+      );
       expect(openCheckInTextStatus('Needs help'), isNull);
       expect(openCheckInNeedsHelp('CHECK-IN: Needs help. [fs:0001]'), isTrue);
       expect(openCheckInNeedsHelp('CHECK-IN: Safe. [fs:0001]'), isFalse);
@@ -433,7 +445,7 @@ void main() {
       );
       expect(await checkIns.alreadyShown(radioKey, text), isFalse);
       await store.saveIncoming(radioKey, text);
-      now = now.add(const Duration(minutes: 59));
+      now = now.add(const Duration(minutes: 1));
       final stored = await checkIns.heard(
         radioKey,
         data(checkInBytes(status: 2, latitude: 46.5, longitude: 7.25)),
@@ -472,6 +484,120 @@ void main() {
       }
     });
 
+    test('a stranger using the id first hides nobody’s call', () async {
+      final theirs = channelPost(
+        'Mal: CHECK-IN: Safe. [fs:0A1B]',
+        seconds(now),
+        slot: 1,
+      );
+      await store.saveIncoming(radioKey, theirs);
+      // Sam's real one, with the same number, still comes through whole.
+      final text = channelPost(
+        'Sam: CHECK-IN: Needs help. [fs:0A1B]',
+        seconds(now),
+        slot: 1,
+      );
+      expect(await checkIns.alreadyShown(radioKey, text), isFalse);
+      final stored = await checkIns.heard(
+        radioKey,
+        data(
+          checkInBytes(
+            status: 2,
+            sentAt: seconds(now),
+            latitude: 46.5,
+            longitude: 7.25,
+          ),
+        ),
+      );
+      expect(stored, isNotNull);
+      expect(stored!.senderName, 'Sam');
+      expect(stored.body, 'CHECK-IN: Needs help. 46.500000,7.250000 [fs:0A1B]');
+      // The stranger's message was left as it was.
+      final posts = await shown();
+      expect(posts, hasLength(2));
+      expect(posts.first.body, 'CHECK-IN: Safe. [fs:0A1B]');
+      // Now Sam's own text is the twin of what is shown.
+      expect(await checkIns.alreadyShown(radioKey, text), isTrue);
+    });
+
+    test('a new status under the same id is shown too', () async {
+      await checkIns.heard(radioKey, data(checkInBytes(sentAt: seconds(now))));
+      now = now.add(const Duration(minutes: 10));
+      expect(
+        await checkIns.alreadyShown(
+          radioKey,
+          channelPost(
+            'Sam: CHECK-IN: Needs help. [fs:0A1B]',
+            seconds(now),
+            slot: 1,
+          ),
+        ),
+        isFalse,
+      );
+      expect(
+        await checkIns.heard(
+          radioKey,
+          data(checkInBytes(status: 2, sentAt: seconds(now))),
+        ),
+        isNotNull,
+      );
+      expect(await shown(), hasLength(2));
+    });
+
+    test('nobody else can put a position on a message', () async {
+      await store.saveIncoming(
+        radioKey,
+        channelPost(
+          'Sam: CHECK-IN: Needs help. [fs:0A1B]',
+          seconds(now),
+          slot: 1,
+        ),
+      );
+      // Same number and status, another name: a message of its own.
+      final stored = await checkIns.heard(
+        radioKey,
+        data(
+          checkInBytes(
+            status: 2,
+            name: 'Mal',
+            sentAt: seconds(now),
+            latitude: 1,
+            longitude: 2,
+          ),
+        ),
+      );
+      expect(stored?.senderName, 'Mal');
+      final posts = await shown();
+      expect(posts.first.senderName, 'Sam');
+      expect(posts.first.body, 'CHECK-IN: Needs help. [fs:0A1B]');
+    });
+
+    test('a position that comes late is not added', () async {
+      await store.saveIncoming(
+        radioKey,
+        channelPost(
+          'Sam: CHECK-IN: Needs help. [fs:0A1B]',
+          seconds(now),
+          slot: 1,
+        ),
+      );
+      now = now.add(const Duration(minutes: 2, seconds: 1));
+      final stored = await checkIns.heard(
+        radioKey,
+        data(
+          checkInBytes(
+            status: 2,
+            sentAt: seconds(now),
+            latitude: 1,
+            longitude: 2,
+          ),
+        ),
+      );
+      // Still the same check-in, so it isn't shown twice.
+      expect(stored, isNull);
+      expect((await shown()).single.body, 'CHECK-IN: Needs help. [fs:0A1B]');
+    });
+
     test('after an hour the same id is a new check-in', () async {
       await checkIns.heard(radioKey, data(checkInBytes(sentAt: seconds(now))));
       now = now.add(const Duration(minutes: 61));
@@ -501,10 +627,12 @@ void main() {
     late MeshSync sync;
     late FakeNotifier notifier;
     late String key;
+    late Duration ahead;
     final announced = <Message>[];
     const thread = 'c:1';
 
     setUp(() async {
+      ahead = Duration.zero;
       announced.clear();
       notifier = FakeNotifier();
       db = MeshDatabase.inMemory();
@@ -521,6 +649,9 @@ void main() {
           storeProvider.overrideWithValue(store),
           messageNotifierProvider.overrideWithValue(notifier),
           foregroundCheckProvider.overrideWithValue(() => false),
+          safetyClockProvider.overrideWithValue(
+            () => DateTime.now().add(ahead),
+          ),
           connectionProvider.overrideWith(
             () => _Connection(
               Connected(
@@ -607,11 +738,63 @@ void main() {
       final [n] = notifier.shown;
       expect(n.body, 'Sam: CHECK-IN: Needs help. Hurt [fs:0002]');
       expect(n.kind, AlertKind.safety);
-      // The same goes for one that came as plain text.
+    });
+
+    test('a muted channel is broken into once in five minutes', () async {
+      await store.setAlerts(key, thread, ChatAlerts.none);
+      await store.setAlerts(key, 'c:2', ChatAlerts.none);
       await receive([
         channelMessageFrame('Kim: CHECK-IN: NEED HELP [fs:0003]', channel: 1),
       ]);
+      expect(notifier.shown, hasLength(1));
+      // More of them, under other numbers and names, stay quiet but are
+      // all kept and shown in the chat.
+      await receive([
+        for (var i = 4; i < 9; i++)
+          channelMessageFrame(
+            'Mal $i: CHECK-IN: Needs help. [fs:000$i]',
+            channel: 1,
+          ),
+      ]);
+      expect(notifier.shown, hasLength(1));
+      expect(await shown(), hasLength(6));
+      // Another channel has its own count.
+      await receive([
+        channelMessageFrame('Lee: CHECK-IN: Need help [fs:0010]', channel: 2),
+      ]);
       expect(notifier.shown, hasLength(2));
+      ahead = const Duration(minutes: 5, seconds: 1);
+      await receive([
+        channelMessageFrame('Sam: CHECK-IN: Needs help [fs:0011]', channel: 1),
+      ]);
+      expect(notifier.shown, hasLength(3));
+    });
+
+    test('in a channel that isn’t muted every call for help alerts', () async {
+      await receive([
+        channelMessageFrame('Kim: CHECK-IN: NEED HELP [fs:0003]', channel: 1),
+        channelMessageFrame('Lee: CHECK-IN: Need help [fs:0004]', channel: 1),
+      ]);
+      expect(notifier.shown, hasLength(2));
+    });
+
+    test('a dropped twin leaves nothing waiting for it', () async {
+      // A signature for a post sent at the time the test frames carry.
+      final signature = encodePostSignature((
+        sentAt: 1700000000,
+        signer: Uint8List(32),
+        signature: Uint8List(64),
+      ));
+      await receive([
+        channelDataFrame(checkInBytes(sentAt: nowSeconds())),
+        channelDataFrame(signature, dataType: signedPostDataType),
+      ]);
+      expect(sync.keptForPosts, 1);
+      await receive([
+        channelMessageFrame('Sam: CHECK-IN: Safe. [fs:0A1B]', channel: 1),
+      ]);
+      expect(await shown(), hasLength(1));
+      expect(sync.keptForPosts, 0);
     });
   });
 }

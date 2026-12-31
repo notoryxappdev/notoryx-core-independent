@@ -13,7 +13,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
-import 'package:flutter/services.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/data.dart';
@@ -522,7 +522,11 @@ class TakHeardNotifier extends Notifier<TakHeard> {
   void take(List<int> datagram, DateTime now) {
     final contact = parseCotEvent(datagram, now: now);
     if (contact == null || isOwnTakUid(contact.uid)) return;
-    if (_byUid[contact.uid] == contact) return;
+    if (_byUid[contact.uid] == contact) {
+      // Nothing new to draw, but it is still there.
+      _arrived[contact.uid] = _arrivals++;
+      return;
+    }
     if (!_byUid.containsKey(contact.uid) && _byUid.length >= takMostShown) {
       _dropStale(now);
       // Still full: the one not heard from for the longest makes room.

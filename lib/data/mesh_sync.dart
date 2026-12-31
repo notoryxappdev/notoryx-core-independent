@@ -1399,6 +1399,10 @@ class MeshSync {
   /// Signatures that arrived before their post, by `slot:sentAt`.
   final _pendingSignatures = <String, PostSignature>{};
 
+  /// How many regions and signatures are kept for posts still to come.
+  /// Only tests ask.
+  int get keptForPosts => _heardRegions.length + _pendingSignatures.length;
+
   Future<void> _checkSignature(String key, int slot, PostSignature s) async {
     final post = await _store.channelPostAt(key, slot, s.sentAt);
     if (post == null) {
