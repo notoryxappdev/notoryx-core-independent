@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -21,9 +22,11 @@ import 'backup_screen.dart';
 import 'bots_screen.dart';
 import 'channel_directory_screen.dart';
 import 'checklists_screen.dart';
+import 'communities_screen.dart';
 import 'community_presets_screen.dart';
 import 'connection_log_screen.dart';
 import 'coverage_screen.dart';
+import 'day_replay_screen.dart';
 import 'fhss_screen.dart';
 import 'field_guide_screen.dart';
 import 'filters_screen.dart';
@@ -46,6 +49,8 @@ import 'safety_screen.dart';
 import 'sarneg/sarneg_ui.dart';
 import 'scheduled_screen.dart';
 import 'tak_screen.dart';
+import 'team_setup_screen.dart';
+import 'team_tracking_screen.dart';
 import 'timeline_screen.dart';
 import 'track_log_screen.dart';
 import 'trip_hub_screen.dart';
@@ -149,7 +154,24 @@ final List<ToolEntry> allTools = [
     subtitle: (l) => l.filterSubtitle,
     page: () => const FiltersScreen(),
   ),
+  ToolEntry(
+    id: 'communities',
+    section: ToolSection.messages,
+    icon: Icons.diversity_3_outlined,
+    title: (l) => l.communityTitle,
+    subtitle: (l) => l.communitySubtitle,
+    page: () => const CommunitiesScreen(),
+    needsRadio: true,
+  ),
   // Map and field
+  ToolEntry(
+    id: 'day-replay',
+    section: ToolSection.mapAndField,
+    icon: Icons.history_toggle_off,
+    title: (l) => l.replayTitle,
+    subtitle: (l) => l.replaySubtitle,
+    page: () => const DayReplayScreen(),
+  ),
   ToolEntry(
     id: 'map-packs',
     section: ToolSection.mapAndField,
@@ -371,6 +393,24 @@ final List<ToolEntry> allTools = [
     subtitle: (l) => l.tripToolSubtitle,
     page: () => const TripHubScreen(),
   ),
+  ToolEntry(
+    id: 'team-tracking',
+    section: ToolSection.safety,
+    icon: Icons.share_location,
+    title: (l) => l.teamTrackingTitle,
+    subtitle: (l) => l.teamTrackingSubtitle,
+    page: () => const TeamTrackingScreen(),
+  ),
+  // Files and key work that browsers can't do.
+  if (!kIsWeb)
+    ToolEntry(
+      id: 'team-setup',
+      section: ToolSection.safety,
+      icon: Icons.qr_code_2,
+      title: (l) => l.teamSetupTitle,
+      subtitle: (l) => l.teamSetupSubtitle,
+      page: () => const TeamSetupScreen(),
+    ),
   // Privacy and backup
   ToolEntry(
     id: 'app-lock',
