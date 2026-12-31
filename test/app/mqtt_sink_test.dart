@@ -11,6 +11,7 @@ import 'package:notoryx_core/app/mqtt_client.dart';
 class _TinyServer {
   _TinyServer(this._listener, this._answer) {
     _listener.listen((socket) {
+      callers++;
       _socket = socket;
       socket.listen(_take, onError: (Object _) {}, onDone: () => left = true);
     });
@@ -27,6 +28,9 @@ class _TinyServer {
   final int? _answer;
   Socket? _socket;
   final _bytes = <int>[];
+
+  /// How many connections were made.
+  int callers = 0;
 
   /// Whether the other end has gone.
   bool left = false;
@@ -232,6 +236,8 @@ void main() {
     await never.timeout(const Duration(seconds: 1));
     await wait();
     expect(early.got, isEmpty);
+    // It may have got as far as a connection, but it doesn't keep it.
+    expect(early.left, early.callers > 0);
   });
 
   test('tells a refused sign-in from a server that isn’t there', () async {
