@@ -341,13 +341,14 @@ void main() {
       home: (_) => const RadioSettingsScreen(),
     );
     expect(coverHiddenTools.where(shows), isNotEmpty);
+    expect(find.textContaining('0 of 3 channels'), findsNothing);
     ProviderScope.containerOf(tester.element(find.byType(RadioSettingsScreen)))
         .read(coverModeProvider.notifier)
         .raise();
     await app.settle();
     expect(coverHiddenTools.where(shows), isEmpty);
     final l10n = tester.element(find.byType(RadioSettingsScreen)).l10n;
-    expect(find.textContaining(l10n.channelsOfMax(0, 8)), findsOneWidget);
+    expect(find.textContaining(l10n.channelsOfMax(0, 3)), findsOneWidget);
     await app.close();
   });
 
