@@ -19,13 +19,12 @@ class AreaMessagesScreen extends ConsumerWidget {
     final l = context.l10n;
     final settings = ref.watch(areaMessagesProvider);
     final notifier = ref.read(areaMessagesProvider.notifier);
-    final support = settings.on ? ref.watch(areaSupportProvider) : null;
+    final support = ref.watch(areaSupportProvider);
     final small = Theme.of(context).textTheme.bodySmall;
     final code = settings.radiusCode;
     final km = _km(settings.radiusKm);
 
     final (IconData icon, String status) = switch (support) {
-      null => (Icons.info_outline, l.areaSupportOff),
       AsyncData(value: AreaSupport.supported) => (
         Icons.check_circle_outline,
         l.areaSupportYes,

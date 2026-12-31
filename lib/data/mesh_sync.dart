@@ -16,6 +16,7 @@ import '../radio/radio.dart';
 import 'database.dart';
 import 'mesh_store.dart';
 import 'node_queries.dart';
+import 'scan_leftovers.dart';
 
 /// How hard to try before a direct message counts as failed.
 final class RetryPolicy {
@@ -231,6 +232,8 @@ class MeshSync {
     await _store.rememberRadio(started.self);
     await _store.failStalePending(key);
     _radio = (key: key, self: started.self, device: started.device);
+    // Before anyone can send: a scan may have left the radio elsewhere.
+    if (await radioMayBeAway(_store, key)) _session.away = AwayReason.notBack;
 
     await _syncContacts();
     final slots = started.device.maxChannels ?? 8;
@@ -268,6 +271,21 @@ class MeshSync {
     try {
       for (final command in commands) {
         await _session.run(command);
+        if (RadioSession.isPassed || !command.changesRadio) continue;
+        // The person chose this, so a scan mustn't put back what was there.
+        await changeScanLeftovers(
+          _store,
+          current.key,
+          (raw) => afterChoice(
+            raw,
+            command,
+            manualNow: current.self.manualAddContacts,
+          ),
+        );
+        if (_session.away == AwayReason.notBack &&
+            !await radioMayBeAway(_store, current.key)) {
+          _session.away = null;
+        }
       }
     } finally {
       final self = await _session.request<SelfInfo>(AppStart(appName: appName));
@@ -409,7 +427,12 @@ class MeshSync {
   /// Sends a failed message again: a direct message gets a fresh round of
   /// attempts, a channel message one more send. The receiver drops copies it
   /// already has, so a resend never shows up twice.
-  Future<void> resend(int id) async {
+  ///
+  /// A post that was limited to an area goes out inside the same circles or
+  /// not at all: if they aren't known any more, or this radio can't keep to
+  /// them, it stays failed and this throws [AreaLimitLost]. Any other channel
+  /// post goes out in [region], or to the whole mesh when that is null.
+  Future<void> resend(int id, {String? region}) async {
     final key = _requireKey();
     final message = await _store.message(id);
     if (message == null ||
@@ -418,24 +441,49 @@ class MeshSync {
         message.status != MessageStatus.failed) {
       return;
     }
-    await _store.markPending(id);
     final target = message.thread.substring(2);
     if (message.kind == MessageKind.channel) {
+      final area = await _store.areaOf(id);
+      if (area != null &&
+          (area.isEmpty || await areaSupport() != AreaSupport.supported)) {
+        throw const AreaLimitLost();
+      }
+      final text = await _onAir(message.thread, message.body);
+      final slot = int.parse(target);
+      // Refuse one that no longer fits while it still shows as failed.
+      final room =
+          maxChannelTextBytes - (area == null ? 0 : areaTextCost(area.length));
+      if (utf8.encode(text).length > room) {
+        throw ArgumentError.value(text, 'text', 'longer than $room bytes');
+      }
+      await _store.markPending(id);
       try {
-        await _session.run(
-          SendChannelText(
-            channel: int.parse(target),
-            text: await _onAir(message.thread, message.body),
+        if (area == null) {
+          final plain = SendChannelText(
+            channel: slot,
+            text: text,
             timestamp: message.sentAt,
-          ),
-        );
-        await _store.markSent(id);
+          );
+          await _post(id, plain, message.body, region: region);
+        } else {
+          await _session.run(
+            SendChannelTextInArea(
+              channel: slot,
+              text: text,
+              timestamp: message.sentAt,
+              circles: area,
+            ),
+          );
+          await _store.markSent(id);
+          await _store.forgetAreas([id]);
+        }
       } on RadioRequestException {
         await _store.markFailed(id);
         rethrow;
       }
       return;
     }
+    await _store.markPending(id);
     final job = _DirectSend(
       to: PublicKey.fromHex(target),
       text: await _onAir(message.thread, message.body),
@@ -1002,9 +1050,12 @@ class MeshSync {
 
   /// Sends a trace along [hops] and waits for it to come back. Null if it
   /// doesn't return in time, which usually means a hop is out of reach.
+  ///
+  /// [acceptWithin] is how long the radio may take to say it sent it.
   Future<TraceData?> trace(
     List<List<int>> hops, {
     required int hashBytes,
+    Duration? acceptWithin,
   }) async {
     final tag = math.Random().nextInt(0x7FFFFFFF) + 1;
     final reply = _session.pushes
@@ -1013,6 +1064,7 @@ class MeshSync {
     reply.ignore();
     final sent = await _session.request<SentReply>(
       SendTracePath(tag: tag, hops: hops, hashBytes: hashBytes),
+      timeout: acceptWithin,
     );
     try {
       return await reply.timeout(_replyWait(sent)) as TraceData;
@@ -1146,12 +1198,13 @@ class MeshSync {
   /// that region pass it on. If the radio can't scope, it still goes out,
   /// unscoped.
   ///
-  /// With [area] (experimental) the post is limited to those circles, on
-  /// firmware that supports it; on firmware that doesn't, it goes out
-  /// normally. [region] isn't used with an area.
+  /// With [area] (experimental) the post is limited to those circles. It
+  /// never goes out any wider: firmware that can't do it refuses the post,
+  /// and it is left failed. [region] and [signed] aren't used with an area,
+  /// because a signature is a packet of its own that would go everywhere.
   ///
   /// If the link goes first it is marked failed, or with [waitIfGone] waits
-  /// for the radio to come back.
+  /// for the radio to come back. A post with an area never waits.
   Future<int> sendChannel(
     int slot,
     String text, {
@@ -1163,38 +1216,66 @@ class MeshSync {
     bool waitIfGone = false,
   }) async {
     final sentAt = _seconds(now);
+    final inArea = area != null;
     // Signed posts go out as written, so any app can check them.
-    final wire = compress && !signed
+    final wire = compress && (!signed || inArea)
         ? await _onAir(Threads.channel(slot), text)
         : text;
-    if (utf8.encode(wire).length > maxChannelTextBytes) {
-      throw ArgumentError.value(
-        text,
-        'text',
-        'longer than $maxChannelTextBytes bytes',
-      );
+    // Circles go out with the text, so they take room from it.
+    final room = maxChannelTextBytes - (inArea ? areaTextCost(area.length) : 0);
+    if (utf8.encode(wire).length > room) {
+      throw ArgumentError.value(text, 'text', 'longer than $room bytes');
     }
     final plain = SendChannelText(channel: slot, text: wire, timestamp: sentAt);
-    final limited = area == null || area.isEmpty
-        ? null
-        : SendChannelTextInArea(
-            channel: slot,
-            text: wire,
-            timestamp: sentAt,
-            circles: area,
-          );
-    // Refuse a message too long either way before anything is stored.
-    limited?.encode();
-    return _send(Threads.channel(slot), text, sentAt, plain, waitIfGone, (
-      id,
-    ) async {
-      if (limited != null && await _sendInArea(limited)) {
+    final thread = Threads.channel(slot);
+    if (inArea) {
+      final limited = SendChannelTextInArea(
+        channel: slot,
+        text: wire,
+        timestamp: sentAt,
+        circles: area,
+      );
+      return _send(thread, text, sentAt, limited, false, area: area, (
+        id,
+      ) async {
+        await _sendInArea(limited);
         await _store.markSent(id);
-        if (signed) _signLater(id, slot, sentAt, text);
-        return;
-      }
+        await _store.forgetAreas([id]);
+      });
+    }
+    return _send(thread, text, sentAt, plain, waitIfGone, (id) async {
       await _post(id, plain, text, region: region, signed: signed);
     });
+  }
+
+  /// Posts [text] to channel [slot] without keeping it in the chat, for the
+  /// many short pings of a wardrive. Returns the time it carries, by which
+  /// its echoes are known. Throws when the radio doesn't take it.
+  Future<int> postPing(
+    int slot,
+    String text, {
+    String? region,
+    DateTime? now,
+  }) async {
+    final sentAt = _seconds(now);
+    // In turn with other posts, for the same reason as in [_post].
+    final before = _posting;
+    final turn = Completer<void>();
+    _posting = turn.future;
+    await before;
+    try {
+      final scoped = region != null && await _setScope(regionKey(region));
+      try {
+        await _session.run(
+          SendChannelText(channel: slot, text: text, timestamp: sentAt),
+        );
+      } finally {
+        if (scoped) await _setScope(null);
+      }
+    } finally {
+      turn.complete();
+    }
+    return sentAt;
   }
 
   /// Puts channel message [id] on the air. [text] is it before compression.
@@ -1239,17 +1320,17 @@ class MeshSync {
     }),
   );
 
-  /// Sends an area-limited post. False when the firmware doesn't know the
-  /// command, so the caller sends it normally instead.
-  Future<bool> _sendInArea(SendChannelTextInArea command) async {
+  /// Sends an area-limited post, and remembers whether the firmware knows
+  /// how.
+  Future<void> _sendInArea(SendChannelTextInArea command) async {
     try {
       await _session.run(command);
       _areaSupport = AreaSupport.supported;
-      return true;
     } on RadioRejected catch (e) {
-      if (e.code != RadioErrorCode.unsupportedCommand) rethrow;
-      _areaSupport = AreaSupport.unsupported;
-      return false;
+      if (e.code == RadioErrorCode.unsupportedCommand) {
+        _areaSupport = AreaSupport.unsupported;
+      }
+      rethrow;
     }
   }
 
@@ -1285,6 +1366,23 @@ class MeshSync {
 
   Future<void> setAreaRegion(String name) => _session.run(SetAreaRegion(name));
 
+  /// The circles that lead from this radio to a place, as the radio plans
+  /// them. Nothing goes on the air. Null when it can't: the firmware doesn't
+  /// know how, or didn't answer.
+  Future<AreaRoute?> planCorridor({
+    required double latitude,
+    required double longitude,
+    bool wide = false,
+  }) async {
+    try {
+      return await _session.request<AreaRoute>(
+        PlanAreaRoute(latitude: latitude, longitude: longitude, wide: wide),
+      );
+    } on RadioRequestException {
+      return null;
+    }
+  }
+
   /// Circles that lead from this radio to a place, or null when the radio
   /// can't plan them.
   Future<List<AreaCircle>?> planAreaRoute({
@@ -1292,14 +1390,12 @@ class MeshSync {
     required double longitude,
     bool wide = false,
   }) async {
-    try {
-      final route = await _session.request<AreaRoute>(
-        PlanAreaRoute(latitude: latitude, longitude: longitude, wide: wide),
-      );
-      return route.circles.isEmpty ? null : route.circles;
-    } on RadioRequestException {
-      return null;
-    }
+    final route = await planCorridor(
+      latitude: latitude,
+      longitude: longitude,
+      wide: wide,
+    );
+    return route == null || route.circles.isEmpty ? null : route.circles;
   }
 
   /// Stops syncing. No ack can arrive without the radio, so direct messages
@@ -1334,8 +1430,9 @@ class MeshSync {
     int sentAt,
     RadioCommand command,
     bool waitIfGone,
-    Future<void> Function(int id) transmit,
-  ) async {
+    Future<void> Function(int id) transmit, {
+    List<AreaCircle>? area,
+  }) async {
     final key = _requireKey();
     // Encode first so a message too long for the radio is refused before
     // anything is stored.
@@ -1345,6 +1442,7 @@ class MeshSync {
       thread: thread,
       body: text,
       sentAt: sentAt,
+      area: area,
     );
     try {
       await transmit(id);
@@ -1637,6 +1735,12 @@ final class _DirectSend {
     final fits = utf8.encode(text).length <= maxTextBytes - 2;
     return fits ? attempt % 256 : attempt % 4;
   }
+}
+
+/// A post that was limited to an area can't go out again inside it, so it
+/// didn't go out at all.
+final class AreaLimitLost implements Exception {
+  const AreaLimitLost();
 }
 
 /// Whether a radio's firmware supports area-limited posts.

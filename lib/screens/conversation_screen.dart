@@ -45,7 +45,9 @@ import '../radio/radio.dart';
 import '../theme/core_palette.dart';
 import 'area_messages_screen.dart' show areaKmLabel;
 import 'chat_alerts.dart';
+import 'corridor_send.dart';
 import 'delivery_help.dart';
+import 'path_map_screen.dart' show MessagePathScreen;
 import 'gif_picker.dart';
 import 'gif_view.dart';
 import 'hidden_posts_screen.dart';
@@ -95,6 +97,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   /// Whether the next channel posts are limited to the area around the
   /// radio (experimental; only when the option is on).
   bool _inArea = false;
+  late final LimitedChats _limitedChats;
   late final OpenThread _openThread;
   late final MeshStore _store;
 
@@ -134,6 +137,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _openThread = ref.read(openThreadProvider.notifier);
+    _limitedChats = ref.read(limitedChatsProvider.notifier);
     _store = ref.read(storeProvider);
     _text.addListener(_draftChanged);
     _scroll.addListener(() {
@@ -157,7 +161,11 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     WidgetsBinding.instance.removeObserver(this);
     // Providers can't change while the tree is being torn down.
     final openThread = _openThread, thread = widget.thread;
-    Future(() => openThread.close(thread));
+    final limitedChats = _limitedChats, wasLimited = _inArea;
+    Future(() {
+      openThread.close(thread);
+      if (wasLimited) limitedChats.setLimited(this, null);
+    });
     unawaited(_draftAdded.cancel());
     _flushDraft();
     _text.dispose();
@@ -346,6 +354,40 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     return areaAround(state.radio.self, settings.radiusCode);
   }
 
+  void _setInArea(bool on) {
+    setState(() => _inArea = on);
+    _limitedChats.setLimited(this, on ? widget.thread : null);
+  }
+
+  /// Whether the next messages here are meant to be limited to an area.
+  bool get _limited =>
+      widget.isChannel && _inArea && ref.read(areaMessagesProvider).on;
+
+  /// Takes the limit off and says so when it was chosen but the radio, back
+  /// since, can't keep to it. Doing the same again then goes without it.
+  bool _limitUnusable() {
+    final state = ref.read(connectionProvider);
+    if (!_limited || state is! Connected || _areaFor(state) != null) {
+      return false;
+    }
+    _setInArea(false);
+    showNotice(context, switch (ref.read(areaSupportProvider).value) {
+      AreaSupport.supported => context.l10n.areaNeedsPosition,
+      AreaSupport.unsupported => context.l10n.areaNotOnThisFirmware,
+      _ => context.l10n.areaSupportUnknown,
+    });
+    return true;
+  }
+
+  /// Refuses what can't be limited to an area while the limit is on, and
+  /// says how to take it off. Returns whether it did.
+  bool _refusedByLimit() {
+    if (_limitUnusable()) return true;
+    if (!_limited) return false;
+    showNotice(context, context.l10n.areaCantLimit);
+    return true;
+  }
+
   Future<void> _markRead() async {
     final radioKey = ref.read(radioKeyProvider);
     if (radioKey == null || _keepUnread) return;
@@ -388,31 +430,17 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       if (mounted) setState(() => _replyTo = null);
     }
 
+    if (_limitUnusable()) return;
     final area = widget.isChannel && state is Connected
         ? _areaFor(state)
         : null;
-    if (state is Connected &&
-        widget.isChannel &&
-        _inArea &&
-        area == null &&
-        ref.read(areaMessagesProvider).on) {
-      // The limit was chosen before the radio went and came back. Sending
-      // again goes without it.
-      setState(() => _inArea = false);
-      showNotice(context, switch (ref.read(areaSupportProvider).value) {
-        AreaSupport.supported => l10n.areaNeedsPosition,
-        AreaSupport.unsupported => l10n.areaNotOnThisFirmware,
-        _ => l10n.areaSupportUnknown,
-      });
-      return;
-    }
     // What it costs to wait: the area limit would be lost, and nothing in
     // the chat would show that a reaction hasn't gone out.
     final canWait = area == null && parseReaction(text) == null;
     setState(() => _sending = true);
     try {
       if (state is! Connected) {
-        if (widget.isChannel && _inArea && ref.read(areaMessagesProvider).on) {
+        if (_limited) {
           // It would go out later without its limit.
           showNotice(context, l10n.connectToTheRadioFirst);
           return;
@@ -449,9 +477,24 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       // It's in the chat, waiting or with a way to send it again, so don't
       // leave a second copy in the box.
       done();
-      if (e is RadioDisconnected && canWait) return;
+      if (e is RadioDisconnected && canWait) {
+        if (e is RadioAway) {
+          messenger.showSnackBar(SnackBar(content: Text(l10n.netWaitsForHome)));
+        }
+        return;
+      }
+      final cantLimit =
+          area != null &&
+          e is RadioRejected &&
+          e.code == RadioErrorCode.unsupportedCommand;
       messenger.showSnackBar(
-        SnackBar(content: Text(l10n.theRadioCouldNotSendIt2)),
+        SnackBar(
+          content: Text(
+            cantLimit
+                ? l10n.areaNotOnThisFirmware
+                : l10n.theRadioCouldNotSendIt2,
+          ),
+        ),
       );
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -546,6 +589,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       messenger.showSnackBar(SnackBar(content: Text(l10n.photoChannelsOnly)));
       return;
     }
+    if (_refusedByLimit()) return;
     final last = _lastPhoto;
     if (last != null &&
         DateTime.now().difference(last) < const Duration(minutes: 5)) {
@@ -587,7 +631,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       ),
     );
     final state = ref.read(connectionProvider);
-    if (ok != true || state is! Connected) return;
+    if (ok != true || !mounted || state is! Connected) return;
+    if (_refusedByLimit()) return;
     _lastPhoto = DateTime.now();
     messenger.showSnackBar(SnackBar(content: Text(l10n.sendingPhoto)));
     try {
@@ -652,6 +697,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     );
     if (picked == null || !mounted) return;
     final (thread, title) = picked;
+    if (thread == widget.thread && _refusedByLimit()) return;
     // A GIF is only one when nothing else is in the message.
     final text = gifIdIn(message.body) != null
         ? message.body
@@ -672,6 +718,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         await _store.saveWaiting(key, thread: thread, body: text);
         said = l10n.goesOutWhenBack;
       }
+    } on RadioAway {
+      said = l10n.netWaitsForHome;
     } on RadioDisconnected {
       said = l10n.goesOutWhenBack;
     } on RadioRequestException {
@@ -687,6 +735,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     if (radioKey == null || radioKey.isEmpty) return;
+    if (_refusedByLimit()) return;
     if (text.isEmpty) {
       messenger.showSnackBar(
         SnackBar(content: Text(context.l10n.typeTheMessageFirst)),
@@ -801,6 +850,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
           MessageAction.readAloud,
         ],
         if (incoming) MessageAction.markUnread else MessageAction.details,
+        if (channel) MessageAction.path,
         if (incoming && channel && !mentionsSos(message.body))
           MessageAction.hideAsSpam,
         if (incoming && named) ...[MessageAction.report, MessageAction.block],
@@ -850,6 +900,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
           contact: contact,
           onSend: () => _sendAgain(message),
         );
+      case MessageAction.path:
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => MessagePathScreen(message: message, sender: sender),
+          ),
+        );
       case MessageAction.hideAsSpam:
         await _hideAsSpam(message);
       case MessageAction.report:
@@ -880,7 +936,16 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final l10n = context.l10n;
     try {
       if (message.status != MessageStatus.held) {
-        if (state is Connected) await state.sync.resend(message.id);
+        if (state is Connected) {
+          await state.sync.resend(
+            message.id,
+            region: await sendRegionForThread(
+              _store,
+              message.radioKey,
+              message.thread,
+            ),
+          );
+        }
       } else if (state is Connected) {
         await sendStoredMessage(state.sync, _store, message.id);
       } else {
@@ -890,6 +955,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       messenger.showSnackBar(
         SnackBar(content: Text(l10n.thatMessageIsTooLongTo)),
       );
+    } on RadioAway {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.netWaitsForHome)));
+    } on AreaLimitLost {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.areaResendLost)));
     } on RadioDisconnected {
       return; // waits in the chat for the radio to come back
     } on RadioRequestException {
@@ -1038,9 +1107,21 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         areaAround(connection.radio.self, settings.radiusCode) != null;
   }
 
-  /// The "limit to area" toggle beside the box, when the experimental
-  /// option is on. Disabled, with the reason as its tooltip, when the
-  /// firmware can't or the radio has no position.
+  /// Picks how far the next messages go, then turns the limit on.
+  Future<void> _limitArea() async {
+    final notifier = ref.read(areaMessagesProvider.notifier);
+    final code = await pickCorridorSize(
+      context,
+      current: ref.read(areaMessagesProvider).radiusCode,
+    );
+    if (code == null || !mounted) return;
+    await notifier.setRadius(code);
+    if (mounted) _setInArea(true);
+  }
+
+  /// The "limit to area" button beside the box, when the experimental option
+  /// is on and the radio's firmware can do it. Disabled, with the reason as
+  /// its tooltip, when the radio has no position.
   Widget? _areaToggle(bool canWrite, RadioConnectionState connection) {
     final settings = ref.watch(areaMessagesProvider);
     if (!settings.on) return null;
@@ -1052,12 +1133,13 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final km = areaKmLabel(settings.radiusKm);
     final usable = support == AreaSupport.supported && circle != null;
     final on = _areaShownOn(connection);
-    final tooltip = switch (support) {
+    if (connection is Connected ? support != AreaSupport.supported : !on) {
+      return null;
+    }
+    final tooltip = switch (circle) {
       _ when on => l.areaLimitOn(km),
-      AreaSupport.unsupported => l.areaNotOnThisFirmware,
-      AreaSupport.unknown || null => l.areaSupportUnknown,
-      AreaSupport.supported when circle == null => l.areaNeedsPosition,
-      _ => l.areaLimitOff(km),
+      null => l.areaNeedsPosition,
+      _ => l.corridorOff,
     };
     // isSelected tells screen readers whether the limit is on.
     return IconButton(
@@ -1067,7 +1149,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       // With the radio away it can only be turned off, so the post can wait.
       onPressed:
           canWrite && !_sending && (connection is Connected ? usable || on : on)
-          ? () => setState(() => _inArea = !_inArea)
+          ? on
+                ? () => _setInArea(false)
+                : _limitArea
           : null,
       icon: const Icon(Icons.public),
       selectedIcon: const Icon(Icons.radar),
@@ -1406,6 +1490,11 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                 name: reply.name,
                 body: reply.message.body,
                 onCancel: () => setState(() => _replyTo = null),
+              ),
+            if (widget.isChannel && _areaShownOn(connection))
+              CorridorBanner(
+                km: areaKmLabel(ref.watch(areaMessagesProvider).radiusKm),
+                onRemove: () => _setInArea(false),
               ),
             SafeArea(
               top: false,

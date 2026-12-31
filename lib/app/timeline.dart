@@ -10,6 +10,7 @@ import '../data/data.dart';
 import 'node_journal.dart' show sightingsSince;
 import 'notifications.dart' show chatLinkFor;
 import 'shared_items.dart' show sharedPosition;
+import 'range_rings.dart' show metresBetween;
 
 /// What kind of entry, for filtering.
 enum TimelineKind { message, newNode, signal, position }
@@ -158,7 +159,6 @@ List<TimelineEvent> buildTimeline({
     );
   }
 
-  const distance = Distance();
   for (final node in nodes) {
     final first = DateTime.fromMillisecondsSinceEpoch(node.firstHeard);
     if (inRange(first)) {
@@ -198,7 +198,7 @@ List<TimelineEvent> buildTimeline({
         final place = LatLng(s.latitude!, s.longitude!);
         final moved =
             lastPlace == null ||
-            distance(lastPlace, place) >= positionMoveMetres;
+            metresBetween(lastPlace, place) >= positionMoveMetres;
         // The first place counts only for nodes first heard in range, so
         // old nodes don't all appear as "new place".
         if (moved && inRange(at) && (lastPlace != null || inRange(first))) {

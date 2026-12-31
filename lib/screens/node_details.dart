@@ -4,12 +4,15 @@ import 'package:latlong2/latlong.dart';
 
 import '../app/connection.dart';
 import '../app/contact_groups.dart';
+import '../app/node_import.dart' show unprovenKeysProvider;
+import '../app/range_rings.dart' show metresBetween;
 import '../app/time_ago.dart';
 import '../data/data.dart';
 import '../presets/area_presets_provider.dart';
 import '../radio/radio.dart';
 import 'contact_groups_screen.dart';
 import 'conversation_screen.dart';
+import 'coordinates_view.dart';
 import 'lookalike_note.dart';
 import 'manage_actions.dart';
 import 'server_screen.dart';
@@ -94,7 +97,7 @@ String routeText(int? outPathLength, [AppLocalizations? l10n]) {
 
 /// "1.2 km" or "850 m" between two points.
 String distanceText(LatLng a, LatLng b) {
-  final metres = const Distance().as(LengthUnit.Meter, a, b);
+  final metres = metresBetween(a, b);
   return metres < 1000
       ? '${metres.round()} m'
       : '${(metres / 1000).toStringAsFixed(metres < 10000 ? 1 : 0)} km';
@@ -146,6 +149,13 @@ Future<void> showNodeDetails(
               if (g.members.contains(node.publicKey)) g.name,
         ];
 
+        final unproven =
+            !node.isContact &&
+            radioKey != null &&
+            sheetRef
+                .watch(unprovenKeysProvider(radioKey))
+                .contains(node.publicKey);
+
         final l10n = context.l10n;
         return SafeArea(
           child: SingleChildScrollView(
@@ -163,9 +173,12 @@ Future<void> showNodeDetails(
                   ),
                   title: Text(node.name, style: theme.textTheme.titleLarge),
                   subtitle: Text(
-                    node.isContact
-                        ? nodeKind(node.type, l10n)
-                        : l10n.kindHeardNotAdded(nodeKind(node.type, l10n)),
+                    [
+                      node.isContact
+                          ? nodeKind(node.type, l10n)
+                          : l10n.kindHeardNotAdded(nodeKind(node.type, l10n)),
+                      if (unproven) l10n.nodeioMark,
+                    ].join(' · '),
                   ),
                   trailing: node.favourite
                       ? Icon(Icons.star, semanticLabel: l10n.favourite2)
@@ -191,8 +204,7 @@ Future<void> showNodeDetails(
                   context.l10n.positionLabel,
                   position == null
                       ? context.l10n.notShared
-                      : '${position.latitude.toStringAsFixed(5)}, '
-                            '${position.longitude.toStringAsFixed(5)}',
+                      : positionTextFor(sheetRef, position),
                   icon: Icons.navigation_outlined,
                   iconLabel: l10n.compassButton,
                   onTap: position == null ? null : openCompass,
@@ -241,6 +253,16 @@ Future<void> showNodeDetails(
                               ),
                             ),
                           );
+                        },
+                      ),
+                    if (position != null)
+                      OutlinedButton.icon(
+                        key: const Key('node-copy-position'),
+                        icon: const Icon(Icons.copy),
+                        label: Text(l10n.copyCoordinates),
+                        onPressed: () {
+                          Navigator.pop(sheet);
+                          showCoordinatesSheet(context, position);
                         },
                       ),
                     if (node.isContact && position != null)

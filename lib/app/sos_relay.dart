@@ -162,6 +162,7 @@ final sosRelayRunnerProvider = Provider<void>((ref) {
     );
   });
   final timer = Timer.periodic(const Duration(seconds: 2), (_) async {
+    if (state.sync.session.away != null) return; // it waits
     for (final packet in relay.due(now())) {
       try {
         await state.sync.resendPacket(packet);

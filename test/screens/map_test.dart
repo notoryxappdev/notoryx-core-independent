@@ -14,6 +14,7 @@ import 'package:notoryx_core/app/traffic.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/main.dart';
 import 'package:notoryx_core/radio/radio.dart';
+import 'package:notoryx_core/screens/line_of_sight_screen.dart';
 import 'package:notoryx_core/screens/map_tab.dart';
 import 'package:notoryx_core/screens/node_details.dart';
 import 'package:notoryx_core/screens/range_rings_layer.dart';
@@ -212,6 +213,20 @@ void main() {
     await cleanUp(tester);
   });
 
+  testWidgets('line of sight opens from the options menu', (tester) async {
+    await openMap(tester);
+    await tester.tap(find.byKey(const Key('map-options')));
+    await settle(tester);
+    final option = find.byKey(const Key('map-line-of-sight'));
+    await tester.ensureVisible(option);
+    await tester.pump();
+    await tester.tap(option);
+    await settle(tester);
+    expect(find.byType(LineOfSightScreen), findsOneWidget);
+    expect(find.byKey(const ValueKey('los-check')), findsOneWidget);
+    await cleanUp(tester);
+  });
+
   testWidgets('the options menu holds the other map tools', (tester) async {
     await openMap(tester);
     await tester.tap(find.byKey(const Key('map-options')));
@@ -221,6 +236,23 @@ void main() {
     await tester.tap(find.text('Zone & trail alerts'));
     await settle(tester);
     expect(find.textContaining('No zones yet'), findsOneWidget);
+    await cleanUp(tester);
+  });
+
+  testWidgets('the options menu opens the list of what is on the map', (
+    tester,
+  ) async {
+    await openMap(tester);
+    await tester.tap(find.byKey(const Key('map-options')));
+    await settle(tester);
+    expect(find.text('Download a map area'), findsOneWidget);
+    await tester.tap(find.text('What’s on the map, as a list'));
+    await settle(tester);
+    expect(
+      find.text('Nearest first, measured from your radio'),
+      findsOneWidget,
+    );
+    expect(find.text('Ridge RPT'), findsOneWidget);
     await cleanUp(tester);
   });
 

@@ -122,19 +122,22 @@ all need real devices.
 
 ## Batch 6: map, coverage and routes
 
-| Feature | Now | Size |
-|---|---|---|
-| Coverage hexagons outside wardriving, signed reports | partial | M |
-| Coverage gaps, capture and compare, one page for all of it | missing | S-M each |
-| Antenna coverage by terrain | missing | M |
-| Line of sight between any two points | partial | M |
-| Trail areas and walking routes offline | missing | L |
-| Wardrive modes, noise graph, exports, guide | partial | M-L |
-| Saved networks, sightings and change alerts | partial | M |
-| Map area download, list view, grid formats | missing | S-M each |
-| Animated message path, route ranking, typed path trace | partial | M |
-| Flood corridor | partial | M |
-| Node import and contacts export | missing | S each |
+Tested against a scripted radio and made up replies from map services, not yet
+on a real radio or phone. Driving, GPS while standing still, real map
+downloads and the area limit on capable firmware all need real devices.
+
+- [x] Coverage hexagons outside wardriving, signed reports, sharing with other
+      maps
+- [x] Coverage gaps, capture and compare, one page for all of it
+- [x] Antenna coverage by terrain
+- [x] Line of sight between any two points
+- [x] Trail areas and walking routes offline
+- [x] Wardrive modes, noise graph, exports, guide
+- [x] Saved networks, sightings and change alerts
+- [x] Map area download, list view, grid formats
+- [x] Message path you can play, route ranking, typed path trace
+- [x] Flood corridor
+- [x] Node import and contacts export
 
 ## Batch 7: tools, help and connections
 

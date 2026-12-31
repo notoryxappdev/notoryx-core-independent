@@ -200,22 +200,30 @@ Future<MapPackInfo> importMapPack(Directory dir, String source) async {
 /// Serves tiles from a pack where it has them, and from [fallback] (the
 /// saved online tiles) everywhere else.
 class MapPackTileProvider extends TileProvider {
-  MapPackTileProvider(String path, this.fallback)
-    : _db = sqlite3.open(path, mode: OpenMode.readOnly);
+  MapPackTileProvider(this._path, this.fallback);
 
+  final String _path;
   final TileProvider fallback;
-  final Database _db;
-  late final _query = _db.prepare(
-    'SELECT tile_data FROM tiles '
-    'WHERE zoom_level = ? AND tile_column = ? AND tile_row = ?',
-  );
+
+  // Opened when a tile is first asked for, and again after [dispose]: one
+  // provider can serve two maps, and the first to go closes it.
+  Database? _db;
+  PreparedStatement? _query;
 
   /// The pack's tile at [c], or null when it has none.
   Uint8List? tile(TileCoordinates c) {
     final row = (1 << c.z) - 1 - c.y;
-    final rows = _query.select([c.z, c.x, row]);
-    if (rows.isEmpty) return null;
-    return rows.first['tile_data'] as Uint8List;
+    try {
+      final query = _query ??=
+          (_db ??= sqlite3.open(_path, mode: OpenMode.readOnly)).prepare(
+            'SELECT tile_data FROM tiles '
+            'WHERE zoom_level = ? AND tile_column = ? AND tile_row = ?',
+          );
+      final rows = query.select([c.z, c.x, row]);
+      return rows.isEmpty ? null : rows.first['tile_data'] as Uint8List?;
+    } on SqliteException {
+      return null; // Deleted or damaged since: the online tiles are used.
+    }
   }
 
   @override
@@ -247,8 +255,10 @@ class MapPackTileProvider extends TileProvider {
 
   @override
   void dispose() {
-    _query.close();
-    _db.close();
+    _query?.close();
+    _query = null;
+    _db?.close();
+    _db = null;
     fallback.dispose();
     super.dispose();
   }

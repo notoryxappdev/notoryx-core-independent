@@ -14,6 +14,7 @@ import '../widgets/core_widgets.dart';
 import 'background_layer.dart';
 import 'battery_watch_screen.dart';
 import 'busy_channel_tile.dart';
+import 'repeater_changes_screen.dart';
 import 'safety_screen.dart';
 import 'telemetry_screen.dart';
 import 'zone_alerts_screen.dart';
@@ -167,6 +168,11 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                     icon: Icons.battery_charging_full,
                     onTap: () => _open(const BatteryWatchScreen()),
                   ),
+                ActionRow(
+                  title: l10n.chgTitle,
+                  icon: Icons.cell_tower,
+                  onTap: () => _open(const RepeaterChangesScreen()),
+                ),
               ],
             ),
           ),

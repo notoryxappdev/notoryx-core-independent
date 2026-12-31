@@ -817,6 +817,10 @@ void main() {
         'battery-watch': 'Battery watch',
         'saved-logins': 'Saved logins',
         'tak': 'Share with TAK',
+        'map-download': 'Download a map area',
+        'trails': 'Trails and walking routes',
+        'contacts-export': 'Export contacts',
+        'node-import': 'Import nodes',
       };
       expect(hidden.keys.toSet(), coverHiddenTools);
       for (final MapEntry(:key, :value) in hidden.entries) {

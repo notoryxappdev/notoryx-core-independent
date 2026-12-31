@@ -4,11 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app/connection.dart';
 import '../app/hop_names.dart';
 import '../app/path_graph.dart';
+import '../app/path_walk.dart' show usablePosition;
+import '../app/route_history.dart';
 import '../app/route_planner.dart';
+import '../app/safety.dart' show safetyClockProvider;
 import '../app/trace.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
+import 'flood_confirm.dart';
+import 'path_map_screen.dart';
 
 /// The route to a contact, hop by hop with how well each link works, and
 /// a picker for a more reliable one. Opened from a message (which adds how
@@ -66,6 +71,14 @@ class _RouteScreenState extends ConsumerState<RouteScreen> {
         _traceRoute = contact.outPathLength;
         _measure = trace == null ? _Measure.failed : _Measure.idle;
       });
+      if (trace == null) return;
+      final measured = measuredLinks(contact, trace);
+      final now = ref.read(safetyClockProvider)();
+      await changeRouteHistory(
+        ref.read(storeProvider),
+        connection.radio.key,
+        (history) => history.withLinks(measured, now),
+      );
     } on RadioRequestException {
       if (mounted) setState(() => _measure = _Measure.failed);
     }
@@ -94,7 +107,23 @@ class _RouteScreenState extends ConsumerState<RouteScreen> {
     });
   }
 
+  /// Whether the radio now reports the route it was given.
+  Future<bool> _took(Connected radio, List<String>? hops, int size) async {
+    final now = await ref
+        .read(storeProvider)
+        .contact(radio.radio.key, widget.contact.publicKey);
+    if (now == null) return false;
+    final has = routeHops(now);
+    return hops == null
+        ? has == null
+        : has != null &&
+              pathKey(has) == pathKey(hops) &&
+              (hops.isEmpty || routeHashBytes(now) == size);
+  }
+
   Future<void> _apply(Contact contact, List<String>? hops, int size) async {
+    if (hops == null && !await confirmFlood(context, contact.name)) return;
+    if (!mounted) return;
     final connection = ref.read(connectionProvider);
     if (connection is! Connected) return;
     final messenger = ScaffoldMessenger.of(context);
@@ -107,7 +136,12 @@ class _RouteScreenState extends ConsumerState<RouteScreen> {
       } else {
         await connection.sync.setRoute(key, routeBytes(hops), hashBytes: size);
       }
+      final took = await _took(connection, hops, size);
       if (!mounted) return;
+      if (!took) {
+        messenger.showSnackBar(SnackBar(content: Text(l10n.rankNotSet)));
+        return;
+      }
       setState(() {
         _custom = null;
         _customSize = null;
@@ -117,9 +151,7 @@ class _RouteScreenState extends ConsumerState<RouteScreen> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            hops == null
-                ? l10n.routeResetTheNextMessageFloods
-                : l10n.routeSaved,
+            hops == null ? l10n.routeResetTheNextMessageFloods : l10n.rankSet,
           ),
         ),
       );
@@ -128,6 +160,21 @@ class _RouteScreenState extends ConsumerState<RouteScreen> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  /// Why [option] is the one to switch to.
+  static String _suggestion(
+    AppLocalizations l10n,
+    RouteOption option,
+    List<RouteOption> options,
+  ) {
+    final now = options
+        .where((o) => o.source == RouteSource.current)
+        .firstOrNull;
+    if (now == null) return l10n.rankSuggestRoute;
+    return option.source == RouteSource.flood
+        ? l10n.rankSuggestFlood(now.reasons.tries)
+        : l10n.rankSuggestBetter(option.score - now.score);
   }
 
   @override
@@ -171,7 +218,20 @@ class _RouteScreenState extends ConsumerState<RouteScreen> {
     final legs = hops == null
         ? const <RouteLeg>[]
         : routeLegs(contact, you: l10n.routeYou, name: name, trace: trace);
-    final options = routeOptions(contact, heard, trace: trace);
+    final options = routeOptions(
+      contact,
+      heard,
+      trace: trace,
+      history:
+          ref.watch(routeHistoryProvider(radioKey)).value ??
+          const RouteHistory(),
+      now: ref.read(safetyClockProvider)(),
+    );
+    final person = !const {
+      NodeType.repeater,
+      NodeType.room,
+    }.contains(NodeType.fromByte(contact.type));
+
     final suggestion = suggestedRoute(options);
     final canMeasure = connected && planTrace(contact) != null;
 
@@ -191,6 +251,44 @@ class _RouteScreenState extends ConsumerState<RouteScreen> {
             }),
           ),
           if (legs.isNotEmpty) _RouteChart(legs: legs),
+          if (hops != null && hops.isNotEmpty) ...[
+            if (person)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Text(l10n.rankLastLink(contact.name)),
+              ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: TextButton.icon(
+                  icon: const Icon(Icons.map_outlined),
+                  label: Text(l10n.animShow),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => PathMapScreen(
+                        radioKey: radioKey,
+                        title: l10n.routeTo(contact.name),
+                        paths: [hops],
+                        start: (
+                          label: l10n.routeYou,
+                          at: radioSpot(connection),
+                        ),
+                        end: (
+                          label: contact.name,
+                          at: usablePosition(
+                            contact.latitude,
+                            contact.longitude,
+                          ),
+                        ),
+                        estimate: true,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
           if (hops != null && hops.isNotEmpty || canMeasure)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -249,7 +347,9 @@ class _RouteScreenState extends ConsumerState<RouteScreen> {
             _OptionTile(
               option: option,
               name: name,
-              suggested: identical(option, suggestion),
+              suggestion: !identical(option, suggestion)
+                  ? null
+                  : _suggestion(l10n, option, options),
               onUse:
                   !connected || _saving || option.source == RouteSource.current
                   ? null
@@ -542,13 +642,15 @@ class _OptionTile extends StatelessWidget {
   const _OptionTile({
     required this.option,
     required this.name,
-    required this.suggested,
+    required this.suggestion,
     required this.onUse,
   });
 
   final RouteOption option;
   final String Function(String hash) name;
-  final bool suggested;
+
+  /// Why to switch to this one, or null when it isn't suggested.
+  final String? suggestion;
   final VoidCallback? onUse;
 
   @override
@@ -572,32 +674,56 @@ class _OptionTile extends StatelessWidget {
           l10n.linksSeenWorking(option.seenLinks, option.links),
           l10n.weakestLink(look.label),
         ],
-      ],
-      if (suggested) l10n.suggestedRoute,
+        ..._reasons(l10n, option),
+      ] else if (option.reasons.tries > 0)
+        l10n.rankFlood(option.reasons.tries, option.reasons.worked),
+      ?suggestion,
     ];
-    return Semantics(
-      container: true,
-      label: '$title. ${lines.join('. ')}',
-      child: ExcludeSemantics(
-        child: ListTile(
-          leading: Icon(
-            suggested
-                ? Icons.recommend
-                : option.source == RouteSource.flood
-                ? Icons.waves
-                : look.icon,
-            color: suggested ? Theme.of(context).colorScheme.primary : null,
-          ),
-          title: Text(title),
-          subtitle: Text(lines.join('\n')),
-          isThreeLine: true,
-          trailing: option.source == RouteSource.current
-              ? null
-              : TextButton(onPressed: onUse, child: Text(l10n.useThisRoute)),
+    final suggested = suggestion != null;
+    return MergeSemantics(
+      child: ListTile(
+        leading: Icon(
+          suggested
+              ? Icons.recommend
+              : option.source == RouteSource.flood
+              ? Icons.waves
+              : look.icon,
+          color: suggested ? Theme.of(context).colorScheme.primary : null,
+        ),
+        title: Text(title),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(lines.join('\n')),
+            if (option.source != RouteSource.current)
+              TextButton(onPressed: onUse, child: Text(l10n.useThisRoute)),
+          ],
         ),
       ),
     );
   }
+}
+
+/// What the score of [option] is made of, a line for each part.
+List<String> _reasons(AppLocalizations l10n, RouteOption option) {
+  final r = option.reasons;
+  return [
+    switch (r.weakestSnr) {
+      null => l10n.rankLinksUnmeasured(r.linkPoints),
+      final snr => l10n.rankLinks(r.linkPoints, snr.toStringAsFixed(1)),
+    },
+    if (r.weakestSnr != null && r.unmeasured > 0)
+      l10n.rankUnmeasured(r.unmeasured),
+    r.tries == 0
+        ? l10n.rankNoDeliveries(r.deliveryPoints)
+        : l10n.rankDeliveries(r.deliveryPoints, r.tries, r.worked),
+    l10n.rankLength(option.hops.length, r.lengthPoints),
+    switch (r.recencyPoints) {
+      10 => l10n.rankLatelyDay(r.recencyPoints),
+      0 => l10n.rankLatelyNone,
+      _ => l10n.rankLatelyWeek(r.recencyPoints),
+    },
+  ];
 }
 
 /// Builds a route by hand from known repeaters, nearest first.

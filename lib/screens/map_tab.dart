@@ -1,3 +1,6 @@
+import 'corridor_preview_screen.dart';
+import 'trace_pick_screen.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -5,12 +8,14 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../app/area_messages.dart' show areaOfferedProvider;
 import '../app/contact_room.dart' show isFavourite;
 import '../app/cover_mode.dart';
 import '../app/favourites_view.dart';
 import '../app/connection.dart';
 import '../app/map_cache.dart';
 import '../app/map_clusters.dart';
+import '../app/map_download.dart' show mapAreaPathsProvider;
 import '../app/map_packs.dart';
 import '../app/telemetry.dart';
 import '../app/track_log.dart';
@@ -23,6 +28,9 @@ import '../app/path_graph.dart';
 import '../app/places.dart';
 import 'manage_actions.dart';
 import 'node_details.dart';
+import 'line_of_sight_screen.dart';
+import 'map_download_screen.dart';
+import 'map_list_screen.dart';
 import 'map_packs_screen.dart';
 import 'zone_alerts_screen.dart';
 import 'track_log_screen.dart';
@@ -30,6 +38,7 @@ import 'tak_layer.dart';
 import 'traffic_layer.dart';
 import 'packet_log_screen.dart';
 import 'places_layer.dart';
+import 'coverage_page.dart';
 import 'dead_zones_layer.dart';
 import '../app/position.dart';
 import '../app/range_rings.dart';
@@ -57,13 +66,19 @@ final mapTilesProvider = Provider<Widget?>((ref) {
   );
   // An offline map pack in use is drawn first, online tiles fill the rest.
   final pack = ref.watch(activeMapPackPathProvider).value;
-  return TileLayer(
-    key: ValueKey(pack),
+  final areas = ref.watch(mapAreaPathsProvider).value ?? const [];
+  final saved = [?pack, ...areas];
+  final layer = TileLayer(
+    key: ValueKey(saved.join('\n')),
     urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     userAgentPackageName: 'com.bastionmesh.notoryx_core',
     maxZoom: 19,
-    tileProvider: pack == null ? network : MapPackTileProvider(pack, network),
+    tileProvider: saved.reversed.fold<TileProvider>(
+      network,
+      (rest, path) => MapPackTileProvider(path, rest),
+    ),
   );
+  return areas.isEmpty ? layer : DownloadedMapTiles(tiles: layer);
 });
 
 /// Contacts and nodes heard nearby that share a position, plus this radio
@@ -297,6 +312,19 @@ class _MapTabState extends ConsumerState<MapTab> {
         l10n.offlineMapPacks,
         () => push(const MapPacksScreen()),
       ),
+      _MapOption(
+        'map-list',
+        Icons.format_list_bulleted,
+        l10n.mapdlListTitle,
+        () => push(MapListScreen(radioKey: widget.radioKey)),
+      ),
+      if (!ref.watch(coverModeProvider))
+        _MapOption(
+          'map-download',
+          Icons.download_outlined,
+          l10n.mapdlTitle,
+          () => push(const MapDownloadScreen()),
+        ),
       // Left out under the cover: it would ask for the PIN.
       if (!ref.watch(coverModeProvider))
         _MapOption(
@@ -320,10 +348,35 @@ class _MapTabState extends ConsumerState<MapTab> {
         () => push(const WardriveScreen()),
       ),
       _MapOption(
+        'map-coverage',
+        Icons.hexagon_outlined,
+        l10n.covPageTitle,
+        () => push(const CoveragePage()),
+      ),
+      _MapOption(
+        'map-trace',
+        Icons.timeline,
+        l10n.ttracePick,
+        () => push(const TracePickScreen()),
+      ),
+      if (ref.watch(areaOfferedProvider))
+        _MapOption(
+          'map-corridor',
+          Icons.linear_scale,
+          l10n.corridorTitle,
+          () => push(const CorridorPreviewScreen()),
+        ),
+      _MapOption(
         'map-track',
         tracking ? Icons.radio_button_on : Icons.route,
         tracking ? l10n.recordingTrack : l10n.trackLog,
         () => push(const TrackLogScreen()),
+      ),
+      _MapOption(
+        'map-line-of-sight',
+        Icons.terrain,
+        l10n.lineOfSight,
+        () => push(const LineOfSightScreen()),
       ),
     ];
   }

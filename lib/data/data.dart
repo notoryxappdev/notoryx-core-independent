@@ -6,4 +6,5 @@ export 'database.dart';
 export 'mesh_store.dart';
 export 'mesh_sync.dart';
 export 'node_queries.dart';
+export 'scan_leftovers.dart';
 export 'db_encryption.dart';

@@ -69,6 +69,27 @@ void main() {
       expect((await posts(0)).single.region, isNull);
     });
 
+    test('a failed post sent again keeps to its channel’s region', () async {
+      await setChannelRegion(store, key, 1, 'ny');
+      radio.refuseText = true;
+      await expectLater(
+        sync.sendChannel(1, 'trail is open', region: 'ny'),
+        throwsA(isA<RadioRequestException>()),
+      );
+      radio.refuseText = false;
+      radio.postScopes.clear();
+      final failed = (await posts(1)).single;
+      await sync.resend(
+        failed.id,
+        region: await sendRegionForThread(store, key, failed.thread),
+      );
+      expect(radio.postScopes, [regionKey('ny')]);
+      expect(radio.floodScope, isNull);
+      final sent = (await posts(1)).single;
+      expect(sent.region, 'ny');
+      expect(sent.status, MessageStatus.sent);
+    });
+
     test('posts sent at the same moment each keep their own region', () async {
       await Future.wait([
         sync.sendChannel(0, 'one', region: 'ny'),

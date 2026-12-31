@@ -6,6 +6,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart'
     hide Message;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notoryx_core/app/area_messages.dart';
+import 'package:notoryx_core/app/bots.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/language.dart';
 import 'package:notoryx_core/app/notification_replies.dart';
@@ -359,6 +361,51 @@ void main() {
       expect(shown.body, contains('too long'));
       expect(shown.chat.thread, trail);
       expect(shown.draft, isNull, reason: 'it is in the box already');
+    });
+
+    test('a reply to a chat limited to an area is kept in its box', () async {
+      await store.saveSetting(areaMessagesSetting, '{"on":true,"radius":8}');
+      start();
+      container.read(areaMessagesProvider);
+      await pumpEventQueue();
+      container.read(limitedChatsProvider.notifier).setLimited('screen', trail);
+      await press(payload(), text: 'On my way');
+      expect(radio.sentTexts, isEmpty);
+      expect(await written(trail), isEmpty);
+      expect(await store.draft(key, trail), '@[Ridge] On my way');
+      expect(notifier.shown.single.title, '#trail: not sent yet');
+      expect(notifier.shown.single.body, contains('limited to an area'));
+
+      container.read(limitedChatsProvider.notifier).setLimited('screen', null);
+      await press(payload(), text: 'On my way');
+      expect(radio.sentTexts, ['@[Ridge] On my way']);
+    });
+
+    test('an automatic answer stays out of a limited chat', () async {
+      await store.saveSetting(areaMessagesSetting, '{"on":true,"radius":8}');
+      start();
+      container.read(areaMessagesProvider);
+      final bots = container.read(botsProvider.notifier);
+      await bots.setEnabled(true);
+      await bots.addRule(trigger: 'ping', reply: 'pong', onChannels: true);
+      container.listen(botRunnerProvider, (_, _) {});
+      final limits = container.read(limitedChatsProvider.notifier)
+        ..setLimited('screen', trail);
+      Future<void> ping(String from) async {
+        final at = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+        radio.queue.add(
+          channelMessageFrame('$from: ping', channel: 1)
+            ..replaceRange(7, 11, u32(at)),
+        );
+        link.emit([PushCode.messagesWaiting]);
+        await pumpEventQueue(times: 200);
+      }
+
+      await ping('Ridge');
+      expect(radio.sentTexts, isEmpty);
+      limits.setLimited('screen', null);
+      await ping('Barn');
+      expect(radio.sentTexts, ['pong']);
     });
 
     test('length counts bytes, and a direct chat has its own', () async {

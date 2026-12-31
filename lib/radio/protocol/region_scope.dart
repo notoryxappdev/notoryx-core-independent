@@ -3,6 +3,7 @@
 /// only be recognised by trying names the app already knows.
 library;
 
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
@@ -91,4 +92,41 @@ int? channelPostTime(Uint8List payload, Uint8List secret) {
   final block = Uint8List(16);
   aes.processBlock(payload, 3, block, 0);
   return ByteData.sublistView(block).getUint32(0, Endian.little);
+}
+
+/// Who sent channel post [payload] and when, by the sender's clock. Null
+/// when it doesn't open with [secret]: the text has to start with a name, a
+/// colon and a space, as the firmware writes it.
+({int sentAt, String sender})? openChannelPost(
+  Uint8List payload,
+  Uint8List secret,
+) {
+  final size = payload.length - 3;
+  if (size < 16 || size % 16 != 0 || secret.length < 16) return null;
+  final aes = AESEngine()
+    ..init(false, KeyParameter(Uint8List.sublistView(secret, 0, 16)));
+  final plain = Uint8List(size);
+  for (var i = 0; i < size; i += 16) {
+    aes.processBlock(payload, 3 + i, plain, i);
+  }
+  // Time (4 bytes), the text's type (plain is 0), then the text.
+  if (plain[4] >> 2 != 0) return null;
+  final colon = _indexOfPair(plain, 0x3A, 0x20, from: 5);
+  if (colon < 0) return null;
+  try {
+    return (
+      sentAt: ByteData.sublistView(plain).getUint32(0, Endian.little),
+      sender: utf8.decode(plain.sublist(5, colon)),
+    );
+  } on FormatException {
+    return null; // opened with the wrong key
+  }
+}
+
+int _indexOfPair(Uint8List bytes, int a, int b, {required int from}) {
+  for (var i = from; i + 1 < bytes.length; i++) {
+    if (bytes[i] == 0) return -1;
+    if (bytes[i] == a && bytes[i + 1] == b) return i;
+  }
+  return -1;
 }

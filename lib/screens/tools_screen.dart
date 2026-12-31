@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/area_messages.dart' show areaOfferedProvider;
 import '../app/connection.dart';
 import '../app/cover_mode.dart';
 import '../app/getting_started.dart';
@@ -16,6 +17,10 @@ import 'alerts_screen.dart';
 import 'app_lock_screen.dart';
 import 'appearance_screen.dart';
 import 'area_messages_screen.dart';
+import 'contacts_export_screen.dart';
+import 'corridor_preview_screen.dart';
+import 'node_import_screen.dart';
+import 'typed_trace_screen.dart';
 import 'area_screen.dart';
 import 'background_layer.dart';
 import 'backup_screen.dart';
@@ -26,6 +31,7 @@ import 'checklists_screen.dart';
 import 'communities_screen.dart';
 import 'community_presets_screen.dart';
 import 'connection_log_screen.dart';
+import 'coverage_page.dart';
 import 'coverage_screen.dart';
 import 'day_replay_screen.dart';
 import 'fhss_screen.dart';
@@ -34,6 +40,8 @@ import 'filters_screen.dart';
 import 'fleet_screen.dart';
 import 'hop_names_screen.dart';
 import 'identity_key_screen.dart';
+import 'line_of_sight_screen.dart';
+import 'map_download_screen.dart';
 import 'map_packs_screen.dart';
 import 'mqtt_screen.dart';
 import 'my_regions_screen.dart';
@@ -46,18 +54,22 @@ import 'quick_messages_screen.dart';
 import 'radio_console_screen.dart';
 import 'radio_noise_screen.dart';
 import 'radio_settings_screen.dart';
+import 'repeater_changes_screen.dart';
 import 'repeater_ids_screen.dart';
 import 'repeater_ota_screen.dart';
 import 'repeater_test_screen.dart';
 import 'safety_screen.dart';
 import 'saved_logins_screen.dart';
 import 'sarneg/sarneg_ui.dart';
+import 'saved_networks_screen.dart';
 import 'scheduled_screen.dart';
 import 'tak_screen.dart';
 import 'team_setup_screen.dart';
 import 'team_tracking_screen.dart';
+import 'terrain_coverage_screen.dart';
 import 'timeline_screen.dart';
 import 'track_log_screen.dart';
+import 'trails_screen.dart';
 import 'trip_hub_screen.dart';
 import 'wardrive_screen.dart';
 import 'who_repeats_me_screen.dart';
@@ -77,6 +89,7 @@ class ToolEntry {
     this.subtitle,
     this.needsRadio = false,
     this.minFirmware,
+    this.needsAreaLimits = false,
   });
 
   /// Stable name, used as the tile's key.
@@ -93,6 +106,10 @@ class ToolEntry {
   /// The lowest firmware version code the tool works with. A tool with one
   /// is only listed while a radio at least that new is connected.
   final int? minFirmware;
+
+  /// Whether the tool is only listed while a radio with corridor capable
+  /// firmware is connected.
+  final bool needsAreaLimits;
 
   /// Whether [query] (already lower-cased) appears in the title or subtitle.
   bool matches(AppLocalizations l10n, String query) =>
@@ -150,6 +167,7 @@ final List<ToolEntry> allTools = [
     title: (l) => l.areaMessages,
     subtitle: (l) => l.areaMessagesSubtitle,
     page: () => const AreaMessagesScreen(),
+    needsAreaLimits: true,
   ),
   ToolEntry(
     id: 'filters',
@@ -184,6 +202,25 @@ final List<ToolEntry> allTools = [
     title: (l) => l.offlineMapPacks,
     page: () => const MapPacksScreen(),
   ),
+  // Files on the phone, which browsers don't have.
+  if (!kIsWeb) ...[
+    ToolEntry(
+      id: 'map-download',
+      section: ToolSection.mapAndField,
+      icon: Icons.download_outlined,
+      title: (l) => l.mapdlTitle,
+      subtitle: (l) => l.mapdlSubtitle,
+      page: () => const MapDownloadScreen(),
+    ),
+    ToolEntry(
+      id: 'trails',
+      section: ToolSection.mapAndField,
+      icon: Icons.hiking,
+      title: (l) => l.trailTitle,
+      subtitle: (l) => l.trailSubtitle,
+      page: () => const TrailsScreen(),
+    ),
+  ],
   ToolEntry(
     id: 'track-log',
     section: ToolSection.mapAndField,
@@ -215,6 +252,14 @@ final List<ToolEntry> allTools = [
     needsRadio: true,
   ),
   ToolEntry(
+    id: 'coverage-tools',
+    section: ToolSection.mapAndField,
+    icon: Icons.hexagon_outlined,
+    title: (l) => l.covPageTitle,
+    subtitle: (l) => l.covPageSubtitle,
+    page: () => const CoveragePage(),
+  ),
+  ToolEntry(
     id: 'wardrive',
     section: ToolSection.mapAndField,
     icon: Icons.directions_car_outlined,
@@ -229,6 +274,22 @@ final List<ToolEntry> allTools = [
     title: (l) => l.coverage,
     page: () => const CoverageScreen(),
     needsRadio: true,
+  ),
+  ToolEntry(
+    id: 'terrain-coverage',
+    section: ToolSection.mapAndField,
+    icon: Icons.settings_input_antenna,
+    title: (l) => l.terrainCovTitle,
+    subtitle: (l) => l.terrainCovSubtitle,
+    page: () => const TerrainCoverageScreen(),
+  ),
+  ToolEntry(
+    id: 'line-of-sight',
+    section: ToolSection.mapAndField,
+    icon: Icons.terrain,
+    title: (l) => l.lineOfSight,
+    subtitle: (l) => l.losSubtitle,
+    page: () => const LineOfSightScreen(),
   ),
   ToolEntry(
     id: 'field-guide',
@@ -275,6 +336,22 @@ final List<ToolEntry> allTools = [
     needsRadio: true,
   ),
   ToolEntry(
+    id: 'saved-networks',
+    section: ToolSection.network,
+    icon: Icons.bookmark_outline,
+    title: (l) => l.netSaved,
+    subtitle: (l) => l.netSavedSubtitle,
+    page: () => const SavedNetworksScreen(),
+  ),
+  ToolEntry(
+    id: 'repeater-changes',
+    section: ToolSection.network,
+    icon: Icons.notification_important_outlined,
+    title: (l) => l.chgTitle,
+    subtitle: (l) => l.chgSubtitle,
+    page: () => const RepeaterChangesScreen(),
+  ),
+  ToolEntry(
     id: 'path-graph',
     section: ToolSection.network,
     icon: Icons.account_tree_outlined,
@@ -282,6 +359,42 @@ final List<ToolEntry> allTools = [
     subtitle: (l) => l.pathGraphSubtitle,
     page: () => const PathGraphScreen(),
   ),
+  ToolEntry(
+    id: 'typed-trace',
+    section: ToolSection.network,
+    icon: Icons.keyboard_alt_outlined,
+    title: (l) => l.ttraceTitle,
+    subtitle: (l) => l.ttraceSubtitle,
+    page: () => const TypedTraceScreen(),
+    needsRadio: true,
+  ),
+  ToolEntry(
+    id: 'corridor-preview',
+    section: ToolSection.network,
+    icon: Icons.linear_scale,
+    title: (l) => l.corridorTitle,
+    subtitle: (l) => l.corridorSubtitle,
+    page: () => const CorridorPreviewScreen(),
+    needsRadio: true,
+    needsAreaLimits: true,
+  ),
+  ToolEntry(
+    id: 'node-import',
+    section: ToolSection.network,
+    icon: Icons.file_download_outlined,
+    title: (l) => l.nodeioImportTitle,
+    subtitle: (l) => l.nodeioImportSubtitle,
+    page: () => const NodeImportScreen(),
+  ),
+  if (!kIsWeb)
+    ToolEntry(
+      id: 'contacts-export',
+      section: ToolSection.network,
+      icon: Icons.file_upload_outlined,
+      title: (l) => l.nodeioExportTitle,
+      subtitle: (l) => l.nodeioExportSubtitle,
+      page: () => const ContactsExportScreen(),
+    ),
   ToolEntry(
     id: 'node-journal',
     section: ToolSection.network,
@@ -580,10 +693,12 @@ class _ToolsListState extends ConsumerState<ToolsList> {
       final min => firmware != null && firmware >= min,
     };
     final cover = ref.watch(coverModeProvider);
+    final areaLimits = ref.watch(areaOfferedProvider);
     final shown = [
       for (final t in allTools)
         if (t.matches(l10n, _query) &&
             runsOn(t) &&
+            (areaLimits || !t.needsAreaLimits) &&
             !(cover && coverHiddenTools.contains(t.id)))
           t,
     ];

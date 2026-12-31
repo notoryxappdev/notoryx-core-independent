@@ -16,6 +16,7 @@ import 'package:latlong2/latlong.dart';
 import '../data/data.dart';
 import 'connection.dart';
 import 'language.dart';
+import 'range_rings.dart' show metresBetween;
 
 /// One GPS reading.
 typedef TrackFix = ({double latitude, double longitude, double? altitude});
@@ -150,10 +151,9 @@ final trackFileSaverProvider =
 
 /// Length of the line through [points], in metres.
 double trackLengthMetres(List<TrackPoint> points) {
-  const distance = Distance();
   var total = 0.0;
   for (var i = 1; i < points.length; i++) {
-    total += distance(
+    total += metresBetween(
       LatLng(points[i - 1].latitude, points[i - 1].longitude),
       LatLng(points[i].latitude, points[i].longitude),
     );

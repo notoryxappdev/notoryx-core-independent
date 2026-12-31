@@ -484,6 +484,8 @@ class TeamTracking extends AsyncNotifier<TeamTrackingState> {
     final connection = ref.read(connectionProvider);
     // Another radio, or none: wait for the one it was switched on with.
     if (connection is! Connected || connection.radio.key != s.radioKey) return;
+    // On someone else's network: the next look tries again.
+    if (connection.sync.session.away != null) return;
     final channel = teamChannels(await _store.channels(connection.radio.key))
         .where((c) => toHex(c.secret) == s.channelKey)
         .firstOrNull;

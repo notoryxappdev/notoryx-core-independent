@@ -199,7 +199,9 @@ class CoverageBucket {
     Map<String, double>? repeaters,
     this.hidden = false,
     this.sent = false,
-  }) : repeaters = repeaters ?? {};
+    Set<String>? doneFor,
+  }) : repeaters = repeaters ?? {},
+       doneFor = doneFor ?? {};
 
   factory CoverageBucket.fromJson(Map<String, Object?> j) => CoverageBucket(
     cell: j['cell']! as String,
@@ -215,6 +217,7 @@ class CoverageBucket {
     },
     hidden: j['hidden'] == true,
     sent: j['sent'] == true,
+    doneFor: {...?(j['done'] as List?)?.cast<String>()},
   );
 
   /// H3 index, lowercase hex.
@@ -236,8 +239,25 @@ class CoverageBucket {
   /// Never leaves the phone: the start or end of a drive.
   bool hidden;
 
-  /// Already uploaded.
+  /// Settled for the project's own map: uploaded, or recorded before
+  /// sharing with it was turned on.
   bool sent;
+
+  /// The same for other maps, by their ids.
+  final Set<String> doneFor;
+
+  /// Whether this is settled for [target], or for the project's own map
+  /// when that is null.
+  bool isDone(String? target) =>
+      target == null ? sent : doneFor.contains(target);
+
+  void markDone(String? target) {
+    if (target == null) {
+      sent = true;
+    } else {
+      doneFor.add(target);
+    }
+  }
 
   DateTime get end => start.add(coverageBucket);
 
@@ -251,6 +271,7 @@ class CoverageBucket {
     'reps': repeaters,
     if (hidden) 'hidden': true,
     if (sent) 'sent': true,
+    if (doneFor.isNotEmpty) 'done': [...doneFor],
   };
 }
 
@@ -260,6 +281,7 @@ class CoverageSession {
     required this.id,
     required this.hideEnds,
     this.open = true,
+    this.local = false,
     List<String>? first,
     List<String>? recent,
   }) : first = first ?? [],
@@ -269,6 +291,7 @@ class CoverageSession {
     id: j['id']! as int,
     hideEnds: j['hide'] == true,
     open: j['open'] == true,
+    local: j['local'] == true,
     first: [...?(j['first'] as List?)?.cast<String>()],
     recent: [...?(j['recent'] as List?)?.cast<String>()],
   );
@@ -276,9 +299,13 @@ class CoverageSession {
   final int id;
 
   /// Whether this drive's first and last hexagons stay private. Fixed when
-  /// the drive starts, so changing the setting later can't release them.
-  final bool hideEnds;
+  /// the drive starts, so turning the setting off later can't release them.
+  /// Turning it on later does protect them: see [CoverageLog.hideAllEnds].
+  bool hideEnds;
   bool open;
+
+  /// Recorded for this phone only: never uploaded to any map.
+  final bool local;
 
   /// The first distinct hexagons of the drive.
   final List<String> first;
@@ -290,6 +317,7 @@ class CoverageSession {
     'id': id,
     'hide': hideEnds,
     'open': open,
+    if (local) 'local': true,
     'first': first,
     'recent': recent,
   };
@@ -331,10 +359,11 @@ class CoverageLog {
     required int rssi,
     String? repeater,
     bool packet = true,
+    bool local = false,
   }) {
     final s = sessions.putIfAbsent(
       session,
-      () => CoverageSession(id: session, hideEnds: hideEnds),
+      () => CoverageSession(id: session, hideEnds: hideEnds, local: local),
     );
     if (!s.open) return; // a drive already finished
     if (s.first.length < coverageHiddenEnds && !s.first.contains(cell)) {
@@ -389,6 +418,21 @@ class CoverageLog {
     }
   }
 
+  /// Makes the starts and ends of every drive kept private from now on, also
+  /// of the one going on and of those recorded while they weren't hidden.
+  void hideAllEnds() {
+    for (final s in sessions.values) {
+      s.hideEnds = true;
+    }
+    for (final b in buckets) {
+      final s = sessions[b.session];
+      if (s == null) continue;
+      if (s.first.contains(b.cell) || (!s.open && s.recent.contains(b.cell))) {
+        b.hidden = true;
+      }
+    }
+  }
+
   /// Ends every drive still open, except [except]: after the app closed
   /// mid-drive, its end is treated as the end.
   void closeOpenSessions({int? except}) {
@@ -411,11 +455,19 @@ class CoverageLog {
         _ => b.end.add(privacy.delay),
       };
 
-  /// The readings that may be sent now.
-  List<CoverageBucket> due(DateTime now, CoveragePrivacy privacy) => [
+  bool _local(CoverageBucket b) => sessions[b.session]?.local ?? false;
+
+  /// The readings that may be sent now, to the project's own map or to
+  /// [target].
+  List<CoverageBucket> due(
+    DateTime now,
+    CoveragePrivacy privacy, {
+    String? target,
+  }) => [
     for (final b in buckets)
-      if (!b.sent &&
+      if (!b.isDone(target) &&
           !b.hidden &&
+          !_local(b) &&
           b.count > 0 &&
           b.bestSnr != null &&
           b.bestRssi != null &&
@@ -424,17 +476,56 @@ class CoverageLog {
         b,
   ];
 
+  /// The readings that may go in a report the person shares: all but the
+  /// private starts and ends of drives.
+  List<CoverageBucket> get reportable => [
+    for (final b in buckets)
+      if (!b.hidden &&
+          !_held(b) &&
+          b.count > 0 &&
+          b.bestSnr != null &&
+          b.bestRssi != null)
+        b,
+  ];
+
   /// Readings not yet sent, private ones left out.
-  int get waiting => buckets.where((b) => !b.sent && !b.hidden).length;
+  int get waiting => waitingFor(null);
+
+  /// The same for another map, by its id.
+  int waitingFor(String? target) =>
+      buckets.where((b) => !b.isDone(target) && !b.hidden && !_local(b)).length;
+
+  /// Keeps everything recorded so far from ever going to [target] (null for
+  /// the project's own map), as it was recorded before that was agreed to.
+  void settle(String? target) {
+    for (final b in buckets) {
+      b.markDone(target);
+    }
+  }
+
+  /// A drive id not used yet: [wanted] if it is free.
+  int freshSession(int wanted) {
+    var id = wanted;
+    while (sessions.containsKey(id)) {
+      id++;
+    }
+    return id;
+  }
 
   /// Drops readings older than [coverageKeep], and finished drives with
-  /// nothing left.
-  void trim(DateTime now) {
+  /// nothing left. Whether any reading went.
+  bool trim(DateTime now) {
     final cutoff = now.toUtc().subtract(coverageKeep);
+    final before = buckets.length;
     buckets.removeWhere((b) => b.start.isBefore(cutoff));
     final used = {for (final b in buckets) b.session};
     sessions.removeWhere((id, s) => !s.open && !used.contains(id));
+    return buckets.length != before;
   }
+
+  /// Forgets what was meant for the project's own map and not sent yet.
+  /// Readings recorded for this phone only stay.
+  void dropUnsent() => buckets.removeWhere((b) => !b.sent && !_local(b));
 
   /// Forgets everything kept.
   void clear() {
@@ -489,11 +580,12 @@ typedef CoverageCellOut = ({
 
 /// [due] as upload cells. Readings of the same hexagon and time are merged
 /// (two drives in one bucket); anonymous uploads merge by day. Signed when
-/// [key] is given.
+/// [key] is given. With [most], only that many are made.
 List<CoverageCellOut> uploadCells(
   List<CoverageBucket> due,
   CoveragePrivacy privacy, {
   CoverageKey? key,
+  int? most,
 }) {
   final anonymous = privacy == CoveragePrivacy.anonymous;
   final groups = <String, List<CoverageBucket>>{};
@@ -502,7 +594,7 @@ List<CoverageCellOut> uploadCells(
     (groups['${b.cell}@${time.millisecondsSinceEpoch}'] ??= []).add(b);
   }
   final out = <CoverageCellOut>[];
-  for (final from in groups.values) {
+  for (final from in groups.values.take(most ?? groups.length)) {
     var count = 0;
     var snr = double.negativeInfinity;
     var rssi = -1 << 31;
@@ -594,7 +686,9 @@ String _serverError(({int status, String body}) r) {
 
 /// Sends what's due from [log], [coverageCellsPerUpload] hexagons at a
 /// time, and marks what the server took as sent. Returns how many hexagons
-/// were sent. Stops at the first failure, which it throws.
+/// were sent. Stops at the first failure, which it throws, and as soon as
+/// [still] says no, which is asked right before each request. What is due is
+/// looked up again each time, so a reading made private meanwhile stays.
 Future<int> uploadDue({
   required CoverageLog log,
   required CoveragePrivacy privacy,
@@ -604,26 +698,25 @@ Future<int> uploadDue({
   String? mapper,
   List<Map<String, Object?>> repeaters = const [],
   String server = coverageServer,
+  bool Function()? still,
 }) async {
   final anonymous = privacy == CoveragePrivacy.anonymous;
-  final cells = uploadCells(
-    log.due(now, privacy),
-    privacy,
-    key: anonymous ? null : key,
-  );
   var sent = 0;
-  for (var i = 0; i < cells.length; i += coverageCellsPerUpload) {
-    final chunk = cells.sublist(
-      i,
-      math.min(i + coverageCellsPerUpload, cells.length),
+  while (still?.call() ?? true) {
+    final chunk = uploadCells(
+      log.due(now, privacy),
+      privacy,
+      key: anonymous ? null : key,
+      most: coverageCellsPerUpload,
     );
+    if (chunk.isEmpty) break;
     final body = uploadBody(
       cells: [for (final c in chunk) c.json],
       created: now,
       key: anonymous ? null : key,
       mapper: mapper,
       // The repeater list rides along with the first request only.
-      repeaters: i == 0 ? repeaters : const [],
+      repeaters: sent == 0 ? repeaters : const [],
     );
     final res = await post(Uri.parse('$server/v1/reports'), body, {
       'Content-Type': 'application/json',

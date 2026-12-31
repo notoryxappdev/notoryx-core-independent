@@ -288,6 +288,41 @@ SELECT k FROM asked WHERE short IN (
         ),
       );
 
+  /// Does all of [work], or none of it when it throws, with nothing else
+  /// writing in between.
+  Future<T> inOneStep<T>(Future<T> Function() work) => _db.transaction(work);
+
+  /// Every node in the list of ones heard, also those that are contacts now.
+  Future<List<DiscoveredData>> discoveredNow(String radioKey) => (_db.select(
+    _db.discovered,
+  )..where((d) => d.radioKey.equals(radioKey))).get();
+
+  /// Writes [rows] into the list of nodes heard but not added, and drops the
+  /// ones not heard for longest when it holds more than [keep].
+  Future<void> mergeDiscovered(
+    String radioKey,
+    List<DiscoveredData> rows, {
+    required int keep,
+  }) => _db.transaction(() async {
+    await _db.batch((batch) {
+      for (final row in rows) {
+        batch.insert(_db.discovered, row, mode: InsertMode.insertOrReplace);
+      }
+    });
+    final surplus =
+        await (_db.select(_db.discovered)
+              ..where((d) => d.radioKey.equals(radioKey))
+              ..orderBy([
+                (d) => OrderingTerm.desc(d.heardAt),
+                (d) => OrderingTerm.asc(d.publicKey),
+              ])
+              ..limit(-1, offset: keep))
+            .get();
+    for (final row in surplus) {
+      await removeDiscovered(radioKey, row.publicKey);
+    }
+  });
+
   Future<void> removeDiscovered(String radioKey, String publicKeyHex) =>
       (_db.delete(_db.discovered)..where(
             (d) =>
@@ -492,6 +527,7 @@ SELECT k FROM asked WHERE short IN (
       }
     }
     await (_db.delete(_db.messages)..where((m) => m.id.isIn(ids))).go();
+    if (await setting(_areaPosts) != null) await forgetAreas(ids);
     await _db.customStatement(
       'DELETE FROM removed_messages WHERE fingerprint NOT IN (SELECT '
       'fingerprint FROM removed_messages ORDER BY at DESC, rowid DESC LIMIT ?)',
@@ -703,7 +739,9 @@ SELECT k FROM asked WHERE short IN (
     authorPrefix: Value(authorPrefix),
   );
 
-  /// Stores a message about to be sent, as pending. Returns its id.
+  /// Stores a message about to be sent, as pending. Returns its id. The
+  /// circles in [area], if it is limited to any, are kept until it is sent
+  /// ([areaOf]).
   Future<int> saveOutgoing(
     String radioKey, {
     required String thread,
@@ -711,6 +749,27 @@ SELECT k FROM asked WHERE short IN (
     required int sentAt,
     int textType = 0,
     MessageStatus status = MessageStatus.pending,
+    List<AreaCircle>? area,
+  }) => _db.transaction(() async {
+    final id = await _insertOutgoing(
+      radioKey,
+      thread: thread,
+      body: body,
+      sentAt: sentAt,
+      textType: textType,
+      status: status,
+    );
+    if (area != null) await _rememberArea(id, area);
+    return id;
+  });
+
+  Future<int> _insertOutgoing(
+    String radioKey, {
+    required String thread,
+    required String body,
+    required int sentAt,
+    required int textType,
+    required MessageStatus status,
   }) => _db
       .into(_db.messages)
       .insert(
@@ -728,6 +787,68 @@ SELECT k FROM asked WHERE short IN (
           status: status,
         ),
       );
+
+  /// The circles that posts not sent yet are limited to, by message id.
+  static const _areaPosts = 'area_posts';
+
+  /// How many posts keep their circles, and how many more are at least known
+  /// to have had a limit.
+  static const _areasKept = 200;
+  static const _areaIdsKept = 5000;
+
+  static Map<String, Object?>? _readAreas(String? raw) {
+    if (raw == null) return {};
+    try {
+      return switch (jsonDecode(raw)) {
+        final Map<String, Object?> map => map,
+        _ => null,
+      };
+    } on FormatException {
+      return null;
+    }
+  }
+
+  Future<void> _rememberArea(int id, List<AreaCircle> area) =>
+      changeSetting(_areaPosts, (now) {
+        final all = _readAreas(now) ?? {};
+        all['$id'] = [for (final c in area) c.encode()];
+        final ids = all.keys.toList();
+        for (final (i, old) in ids.reversed.indexed) {
+          if (i >= _areaIdsKept) {
+            all.remove(old);
+          } else if (i >= _areasKept) {
+            all[old] = const <int>[];
+          }
+        }
+        return jsonEncode(all);
+      });
+
+  /// The circles message [id] was limited to when it was written. Null when
+  /// it had no limit, and empty when it had one that isn't known any more.
+  Future<List<AreaCircle>?> areaOf(int id) async {
+    final all = _readAreas(await setting(_areaPosts));
+    if (all == null) return const [];
+    if (!all.containsKey('$id')) return null;
+    final words = all['$id'];
+    if (words is! List || words.length > maxAreaCircles) return const [];
+    final circles = <AreaCircle>[];
+    for (final word in words) {
+      if (word is! int || word < 0 || word > 0xFFFFFFFF) return const [];
+      circles.add(AreaCircle.decode(word));
+    }
+    return circles;
+  }
+
+  /// Forgets the circles of messages that are sent or gone.
+  Future<void> forgetAreas(Iterable<int> ids) =>
+      changeSetting(_areaPosts, (now) {
+        final all = _readAreas(now);
+        if (all == null) return now;
+        for (final id in ids) {
+          all.remove('$id');
+        }
+        return all.isEmpty ? null : jsonEncode(all);
+      });
 
   // Written while the radio is away
 

@@ -22,7 +22,7 @@ import '../widgets/radio_hero_card.dart';
 import 'chats_tab.dart';
 import 'connect_screen.dart';
 import 'connection_log_screen.dart';
-import 'coverage_screen.dart';
+import 'coverage_page.dart';
 import 'getting_started_card.dart';
 import 'manage_actions.dart';
 import 'mesh_health_strip.dart';
@@ -378,14 +378,15 @@ class _SafetyBlock extends ConsumerWidget {
   Future<void> _send(
     BuildContext context,
     WidgetRef ref,
-    Future<void> Function(Safety safety) action,
+    Future<bool> Function(Safety safety) action,
     String done,
   ) async {
     final messenger = ScaffoldMessenger.of(context);
     final failed = context.l10n.theRadioCouldNotSendIt;
+    final away = context.l10n.netHelpAwayBody;
     var said = done;
     try {
-      await action(ref.read(safetyProvider.notifier));
+      if (!await action(ref.read(safetyProvider.notifier))) said = away;
     } on SafetyException catch (e) {
       said = e.message;
     } on RadioRequestException {
@@ -600,7 +601,7 @@ class _FieldTools extends ConsumerWidget {
     final tools = <(IconData, String, Widget)>[
       if (online) ...[
         (Icons.graphic_eq, l10n.noiseFloorHistory, const RadioNoiseScreen()),
-        (Icons.map_outlined, l10n.coverage, const CoverageScreen()),
+        (Icons.map_outlined, l10n.coverage, const CoveragePage()),
         (
           Icons.cell_tower_rounded,
           l10n.nearbyRepeaterTest,

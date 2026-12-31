@@ -9,6 +9,7 @@ import 'app/bots.dart';
 import 'app/channel_cleanup.dart';
 import 'app/check_in_alarm.dart';
 import 'app/cover_mode.dart';
+import 'app/coverage_gaps.dart';
 import 'app/coverage_sharing.dart';
 import 'app/home_widget.dart';
 import 'app/keep_alive.dart';
@@ -26,11 +27,14 @@ import 'app/mqtt_bridge.dart';
 import 'app/tak_feed.dart';
 import 'app/network_stats_sharing.dart';
 import 'app/network_scan.dart';
+import 'app/repeater_changes.dart';
 import 'app/zone_alerts.dart';
 import 'app/mesh_alerts.dart';
 import 'app/node_cleanup.dart';
 import 'app/node_journal.dart';
+import 'app/message_paths.dart';
 import 'app/path_graph.dart';
+import 'app/route_history.dart';
 import 'app/message_filters.dart';
 import 'app/notification_replies.dart';
 import 'app/notifications.dart';
@@ -63,6 +67,9 @@ Stream<LicenseEntry> _fontLicenses() async* {
 /// Lets a notification tap open a chat from outside the widget tree.
 final _navigator = GlobalKey<NavigatorState>();
 
+/// Lets the cover take away notices that are still showing.
+final _messenger = GlobalKey<ScaffoldMessengerState>();
+
 /// Root widget for NOTORYX Core.
 class NotoryxApp extends ConsumerWidget {
   const NotoryxApp({super.key});
@@ -72,11 +79,17 @@ class NotoryxApp extends ConsumerWidget {
     final theme = ref.watch(appearanceProvider.select((a) => a.theme));
     // The cover opens on the first screen, not on a chat that was left open.
     ref.listen(coverModeProvider, (_, up) {
-      if (up) _navigator.currentState?.popUntil((route) => route.isFirst);
+      if (!up) return;
+      _navigator.currentState?.popUntil((route) => route.isFirst);
+      // A notice can name a chat or a place, and stays when its screen goes.
+      _messenger.currentState
+        ?..clearSnackBars()
+        ..removeCurrentSnackBar();
     });
     return MaterialApp(
       title: 'NOTORYX Core',
       navigatorKey: _navigator,
+      scaffoldMessengerKey: _messenger,
       theme: themeFor(theme, Brightness.light),
       darkTheme: themeFor(theme, Brightness.dark),
       themeMode: theme.mode,
@@ -165,16 +178,20 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(radioStatsSamplerProvider, (_, _) {});
     ref.listen(checkInWatchdogProvider, (_, _) {});
     ref.listen(sosWatchdogProvider, (_, _) {});
+    ref.listen(safetyAgainProvider, (_, _) {});
     ref.listen(tripQuietWatchdogProvider, (_, _) {});
     ref.listen(tripRunnersProvider, (_, _) {});
     ref.listen(sosRelayRunnerProvider, (_, _) {});
     ref.listen(scanRestoreProvider, (_, _) {});
     ref.listen(pathRecorderProvider, (_, _) {});
+    ref.listen(messagePathRecorderProvider, (_, _) {});
+    ref.listen(routeHistoryRecorderProvider, (_, _) {});
     ref.listen(journalRecorderProvider, (_, _) {});
     ref.listen(zoneWatcherProvider, (_, _) {});
     ref.listen(telemetryAlertWatcherProvider, (_, _) {});
     ref.listen(batteryWatchProvider, (_, _) {});
     ref.listen(meshAlertWatcherProvider, (_, _) {});
+    ref.listen(repeaterChangeWatcherProvider, (_, _) {});
     ref.listen(silentLinkProvider, (_, _) {});
     ref.listen(dbEncryptionDefaultProvider, (_, _) {});
     ref.listen(mqttBridgeProvider, (_, _) {});
@@ -189,6 +206,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(channelCleanerProvider, (_, _) {});
     ref.listen(nodeCleanerProvider, (_, _) {});
     ref.listen(coverageSharingProvider, (_, _) {});
+    ref.listen(gapRecorderProvider, (_, _) {});
     ref.listen(networkStatsRunnerProvider, (_, _) {});
     ref.listen(teamTrackingRunnerProvider, (_, _) {});
     // Connecting closes the connect screen, and disconnecting closes any

@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/data.dart';
 import 'blocking.dart';
 import 'bot_commands.dart';
+import 'area_messages.dart';
 import 'chat_send.dart';
 import 'connection.dart';
 import 'message_filters.dart';
@@ -286,6 +287,9 @@ class Bots extends AsyncNotifier<BotSettings> {
 
 final botsProvider = AsyncNotifierProvider<Bots, BotSettings>(Bots.new);
 
+/// How long an answer waits while the radio is on another network.
+const botAnswerWait = Duration(minutes: 10);
+
 /// Answers incoming messages while a radio is connected.
 final botRunnerProvider = Provider<void>((ref) {
   final engine = BotEngine();
@@ -294,6 +298,8 @@ final botRunnerProvider = Provider<void>((ref) {
   Future<void> handle(Connected state, Message m) async {
     final settings = await ref.read(botsProvider.future);
     if (!settings.enabled) return;
+    // An answer can't keep to the limit the person chose for this chat.
+    if (ref.read(chatLimitedProvider(m.thread))) return;
     final store = ref.read(storeProvider);
     final blocks = await readBlockList(store);
     final name = m.kind == MessageKind.channel
@@ -318,6 +324,8 @@ final botRunnerProvider = Provider<void>((ref) {
     );
     if (reply == null) return;
     try {
+      // A late answer is no use, so it waits only this long for a scan.
+      if (!await state.sync.session.untilHome(botAnswerWait)) return;
       await sendToThread(state, store, m.thread, reply);
     } on Object catch (e) {
       ref.read(connectionLogProvider).add('auto-reply: $e');

@@ -823,7 +823,7 @@ final class BatteryWatchRunner {
   Future<String?> tick() async {
     if (_busy || !_ref.mounted) return null;
     final state = _ref.read(connectionProvider);
-    if (state is! Connected) return null;
+    if (state is! Connected || state.sync.session.away != null) return null;
     _busy = true;
     try {
       final radioKey = state.radio.key;

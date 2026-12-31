@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/channel_regions.dart';
 import 'package:notoryx_core/radio/protocol/region_scope.dart';
+import 'package:notoryx_core/radio/radio.dart';
 import 'package:notoryx_core/screens/conversation_screen.dart';
 import 'package:notoryx_core/screens/my_regions_screen.dart';
 
@@ -215,6 +216,25 @@ void main() {
       await app.run(() => sendRegionFor(app.store, app.radioKey, 1)),
       isNull,
     );
+    await app.close();
+  });
+
+  testWidgets('typing during a network scan: it waits, and says so', (
+    tester,
+  ) async {
+    final app = await open(tester);
+    app.sync.session.away = AwayReason.scanning;
+    await send(tester, app, 'see you there');
+    expect(app.radio.sentTexts, isEmpty);
+    expect(
+      find.textContaining('This goes out when it is back'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('see you there'), findsWidgets);
+    final waiting = await app.run(
+      () => app.store.waitingMessages(app.radioKey),
+    );
+    expect(waiting.single.body, 'see you there');
     await app.close();
   });
 }

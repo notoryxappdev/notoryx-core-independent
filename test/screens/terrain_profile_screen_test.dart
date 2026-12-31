@@ -4,17 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:notoryx_core/app/connection.dart';
-import 'package:notoryx_core/app/terrain_profile.dart';
+import 'package:notoryx_core/app/elevation.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/screens/terrain_profile_screen.dart';
+
+import '../support/fake_elevation.dart';
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
-  Future<void> open(
-    WidgetTester tester,
-    Future<List<double>?> Function(List<LatLng>) lookup,
-  ) async {
+  Future<void> open(WidgetTester tester, ElevationFetch fetch) async {
     tester.view.physicalSize = const Size(800, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -24,7 +23,8 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
-          elevationLookupProvider.overrideWithValue(lookup),
+          elevationFetchProvider.overrideWithValue(fetch),
+          elevationWaitProvider.overrideWithValue((_) async {}),
         ],
         child: const MaterialApp(
           home: TerrainProfileScreen(
@@ -40,7 +40,7 @@ void main() {
   testWidgets('shows the chart, legend and a verdict after checking', (
     tester,
   ) async {
-    await open(tester, (points) async => List.filled(points.length, 0));
+    await open(tester, flatGround);
     expect(find.text('Terrain to Hill'), findsOneWidget);
     expect(find.byType(CustomPaint), findsWidgets);
     await tester.tap(find.text('Check terrain'));
@@ -52,7 +52,7 @@ void main() {
   });
 
   testWidgets('says so when heights can’t be fetched', (tester) async {
-    await open(tester, (_) async => null);
+    await open(tester, noInternet);
     await tester.tap(find.text('Check terrain'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Couldn’t get ground heights'), findsOneWidget);

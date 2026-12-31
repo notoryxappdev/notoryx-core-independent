@@ -223,7 +223,7 @@ void main() {
             .saveSetting(areaMessagesSetting, '{"on":true,"radius":8}'),
   );
 
-  testWidgets('area-limited post on flood-corridor firmware', (tester) async {
+  testWidgets('area-limited post on corridor capable firmware', (tester) async {
     final semantics = tester.ensureSemantics();
     radioSetup = (r) => r
       ..areaLimits = true
@@ -234,11 +234,14 @@ void main() {
     await tester.tap(find.text('#trail'));
     await settle(tester);
 
-    const offTip = 'Sending to everyone: tap to limit to 50 km around you';
+    const offTip = 'Sending to everyone: tap to choose how far it goes';
     expect(find.byTooltip(offTip), findsOneWidget);
     await tester.tap(find.byTooltip(offTip));
     await settle(tester);
-    const onTip = 'Limited to 50 km around you: tap to send to everyone';
+    await tester.tap(find.byKey(const ValueKey('corridor-km-30')));
+    await settle(tester);
+    expect(find.text('Limited to 30 km around your radio'), findsOneWidget);
+    const onTip = 'Limited to 30 km around you: tap to send to everyone';
     expect(
       tester.getSemantics(find.byKey(const ValueKey('area-toggle'))),
       isSemantics(tooltip: onTip, isSelected: true, isButton: true),
@@ -253,7 +256,7 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('stock firmware: the area button is off and posts go normally', (
+  testWidgets('stock firmware: no area button, and posts go normally', (
     tester,
   ) async {
     radioSetup = (r) => r
@@ -264,9 +267,7 @@ void main() {
     await tester.tap(find.text('#trail'));
     await settle(tester);
 
-    final toggle = find.byTooltip('Area limits need flood-corridor firmware');
-    expect(toggle, findsOneWidget);
-    await tester.tap(toggle);
+    expect(find.byKey(const ValueKey('area-toggle')), findsNothing);
     await tester.enterText(find.byType(TextField), 'heading down');
     await tester.tap(find.byTooltip('Send'));
     await settle(tester);
@@ -567,6 +568,7 @@ void main() {
     testWidgets('every screen under Radio settings labels its controls', (
       tester,
     ) async {
+      radioSetup = (r) => r.areaLimits = true;
       await connect(tester);
       await goTo(tester, 'Home', settle);
       await tester.tap(find.byTooltip('Radio settings'));
@@ -825,6 +827,17 @@ void main() {
 
     await tester.longPress(find.text('buy now'));
     await settle(tester);
+    await tester.scrollUntilVisible(
+      find.text('Block Spammy'),
+      100,
+      scrollable: find
+          .descendant(
+            of: find.byType(BottomSheet),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pump();
     await tester.tap(find.text('Block Spammy'));
     await settle(tester);
     expect(find.text('buy now'), findsNothing);

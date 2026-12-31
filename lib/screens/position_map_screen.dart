@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'coordinates_view.dart';
 import 'map_tab.dart';
 import '../l10n/l10n.dart';
 
@@ -24,9 +24,7 @@ class PositionMapScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tiles = ref.watch(mapTilesProvider);
     final scheme = Theme.of(context).colorScheme;
-    final coordinates =
-        '${position.latitude.toStringAsFixed(5)}, '
-        '${position.longitude.toStringAsFixed(5)}';
+    final coordinates = positionTextFor(ref, position);
     return Scaffold(
       appBar: AppBar(
         title: Text(label),
@@ -34,14 +32,7 @@ class PositionMapScreen extends ConsumerWidget {
           IconButton(
             tooltip: context.l10n.copyCoordinates,
             icon: const Icon(Icons.copy),
-            onPressed: () async {
-              final messenger = ScaffoldMessenger.of(context);
-              final l10n = context.l10n;
-              await Clipboard.setData(ClipboardData(text: coordinates));
-              messenger.showSnackBar(
-                SnackBar(content: Text(l10n.copied(coordinates))),
-              );
-            },
+            onPressed: () => showCoordinatesSheet(context, position),
           ),
         ],
       ),

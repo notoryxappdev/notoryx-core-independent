@@ -44,26 +44,141 @@ void main() {
 
     List<int> commands() => [for (final f in link.sent) f[0]];
 
-    test(
-      'stock firmware: detected, and an area post goes out normally',
-      () async {
-        final key = (await sync.start(now: now)).key;
-        expect(await sync.areaSupport(), AreaSupport.unsupported);
+    Future<Message> only(String key) async =>
+        (await store.watchThread(key, Threads.channel(1)).first).single;
 
+    test('stock firmware: an area post fails, it never goes wider', () async {
+      final key = (await sync.start(now: now)).key;
+      expect(await sync.areaSupport(), AreaSupport.unsupported);
+
+      link.sent.clear();
+      await expectLater(
+        sync.sendChannel(1, 'trail closed', now: now, area: _here),
+        throwsA(
+          isA<RadioRejected>().having(
+            (e) => e.code,
+            'code',
+            RadioErrorCode.unsupportedCommand,
+          ),
+        ),
+      );
+      expect(commands(), [CommandCode.sendChannelTextInArea]);
+      final message = await only(key);
+      expect(message.status, MessageStatus.failed);
+
+      // Nor when it is sent again.
+      link.sent.clear();
+      await expectLater(sync.resend(message.id), throwsA(isA<AreaLimitLost>()));
+      expect(commands(), isEmpty);
+      expect((await only(key)).status, MessageStatus.failed);
+    });
+
+    test('sent again, a post keeps to the circle it was written for', () async {
+      radio
+        ..areaLimits = true
+        ..refuseArea = RadioErrorCode.tableFull;
+      final key = (await sync.start(now: now)).key;
+      await expectLater(
+        sync.sendChannel(1, 'trail closed', now: now, area: _here),
+        throwsA(isA<RadioRejected>()),
+      );
+      final first = link.sent.last;
+      radio.refuseArea = null;
+      link.sent.clear();
+      await sync.resend((await only(key)).id);
+      expect(
+        [for (final f in link.sent) f],
+        [
+          [CommandCode.getAreaRegion],
+          first,
+        ],
+      );
+      final sent = await only(key);
+      expect(sent.status, MessageStatus.sent);
+      expect(await store.areaOf(sent.id), isNull, reason: 'not kept for ever');
+    });
+
+    test('a post whose circle is gone is not sent again', () async {
+      radio
+        ..areaLimits = true
+        ..refuseArea = RadioErrorCode.tableFull;
+      final key = (await sync.start(now: now)).key;
+      await expectLater(
+        sync.sendChannel(1, 'trail closed', now: now, area: _here),
+        throwsA(isA<RadioRejected>()),
+      );
+      radio.refuseArea = null;
+      final id = (await only(key)).id;
+      for (final broken in ['{"$id":[]}', '{"$id":["x"]}', 'junk']) {
+        await store.saveSetting('area_posts', broken);
         link.sent.clear();
-        await sync.sendChannel(1, 'trail closed', now: now, area: _here);
-        expect(commands(), [
-          CommandCode.sendChannelTextInArea, // tried once…
-          CommandCode.sendChannelText, // …then sent normally
-        ]);
-        final message =
-            (await store.watchThread(key, Threads.channel(1)).first).single;
-        expect(message.status, MessageStatus.sent);
-        expect(message.body, 'trail closed');
+        await expectLater(sync.resend(id), throwsA(isA<AreaLimitLost>()));
+        expect(commands(), isEmpty, reason: broken);
+      }
+      await store.deleteMessages([id]);
+    });
+
+    test('of many limited posts the oldest lose their circle, not that they '
+        'had one', () async {
+      await db.customStatement('PRAGMA foreign_keys = OFF');
+      final ids = [
+        for (var i = 0; i < 203; i++)
+          await store.saveOutgoing(
+            'r',
+            thread: 'c:1',
+            body: 'post $i',
+            sentAt: i,
+            area: _here,
+          ),
+      ];
+      expect(await store.areaOf(ids[2]), isEmpty);
+      expect(
+        (await store.areaOf(ids[3]))!.single.encode(),
+        _here.single.encode(),
+      );
+      await store.deleteMessages(ids);
+      expect(await store.setting('area_posts'), isNull);
+    });
+
+    test(
+      'a limited post never waits, because it would lose its limit',
+      () async {
+        radio.areaLimits = true;
+        final key = (await sync.start(now: now)).key;
+        link.onSend = (_) {
+          link.drop();
+          return const [];
+        };
+        await expectLater(
+          sync.sendChannel(
+            1,
+            'trail closed',
+            now: now,
+            area: _here,
+            waitIfGone: true,
+          ),
+          throwsA(isA<RadioRequestException>()),
+        );
+        expect((await only(key)).status, MessageStatus.failed);
       },
     );
 
-    test('flood-corridor firmware: the post carries the circle', () async {
+    test('a limited post is not followed by a signature', () async {
+      radio.areaLimits = true;
+      await sync.start(now: now);
+      link.sent.clear();
+      await sync.sendChannel(
+        1,
+        'trail closed',
+        now: now,
+        area: _here,
+        signed: true,
+      );
+      await pumpEventQueue(times: 200);
+      expect(commands(), [CommandCode.sendChannelTextInArea]);
+    });
+
+    test('corridor capable firmware: the post carries the circle', () async {
       radio.areaLimits = true;
       final key = (await sync.start(now: now)).key;
       expect(await sync.areaSupport(), AreaSupport.supported);
@@ -159,11 +274,7 @@ void main() {
       await tester.pump();
     }
     expect(
-      find.textContaining('feature/flood-corridor branch'),
-      findsOneWidget,
-    );
-    expect(
-      find.text('Turn the option on to check the connected radio.'),
+      find.textContaining('Only radios with corridor capable firmware'),
       findsOneWidget,
     );
 

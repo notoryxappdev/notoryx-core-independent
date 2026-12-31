@@ -65,7 +65,9 @@ class MessageBox extends ConsumerWidget {
         ? l10n.goesOutWhenBack
         : l10n.message;
     final max = isChannel
-        ? MeshSync.channelTextRoom(ref.watch(radioNameProvider) ?? '')
+        // The circle around the radio takes some of the room.
+        ? MeshSync.channelTextRoom(ref.watch(radioNameProvider) ?? '') -
+              (inArea ? areaTextCost(1) : 0)
         : maxDirectTextBytes;
     return ValueListenableBuilder(
       valueListenable: controller,

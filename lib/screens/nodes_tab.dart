@@ -1,11 +1,14 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
 import '../app/contact_groups.dart';
 import '../app/contact_room.dart';
+import '../app/cover_mode.dart';
 import '../app/favourites_view.dart';
 import '../app/lookalike.dart';
+import '../app/node_import.dart' show unprovenNodeProvider;
 import '../app/node_sort.dart';
 import '../app/safety.dart';
 import '../app/stale_nodes.dart';
@@ -18,9 +21,11 @@ import 'background_layer.dart';
 import 'chats_tab.dart';
 import 'contact_cleanup_screen.dart';
 import 'contact_groups_screen.dart';
+import 'contacts_export_screen.dart';
 import 'manage_actions.dart';
 import 'node_avatar.dart';
 import 'node_details.dart';
+import 'node_import_screen.dart';
 import 'server_screen.dart';
 
 /// Repeaters and rooms open their own screen; anything else shows details.
@@ -134,6 +139,7 @@ class _NodesTabState extends ConsumerState<NodesTab> {
     final max = state is Connected ? state.radio.device.maxContacts : null;
     final staleAfter =
         (ref.watch(staleAfterProvider).value ?? StaleAfter.fallback).after;
+    final unproven = ref.watch(unprovenNodeProvider(radioKey));
     Widget subtitle(String text, DateTime? heard, {bool always = false}) {
       final stale = isStale(heard, now, staleAfter);
       if (heard == null || !(stale || always)) return Text(text);
@@ -185,6 +191,17 @@ class _NodesTabState extends ConsumerState<NodesTab> {
                         _push(ContactCleanupScreen(radioKey: radioKey)),
                     child: Text(l10n.makeRoomForContacts),
                   ),
+                  if (!ref.read(coverModeProvider)) ...[
+                    PopupMenuItem(
+                      onTap: () => _push(const NodeImportScreen()),
+                      child: Text(l10n.nodeioImportTitle),
+                    ),
+                    if (!kIsWeb)
+                      PopupMenuItem(
+                        onTap: () => _push(const ContactsExportScreen()),
+                        child: Text(l10n.nodeioExportTitle),
+                      ),
+                  ],
                 ],
               ),
             ],
@@ -324,7 +341,10 @@ class _NodesTabState extends ConsumerState<NodesTab> {
                 ),
                 title: Text(node.name),
                 subtitle: subtitle(
-                  _kind(context.l10n, node.type),
+                  unproven(node)
+                      ? '${_kind(context.l10n, node.type)} · '
+                            '${context.l10n.nodeioMark}'
+                      : _kind(context.l10n, node.type),
                   advertTime(node.lastAdvert),
                 ),
                 trailing: TextButton(
@@ -350,6 +370,7 @@ class _NodesTabState extends ConsumerState<NodesTab> {
         NodeType.repeater => l10n.kindRepeater,
         NodeType.room => l10n.kindRoom,
         NodeType.sensor => l10n.kindSensor,
+        NodeType.none || NodeType.unknown => l10n.nodeioKindUnknown,
         _ => l10n.kindPerson,
       };
 

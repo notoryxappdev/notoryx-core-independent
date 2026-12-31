@@ -16,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/data.dart';
 import '../l10n/l10n.dart';
+import 'area_messages.dart';
 import 'chat_send.dart';
 import 'connection.dart';
 import 'language.dart';
@@ -186,6 +187,16 @@ class NotificationReplies {
     final chat = payload.chat;
     if (!await _sameChat(radioKey, chat)) return _tellChanged(chat, text);
     final body = _asSent(payload, text);
+    if (_ref.read(chatLimitedProvider(chat.thread))) {
+      // From here it would go to everyone. In the chat it can be limited.
+      await _ref.read(chatDraftsProvider).add(radioKey, chat.thread, body);
+      return _notice(
+        chat,
+        radioKey: radioKey,
+        title: _l10n.notifyNotSentYet(chat.title),
+        body: _l10n.notifyAreaLimit,
+      );
+    }
     final radioName = (await _store.radio(radioKey))?.name ?? '';
     if (!await fitsOneMessage(
       _store,

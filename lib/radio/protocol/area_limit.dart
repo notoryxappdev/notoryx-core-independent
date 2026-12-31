@@ -1,10 +1,10 @@
-/// Area-limited channel messages ("flood corridor"): a channel post that
+/// Area-limited channel messages: a channel post that
 /// carries one or more circles, and repeaters outside every circle don't
 /// pass it on.
 ///
-/// Experimental: only firmware built from the flood-corridor branch of
-/// MeshCore understands it. Stock firmware answers the commands with
-/// "unsupported", and the app then sends normally.
+/// Experimental: only corridor capable firmware understands it. Standard
+/// firmware answers the commands with "unsupported", and the app then doesn't
+/// send the post at all, because it would go out without its limit.
 library;
 
 /// The radius sizes the firmware knows, by 4-bit code, in km. Code 15 is
@@ -16,8 +16,15 @@ const areaRadiusKm = <double>[
 /// 50 km, the firmware's own default for a channel post.
 const defaultAreaRadiusCode = 8;
 
+/// The radius code that means no limit at all.
+const unlimitedRadiusCode = 15;
+
 /// The most circles one message can carry.
 const maxAreaCircles = 8;
+
+/// The room [circles] circles take away from a message's text: four bytes
+/// each, their count and the flags.
+int areaTextCost(int circles) => circles * 4 + 2;
 
 /// Repeaters that don't know their own position drop the post instead of
 /// passing it on.
@@ -41,6 +48,9 @@ class AreaCircle {
   final int radiusCode;
 
   double get radiusKm => areaRadiusKm[radiusCode.clamp(0, 14)];
+
+  /// Whether the radio put no limit on this circle.
+  bool get isUnlimited => radiusCode == unlimitedRadiusCode;
 
   /// The 4-byte word on the wire: 14 bits of latitude, 14 of longitude
   /// (each scaled over its full range) and 4 of radius code.

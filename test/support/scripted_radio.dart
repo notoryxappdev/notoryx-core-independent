@@ -88,9 +88,12 @@ class ScriptedRadio {
   /// auto-telemetry-seed in MeshSync.start() from firing in most tests.
   int versionCode = 13;
 
-  /// Whether the firmware supports area-limited posts (flood corridor).
+  /// Whether the firmware supports area-limited posts.
   /// Stock firmware, the default, answers those commands "unsupported".
   bool areaLimits = false;
+
+  /// The error area-limited posts get from firmware that knows them.
+  RadioErrorCode? refuseArea;
 
   /// Ack code for attempt 0; each attempt adds its attempt number.
   int ack = 0x1234;
@@ -206,6 +209,7 @@ class ScriptedRadio {
     CommandCode.sendTracePath => _trace(frame),
     CommandCode.sendTelemetryRequest => _telemetry(frame),
     CommandCode.getStats => _stats(frame),
+    CommandCode.sendControlData => _discover(frame),
     CommandCode.exportPrivateKey => [
       [ResponseCode.privateKey, ...privateKey],
     ],
@@ -225,6 +229,13 @@ class ScriptedRadio {
   /// Circles the radio offers when asked for a way to a place.
   List<AreaCircle> areaRoute = const [];
 
+  /// What the plan says about itself: 1 follows repeaters, 8 is a thin
+  /// stretch and 0x80 goes past the last repeater. Null for the usual 0.
+  int? areaReason;
+
+  /// The plans asked for.
+  final areaPlans = <List<int>>[];
+
   List<List<int>> _area(List<int> frame) => switch (frame[0]) {
     CommandCode.getAreaRegion => [
       [ResponseCode.areaRegion, ...padded(areaRegion, 31)],
@@ -233,15 +244,23 @@ class ScriptedRadio {
       areaRegion = utf8.decode(frame.sublist(1));
       return [okFrame()];
     }(),
-    CommandCode.planAreaRoute => [
-      [
-        ResponseCode.areaRoute,
-        areaRoute.isEmpty ? 1 : 0,
-        areaRoute.length,
-        for (final c in areaRoute) ...u32(c.encode()),
-      ],
+    CommandCode.planAreaRoute => () {
+      areaPlans.add(frame);
+      return [
+        [
+          ResponseCode.areaRoute,
+          areaReason ?? (areaRoute.isEmpty ? 1 : 0),
+          areaRoute.length,
+          for (final c in areaRoute) ...u32(c.encode()),
+        ],
+      ];
+    }(),
+    _ => [
+      switch (refuseArea) {
+        final error? => errorFrame(error),
+        null => okFrame(),
+      },
     ],
-    _ => [okFrame()],
   };
 
   /// Contacts passed on, by first key byte.
@@ -481,6 +500,29 @@ class ScriptedRadio {
           ...hashes,
           for (var i = 0; i < hops; i++) (-20 + 10 * i) & 0xFF,
           24,
+        ],
+    ];
+  }
+
+  /// The repeaters that answer a discover ping, by the byte their key
+  /// repeats: how well each heard this radio, and how it comes in here.
+  final nearRepeaters = <int, ({double there, double here, int rssi})>{};
+  int discoverPings = 0;
+
+  List<List<int>> _discover(List<int> frame) {
+    discoverPings++;
+    return [
+      okFrame(),
+      for (final MapEntry(:key, value: r) in nearRepeaters.entries)
+        [
+          PushCode.controlData,
+          (r.here * 4).round() & 0xFF,
+          r.rssi & 0xFF,
+          0,
+          0x92,
+          (r.there * 4).round() & 0xFF,
+          ...frame.sublist(3, 7),
+          ...List.filled(32, key),
         ],
     ];
   }

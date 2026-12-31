@@ -377,6 +377,9 @@ class RuokController {
     if (keys.isEmpty) throw SafetyException(l10n.tripNobodyToAsk);
     final state = _ref.read(connectionProvider);
     if (state is! Connected) throw SafetyException(l10n.notConnectedToRadio);
+    if (state.sync.session.away != null) {
+      throw SafetyException(l10n.netNotSentAway);
+    }
     return state;
   }
 
