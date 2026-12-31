@@ -32,6 +32,9 @@ void main() {
     );
     expect(back.at, at);
     expect(back.thread, 'c:1');
+    expect(back.replyTo, isNull);
+    final reply = ScheduledMessage.fromJson({...m.toJson(), 're': 4});
+    expect(ScheduledMessage.fromJson(reply.toJson()).replyTo, 4);
   });
 
   test('forward text fits one message without splitting an emoji', () {

@@ -218,8 +218,25 @@ class NotificationReplies {
       radioKey,
       thread: chat.thread,
       body: body,
+      replyTo: await _answered(radioKey, payload),
     );
     await _follow(id, radioKey, chat, text);
+  }
+
+  /// The message on the notification, when a reply to it names its writer.
+  /// One notification can stand for several posts; then it isn't known.
+  Future<int?> _answered(String radioKey, NotificationPayload payload) async {
+    final id = payload.id;
+    if (id == null || !payload.chat.isChannel || payload.sender == null) {
+      return null;
+    }
+    final m = await _store.message(id);
+    return m != null &&
+            m.radioKey == radioKey &&
+            m.thread == payload.chat.thread &&
+            m.senderName == payload.sender
+        ? id
+        : null;
   }
 
   /// Says so when the reply [id] can't go out now, or didn't.

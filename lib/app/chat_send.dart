@@ -15,13 +15,14 @@ import 'post_signing.dart';
 /// Sends [text] to [thread] (`c:slot` or `d:key`). A channel post uses your
 /// region setting, as a typed post does. With [waitIfGone] it waits in the
 /// chat if the radio disconnects first, instead of failing; either way this
-/// throws.
+/// throws. [replyTo] is the message it answers, if one was picked.
 Future<void> sendToThread(
   Connected connection,
   MeshStore store,
   String thread,
   String text, {
   bool waitIfGone = false,
+  int? replyTo,
 }) async {
   final target = thread.substring(2);
   if (thread.startsWith('c:')) {
@@ -35,12 +36,14 @@ Future<void> sendToThread(
       text,
       region: region,
       waitIfGone: waitIfGone,
+      replyTo: replyTo,
     );
   } else {
     await connection.sync.sendDirect(
       PublicKey.fromHex(target),
       text,
       waitIfGone: waitIfGone,
+      replyTo: replyTo,
     );
   }
 }

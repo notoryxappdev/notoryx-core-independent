@@ -289,6 +289,22 @@ void main() {
       expect(notifier.shown.single.title, '#trail: waiting for the radio');
     });
 
+    test('a reply links to the message on the notification', () async {
+      Future<int> post(int at) async => (await store.saveIncoming(
+        key,
+        channelPost('Ridge: post $at', 1700000000 + at, slot: 1),
+      ))!.id;
+      final first = await post(1);
+      await post(2);
+      start();
+      await press(payload(id: first), text: 'On my way');
+      final reply = (await written(trail)).single.id;
+      expect(await store.watchReplyLinks().first, {reply: first});
+      // A notification about several posts isn't about one of them.
+      await press(payload(id: 0x8000001), text: 'Me too');
+      expect(await store.watchReplyLinks().first, hasLength(1));
+    });
+
     test('a direct reply nobody confirms says so in the end', () async {
       start();
       await press(fromAlice(), text: 'On my way');
