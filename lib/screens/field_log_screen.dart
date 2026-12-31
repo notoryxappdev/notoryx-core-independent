@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/cover_mode.dart';
 import '../app/field_log.dart';
 import '../app/notifications.dart';
 import '../l10n/l10n.dart';
@@ -23,6 +24,7 @@ class _FieldLogScreenState extends ConsumerState<FieldLogScreen> {
   late Future<List<String>> _lines = _load();
 
   Future<List<String>> _load() async {
+    if (ref.read(coverModeProvider)) return const [];
     final store = ref.read(storeProvider);
     final span = _range.span;
     final messages = await store.fieldLog(

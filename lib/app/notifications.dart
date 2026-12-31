@@ -10,10 +10,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
+import '../radio/protocol/open_check_in.dart';
 import 'app_lock.dart';
 import 'blocking.dart';
 import 'busy_channels.dart';
 import 'connection.dart';
+import 'cover_mode.dart';
 import 'gifs.dart';
 import 'language.dart';
 import 'message_filters.dart';
@@ -353,9 +355,89 @@ final class LocalMessageNotifier implements MessageNotifier {
   }
 }
 
-final messageNotifierProvider = Provider<MessageNotifier>(
+/// The phone's own notifications, with nothing held back.
+final phoneNotifierProvider = Provider<MessageNotifier>(
   (ref) => LocalMessageNotifier(() => ref.read(appL10nProvider)),
 );
+
+/// Keeps what notifications say out of sight while the cover is up.
+///
+/// Every notification still comes, on its own kind so a call for help
+/// still sounds like one. But it carries no name, no text and no chat to
+/// open: only the line a locked app shows for a new message. Nothing can
+/// be answered from it, and tapping it just brings the app up.
+final class CoverNotifier implements MessageNotifier {
+  CoverNotifier(this._phone, {required this.covered, required this.l10n});
+
+  final MessageNotifier _phone;
+
+  /// Whether the cover is up now.
+  final bool Function() covered;
+
+  /// The app's texts in its current language.
+  final AppLocalizations Function() l10n;
+
+  @override
+  Future<void> init(void Function(NotificationPayload tapped) onOpen) =>
+      _phone.init(onOpen);
+
+  @override
+  Future<void> show({
+    required int id,
+    required String title,
+    required String body,
+    required ChatLink chat,
+    required AlertKind kind,
+    String? radioKey,
+    bool canReply = false,
+    String? sender,
+    String? draft,
+  }) => covered()
+      ? _phone.show(
+          id: id,
+          title: 'NOTORYX Core',
+          body: l10n().newMessageHidden,
+          chat: (thread: '', title: '', isChannel: false),
+          kind: kind,
+        )
+      : _phone.show(
+          id: id,
+          title: title,
+          body: body,
+          chat: chat,
+          kind: kind,
+          radioKey: radioKey,
+          canReply: canReply,
+          sender: sender,
+          draft: draft,
+        );
+
+  @override
+  Future<Set<int>> showing() => _phone.showing();
+
+  @override
+  Future<void> cancel(Iterable<int> ids) => _phone.cancel(ids);
+}
+
+/// Where the app's notifications go. When the cover goes up, the ones
+/// already showing are taken away: they name chats and could be tapped or
+/// answered.
+final messageNotifierProvider = Provider<MessageNotifier>((ref) {
+  final phone = ref.watch(phoneNotifierProvider);
+  ref.listen(coverModeProvider, (_, up) async {
+    if (!up) return;
+    try {
+      await phone.cancel(await phone.showing());
+    } on Object catch (e) {
+      if (ref.mounted) ref.read(connectionLogProvider).add('cover: $e');
+    }
+  });
+  return CoverNotifier(
+    phone,
+    covered: () => ref.read(coverModeProvider),
+    l10n: () => ref.read(appL10nProvider),
+  );
+});
 
 /// Whether the phone lets this app notify. Only looks, never asks, and says
 /// yes where the phone doesn't tell.
@@ -440,16 +522,44 @@ class _MessageAlerts {
     if (_onScreen(chat) || hiddenReason(message) != null) return;
     if ((await readBlockList(_store)).blocks(message)) return;
     final mentioned = mentions(message.body, myName);
-    final urgent = mentioned || mentionsSos(message.body);
+    // Someone asking for help through another app is told even in a
+    // muted channel.
+    final help = openCheckInNeedsHelp(message.body);
+    final urgent = mentioned || mentionsSos(message.body) || help;
     final wanted = await _store.alertsFor(chat.radioKey, chat.thread);
-    if (wanted == ChatAlerts.none) return;
+    if (wanted == ChatAlerts.none && !help) return;
     if (wanted == ChatAlerts.mentions && !urgent) return;
+    // Only the check-in gets this through a quiet channel, and anyone can
+    // send one, so it does that once in a while and not for every copy.
+    final quiet =
+        wanted == ChatAlerts.none ||
+        (wanted == ChatAlerts.mentions &&
+            !mentioned &&
+            !mentionsSos(message.body));
+    if (help && quiet && !_helpMayBreakQuiet(chat)) return;
     final canWait =
         message.kind == MessageKind.channel &&
         !urgent &&
         await _store.setting(busyChannelsSetting) != '0';
     if (canWait && !_busy.alertsAlone(chat, message.id)) return;
     await _show(message, mentioned: mentioned);
+  }
+
+  /// When a check-in from another app last alerted in a quiet channel.
+  final _helpBrokeQuiet = <String, DateTime>{};
+
+  /// Whether a call for help from another app may alert now in the quiet
+  /// [chat]: at most once every [openCheckInQuietAlertEvery] per channel.
+  bool _helpMayBreakQuiet(({String radioKey, String thread}) chat) {
+    final now = _ref.read(safetyClockProvider)();
+    final key = '${chat.radioKey}|${chat.thread}';
+    final last = _helpBrokeQuiet[key];
+    if (last != null &&
+        now.difference(last).abs() < openCheckInQuietAlertEvery) {
+      return false;
+    }
+    _helpBrokeQuiet[key] = now;
+    return true;
   }
 
   /// Sums up the busy channels whose time has come, and looks again while
@@ -516,7 +626,7 @@ class _MessageAlerts {
             if (!locked) says else if (count == null) l10n.newMessageHidden,
           ].join('\n'),
           chat: chat,
-          kind: mentionsSos(message.body)
+          kind: mentionsSos(message.body) || openCheckInNeedsHelp(message.body)
               ? AlertKind.safety
               : mentioned
               ? AlertKind.mention

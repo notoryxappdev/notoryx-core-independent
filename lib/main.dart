@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app/appearance.dart';
 import 'app/bots.dart';
 import 'app/channel_cleanup.dart';
+import 'app/check_in_alarm.dart';
+import 'app/cover_mode.dart';
 import 'app/coverage_sharing.dart';
 import 'app/home_widget.dart';
 import 'app/keep_alive.dart';
@@ -15,9 +17,11 @@ import 'app/radio_stats.dart';
 import 'app/safety.dart';
 import 'app/sos_relay.dart';
 import 'app/scheduled_messages.dart';
+import 'app/team_tracking.dart';
 import 'app/telemetry.dart';
 import 'app/connection.dart';
 import 'app/mqtt_bridge.dart';
+import 'app/tak_feed.dart';
 import 'app/network_stats_sharing.dart';
 import 'app/network_scan.dart';
 import 'app/zone_alerts.dart';
@@ -64,6 +68,10 @@ class NotoryxApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = ref.watch(appearanceProvider.select((a) => a.theme));
+    // The cover opens on the first screen, not on a chat that was left open.
+    ref.listen(coverModeProvider, (_, up) {
+      if (up) _navigator.currentState?.popUntil((route) => route.isFirst);
+    });
     return MaterialApp(
       title: 'NOTORYX Core',
       navigatorKey: _navigator,
@@ -115,6 +123,11 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
 
   Future<void> _openChat(NotificationPayload tapped) async {
     if (!mounted) return;
+    // Under the cover a notification opens no chat and leaves no draft.
+    if (ref.read(coverModeProvider)) {
+      _pending = null;
+      return;
+    }
     final replies = ref.read(notificationRepliesProvider);
     await replies.takeDraft(tapped);
     // Alerts about no one chat (your own radio) just bring the app up.
@@ -151,6 +164,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(checkInWatchdogProvider, (_, _) {});
     ref.listen(sosWatchdogProvider, (_, _) {});
     ref.listen(tripQuietWatchdogProvider, (_, _) {});
+    ref.listen(tripRunnersProvider, (_, _) {});
     ref.listen(sosRelayRunnerProvider, (_, _) {});
     ref.listen(scanRestoreProvider, (_, _) {});
     ref.listen(pathRecorderProvider, (_, _) {});
@@ -161,6 +175,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(silentLinkProvider, (_, _) {});
     ref.listen(dbEncryptionDefaultProvider, (_, _) {});
     ref.listen(mqttBridgeProvider, (_, _) {});
+    ref.listen(takRunnerProvider, (_, _) {});
     ref.listen(homeWidgetSyncProvider, (_, _) {});
     ref.listen(scheduledSenderProvider, (_, _) {});
     ref.listen(outboxSenderProvider, (_, _) {});
@@ -171,6 +186,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(nodeCleanerProvider, (_, _) {});
     ref.listen(coverageSharingProvider, (_, _) {});
     ref.listen(networkStatsRunnerProvider, (_, _) {});
+    ref.listen(teamTrackingRunnerProvider, (_, _) {});
     // Connecting closes the connect screen, and disconnecting closes any
     // open conversation. While reconnecting the chats stay open.
     ref.listen(connectionProvider, (previous, next) {

@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/cover_mode.dart';
 import '../app/getting_started.dart';
 import '../l10n/l10n.dart';
 import '../theme/core_palette.dart';
@@ -19,9 +21,12 @@ import 'background_layer.dart';
 import 'backup_screen.dart';
 import 'bots_screen.dart';
 import 'channel_directory_screen.dart';
+import 'checklists_screen.dart';
+import 'communities_screen.dart';
 import 'community_presets_screen.dart';
 import 'connection_log_screen.dart';
 import 'coverage_screen.dart';
+import 'day_replay_screen.dart';
 import 'fhss_screen.dart';
 import 'field_guide_screen.dart';
 import 'filters_screen.dart';
@@ -33,6 +38,7 @@ import 'network_scan_screen.dart';
 import 'node_journal_screen.dart';
 import 'packet_log_screen.dart';
 import 'path_graph_screen.dart';
+import 'places_screen.dart';
 import 'quick_messages_screen.dart';
 import 'radio_console_screen.dart';
 import 'radio_noise_screen.dart';
@@ -42,9 +48,12 @@ import 'repeater_test_screen.dart';
 import 'safety_screen.dart';
 import 'sarneg/sarneg_ui.dart';
 import 'scheduled_screen.dart';
+import 'tak_screen.dart';
+import 'team_setup_screen.dart';
+import 'team_tracking_screen.dart';
 import 'timeline_screen.dart';
 import 'track_log_screen.dart';
-import 'trip_brief_screen.dart';
+import 'trip_hub_screen.dart';
 import 'wardrive_screen.dart';
 import 'who_repeats_me_screen.dart';
 import 'zone_alerts_screen.dart';
@@ -145,7 +154,24 @@ final List<ToolEntry> allTools = [
     subtitle: (l) => l.filterSubtitle,
     page: () => const FiltersScreen(),
   ),
+  ToolEntry(
+    id: 'communities',
+    section: ToolSection.messages,
+    icon: Icons.diversity_3_outlined,
+    title: (l) => l.communityTitle,
+    subtitle: (l) => l.communitySubtitle,
+    page: () => const CommunitiesScreen(),
+    needsRadio: true,
+  ),
   // Map and field
+  ToolEntry(
+    id: 'day-replay',
+    section: ToolSection.mapAndField,
+    icon: Icons.history_toggle_off,
+    title: (l) => l.replayTitle,
+    subtitle: (l) => l.replaySubtitle,
+    page: () => const DayReplayScreen(),
+  ),
   ToolEntry(
     id: 'map-packs',
     section: ToolSection.mapAndField,
@@ -160,6 +186,20 @@ final List<ToolEntry> allTools = [
     title: (l) => l.trackLog,
     page: () => const TrackLogScreen(),
     needsRadio: true,
+  ),
+  ToolEntry(
+    id: 'places',
+    section: ToolSection.mapAndField,
+    icon: Icons.place_outlined,
+    title: (l) => l.placesTitle,
+    page: () => const PlacesScreen(),
+  ),
+  ToolEntry(
+    id: 'checklists',
+    section: ToolSection.mapAndField,
+    icon: Icons.checklist,
+    title: (l) => l.checklistTitle,
+    page: () => const ChecklistsScreen(),
   ),
   ToolEntry(
     id: 'zone-alerts',
@@ -295,6 +335,14 @@ final List<ToolEntry> allTools = [
     needsRadio: true,
   ),
   ToolEntry(
+    id: 'tak',
+    section: ToolSection.network,
+    icon: Icons.share_location,
+    title: (l) => l.takShare,
+    subtitle: (l) => l.takShareSubtitle,
+    page: () => const TakScreen(),
+  ),
+  ToolEntry(
     id: 'command-line',
     section: ToolSection.network,
     icon: Icons.terminal,
@@ -338,13 +386,31 @@ final List<ToolEntry> allTools = [
     page: () => const AlertsScreen(),
   ),
   ToolEntry(
-    id: 'trip-brief',
+    id: 'trip',
     section: ToolSection.safety,
     icon: Icons.hiking,
-    title: (l) => l.tripBrief,
-    page: () => const TripBriefScreen(),
-    needsRadio: true,
+    title: (l) => l.tripPlan,
+    subtitle: (l) => l.tripToolSubtitle,
+    page: () => const TripHubScreen(),
   ),
+  ToolEntry(
+    id: 'team-tracking',
+    section: ToolSection.safety,
+    icon: Icons.share_location,
+    title: (l) => l.teamTrackingTitle,
+    subtitle: (l) => l.teamTrackingSubtitle,
+    page: () => const TeamTrackingScreen(),
+  ),
+  // Files and key work that browsers can't do.
+  if (!kIsWeb)
+    ToolEntry(
+      id: 'team-setup',
+      section: ToolSection.safety,
+      icon: Icons.qr_code_2,
+      title: (l) => l.teamSetupTitle,
+      subtitle: (l) => l.teamSetupSubtitle,
+      page: () => const TeamSetupScreen(),
+    ),
   // Privacy and backup
   ToolEntry(
     id: 'app-lock',
@@ -467,9 +533,13 @@ class _ToolsListState extends ConsumerState<ToolsList> {
       null => true,
       final min => firmware != null && firmware >= min,
     };
+    final cover = ref.watch(coverModeProvider);
     final shown = [
       for (final t in allTools)
-        if (t.matches(l10n, _query) && runsOn(t)) t,
+        if (t.matches(l10n, _query) &&
+            runsOn(t) &&
+            !(cover && coverHiddenTools.contains(t.id)))
+          t,
     ];
     return Center(
       child: ConstrainedBox(

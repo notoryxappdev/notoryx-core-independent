@@ -6,8 +6,10 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 
 import '../app/channel_conflicts.dart';
+import '../app/open_check_ins.dart';
 import '../app/region_tag.dart';
 import '../radio/protocol/mesh_photo.dart';
+import '../radio/protocol/open_check_in.dart';
 import '../radio/protocol/region_scope.dart';
 import '../radio/protocol/signed_post.dart';
 import '../radio/radio.dart';
@@ -154,6 +156,9 @@ class MeshSync {
   );
 
   /// Direct messages still being tried, by message id.
+  /// Check-ins from other apps, shown in the channel they came on.
+  late final openCheckIns = OpenCheckIns(_store);
+
   final _outbox = <int, _DirectSend>{};
 
   /// Every ack code handed out, to the message it belongs to. Each attempt
@@ -1394,6 +1399,10 @@ class MeshSync {
   /// Signatures that arrived before their post, by `slot:sentAt`.
   final _pendingSignatures = <String, PostSignature>{};
 
+  /// How many regions and signatures are kept for posts still to come.
+  /// Only tests ask.
+  int get keptForPosts => _heardRegions.length + _pendingSignatures.length;
+
   Future<void> _checkSignature(String key, int slot, PostSignature s) async {
     final post = await _store.channelPostAt(key, slot, s.sentAt);
     if (post == null) {
@@ -1464,6 +1473,14 @@ class MeshSync {
 
   Future<void> _apply(String key, Object event) async {
     switch (event) {
+      // Ordinary posts are told apart without waiting for anything.
+      case ChannelMessage()
+          when openCheckInTextId(event.senderAndBody.body) != null &&
+              await openCheckIns.alreadyShown(key, event):
+        // The text twin of a check-in that is already in the chat. What
+        // was kept for it must not wait for a message that never comes.
+        _heardRegions.remove('${event.channel}:${event.timestamp}');
+        _pendingSignatures.remove('${event.channel}:${event.timestamp}');
       case ContactMessage() || ChannelMessage():
         final stored = await _store.saveIncoming(
           key,
@@ -1491,6 +1508,9 @@ class MeshSync {
           when dataType == signedPostDataType:
         final s = decodePostSignature(payload);
         if (s != null) await _checkSignature(key, channel, s);
+      case ChannelData(:final dataType) when dataType == openCheckInDataType:
+        final stored = await openCheckIns.heard(key, event, judge: judge);
+        if (stored != null && !_incoming.isClosed) _incoming.add(stored);
       case final RxLog log:
         await _noteRegion(key, log);
       case NewAdvert(:final contact):

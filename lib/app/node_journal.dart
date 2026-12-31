@@ -17,6 +17,7 @@ import 'package:latlong2/latlong.dart';
 import '../data/data.dart';
 import '../radio/radio.dart';
 import 'connection.dart';
+import 'cover_mode.dart';
 import 'safety.dart';
 
 /// Sightings kept per node; older ones are dropped.
@@ -163,6 +164,7 @@ final journalNodesProvider = StreamProvider.family<List<JournalNode>, String>((
   ref,
   radioKey,
 ) {
+  if (ref.watch(coverModeProvider)) return Stream.value(const []);
   final db = ref.watch(databaseProvider);
   return (db.select(db.journalNodes)
         ..where((n) => n.radioKey.equals(radioKey))
@@ -192,6 +194,7 @@ final journalSightingsProvider =
       List<JournalSighting>,
       ({String radioKey, String nodeKey})
     >((ref, id) {
+      if (ref.watch(coverModeProvider)) return Stream.value(const []);
       final db = ref.watch(databaseProvider);
       return (db.select(db.journalSightings)
             ..where(
@@ -228,6 +231,10 @@ Future<Map<String, List<JournalSighting>>> sightingsSince(
 /// journal changes.
 final journalSummariesProvider =
     StreamProvider.family<List<JournalSummary>, String>((ref, radioKey) async* {
+      if (ref.watch(coverModeProvider)) {
+        yield const [];
+        return;
+      }
       final db = ref.watch(databaseProvider);
       final clock = ref.watch(safetyClockProvider);
       final nodes =

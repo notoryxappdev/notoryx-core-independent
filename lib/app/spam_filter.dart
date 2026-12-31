@@ -9,6 +9,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/data.dart';
+import '../radio/protocol/open_check_in.dart';
 import 'blocking.dart';
 import 'connection.dart';
 import 'text_folding.dart';
@@ -37,6 +38,14 @@ bool mentionsSos(String body) =>
     body.contains('🆘') ||
     body.startsWith('Missed check-in') ||
     _sos.hasMatch(foldText(body.replaceAll(_cyrillicS, 's')));
+
+/// Whether [body] is safety traffic that no filter may hide: a call for
+/// help, this app's own check-ins, and a check-in from another app that
+/// says its sender needs help.
+bool neverHidden(String body) =>
+    mentionsSos(body) ||
+    body.startsWith('Check-in:') ||
+    openCheckInNeedsHelp(body);
 
 /// Whether the filter is on.
 final spamFilterProvider = StreamProvider<bool>(
@@ -77,7 +86,7 @@ class RepeatFinder {
     if (m.outgoing || m.kind != MessageKind.channel || sender == null) {
       return false;
     }
-    if (mentionsSos(m.body) || mentions(m.body, myName)) return false;
+    if (neverHidden(m.body) || mentions(m.body, myName)) return false;
     final text = m.body.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
     final before = _seen.putIfAbsent('${m.thread}|$sender|$text', () => [])
       ..removeWhere((o) => m.storedAt - o.storedAt > spamWindow.inMilliseconds);

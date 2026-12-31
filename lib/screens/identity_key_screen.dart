@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/cover_mode.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
 import 'key_loss_guard.dart';
+import 'pin_pad.dart';
 
 /// The key in [text]: 128 hex digits, ignoring spaces, line breaks and a
 /// leading 0x. Null when it isn't one.
@@ -133,6 +135,8 @@ class _IdentityKeyScreenState extends ConsumerState<IdentityKeyScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // This screen would give the cover away, so it asks for the real PIN.
+    if (ref.watch(coverModeProvider)) return const CoverGate();
     final l = context.l10n;
     final connected = ref.watch(connectionProvider) is Connected;
     final pasted = _pasted.text.trim();

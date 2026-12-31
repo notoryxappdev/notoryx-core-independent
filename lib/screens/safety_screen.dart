@@ -9,7 +9,9 @@ import 'field_log_screen.dart';
 import '../app/field_report.dart';
 import 'field_report_screen.dart';
 import 'trip_brief_screen.dart';
+import '../app/app_lock.dart';
 import '../app/connection.dart';
+import '../app/cover_mode.dart';
 import '../app/safety.dart';
 import '../data/data.dart';
 import '../radio/radio.dart';
@@ -120,6 +122,11 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
     final radioKey = ref.watch(radioKeyProvider);
     final connected = ref.watch(connectionProvider) is Connected;
     final safety = ref.watch(safetyProvider).value ?? const SafetyState();
+    // While the app is locked, the only copy of this page that can be seen
+    // is the one opened from the lock screen.
+    final shut = ref.watch(
+      appLockProvider.select((lock) => !lock.loaded || lock.locked),
+    );
     final channels = radioKey == null
         ? const <Channel>[]
         : ref.watch(channelsProvider(radioKey)).value ?? const <Channel>[];
@@ -325,31 +332,36 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
               ),
             ],
             const Divider(height: 40),
+            // Behind the lock this page is for SOS and check-ins only: what
+            // was sent and received, and the reports, wait for an unlock.
             for (final report in const [saluteReport, nineLineReport])
+              if (!shut)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.assignment_outlined),
+                  title: Text(report.shownTitle(context.l10n)),
+                  subtitle: Text(context.l10n.fillInAReportAndSend),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => FieldReportScreen(template: report),
+                    ),
+                  ),
+                ),
+            // Under the cover the trip brief would ask for the PIN.
+            if (!shut && !ref.watch(coverModeProvider))
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.assignment_outlined),
-                title: Text(report.shownTitle(context.l10n)),
-                subtitle: Text(context.l10n.fillInAReportAndSend),
+                leading: const Icon(Icons.map_outlined),
+                title: Text(context.l10n.tripBrief),
+                subtitle: Text(context.l10n.tellYourPeopleWhereYouRe),
+                trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => FieldReportScreen(template: report),
+                    builder: (_) => const TripBriefScreen(),
                   ),
                 ),
               ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.map_outlined),
-              title: Text(context.l10n.tripBrief),
-              subtitle: Text(context.l10n.tellYourPeopleWhereYouRe),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const TripBriefScreen(),
-                ),
-              ),
-            ),
-            if (ref.watch(radioKeyProvider) case final radioKey?)
+            if (ref.watch(radioKeyProvider) case final radioKey? when !shut)
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.article_outlined),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/battery_level.dart';
+import '../app/cover_mode.dart';
 import '../app/connection.dart';
 import '../app/packet_log.dart';
 import '../app/path_graph.dart';
@@ -34,7 +35,7 @@ import 'safety_screen.dart';
 import 'search_screen.dart';
 import 'telemetry_screen.dart';
 import 'timeline_screen.dart';
-import 'trip_brief_screen.dart';
+import 'trip_hub_screen.dart';
 import 'who_repeats_me_screen.dart';
 
 void _open(BuildContext context, Widget page) => unawaited(
@@ -576,12 +577,13 @@ class _Trip extends ConsumerWidget {
           },
           onTap: () => _open(context, const SafetyScreen()),
         ),
-        if (online)
+        // Left out under the cover: it would ask for the PIN.
+        if (online && !ref.watch(coverModeProvider))
           ActionRow(
             icon: Icons.hiking_rounded,
-            title: l10n.tripBrief,
-            note: l10n.tellYourPeopleWhereYouRe,
-            onTap: () => _open(context, const TripBriefScreen()),
+            title: l10n.tripPlan,
+            note: l10n.tripToolSubtitle,
+            onTap: () => _open(context, const TripHubScreen()),
           ),
       ],
     );

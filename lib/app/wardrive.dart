@@ -12,6 +12,7 @@ import '../data/data.dart';
 import '../radio/protocol/discover.dart';
 import '../radio/radio.dart';
 import 'connection.dart';
+import 'cover_mode.dart';
 import 'language.dart';
 import 'position.dart';
 import 'safety.dart';
@@ -189,6 +190,7 @@ final wardrivePointsProvider = StreamProvider.family<List<WardrivePoint>, int>((
   ref,
   drive,
 ) {
+  if (ref.watch(coverModeProvider)) return Stream.value(const []);
   final db = ref.watch(databaseProvider);
   final pings = db.select(db.wardrivePings)
     ..where((p) => p.drive.equals(drive))
@@ -213,6 +215,7 @@ final wardrivePointsProvider = StreamProvider.family<List<WardrivePoint>, int>((
 });
 
 final wardrivesProvider = StreamProvider<List<WardriveRow>>((ref) {
+  if (ref.watch(coverModeProvider)) return Stream.value(const []);
   final db = ref.watch(databaseProvider);
   return (db.select(
     db.wardrives,

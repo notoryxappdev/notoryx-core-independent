@@ -18,6 +18,7 @@ import '../radio/protocol/mesh_photo.dart';
 import 'blocking.dart';
 import 'bots.dart' show isSafetyTraffic;
 import 'connection.dart';
+import 'cover_mode.dart';
 import 'shared_items.dart';
 import 'spam_filter.dart';
 import 'text_folding.dart';
@@ -159,7 +160,7 @@ final _decided = {_keepShown, HiddenKind.marked.name};
 /// Whether [m] may be hidden at all: only channel posts from other people,
 /// and never a call for help.
 bool canHide(Message m) =>
-    !m.outgoing && m.kind == MessageKind.channel && !mentionsSos(m.body);
+    !m.outgoing && m.kind == MessageKind.channel && !neverHidden(m.body);
 
 /// The spam and other posts the person has pointed out.
 const _examplesKept = 200;
@@ -320,8 +321,13 @@ const hiddenPostsListed = 500;
 
 /// What the filters hid, newest first.
 final hiddenPostsProvider = StreamProvider.family<List<Message>, String>(
-  (ref, radioKey) =>
-      ref.watch(storeProvider).watchHidden(radioKey, limit: hiddenPostsListed),
+  (ref, radioKey) => uncovered(
+    ref,
+    const [],
+    () => ref
+        .watch(storeProvider)
+        .watchHidden(radioKey, limit: hiddenPostsListed),
+  ),
 );
 
 /// What they hid in one chat, newest first.

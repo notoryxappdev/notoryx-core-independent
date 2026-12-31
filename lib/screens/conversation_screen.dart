@@ -26,16 +26,19 @@ import '../radio/protocol/region_scope.dart';
 import '../app/spam_filter.dart';
 import '../app/appearance.dart';
 import '../app/connection.dart';
+import '../app/cover_mode.dart';
 import '../app/delivery.dart';
 import '../app/notification_replies.dart';
 import '../app/notifications.dart';
 import '../app/link_preview.dart';
 import '../app/mesh_links.dart';
+import '../app/places.dart' show sharedPlaceName;
 import '../app/position.dart';
 import '../app/read_aloud.dart';
 import '../app/reactions.dart';
 import '../app/translate.dart';
 import '../app/shared_items.dart';
+import '../app/team_tracking.dart' show parseTeamPost;
 import '../data/data.dart';
 import '../radio/protocol/mesh_photo.dart';
 import '../radio/radio.dart';
@@ -52,7 +55,10 @@ import 'message_actions.dart';
 import 'message_box.dart';
 import 'message_status_icon.dart';
 import 'sentinel_screen.dart';
+import 'team_tracking_screen.dart' show TeamPositionLine;
 import 'manage_actions.dart';
+import 'open_check_in_label.dart';
+import 'places_screen.dart' show saveSharedPlace;
 import 'position_map_screen.dart';
 import 'quick_messages_screen.dart';
 import 'scheduled_screen.dart';
@@ -174,7 +180,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
 
   Future<void> _loadDraft() async {
     final radioKey = ref.read(radioKeyProvider);
-    if (radioKey == null) return;
+    // Under the cover no stored draft is shown, and none is written.
+    if (radioKey == null || ref.read(coverModeProvider)) return;
     final draft = await _store.draft(radioKey, widget.thread);
     if (!mounted) return;
     _draftRadio = radioKey;
@@ -609,8 +616,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final key = message.radioKey;
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
-    final channels = await _store.channels(key);
-    final contacts = await _store.contacts(key);
+    // Under the cover there is nobody to pick.
+    final covered = ref.read(coverModeProvider);
+    final channels = covered ? const <Channel>[] : await _store.channels(key);
+    final contacts = covered ? const <Contact>[] : await _store.contacts(key);
     if (!mounted) return;
     final picked = await showModalBottomSheet<(String, String)>(
       context: context,
@@ -1323,6 +1332,19 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                                 ),
                                 null => null,
                               },
+                              onSavePosition: switch (sharedPosition(
+                                message.body,
+                              )) {
+                                final p? => () => saveSharedPlace(
+                                  context,
+                                  p,
+                                  name: sharedPlaceName(
+                                    message.body,
+                                    senderOf(message),
+                                  ),
+                                ),
+                                null => null,
+                              },
                               link: message.outgoing
                                   ? null
                                   : sharedLink(message.body),
@@ -1439,6 +1461,7 @@ class _Bubble extends StatelessWidget {
     this.bookmarked = false,
     this.mentionsMe = false,
     this.onShowPosition,
+    this.onSavePosition,
     this.link,
     this.onAddLink,
   });
@@ -1450,6 +1473,9 @@ class _Bubble extends StatelessWidget {
 
   /// Opens the position this message shares; null when it shares none.
   final VoidCallback? onShowPosition;
+
+  /// Keeps the position this message shares as a waypoint.
+  final VoidCallback? onSavePosition;
 
   /// A contact or channel this message shares, and how to add it.
   final MeshLink? link;
@@ -1579,8 +1605,11 @@ class _Bubble extends StatelessWidget {
                           MeshPhotoView(id: id)
                         else if (gifIdIn(body) case final id?)
                           GifView(id: id)
+                        else if (parseTeamPost(body) != null)
+                          TeamPositionLine(body: body)
                         else
                           LinkedText(body),
+                        if (!mine) OpenCheckInLabel(body),
                         if (isSarnegMessage(body))
                           SarnegDecodeLine(
                             text: body,
@@ -1633,6 +1662,17 @@ class _Bubble extends StatelessWidget {
                                     ),
                                     label: Text(context.l10n.showOnMap),
                                     onPressed: show,
+                                  ),
+                                if (onSavePosition case final keep?)
+                                  ActionChip(
+                                    avatar: const Icon(
+                                      Icons.add_location_alt_outlined,
+                                      size: 18,
+                                    ),
+                                    label: Text(
+                                      context.l10n.placesSaveAsWaypoint,
+                                    ),
+                                    onPressed: keep,
                                   ),
                                 if (link case final link?)
                                   ActionChip(

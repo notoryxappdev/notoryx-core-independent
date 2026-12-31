@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../app/contact_room.dart' show isFavourite;
+import '../app/cover_mode.dart';
 import '../app/favourites_view.dart';
 import '../app/connection.dart';
 import '../app/map_cache.dart';
@@ -19,13 +20,17 @@ import '../radio/radio.dart';
 import '../app/hop_names.dart';
 import '../app/node_look.dart';
 import '../app/path_graph.dart';
+import '../app/places.dart';
 import 'manage_actions.dart';
 import 'node_details.dart';
 import 'map_packs_screen.dart';
 import 'zone_alerts_screen.dart';
 import 'track_log_screen.dart';
+import 'tak_layer.dart';
 import 'traffic_layer.dart';
 import 'packet_log_screen.dart';
+import 'places_layer.dart';
+import 'dead_zones_layer.dart';
 import '../app/position.dart';
 import '../app/range_rings.dart';
 import '../app/stale_nodes.dart';
@@ -33,6 +38,8 @@ import 'range_rings_layer.dart';
 import '../l10n/l10n.dart';
 import '../app/wardrive.dart';
 import 'wardrive_screen.dart';
+import '../app/team_tracking.dart' show setTeamLayer, teamLayerProvider;
+import 'team_tracking_screen.dart' show TeamLayer;
 
 export '../app/position.dart' show phonePositionProvider;
 
@@ -253,9 +260,11 @@ class _MapTabState extends ConsumerState<MapTab> {
     required LatLng? me,
   }) {
     final l10n = context.l10n;
+    final teamShown = ref.watch(teamLayerProvider).value ?? true;
     void push(Widget screen) =>
         Navigator.of(context)
             .push(MaterialPageRoute<void>(builder: (_) => screen));
+    final places = ref.watch(placesLayerProvider).value ?? true;
     return [
       if (radio != null)
         _MapOption(
@@ -271,17 +280,31 @@ class _MapTabState extends ConsumerState<MapTab> {
         () => _toggleRings(on: !rings, centre: me),
       ),
       _MapOption(
+        'map-places-layer',
+        places ? Icons.place : Icons.place_outlined,
+        places ? l10n.placesMapHide : l10n.placesMapShow,
+        () => setPlacesLayer(ref.read(storeProvider), !places),
+      ),
+      _MapOption(
+        'map-team',
+        teamShown ? Icons.groups_2 : Icons.groups_2_outlined,
+        teamShown ? l10n.teamLayerHide : l10n.teamLayerShow,
+        () => setTeamLayer(ref.read(storeProvider), !teamShown),
+      ),
+      _MapOption(
         'map-packs',
         Icons.layers_outlined,
         l10n.offlineMapPacks,
         () => push(const MapPacksScreen()),
       ),
-      _MapOption(
-        'map-zones',
-        Icons.radar,
-        l10n.zoneAlerts,
-        () => push(const ZoneAlertsScreen()),
-      ),
+      // Left out under the cover: it would ask for the PIN.
+      if (!ref.watch(coverModeProvider))
+        _MapOption(
+          'map-zones',
+          Icons.radar,
+          l10n.zoneAlerts,
+          () => push(const ZoneAlertsScreen()),
+        ),
       _MapOption(
         'map-favourites-only',
         favouritesOnly ? Icons.star : Icons.star_outline,
@@ -423,6 +446,8 @@ class _MapTabState extends ConsumerState<MapTab> {
                 ],
               ),
             if (pathLines.isNotEmpty) PolylineLayer(polylines: pathLines),
+            const PlacesLayer(),
+            const DeadZonesLayer(),
             if (rings && me != null)
               RangeRingsLayer(
                 centre: me,
@@ -443,6 +468,7 @@ class _MapTabState extends ConsumerState<MapTab> {
                 ),
               ),
             const TrafficLayer(),
+            TeamLayer(radioKey: widget.radioKey),
             MarkerLayer(
               markers: [
                 for (final cluster in clusters)
@@ -515,6 +541,7 @@ class _MapTabState extends ConsumerState<MapTab> {
                   ),
               ],
             ),
+            const TakLayer(),
             const RichAttributionWidget(
               attributions: [
                 TextSourceAttribution('OpenStreetMap contributors'),

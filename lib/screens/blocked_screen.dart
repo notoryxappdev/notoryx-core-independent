@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/blocking.dart';
 import '../app/connection.dart';
+import '../app/cover_mode.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
+import 'pin_pad.dart';
 
 /// Everyone blocked, with a way to unblock them.
 class BlockedScreen extends ConsumerWidget {
@@ -12,6 +14,8 @@ class BlockedScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // This screen would give the cover away, so it asks for the real PIN.
+    if (ref.watch(coverModeProvider)) return const CoverGate();
     final blocked = ref.watch(blockListProvider).value ?? const BlockList();
     final radioKey = ref.watch(radioKeyProvider);
     final contacts = radioKey == null

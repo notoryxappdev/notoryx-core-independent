@@ -83,19 +83,25 @@ A second comparison on 2026-12-30 found more, still to do:
 
 ## Batch 4: safety, trips and teams
 
-| Feature | Now | Size |
-|---|---|---|
-| Trip hub: start and end, roster, readiness, notes, dead zones, export | partial | L |
-| Check-in reminder that fires with the app closed | missing | M |
-| "Are you OK?" to everyone on the trip, with a tally | missing | S-M |
-| App PIN and duress PIN | missing | M |
-| Waypoints and routes: GPX, KML, GeoJSON, map layer | missing | M |
-| Team setup by encrypted QR or file | missing | M |
-| Team tracking, day replay | partial / missing | M each |
-| TAK feed and map layer | missing | M |
-| Checklists | missing | M |
-| Communities by QR | missing | M |
-| Safety messages from other apps | missing | S |
+Tested against a scripted radio, not yet on a real one or on a phone. The PIN
+store, the reminder with the app closed, the camera, the file dialogs and the
+TAK feed all need a real device.
+
+- [x] Trip page: plan, start and end, roster, readiness, notes, dead zones (also
+      on the map), export
+- [x] Check-in reminder that fires with the app closed
+- [x] "Are you OK?" to everyone on the trip, with a tally of who answered
+- [x] App PIN, and a duress PIN that opens the app with the private parts
+      out of sight; nothing is deleted or sent
+- [x] Waypoints and routes: GPX, KML and GeoJSON in and out, map layer
+- [x] Team setup by encrypted code, as a QR or a file
+- [x] Team tracking on a private channel, and replaying a day
+- [x] TAK: positions out to a TAK app, and its positions on the map
+- [x] Checklists, with runs and a history
+- [x] Communities by QR
+- [x] Safety check-ins from other apps shown in plain words
+
+Team tracking runs only while the app is open.
 
 ## Batch 5: repeaters and fleet
 

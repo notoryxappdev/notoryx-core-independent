@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/cover_mode.dart';
 import '../app/field_log.dart';
 import '../app/safety.dart';
 import '../data/data.dart';
 import '../radio/radio.dart';
 import '../l10n/l10n.dart';
+import 'pin_pad.dart';
 
 /// Writes down where you're going and sends it to your main chat and trip
 /// contacts as one message.
@@ -95,6 +97,8 @@ class _TripBriefScreenState extends ConsumerState<TripBriefScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // This screen would give the cover away, so it asks for the real PIN.
+    if (ref.watch(coverModeProvider)) return const CoverGate();
     final brief = _brief;
     final length = brief.byteLength;
     final tooLong = length > maxDirectTextBytes;

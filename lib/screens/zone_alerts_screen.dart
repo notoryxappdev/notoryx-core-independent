@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/cover_mode.dart';
 import '../app/position.dart';
 import '../app/zone_alerts.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
+import 'pin_pad.dart';
 import 'track_log_screen.dart' show tracksProvider;
 
 const _radii = <double>[50, 100, 200, 300, 500, 750, 1000, 2000, 5000, 10000];
@@ -74,6 +76,8 @@ class ZoneAlertsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // This screen would give the cover away, so it asks for the real PIN.
+    if (ref.watch(coverModeProvider)) return const CoverGate();
     final l = context.l10n;
     final s = ref.watch(zoneSettingsProvider).value;
     final notifier = ref.read(zoneSettingsProvider.notifier);

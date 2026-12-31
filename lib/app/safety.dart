@@ -11,7 +11,9 @@ import 'package:latlong2/latlong.dart';
 
 import '../data/data.dart';
 import '../radio/radio.dart';
+import 'check_in_alarm.dart';
 import 'connection.dart';
+import 'cover_mode.dart';
 import 'language.dart';
 import '../l10n/l10n.dart';
 import 'notifications.dart';
@@ -245,9 +247,13 @@ final safetyProvider = AsyncNotifierProvider<Safety, SafetyState>(Safety.new);
 /// The stored messages a check-in sent, as their delivery status changes.
 /// Keyed by the ids joined with commas, since lists compare by identity.
 final checkInMessagesProvider = StreamProvider.family<List<Message>, String>(
-  (ref, ids) => ref.watch(storeProvider).watchMessagesById([
-    for (final id in ids.split(',')) ?int.tryParse(id),
-  ]),
+  (ref, ids) => uncovered(
+    ref,
+    const [],
+    () => ref.watch(storeProvider).watchMessagesById([
+      for (final id in ids.split(',')) ?int.tryParse(id),
+    ]),
+  ),
 );
 
 /// Why something couldn't be sent.
@@ -589,7 +595,12 @@ final checkInWatchdogProvider = Provider<void>((ref) {
     final radioKey = ref.read(radioKeyProvider);
     if (!now.isBefore(due) && !reminded) {
       reminded = true;
-      if (target != null && radioKey != null) {
+      if (target != null &&
+          radioKey != null &&
+          // The phone may have shown its own copy of this reminder already,
+          // and one that was swiped away isn't shown a second time.
+          !await checkInReminderShown(ref, due)) {
+        await takeBackCheckInAlarm(ref);
         final chat = await chatLinkFor(
           ref.read(storeProvider),
           radioKey,
@@ -607,6 +618,7 @@ final checkInWatchdogProvider = Provider<void>((ref) {
           kind: AlertKind.safety,
           radioKey: radioKey,
         );
+        await noteCheckInReminded(ref, due);
       }
     }
     if (s.alertOnMiss && !now.isBefore(due.add(grace))) {
