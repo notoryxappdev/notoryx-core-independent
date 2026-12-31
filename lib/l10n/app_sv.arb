@@ -2897,5 +2897,11 @@
   "liveEnded": "Uppdateringarna i realtid slutade eftersom tiden gick ut.",
   "liveStopUnconfirmed": "Stoppat på den här telefonen. Sensorn bekräftade inte, så den fortsätter skicka tills dess tid går ut.",
   "liveEndsSoonTitle": "Uppdateringarna i realtid slutar snart",
-  "liveEndsSoonBody": "Uppdateringarna i realtid från {name} slutar om några minuter. Öppna sensorvärdena för att förlänga dem."
+  "liveEndsSoonBody": "Uppdateringarna i realtid från {name} slutar om några minuter. Öppna sensorvärdena för att förlänga dem.",
+  "fleetRadioBusy": "Radion frågar just nu en annan repeater. Försök igen om en minut.",
+  "fleetWhyNoRadio": "radion var inte ansluten",
+  "fleetBulkUnsure": "Inget svar, och det gick inte att läsa tillbaka värdet. Det kan ha ändrats.",
+  "fleetBulkLeaveTitle": "Stoppa och lämna?",
+  "fleetBulkLeaveBody": "Repeatern som tillfrågas just nu blir klar först. De andra hoppas över, och resultaten och möjligheten att ångra går förlorade.",
+  "fleetBulkLeave": "Stoppa och lämna"
 }

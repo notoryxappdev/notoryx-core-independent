@@ -1,11 +1,31 @@
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/live_sensor.dart';
+import 'package:notoryx_core/app/notifications.dart';
+import 'package:notoryx_core/app/radio_connector.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/radio/radio.dart';
 import 'package:notoryx_core/screens/telemetry_live.dart';
+
+import '../support/fake_notifier.dart';
+import '../support/fake_radio_link.dart';
+import '../support/radio_frames.dart';
+import '../support/scripted_radio.dart';
+
+class _Shown extends ConnectionController {
+  _Shown(this._first);
+
+  final RadioConnectionState _first;
+
+  @override
+  RadioConnectionState build() => _first;
+
+  void show(RadioConnectionState next) => state = next;
+}
 
 void main() {
   group('subscribe request', () {
@@ -261,6 +281,155 @@ void main() {
       ));
       await store.saveSetting('telemetry_auto_v1:radio:aa', 'nope');
       expect(await loadAutoRefresh(store, 'radio', 'aa'), autoRefreshDefault);
+    });
+  });
+
+  group('while waiting for the answer to Extend', () {
+    const tag = 0x01020304;
+    const thresholds = [LiveThreshold(2, LppKind.temperature, 0.5)];
+    final sensor = '51' * 32;
+    late MeshDatabase db;
+    late FakeRadioLink link;
+    late ScriptedRadio radio;
+    late MeshSync sync;
+    late ProviderContainer container;
+
+    setUp(() async {
+      driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+      db = MeshDatabase.inMemory();
+      link = FakeRadioLink();
+      radio = ScriptedRadio(link)
+        ..contacts.add(
+          contactFrame('Creek Sensor', keyByte: 0x51, type: NodeType.sensor),
+        );
+      sync = MeshSync(
+        RadioSession(link),
+        MeshStore(db),
+        // An answer that never comes is given up on after this.
+        serverReplyFloor: const Duration(milliseconds: 700),
+        serverReplyGrace: Duration.zero,
+      );
+      await sync.start();
+      container = ProviderContainer(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          connectionProvider.overrideWith(
+            () => _Shown(
+              Connected(
+                radio: sync.radio!,
+                sync: sync,
+                target: const BleTarget(
+                  deviceId: 'aa',
+                  label: 'Test',
+                  rssi: -60,
+                ),
+              ),
+            ),
+          ),
+          liveTagProvider.overrideWithValue(() => tag),
+          messageNotifierProvider.overrideWithValue(FakeNotifier()),
+        ],
+      );
+      container.listen(liveSensorProvider(sensor), (_, _) {});
+    });
+    tearDown(() async {
+      container.dispose();
+      await sync.stop();
+      await db.close();
+    });
+
+    LiveSensor live() => container.read(liveSensorProvider(sensor).notifier);
+    LiveSensorState state() => container.read(liveSensorProvider(sensor));
+    Future<void> wait(int ms) =>
+        Future<void>.delayed(Duration(milliseconds: ms));
+
+    /// Starts updates the sensor grants for [seconds], and then has it
+    /// answer nothing more.
+    Future<void> startFor(int seconds) async {
+      radio.answers[(0x51, liveSubscribeType)] = (_) => [seconds, 0];
+      await live().start(
+        thresholds: thresholds,
+        hours: 1,
+        name: 'Creek Sensor',
+      );
+      expect(state().active, isTrue);
+      radio.answers.clear();
+    }
+
+    void push() => link.emit([
+      PushCode.binaryResponse,
+      0,
+      ...u32(tag),
+      ...u32(1700000000),
+      2,
+      103,
+      0,
+      0xE1,
+    ]);
+
+    test('updates that ran out stay ended when no answer comes', () async {
+      await startFor(1);
+      await wait(600);
+      final extending = live().extend();
+      await wait(550);
+      expect(state().active, isFalse);
+      expect(state().starting, isTrue);
+      await extending;
+      expect(state().active, isFalse, reason: 'nothing brings it back');
+      expect(state().starting, isFalse);
+      expect(state().ended, isTrue);
+      expect(state().problem, LiveProblem.noAnswer);
+    });
+
+    test('a stop counts, also when the sensor then says yes', () async {
+      await startFor(100);
+      final extending = live().extend();
+      await wait(100);
+      final stopping = live().stop();
+      expect(state().active, isFalse);
+      // The answer to the extension, the second request, arrives after it.
+      link.emit([PushCode.binaryResponse, 0, ...u32(0xD1), 100, 0]);
+      await extending;
+      await stopping;
+      expect(state().active, isFalse);
+      expect(state().problem, isNull);
+    });
+
+    test('a stop counts when no answer comes', () async {
+      await startFor(100);
+      final extending = live().extend();
+      await wait(100);
+      final stopping = live().stop();
+      await extending;
+      await stopping;
+      expect(state().active, isFalse);
+      expect(state().problem, isNull, reason: 'nobody waits for it');
+    });
+
+    test('updates that arrive are kept, and it still waits', () async {
+      await startFor(100);
+      final extending = live().extend();
+      await wait(50);
+      push();
+      await wait(50);
+      expect(state().count, 1);
+      expect(state().starting, isTrue);
+      await extending;
+      expect(state().active, isTrue);
+      expect(state().problem, LiveProblem.noAnswer);
+      expect(state().count, 1);
+      expect(state().updates, hasLength(1));
+      expect(state().latest.single.value, 22.5);
+    });
+
+    test('Extend without a radio leaves the updates running', () async {
+      await startFor(100);
+      (container.read(connectionProvider.notifier) as _Shown).show(
+        const Disconnected(),
+      );
+      await live().extend();
+      expect(state().active, isTrue);
+      expect(state().problem, LiveProblem.notConnected);
     });
   });
 }

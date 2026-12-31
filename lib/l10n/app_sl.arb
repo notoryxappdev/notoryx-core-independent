@@ -2897,5 +2897,11 @@
   "liveEnded": "Posodobitve v živo so se končale, ker je čas potekel.",
   "liveStopUnconfirmed": "Na tem telefonu ustavljeno. Senzor ni potrdil, zato pošilja, dokler mu ne poteče čas.",
   "liveEndsSoonTitle": "Posodobitve v živo se kmalu končajo",
-  "liveEndsSoonBody": "Posodobitve v živo iz {name} se končajo čez nekaj minut. Odprite odčitke senzorja, da jih podaljšate."
+  "liveEndsSoonBody": "Posodobitve v živo iz {name} se končajo čez nekaj minut. Odprite odčitke senzorja, da jih podaljšate.",
+  "fleetRadioBusy": "Radio zdaj sprašuje drug repetitor. Poskusite znova čez minuto.",
+  "fleetWhyNoRadio": "radio ni bil povezan",
+  "fleetBulkUnsure": "Ni odgovora in vrednosti ni bilo mogoče znova prebrati. Morda se je spremenila.",
+  "fleetBulkLeaveTitle": "Ustavim in zapustim stran?",
+  "fleetBulkLeaveBody": "Najprej se dokonča repetitor, ki ga radio zdaj sprašuje. Drugi se izpustijo, rezultati in možnost razveljavitve pa se izgubijo.",
+  "fleetBulkLeave": "Ustavi in zapusti"
 }

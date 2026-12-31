@@ -171,9 +171,15 @@ final _versionNumber = RegExp(r'\d+(?:\.\d+)+');
 /// when it has none.
 List<int>? firmwareNumbers(String? firmware) {
   final found = _versionNumber.firstMatch(firmware ?? '')?[0];
-  return found == null
-      ? null
-      : [for (final p in found.split('.')) int.parse(p)];
+  if (found == null) return null;
+  final numbers = <int>[];
+  for (final part in found.split('.')) {
+    // A repeater can send anything, also more digits than a number holds.
+    final number = int.tryParse(part);
+    if (number == null) return null;
+    numbers.add(number);
+  }
+  return numbers;
 }
 
 /// Below zero when version [a] is older than [b], above when newer.
@@ -197,12 +203,18 @@ List<int>? newestFirmware(Iterable<FleetRepeater> repeaters) {
   return newest;
 }
 
+/// How far ahead of the clock an answer may be before it counts as one
+/// noted while the clock was wrong.
+const _aheadOk = Duration(minutes: 10);
+
 /// How a repeater with [health] is doing at [now], given the [newest]
 /// firmware on the list.
 FleetStatus fleetStatus(FleetHealth health, DateTime now, {List<int>? newest}) {
   if (health.polledAt == null) return FleetStatus.notPolled;
   final answered = health.answeredAt;
-  if (answered == null || now.difference(answered) > fleetQuietAfter) {
+  if (answered == null ||
+      answered.difference(now) > _aheadOk ||
+      now.difference(answered) > fleetQuietAfter) {
     return FleetStatus.quiet;
   }
   final volts = health.batteryVolts;
@@ -380,25 +392,35 @@ class FleetStore {
       .map((settings) => _decodeHistory(settings['']));
 
   /// Keeps [point] for [key] and drops what is too old or too many for a
-  /// list of [fleetSize] repeaters.
+  /// list of [fleetSize] repeaters. Keeps nothing for one off the list.
   Future<void> addPoint(
     String key,
     FleetPoint point, {
     required int fleetSize,
-  }) => _store.changeSetting(_historySetting(key), (raw) {
-    final cutoff = point.at.subtract(fleetHistoryKeep);
-    final all = [
-      for (final p in _decodeHistory(raw))
-        if (!p.at.isBefore(cutoff)) p,
-      point,
-    ]..sort((a, b) => a.at.compareTo(b.at));
-    final cap = fleetHistoryCap(fleetSize);
-    final kept = all.length > cap ? all.sublist(all.length - cap) : all;
-    return jsonEncode([
-      for (final p in kept)
-        [p.at.millisecondsSinceEpoch ~/ 1000, p.batteryMv, p.noiseFloor],
-    ]);
-  });
+  }) async {
+    await _addPoint(key, point, fleetSize);
+    // Looked at after writing: a repeater removed at any moment before this
+    // is noticed here, and one removed later takes its history along.
+    if (!(await load()).any((r) => r.key == key)) {
+      await _store.removeSetting(_historySetting(key));
+    }
+  }
+
+  Future<void> _addPoint(String key, FleetPoint point, int fleetSize) =>
+      _store.changeSetting(_historySetting(key), (raw) {
+        final cutoff = point.at.subtract(fleetHistoryKeep);
+        final all = [
+          for (final p in _decodeHistory(raw))
+            if (!p.at.isBefore(cutoff)) p,
+          point,
+        ]..sort((a, b) => a.at.compareTo(b.at));
+        final cap = fleetHistoryCap(fleetSize);
+        final kept = all.length > cap ? all.sublist(all.length - cap) : all;
+        return jsonEncode([
+          for (final p in kept)
+            [p.at.millisecondsSinceEpoch ~/ 1000, p.batteryMv, p.noiseFloor],
+        ]);
+      });
 }
 
 final fleetStoreProvider = Provider<FleetStore>(

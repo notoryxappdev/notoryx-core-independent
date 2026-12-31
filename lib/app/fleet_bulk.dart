@@ -6,9 +6,11 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../radio/radio.dart' show RadioRejected;
 import 'fleet.dart';
 import 'fleet_poll.dart';
 import 'fleet_radio.dart';
+import 'remote_busy.dart';
 
 /// The kind of value a setting takes.
 enum _Kind { whole, decimal, toggle }
@@ -121,6 +123,9 @@ enum FleetBulkProblem {
 
   /// It answered, but not with what was expected.
   refused,
+
+  /// The radio went away before it was this one's turn.
+  noRadio,
   other,
 }
 
@@ -135,6 +140,10 @@ enum FleetBulkOutcome {
   /// It said OK, but reading it back didn't show the new value.
   unconfirmed,
   failed,
+
+  /// It was sent the change, but neither its answer nor reading it back
+  /// came through, so it may have changed.
+  unsure,
 
   /// Its old value was put back.
   undone,
@@ -184,7 +193,12 @@ final class FleetBulkRow {
       oldValue != null &&
       (outcome == FleetBulkOutcome.confirmed ||
           outcome == FleetBulkOutcome.unconfirmed ||
+          outcome == FleetBulkOutcome.unsure ||
           outcome == FleetBulkOutcome.undoFailed);
+
+  /// Whether the change can be sent again: it failed, or may have.
+  bool get canRetry =>
+      outcome == FleetBulkOutcome.failed || outcome == FleetBulkOutcome.unsure;
 
   FleetBulkRow _read({String? value, FleetBulkProblem? problem}) =>
       FleetBulkRow(
@@ -219,16 +233,17 @@ final class FleetBulkRow {
 /// a time with a pause between those that need the radio.
 final class FleetBulkRunner {
   FleetBulkRunner({
-    required this._radio,
+    required this._connected,
     required this._password,
     required this._pacer,
     required this._gap,
     this.onChange,
-  }) {
-    _lateReplies = _radio.late.listen(_late);
-  }
+  });
 
-  final FleetRadio _radio;
+  /// The connected radio now, or null with none. Looked up for each
+  /// repeater, as a dropped connection comes back as a new one.
+  final FleetRadio? Function() _connected;
+  late FleetRadio _radio;
 
   /// The saved admin password for a key; empty when there is none.
   final Future<String> Function(String key) _password;
@@ -237,7 +252,8 @@ final class FleetBulkRunner {
 
   /// Called whenever [rows], [running] or [current] change.
   void Function()? onChange;
-  late final StreamSubscription<FleetLateReply> _lateReplies;
+  StreamSubscription<FleetLateReply>? _lateReplies;
+  FleetRadio? _heardFrom;
 
   List<FleetBulkRow> _rows = const [];
   FleetSetting? _setting;
@@ -260,11 +276,31 @@ final class FleetBulkRunner {
     onChange?.call();
   }
 
+  /// Takes the radio that is connected now. False when there is none, or
+  /// when it isn't the one with [radioKey] (null for any).
+  bool _attach(String? radioKey) {
+    final radio = _connected();
+    if (radio == null) return false;
+    if (radioKey != null && radio.radioKey != radioKey) return false;
+    _radio = radio;
+    if (!identical(radio, _heardFrom)) {
+      unawaited(_lateReplies?.cancel());
+      _heardFrom = radio;
+      _lateReplies = radio.late.listen(_late);
+    }
+    return true;
+  }
+
+  /// Does [work] for each of [targets]. When the radio goes away for good,
+  /// or another one takes its place, the run ends and [lost] says what
+  /// becomes of the repeaters left.
   Future<void> _run(
     List<FleetBulkRow> targets,
-    Future<FleetBulkRow?> Function(FleetBulkRow row) work,
-  ) async {
-    if (_running) return;
+    Future<FleetBulkRow?> Function(FleetBulkRow row) work, {
+    FleetBulkRow Function(FleetBulkRow row)? lost,
+  }) async {
+    if (_running || !_attach(null)) return;
+    final radioKey = _radio.radioKey;
     _running = true;
     _pacer.reset();
     onChange?.call();
@@ -277,6 +313,15 @@ final class FleetBulkRunner {
         if (usedRadio && _needsRadio(row)) {
           await _pacer.wait(_gap);
           if (_pacer.stopped) break;
+        }
+        if (_needsRadio(row) && !_attach(radioKey)) {
+          if (lost != null) {
+            for (final left in targets.skip(targets.indexOf(target))) {
+              final now = _rows.where((r) => r.key == left.key).firstOrNull;
+              if (now != null) _put(lost(now));
+            }
+          }
+          break;
         }
         usedRadio = usedRadio || _needsRadio(row);
         _current = row.key;
@@ -341,44 +386,65 @@ final class FleetBulkRunner {
     });
   }
 
+  /// Reads the setting back. Null when that doesn't work, or the answer
+  /// isn't one.
+  Future<String?> _readBack(String key) async {
+    try {
+      final back = await _radio.command(key, _setting!.getCommand);
+      return back == null ? null : parseGetReply(back);
+    } on Object {
+      return null;
+    }
+  }
+
   Future<FleetBulkRow> _set(FleetBulkRow row, String value) async {
     final setting = _setting!;
+    FleetBulkRow failed(FleetBulkProblem why, [String? reply]) =>
+        row._sent(FleetBulkOutcome.failed, problem: why, reply: reply);
+    // One that may have changed before still may have, until it is read.
+    FleetBulkRow notSet(FleetBulkProblem why, [String? reply]) =>
+        row.outcome == FleetBulkOutcome.unsure
+        ? row._sent(FleetBulkOutcome.unsure, problem: why, reply: reply)
+        : failed(why, reply);
     try {
       final problem = await _logIn(row.key);
-      if (problem != null) {
-        return row._sent(FleetBulkOutcome.failed, problem: problem);
-      }
-      final reply = await _radio.command(row.key, setting.setCommand(value));
-      if (reply == null) {
-        return row._sent(
-          FleetBulkOutcome.failed,
-          problem: FleetBulkProblem.noAnswer,
-        );
-      }
-      final result = parseSetReply(reply);
-      if (!result.ok) {
-        return row._sent(
-          FleetBulkOutcome.failed,
-          problem: FleetBulkProblem.refused,
-          reply: reply,
-        );
-      }
-      // Ask again, to see the change took.
-      final back = await _radio.command(row.key, setting.getCommand);
-      final now = back == null ? null : parseGetReply(back);
+      if (problem != null) return notSet(problem);
+    } on Object {
+      return notSet(FleetBulkProblem.other);
+    }
+    String? reply;
+    var why = FleetBulkProblem.noAnswer;
+    try {
+      reply = await _radio.command(row.key, setting.setCommand(value));
+    } on RadioRejected {
+      // The radio didn't take it, so it was never sent.
+      return notSet(FleetBulkProblem.other);
+    } on Object {
+      why = FleetBulkProblem.other;
+    }
+    final result = reply == null ? null : parseSetReply(reply);
+    if (result != null && !result.ok) {
+      return notSet(FleetBulkProblem.refused, reply);
+    }
+    // Ask again, to see the change took, or whether it did after all.
+    final now = await _readBack(row.key);
+    if (now != null && setting.same(now, value)) {
       return row._sent(
-        now != null && setting.same(now, value)
-            ? FleetBulkOutcome.confirmed
-            : FleetBulkOutcome.unconfirmed,
+        FleetBulkOutcome.confirmed,
+        reply: reply,
+        reboot: result?.reboot ?? false,
+      );
+    }
+    if (result != null) {
+      return row._sent(
+        FleetBulkOutcome.unconfirmed,
         reply: reply,
         reboot: result.reboot,
       );
-    } on Object {
-      return row._sent(
-        FleetBulkOutcome.failed,
-        problem: FleetBulkProblem.other,
-      );
     }
+    return now == null
+        ? row._sent(FleetBulkOutcome.unsure, problem: why)
+        : failed(why);
   }
 
   /// Sets the setting that was read to [value] on every repeater, in
@@ -391,18 +457,33 @@ final class FleetBulkRunner {
     await _run(_rows, (row) async {
       if (_skips(row)) return row._sent(FleetBulkOutcome.alreadySet);
       return _set(row, value);
-    });
+    }, lost: _notSent);
   }
+
+  /// What becomes of a repeater that couldn't be sent the change because
+  /// the radio was gone. One that may have changed still may have.
+  FleetBulkRow _notSent(FleetBulkRow row) => _skips(row)
+      ? row._sent(FleetBulkOutcome.alreadySet)
+      : row._sent(
+          row.outcome == FleetBulkOutcome.unsure
+              ? FleetBulkOutcome.unsure
+              : FleetBulkOutcome.failed,
+          problem: FleetBulkProblem.noRadio,
+        );
 
   /// Sends the change again to the repeaters where it failed.
   Future<void> retryFailed() async {
     final value = _value;
     if (_running || value == null) return;
     _sending = false;
-    await _run([
-      for (final r in _rows)
-        if (r.outcome == FleetBulkOutcome.failed) r,
-    ], (row) => _set(row, value));
+    await _run(
+      [
+        for (final r in _rows)
+          if (r.canRetry) r,
+      ],
+      (row) => _set(row, value),
+      lost: _notSent,
+    );
   }
 
   /// Puts the old value back on every repeater that was changed and whose
@@ -437,6 +518,10 @@ final class FleetBulkRunner {
           return failed(FleetBulkProblem.other);
         }
       },
+      lost: (row) => row._sent(
+        FleetBulkOutcome.undoFailed,
+        problem: FleetBulkProblem.noRadio,
+      ),
     );
   }
 
@@ -448,7 +533,7 @@ final class FleetBulkRunner {
     if (late.command != setting.setCommand(value)) return;
     final row = _rows.where((r) => r.key == late.key).firstOrNull;
     if (row == null ||
-        row.outcome != FleetBulkOutcome.failed ||
+        !row.canRetry ||
         row.problem != FleetBulkProblem.noAnswer) {
       return;
     }
@@ -480,7 +565,7 @@ final class FleetBulkRunner {
   void dispose() {
     onChange = null;
     _pacer.stop();
-    unawaited(_lateReplies.cancel());
+    unawaited(_lateReplies?.cancel());
   }
 }
 
@@ -534,8 +619,8 @@ final class FleetBulkState {
         .length;
   }
 
-  int get failed =>
-      rows.where((r) => r.outcome == FleetBulkOutcome.failed).length;
+  /// How many can be sent the change again.
+  int get failed => rows.where((r) => r.canRetry).length;
   int get undoable => rows.where((r) => r.canUndo).length;
 
   FleetBulkState _with({
@@ -600,15 +685,12 @@ class FleetBulk extends Notifier<FleetBulkState> {
     );
   }
 
-  FleetBulkRunner? _start() {
-    final radio = ref.read(fleetRadioProvider);
-    // One thing at a time on the air: not while the list is being polled.
-    if (radio == null || ref.read(fleetPollProvider).running) return null;
+  FleetBulkRunner _start() {
     _runner?.dispose();
     final secrets = ref.read(fleetSecretsProvider);
     late final FleetBulkRunner runner;
     runner = FleetBulkRunner(
-      radio: radio,
+      connected: () => ref.mounted ? ref.read(fleetRadioProvider) : null,
       password: (key) async => await secrets.read(key) ?? '',
       pacer: FleetPacer(ref.read(fleetTimerProvider)),
       gap: ref.read(fleetGapProvider),
@@ -625,21 +707,25 @@ class FleetBulk extends Notifier<FleetBulkState> {
   }
 
   /// Reads the setting from every ticked repeater in [fleet]. False when
-  /// there is no radio, no valid value, or nothing ticked.
+  /// there is no radio, something else is asking through it, there is no
+  /// valid value, or nothing is ticked.
   Future<bool> read(List<FleetRepeater> fleet) async {
     final targets = [
       for (final r in fleet)
         if (!state.unticked.contains(r.key)) r,
     ];
     if (state.busy || state.value == null || targets.isEmpty) return false;
+    if (ref.read(fleetRadioProvider) == null) return false;
+    // One thing at a time on the air.
+    final busy = ref.read(remoteBusyProvider.notifier);
+    final hold = Object();
+    if (!busy.take(hold)) return false;
     final runner = _start();
-    if (runner == null) return false;
-    state = _cleared()._with(phase: FleetBulkPhase.reading);
-    final busy = ref.read(fleetRadioBusyProvider.notifier)..set(busy: true);
     try {
+      state = _cleared()._with(phase: FleetBulkPhase.reading);
       await runner.read(state.setting, targets);
     } finally {
-      busy.set(busy: false);
+      busy.release(hold);
     }
     if (!ref.mounted) return true;
     final complete = runner.rows.every((r) => r.wasRead);
@@ -652,19 +738,22 @@ class FleetBulk extends Notifier<FleetBulkState> {
     return true;
   }
 
-  Future<void> _go(Future<void> Function(FleetBulkRunner runner) work) async {
+  Future<bool> _go(Future<void> Function(FleetBulkRunner runner) work) async {
     final runner = _runner;
-    if (runner == null || state.busy) return;
-    if (ref.read(fleetPollProvider).running) return;
-    state = state._with(phase: FleetBulkPhase.sending);
-    final busy = ref.read(fleetRadioBusyProvider.notifier)..set(busy: true);
+    if (runner == null || state.busy) return false;
+    if (ref.read(fleetRadioProvider) == null) return false;
+    final busy = ref.read(remoteBusyProvider.notifier);
+    final hold = Object();
+    if (!busy.take(hold)) return false;
     try {
+      state = state._with(phase: FleetBulkPhase.sending);
       await work(runner);
     } finally {
-      busy.set(busy: false);
+      busy.release(hold);
     }
-    if (!ref.mounted) return;
+    if (!ref.mounted) return true;
     state = state._with(phase: FleetBulkPhase.done, stopping: false);
+    return true;
   }
 
   /// Sends the change that was previewed.
@@ -683,8 +772,8 @@ class FleetBulk extends Notifier<FleetBulkState> {
   /// Puts the old values back.
   Future<void> undo() async {
     if (state.phase != FleetBulkPhase.done) return;
-    await _go((r) => r.undo());
-    if (ref.mounted) state = state._with(undone: true);
+    final ran = await _go((r) => r.undo());
+    if (ran && ref.mounted) state = state._with(undone: true);
   }
 
   /// Ends the run before the next repeater.

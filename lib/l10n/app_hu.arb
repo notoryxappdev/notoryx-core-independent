@@ -2897,5 +2897,11 @@
   "liveEnded": "Az élő frissítések véget értek, mert lejárt az idő.",
   "liveStopUnconfirmed": "Ezen a telefonon leállítva. Az érzékelő nem erősítette meg, ezért addig küld, amíg le nem jár az ideje.",
   "liveEndsSoonTitle": "Az élő frissítések hamarosan véget érnek",
-  "liveEndsSoonBody": "{name} élő frissítései néhány perc múlva véget érnek. Nyisd meg az érzékelő méréseit a meghosszabbításhoz."
+  "liveEndsSoonBody": "{name} élő frissítései néhány perc múlva véget érnek. Nyisd meg az érzékelő méréseit a meghosszabbításhoz.",
+  "fleetRadioBusy": "A rádió éppen egy másik átjátszót kérdez. Próbáld újra egy perc múlva.",
+  "fleetWhyNoRadio": "a rádió nem volt csatlakoztatva",
+  "fleetBulkUnsure": "Nem jött válasz, és visszaolvasni sem sikerült. Lehet, hogy megváltozott.",
+  "fleetBulkLeaveTitle": "Leállítod és kilépsz?",
+  "fleetBulkLeaveBody": "Az éppen kérdezett átjátszó még befejeződik. A többi kimarad, az eredmények és a visszavonás lehetősége elvész.",
+  "fleetBulkLeave": "Leállítás és kilépés"
 }

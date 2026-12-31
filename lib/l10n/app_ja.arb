@@ -2897,5 +2897,11 @@
   "liveEnded": "時間切れのため、ライブ更新は終了しました。",
   "liveStopUnconfirmed": "このスマートフォンでは停止しました。センサーからの確認がないため、時間切れまで送信が続きます。",
   "liveEndsSoonTitle": "ライブ更新はまもなく終了",
-  "liveEndsSoonBody": "{name} のライブ更新は数分で終了します。延長するにはセンサーの測定値を開いてください。"
+  "liveEndsSoonBody": "{name} のライブ更新は数分で終了します。延長するにはセンサーの測定値を開いてください。",
+  "fleetRadioBusy": "無線機は別のリピーターに問い合わせ中です。1 分後にもう一度お試しください。",
+  "fleetWhyNoRadio": "無線機が接続されていませんでした",
+  "fleetBulkUnsure": "応答がなく、読み直しもできませんでした。変更された可能性があります。",
+  "fleetBulkLeaveTitle": "停止して閉じますか？",
+  "fleetBulkLeaveBody": "問い合わせ中のリピーターは最後まで処理されます。残りは送信されず、結果と「元に戻す」は失われます。",
+  "fleetBulkLeave": "停止して閉じる"
 }

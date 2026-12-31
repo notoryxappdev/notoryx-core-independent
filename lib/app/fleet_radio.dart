@@ -25,6 +25,9 @@ typedef FleetLateReply = ({String key, String command, String reply});
 /// What the fleet tools need from a radio. Keys are 64 hex characters.
 /// Methods throw when the radio itself can't send.
 abstract interface class FleetRadio {
+  /// The key of the radio in hand, to notice when another one takes over.
+  String get radioKey;
+
   /// Whether the radio has [key] in its contacts; it can't reach others.
   Future<bool> knows(String key);
 
@@ -206,6 +209,9 @@ final class SyncFleetRadio implements FleetRadio {
   String get _radioKey => _sync.radio!.key;
 
   @override
+  String get radioKey => _radioKey;
+
+  @override
   Stream<FleetLateReply> get late => _matcher.late;
 
   @override
@@ -273,12 +279,16 @@ final class SyncFleetRadio implements FleetRadio {
   }
 }
 
-/// The connected radio for the fleet tools, or null with none.
+/// The connected radio for the fleet tools, or null with none. Stays the
+/// same while the connection does, also when the radio's settings change, so
+/// answers on their way still arrive.
 final fleetRadioProvider = Provider<FleetRadio?>((ref) {
-  final connection = ref.watch(connectionProvider);
-  if (connection is! Connected) return null;
+  final sync = ref.watch(
+    connectionProvider.select((c) => c is Connected ? c.sync : null),
+  );
+  if (sync == null) return null;
   final radio = SyncFleetRadio(
-    connection.sync,
+    sync,
     ref.watch(storeProvider),
     clock: ref.watch(safetyClockProvider),
     timer: ref.watch(fleetTimerProvider),

@@ -30,6 +30,11 @@ ServerStatus fleetStatusOf({
 
 /// A made up mesh of repeaters that answer the way the test says.
 class FakeFleetRadio implements FleetRadio {
+  FakeFleetRadio({this.radioKey = 'radio'});
+
+  @override
+  final String radioKey;
+
   /// Keys the radio has as contacts.
   final known = <String>{};
 

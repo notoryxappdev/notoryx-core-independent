@@ -80,6 +80,11 @@ void main() {
         FleetStatus.healthy,
       );
       expect(fleetStatus(health(), now, newest: newest), FleetStatus.healthy);
+      // An answer from the future was noted with a wrong clock.
+      expect(
+        fleetStatus(health(), now.subtract(const Duration(days: 30))),
+        FleetStatus.quiet,
+      );
     });
 
     test('low battery is counted per cell', () {
@@ -93,6 +98,11 @@ void main() {
       // No reading at all is not a low battery.
       expect(fleetStatus(health(mv: 0), now), FleetStatus.healthy);
       expect(fleetStatus(health(mv: null), now), FleetStatus.healthy);
+    });
+
+    test('a version with a number too long to read is no version', () {
+      expect(firmwareNumbers('v99999999999999999999.1'), isNull);
+      expect(firmwareNumbers('v1.99999999999999999999'), isNull);
     });
 
     test('firmware versions compare by their numbers', () {
@@ -254,7 +264,23 @@ void main() {
       await expectLater(fleet.add(key(5)), throwsA(FleetAddProblem.listed));
     });
 
+    test('a poll that ends after the removal brings no history back', () async {
+      await fleet.add(key(1));
+      await fleet.add(key(2));
+      await fleet.remove(key(1));
+      for (final k in [key(1), key(2)]) {
+        await fleet.addPoint(k, (
+          at: now,
+          batteryMv: 4000,
+          noiseFloor: -110,
+        ), fleetSize: 2);
+      }
+      expect(await fleet.history(key(1)), isEmpty);
+      expect(await fleet.history(key(2)), hasLength(1));
+    });
+
     test('history drops what is older than 90 days or over the cap', () async {
+      await fleet.add(key(1));
       await fleet.addPoint(key(1), (
         at: now.subtract(const Duration(days: 91)),
         batteryMv: 1,

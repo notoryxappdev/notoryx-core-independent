@@ -444,6 +444,31 @@ void main() {
       );
     });
 
+    test('a check from the future does not hold up the next one', () {
+      expect(
+        pickBatteryCheck(
+          now: now,
+          lastChecks: {'a': now.add(const Duration(days: 30))},
+          interval: interval,
+          recent: const [],
+        ),
+        'a',
+      );
+    });
+
+    test('readings from the future are left out', () {
+      final kept = batteryReadings(
+        samples: const [],
+        checks: [
+          _check(now.subtract(const Duration(days: 4)), 3900),
+          _check(now.add(const Duration(days: 30)), 4100),
+        ],
+        now: now,
+      );
+      expect([for (final r in kept) r.volts], [3.9]);
+      expect(summarizeBattery(kept, now: now).status, BatteryStatus.noRecent);
+    });
+
     test('checks are at least 2 minutes apart', () {
       final due = {'a': null, 'b': null};
       expect(
@@ -704,6 +729,22 @@ void main() {
       expect(BatteryWatchSettings.decode('{"hours":12}').hours, 12);
       expect(BatteryWatchSettings.decode('nope').alerts, isTrue);
       expect(BatteryWatchSettings.decode('{"alerts":false}').alerts, isFalse);
+    });
+
+    test('the checks of the last hour are kept', () async {
+      expect(await watch.recentChecks(_t0), isEmpty);
+      await watch.saveRecentChecks([
+        _t0.subtract(const Duration(minutes: 61)),
+        _t0.subtract(const Duration(minutes: 59)),
+        _t0,
+        _t0.add(const Duration(days: 1)),
+      ]);
+      expect(await BatteryWatchStore(store).recentChecks(_t0), [
+        _t0.subtract(const Duration(minutes: 59)),
+        _t0,
+      ]);
+      await store.saveSetting('battery_watch_recent_v1', '{x');
+      expect(await watch.recentChecks(_t0), isEmpty);
     });
 
     test('automatic checks are off until a repeater is chosen', () async {

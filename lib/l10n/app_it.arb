@@ -2897,5 +2897,11 @@
   "liveEnded": "Gli aggiornamenti dal vivo sono finiti perché il tempo è scaduto.",
   "liveStopUnconfirmed": "Fermato su questo telefono. Il sensore non ha confermato, quindi continua a inviare finché il suo tempo non scade.",
   "liveEndsSoonTitle": "Gli aggiornamenti dal vivo stanno per finire",
-  "liveEndsSoonBody": "Gli aggiornamenti dal vivo di {name} finiscono tra pochi minuti. Apri le sue letture per prolungarli."
+  "liveEndsSoonBody": "Gli aggiornamenti dal vivo di {name} finiscono tra pochi minuti. Apri le sue letture per prolungarli.",
+  "fleetRadioBusy": "La radio sta interrogando un altro ripetitore. Riprova tra un minuto.",
+  "fleetWhyNoRadio": "la radio non era collegata",
+  "fleetBulkUnsure": "Nessuna risposta, e non è stato possibile rileggere il valore. Potrebbe essere cambiato.",
+  "fleetBulkLeaveTitle": "Fermare e uscire?",
+  "fleetBulkLeaveBody": "Prima si finisce con il ripetitore interrogato adesso. Gli altri vengono esclusi, e i risultati e la possibilità di annullare vanno persi.",
+  "fleetBulkLeave": "Ferma ed esci"
 }

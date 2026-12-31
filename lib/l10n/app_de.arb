@@ -2897,5 +2897,11 @@
   "liveEnded": "Die Live-Werte sind beendet, weil die Zeit abgelaufen ist.",
   "liveStopUnconfirmed": "Auf diesem Telefon gestoppt. Der Sensor hat nicht bestätigt und sendet weiter, bis seine Zeit abläuft.",
   "liveEndsSoonTitle": "Live-Werte enden bald",
-  "liveEndsSoonBody": "Die Live-Werte von {name} enden in wenigen Minuten. Öffne die Sensorwerte, um sie zu verlängern."
+  "liveEndsSoonBody": "Die Live-Werte von {name} enden in wenigen Minuten. Öffne die Sensorwerte, um sie zu verlängern.",
+  "fleetRadioBusy": "Das Funkgerät fragt gerade einen anderen Repeater. Versuch es in einer Minute noch einmal.",
+  "fleetWhyNoRadio": "das Funkgerät war nicht verbunden",
+  "fleetBulkUnsure": "Keine Antwort, und der Wert ließ sich nicht zurücklesen. Er hat sich vielleicht geändert.",
+  "fleetBulkLeaveTitle": "Anhalten und verlassen?",
+  "fleetBulkLeaveBody": "Der Repeater, der gerade gefragt wird, wird noch fertig. Die übrigen werden ausgelassen, und die Ergebnisse und das Rückgängigmachen gehen verloren.",
+  "fleetBulkLeave": "Anhalten und verlassen"
 }

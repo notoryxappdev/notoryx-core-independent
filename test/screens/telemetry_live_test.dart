@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/live_sensor.dart';
@@ -134,6 +136,108 @@ void main() {
       await app.close();
     });
 
+    testWidgets('goes on while the page is scrolled down', (tester) async {
+      final app = await open(tester, second: const Duration(seconds: 1));
+      await app.scrollTo(find.byKey(const Key('auto-refresh-start')));
+      await app.tap(find.byKey(const Key('auto-refresh-start')));
+      expect(app.radio.telemetryRequests, hasLength(1));
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -20000));
+      await app.settle();
+      expect(find.byType(AutoRefreshCard), findsNothing, reason: 'off screen');
+      await tester.pump(const Duration(seconds: 20));
+      await app.settle();
+      expect(app.radio.telemetryRequests, hasLength(2));
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 20000));
+      await app.settle();
+      await app.scrollTo(find.byKey(const Key('auto-refresh-progress')));
+      expect(find.text('Request 2 of 10'), findsOneWidget);
+      await app.close();
+    });
+
+    testWidgets('goes on when a request gets no answer', (tester) async {
+      final app = await open(
+        tester,
+        second: const Duration(seconds: 1),
+        prepare: (radio) => radio.nodeTelemetry.clear(),
+      );
+      await app.scrollTo(find.byKey(const Key('auto-refresh-start')));
+      await app.tap(find.byKey(const Key('auto-refresh-start')));
+      // The note about it moves everything below.
+      await app.settle(40);
+      expect(app.radio.telemetryRequests, hasLength(1));
+      await tester.pump(const Duration(seconds: 20));
+      await app.settle();
+      expect(app.radio.telemetryRequests, hasLength(2));
+      await app.close();
+    });
+
+    /// The card by itself, with [ask] for the request.
+    Future<ConnectedApp> card(
+      WidgetTester tester,
+      Future<void> Function() ask,
+    ) => ConnectedApp.open(
+      tester,
+      home: (app) => Scaffold(
+        body: AutoRefreshCard(
+          radioKey: app.radioKey,
+          nodeKey: sensor.hex,
+          onAsk: ask,
+        ),
+      ),
+      before: (app) => saveAutoRefresh(app.store, app.radioKey, sensor.hex, (
+        seconds: 10,
+        times: 3,
+      )),
+      overrides: [
+        autoRefreshSecondProvider.overrideWithValue(const Duration(seconds: 1)),
+      ],
+    );
+
+    testWidgets('stop and start during a request leave one run', (
+      tester,
+    ) async {
+      final asked = <Completer<void>>[];
+      final app = await card(tester, () {
+        asked.add(Completer<void>());
+        return asked.last.future;
+      });
+      final start = find.byKey(const Key('auto-refresh-start'));
+      await app.tap(start);
+      expect(asked, hasLength(1));
+      await app.tap(find.byKey(const Key('auto-refresh-stop')));
+      await app.tap(start);
+      // The first request is still out, so the next one waits for it.
+      expect(asked, hasLength(1));
+      asked[0].complete();
+      await app.settle();
+      expect(asked, hasLength(2));
+      asked[1].complete();
+      await app.settle();
+      expect(find.text('Request 1 of 3'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+      await app.settle();
+      expect(asked, hasLength(3));
+      await app.close();
+    });
+
+    testWidgets('a request that breaks off does not get it stuck', (
+      tester,
+    ) async {
+      var asked = 0;
+      final app = await card(tester, () async {
+        if (++asked == 1) throw StateError('the link closed');
+      });
+      await app.tap(find.byKey(const Key('auto-refresh-start')));
+      expect(find.text('Request 1 of 3'), findsOneWidget);
+      for (var i = 0; i < 2; i++) {
+        await tester.pump(const Duration(seconds: 10));
+        await app.settle();
+      }
+      expect(asked, 3);
+      expect(find.text('Done. Requests sent: 3'), findsOneWidget);
+      await app.close();
+    });
+
     testWidgets('stops when the page is left', (tester) async {
       final app = await open(tester, second: const Duration(seconds: 1));
       await app.scrollTo(find.byKey(const Key('auto-refresh-start')));
@@ -262,6 +366,20 @@ void main() {
       await show(app, find.byKey(const Key('live-bytes')));
       expect(find.text('Bytes used: 7 of 14'), findsOneWidget);
       expect(find.byKey(const Key('live-full')), findsNothing);
+      await app.close();
+    });
+
+    testWidgets('what is ticked stays while the page is scrolled', (
+      tester,
+    ) async {
+      final app = await open(tester);
+      await load(app);
+      await choose(app, tick(2, 'temperature'));
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -20000));
+      await app.settle();
+      expect(find.byType(LiveSensorCard), findsNothing, reason: 'off screen');
+      await show(app, find.byKey(const Key('live-bytes')));
+      expect(find.text('Bytes used: 4 of 14'), findsOneWidget);
       await app.close();
     });
 

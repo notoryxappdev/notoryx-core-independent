@@ -2897,5 +2897,11 @@
   "liveEnded": "时间已到，实时更新已结束。",
   "liveStopUnconfirmed": "已在这部手机上停止。传感器没有确认，所以它会继续发送，直到时间用完。",
   "liveEndsSoonTitle": "实时更新即将结束",
-  "liveEndsSoonBody": "{name} 的实时更新将在几分钟后结束。打开它的传感器读数即可延长。"
+  "liveEndsSoonBody": "{name} 的实时更新将在几分钟后结束。打开它的传感器读数即可延长。",
+  "fleetRadioBusy": "电台正在查询另一个中继器。请一分钟后再试。",
+  "fleetWhyNoRadio": "电台未连接",
+  "fleetBulkUnsure": "没有应答，也无法重新读取。值可能已经改变。",
+  "fleetBulkLeaveTitle": "停止并离开？",
+  "fleetBulkLeaveBody": "当前正在查询的中继器会先完成。其余的将被跳过，结果和撤销功能都会丢失。",
+  "fleetBulkLeave": "停止并离开"
 }

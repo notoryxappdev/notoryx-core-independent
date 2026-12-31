@@ -32,13 +32,25 @@ class AutoRefreshCard extends ConsumerStatefulWidget {
   ConsumerState<AutoRefreshCard> createState() => _AutoRefreshCardState();
 }
 
-class _AutoRefreshCardState extends ConsumerState<AutoRefreshCard> {
+class _AutoRefreshCardState extends ConsumerState<AutoRefreshCard>
+    with AutomaticKeepAliveClientMixin {
   AutoRefreshSettings _settings = autoRefreshDefault;
   bool _running = false;
   int _done = 0;
   int? _finished;
   Timer? _timer;
   Completer<void>? _wait;
+
+  /// Goes up with every start and stop, so a run notices that it is over
+  /// even when the next one has begun.
+  int _run = 0;
+
+  /// The request that is out now, if any.
+  Future<void>? _out;
+
+  /// Scrolling down to the charts must not end it.
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -65,6 +77,7 @@ class _AutoRefreshCardState extends ConsumerState<AutoRefreshCard> {
 
   void _halt() {
     _running = false;
+    _run++;
     _timer?.cancel();
     _timer = null;
     final wait = _wait;
@@ -81,7 +94,20 @@ class _AutoRefreshCardState extends ConsumerState<AutoRefreshCard> {
     );
   }
 
+  /// Sends one request. One that can't be finished, such as when the radio
+  /// goes away meanwhile, counts as unanswered.
+  Future<void> _askOnce() async {
+    final log = ref.read(connectionLogProvider);
+    try {
+      await widget.onAsk();
+    } on Object catch (e) {
+      log.add('auto refresh: $e');
+    }
+  }
+
   Future<void> _start() async {
+    if (_running) return;
+    final run = ++_run;
     final total = _settings.times;
     final pause = ref.read(autoRefreshSecondProvider) * _settings.seconds;
     setState(() {
@@ -89,9 +115,12 @@ class _AutoRefreshCardState extends ConsumerState<AutoRefreshCard> {
       _done = 0;
       _finished = null;
     });
-    for (var i = 0; i < total && _running; i++) {
-      await widget.onAsk();
-      if (!mounted || !_running) return;
+    // One from before a stop may still be waiting for its answer.
+    await _out;
+    if (!mounted || run != _run) return;
+    for (var i = 0; i < total; i++) {
+      await (_out = _askOnce());
+      if (!mounted || run != _run) return;
       setState(() => _done = i + 1);
       if (i + 1 == total) break;
       final wait = _wait = Completer<void>();
@@ -99,9 +128,8 @@ class _AutoRefreshCardState extends ConsumerState<AutoRefreshCard> {
         if (!wait.isCompleted) wait.complete();
       });
       await wait.future;
-      if (!mounted) return;
+      if (!mounted || run != _run) return;
     }
-    if (!_running) return;
     _halt();
     setState(() => _finished = total);
   }
@@ -113,6 +141,7 @@ class _AutoRefreshCardState extends ConsumerState<AutoRefreshCard> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final l10n = context.l10n;
     final theme = Theme.of(context);
     return Card(
@@ -245,10 +274,15 @@ class LiveSensorCard extends ConsumerStatefulWidget {
 
 typedef _ReadingId = ({int channel, LppKind kind});
 
-class _LiveSensorCardState extends ConsumerState<LiveSensorCard> {
+class _LiveSensorCardState extends ConsumerState<LiveSensorCard>
+    with AutomaticKeepAliveClientMixin {
   final _ticked = <_ReadingId>{};
   final _steps = <_ReadingId, double>{};
   int _hours = 1;
+
+  /// What is ticked stays while the page scrolls.
+  @override
+  bool get wantKeepAlive => true;
 
   double _step(_ReadingId id) => _steps[id] ?? defaultLiveStep(id.kind);
 
@@ -273,6 +307,7 @@ class _LiveSensorCardState extends ConsumerState<LiveSensorCard> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final small = theme.textTheme.bodySmall;

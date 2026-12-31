@@ -268,6 +268,10 @@ class LiveSensor extends Notifier<LiveSensorState> {
   Timer? _noticeTimer;
   int? _tag;
   int _hours = 1;
+
+  /// Goes up when the person stops, so an answer to what was asked before
+  /// that no longer counts.
+  int _turn = 0;
   String _name = '';
 
   DateTime _now() => ref.read(safetyClockProvider)();
@@ -316,6 +320,7 @@ class LiveSensor extends Notifier<LiveSensorState> {
       }
     }
     state = LiveSensorState(
+      starting: state.starting,
       watched: state.watched,
       until: state.until,
       region: state.region,
@@ -348,26 +353,17 @@ class LiveSensor extends Notifier<LiveSensorState> {
     if (state.starting) return;
     final connection = ref.read(connectionProvider);
     if (connection is! Connected) {
-      state = const LiveSensorState(problem: LiveProblem.notConnected);
+      state = _with(problem: LiveProblem.notConnected);
       return;
     }
-    final before = state;
     final tag = ref.read(liveTagProvider)();
     final request = liveSubscribeRequest(
       tag: tag,
       seconds: hours * 3600,
       thresholds: thresholds,
     );
-    state = LiveSensorState(
-      starting: true,
-      watched: before.watched,
-      until: before.until,
-      region: before.region,
-      count: before.count,
-      updates: before.updates,
-      latest: before.latest,
-      endsSoon: before.endsSoon,
-    );
+    final turn = _turn;
+    state = _with(starting: true);
     LiveProblem? problem;
     LiveGrant? grant;
     try {
@@ -383,19 +379,10 @@ class LiveSensor extends Notifier<LiveSensorState> {
     } on RadioRequestException {
       problem = LiveProblem.couldNotSend;
     }
-    if (!ref.mounted) return;
+    if (!ref.mounted || turn != _turn) return;
     if (problem != null || grant == null) {
-      // What was running before, if anything, runs on.
-      state = LiveSensorState(
-        problem: problem,
-        watched: before.watched,
-        until: before.until,
-        region: before.region,
-        count: before.count,
-        updates: before.updates,
-        latest: before.latest,
-        endsSoon: before.endsSoon,
-      );
+      // What is running, if anything, runs on. It may have ended meanwhile.
+      state = _with(starting: false, problem: problem);
       return;
     }
     _drop();
@@ -408,9 +395,9 @@ class LiveSensor extends Notifier<LiveSensorState> {
       watched: thresholds,
       until: until,
       region: grant.region,
-      count: before.count,
-      updates: before.updates,
-      latest: before.latest,
+      count: state.count,
+      updates: state.updates,
+      latest: state.latest,
     );
     _listen(connection.sync);
     _endTimer = Timer(length, _end);
@@ -422,7 +409,14 @@ class LiveSensor extends Notifier<LiveSensorState> {
     }
   }
 
-  LiveSensorState _with({bool? endsSoon}) => LiveSensorState(
+  /// The state as it is, without an old problem and with what is given.
+  LiveSensorState _with({
+    bool? starting,
+    bool? endsSoon,
+    LiveProblem? problem,
+  }) => LiveSensorState(
+    starting: starting ?? state.starting,
+    problem: problem,
     watched: state.watched,
     until: state.until,
     region: state.region,
@@ -430,6 +424,7 @@ class LiveSensor extends Notifier<LiveSensorState> {
     updates: state.updates,
     latest: state.latest,
     endsSoon: endsSoon ?? state.endsSoon,
+    ended: state.ended && !(starting ?? state.starting),
   );
 
   void _warn() {
@@ -459,6 +454,8 @@ class LiveSensor extends Notifier<LiveSensorState> {
     final before = state;
     _drop();
     state = LiveSensorState(
+      // An answer to "Extend" may still come and start them again.
+      starting: before.starting,
       count: before.count,
       updates: before.updates,
       latest: before.latest,
@@ -477,6 +474,7 @@ class LiveSensor extends Notifier<LiveSensorState> {
   Future<void> stop() async {
     if (!state.active) return;
     final before = state;
+    _turn++;
     _drop();
     state = LiveSensorState(
       count: before.count,

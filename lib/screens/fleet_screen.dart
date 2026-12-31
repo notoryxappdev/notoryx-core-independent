@@ -8,6 +8,7 @@ import '../app/fleet_radio.dart';
 import '../app/safety.dart';
 import '../l10n/l10n.dart';
 import '../widgets/core_nav_bar.dart';
+import '../widgets/notice.dart';
 import 'fleet_add_screen.dart';
 import 'fleet_bulk_screen.dart';
 import 'fleet_cards.dart';
@@ -218,7 +219,14 @@ class _Controls extends ConsumerWidget {
                       icon: const Icon(Icons.sync),
                       label: Text(l10n.fleetPollAll),
                       onPressed: hasRepeaters
-                          ? () => ref.read(fleetPollProvider.notifier).pollAll()
+                          ? () async {
+                              final started = await ref
+                                  .read(fleetPollProvider.notifier)
+                                  .pollAll();
+                              if (!started && context.mounted) {
+                                showNotice(context, l10n.fleetRadioBusy);
+                              }
+                            }
                           : null,
                     ),
                   ),
