@@ -1,7 +1,5 @@
 // The fleet page, adding a repeater, and one repeater's page, against a
 // made up mesh.
-import 'dart:typed_data';
-
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -593,5 +591,8 @@ void main() {
     final tool = allTools.firstWhere((t) => t.id == 'fleet');
     expect(tool.section, ToolSection.network);
     expect(tool.needsRadio, isFalse);
+    final en = lookupAppLocalizations(const Locale('en'));
+    expect(tool.title(en), 'My repeaters');
+    expect(tool.subtitle!(en), startsWith('Advanced.'));
   });
 }

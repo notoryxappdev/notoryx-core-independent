@@ -602,7 +602,8 @@ class FleetBulk extends Notifier<FleetBulkState> {
 
   FleetBulkRunner? _start() {
     final radio = ref.read(fleetRadioProvider);
-    if (radio == null) return null;
+    // One thing at a time on the air: not while the list is being polled.
+    if (radio == null || ref.read(fleetPollProvider).running) return null;
     _runner?.dispose();
     final secrets = ref.read(fleetSecretsProvider);
     late final FleetBulkRunner runner;
@@ -634,7 +635,12 @@ class FleetBulk extends Notifier<FleetBulkState> {
     final runner = _start();
     if (runner == null) return false;
     state = _cleared()._with(phase: FleetBulkPhase.reading);
-    await runner.read(state.setting, targets);
+    final busy = ref.read(fleetRadioBusyProvider.notifier)..set(busy: true);
+    try {
+      await runner.read(state.setting, targets);
+    } finally {
+      busy.set(busy: false);
+    }
     if (!ref.mounted) return true;
     final complete = runner.rows.every((r) => r.wasRead);
     state = state._with(
@@ -649,8 +655,14 @@ class FleetBulk extends Notifier<FleetBulkState> {
   Future<void> _go(Future<void> Function(FleetBulkRunner runner) work) async {
     final runner = _runner;
     if (runner == null || state.busy) return;
+    if (ref.read(fleetPollProvider).running) return;
     state = state._with(phase: FleetBulkPhase.sending);
-    await work(runner);
+    final busy = ref.read(fleetRadioBusyProvider.notifier)..set(busy: true);
+    try {
+      await work(runner);
+    } finally {
+      busy.set(busy: false);
+    }
     if (!ref.mounted) return;
     state = state._with(phase: FleetBulkPhase.done, stopping: false);
   }

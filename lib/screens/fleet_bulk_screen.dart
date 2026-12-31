@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/fleet.dart';
 import '../app/fleet_bulk.dart';
+import '../app/fleet_poll.dart';
 import '../app/fleet_radio.dart';
 import '../app/safety.dart';
 import '../l10n/l10n.dart';
@@ -104,7 +105,9 @@ class _FleetBulkScreenState extends ConsumerState<FleetBulkScreen> {
     final theme = Theme.of(context);
     final state = ref.watch(fleetBulkProvider);
     final bulk = ref.read(fleetBulkProvider.notifier);
-    final connected = ref.watch(fleetRadioProvider) != null;
+    final polling = ref.watch(fleetPollProvider).running;
+    // Nothing can start with no radio, or while the list is being polled.
+    final connected = ref.watch(fleetRadioProvider) != null && !polling;
     ref.watch(fleetProvider);
     final fleet = _fleet();
     final ticked = fleet.where((r) => !state.unticked.contains(r.key)).length;
@@ -129,7 +132,7 @@ class _FleetBulkScreenState extends ConsumerState<FleetBulkScreen> {
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
-                    l10n.connectToTheRadioFirst,
+                    polling ? l10n.fleetBusy : l10n.connectToTheRadioFirst,
                     style: TextStyle(color: theme.colorScheme.error),
                   ),
                 ),

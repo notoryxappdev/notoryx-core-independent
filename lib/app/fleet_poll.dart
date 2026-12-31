@@ -254,9 +254,9 @@ class FleetPolling extends Notifier<FleetPollState> {
   }
 
   /// Polls every repeater on the list, or only [only]. False when a run is
-  /// already going or no radio is connected.
+  /// already going, a change on many repeaters is, or no radio is connected.
   Future<bool> pollAll({String? only}) async {
-    if (state.running) return false;
+    if (state.running || ref.read(fleetRadioBusyProvider)) return false;
     final poller = _poller();
     if (poller == null) return false;
     final store = ref.read(fleetStoreProvider);
@@ -360,6 +360,19 @@ final fleetTickerProvider = Provider<FleetTicker>(
       (tick) => Timer.periodic(const Duration(minutes: 1), (_) => tick()),
 );
 
+/// Whether a change on many repeaters is using the radio. Polls don't
+/// start meanwhile; a scheduled one looks again a minute later.
+final fleetRadioBusyProvider = NotifierProvider<FleetRadioBusy, bool>(
+  FleetRadioBusy.new,
+);
+
+class FleetRadioBusy extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void set({required bool busy}) => state = busy;
+}
+
 /// Polls the list on the chosen schedule while the app is running and a
 /// radio is connected.
 final fleetSchedulerProvider = Provider<void>((ref) {
@@ -369,6 +382,7 @@ final fleetSchedulerProvider = Provider<void>((ref) {
   var busy = false;
   Future<void> check() async {
     if (busy || ref.read(fleetPollProvider).running) return;
+    if (ref.read(fleetRadioBusyProvider)) return;
     busy = true;
     try {
       final store = ref.read(storeProvider);

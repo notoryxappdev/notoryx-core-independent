@@ -324,6 +324,26 @@ void main() {
       expect(radio.log, isEmpty);
     });
 
+    test('no poll starts while many repeaters are being changed', () async {
+      timers.instant = true;
+      final busy = container.read(fleetRadioBusyProvider.notifier)
+        ..set(busy: true);
+      expect(await polling().pollAll(), isFalse);
+      await container.read(fleetScheduleProvider.future);
+      container.listen(fleetSchedulerProvider, (_, _) {});
+      await container.read(fleetScheduleProvider.notifier).set(1);
+      await turn();
+      now = now.add(const Duration(hours: 2));
+      ticks.last();
+      await turn();
+      expect(radio.log, isEmpty);
+      busy.set(busy: false);
+      ticks.last();
+      await turn();
+      await turn();
+      expect(statusOrder(), hasLength(3));
+    });
+
     test('the schedule is off at first and keeps what is chosen', () async {
       expect(await container.read(fleetScheduleProvider.future), 0);
       await container.read(fleetScheduleProvider.notifier).set(5);
