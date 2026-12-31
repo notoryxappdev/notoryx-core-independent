@@ -131,14 +131,13 @@ final class RepeaterCommandLine {
       entry.tags.add(tag);
       try {
         await _send('$tag|$command');
-      } on RadioRequestException {
+      } on Object {
+        // Refused, too long, or the radio went away: if no attempt got
+        // out there is nothing to wait for.
         if (attempt == 0) {
           _waiting.remove(entry);
           return const CommandNotSent();
         }
-      } on ArgumentError {
-        _waiting.remove(entry);
-        return const CommandNotSent();
       }
       try {
         final text = await entry.answer.future.timeout(_wait());
@@ -159,9 +158,7 @@ final class RepeaterCommandLine {
     try {
       await _send('${commandTag(_nextTag++)}|$command');
       return true;
-    } on RadioRequestException {
-      return false;
-    } on ArgumentError {
+    } on Object {
       return false;
     }
   }
