@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/area_messages.dart' show areaOfferedProvider;
 import '../app/connection.dart';
 import '../app/cover_mode.dart';
 import '../app/getting_started.dart';
@@ -16,6 +17,10 @@ import 'alerts_screen.dart';
 import 'app_lock_screen.dart';
 import 'appearance_screen.dart';
 import 'area_messages_screen.dart';
+import 'contacts_export_screen.dart';
+import 'corridor_preview_screen.dart';
+import 'node_import_screen.dart';
+import 'typed_trace_screen.dart';
 import 'area_screen.dart';
 import 'background_layer.dart';
 import 'backup_screen.dart';
@@ -82,6 +87,7 @@ class ToolEntry {
     this.subtitle,
     this.needsRadio = false,
     this.minFirmware,
+    this.needsAreaLimits = false,
   });
 
   /// Stable name, used as the tile's key.
@@ -98,6 +104,10 @@ class ToolEntry {
   /// The lowest firmware version code the tool works with. A tool with one
   /// is only listed while a radio at least that new is connected.
   final int? minFirmware;
+
+  /// Whether the tool is only listed while a radio with corridor capable
+  /// firmware is connected.
+  final bool needsAreaLimits;
 
   /// Whether [query] (already lower-cased) appears in the title or subtitle.
   bool matches(AppLocalizations l10n, String query) =>
@@ -155,6 +165,7 @@ final List<ToolEntry> allTools = [
     title: (l) => l.areaMessages,
     subtitle: (l) => l.areaMessagesSubtitle,
     page: () => const AreaMessagesScreen(),
+    needsAreaLimits: true,
   ),
   ToolEntry(
     id: 'filters',
@@ -330,6 +341,42 @@ final List<ToolEntry> allTools = [
     subtitle: (l) => l.pathGraphSubtitle,
     page: () => const PathGraphScreen(),
   ),
+  ToolEntry(
+    id: 'typed-trace',
+    section: ToolSection.network,
+    icon: Icons.keyboard_alt_outlined,
+    title: (l) => l.ttraceTitle,
+    subtitle: (l) => l.ttraceSubtitle,
+    page: () => const TypedTraceScreen(),
+    needsRadio: true,
+  ),
+  ToolEntry(
+    id: 'corridor-preview',
+    section: ToolSection.network,
+    icon: Icons.linear_scale,
+    title: (l) => l.corridorTitle,
+    subtitle: (l) => l.corridorSubtitle,
+    page: () => const CorridorPreviewScreen(),
+    needsRadio: true,
+    needsAreaLimits: true,
+  ),
+  ToolEntry(
+    id: 'node-import',
+    section: ToolSection.network,
+    icon: Icons.file_download_outlined,
+    title: (l) => l.nodeioImportTitle,
+    subtitle: (l) => l.nodeioImportSubtitle,
+    page: () => const NodeImportScreen(),
+  ),
+  if (!kIsWeb)
+    ToolEntry(
+      id: 'contacts-export',
+      section: ToolSection.network,
+      icon: Icons.file_upload_outlined,
+      title: (l) => l.nodeioExportTitle,
+      subtitle: (l) => l.nodeioExportSubtitle,
+      page: () => const ContactsExportScreen(),
+    ),
   ToolEntry(
     id: 'node-journal',
     section: ToolSection.network,
@@ -628,10 +675,12 @@ class _ToolsListState extends ConsumerState<ToolsList> {
       final min => firmware != null && firmware >= min,
     };
     final cover = ref.watch(coverModeProvider);
+    final areaLimits = ref.watch(areaOfferedProvider);
     final shown = [
       for (final t in allTools)
         if (t.matches(l10n, _query) &&
             runsOn(t) &&
+            (areaLimits || !t.needsAreaLimits) &&
             !(cover && coverHiddenTools.contains(t.id)))
           t,
     ];

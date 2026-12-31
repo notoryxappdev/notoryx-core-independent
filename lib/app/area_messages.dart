@@ -86,17 +86,20 @@ class AreaMessagesNotifier extends Notifier<AreaMessages> {
 }
 
 /// Whether the connected radio supports area limits; unknown with no radio.
-/// Asked only while the option is on.
+/// The radio answers this by itself: nothing goes on the air.
 final areaSupportProvider = FutureProvider.autoDispose<AreaSupport>((
   ref,
 ) async {
-  if (!ref.watch(areaMessagesProvider.select((s) => s.on))) {
-    return AreaSupport.unknown;
-  }
   final state = ref.watch(connectionProvider);
   if (state is! Connected) return AreaSupport.unknown;
   return state.sync.areaSupport();
 });
+
+/// Whether to offer anything about area limits: only while a radio that is
+/// known to support them is connected.
+final areaOfferedProvider = Provider.autoDispose<bool>(
+  (ref) => ref.watch(areaSupportProvider).value == AreaSupport.supported,
+);
 
 /// The circle around the radio's advertised position, or null if the radio
 /// has no position.

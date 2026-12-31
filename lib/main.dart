@@ -31,7 +31,9 @@ import 'app/zone_alerts.dart';
 import 'app/mesh_alerts.dart';
 import 'app/node_cleanup.dart';
 import 'app/node_journal.dart';
+import 'app/message_paths.dart';
 import 'app/path_graph.dart';
+import 'app/route_history.dart';
 import 'app/message_filters.dart';
 import 'app/notification_replies.dart';
 import 'app/notifications.dart';
@@ -171,6 +173,8 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(sosRelayRunnerProvider, (_, _) {});
     ref.listen(scanRestoreProvider, (_, _) {});
     ref.listen(pathRecorderProvider, (_, _) {});
+    ref.listen(messagePathRecorderProvider, (_, _) {});
+    ref.listen(routeHistoryRecorderProvider, (_, _) {});
     ref.listen(journalRecorderProvider, (_, _) {});
     ref.listen(zoneWatcherProvider, (_, _) {});
     ref.listen(telemetryAlertWatcherProvider, (_, _) {});

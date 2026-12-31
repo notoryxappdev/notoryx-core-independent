@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notoryx_core/app/route_history.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/path_graph.dart';
 import 'package:notoryx_core/data/data.dart';
@@ -53,6 +54,9 @@ void main() {
         overrides: [
           databaseProvider.overrideWithValue(db),
           contactsProvider.overrideWith((ref, _) => Stream.value(contacts)),
+          routeHistoryProvider.overrideWith(
+            (ref, _) => Stream.value(const RouteHistory()),
+          ),
           heardPathsProvider.overrideWith(
             (ref, _) => Stream.value([
               HeardPathRow(
@@ -97,7 +101,9 @@ void main() {
     await open(tester);
     await tester.scrollUntilVisible(find.text('Mast → Barn'), 200);
     expect(
-      find.textContaining('Suggested: more reliable than the route in use'),
+      find.textContaining(
+        RegExp(r'Suggested: \d+ points better than the route in use'),
+      ),
       findsOneWidget,
     );
     await tester.scrollUntilVisible(find.text('Flood the mesh'), 200);

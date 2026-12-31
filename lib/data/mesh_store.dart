@@ -288,6 +288,32 @@ SELECT k FROM asked WHERE short IN (
         ),
       );
 
+  /// Writes [rows] into the list of nodes heard but not added, and drops the
+  /// ones not heard for longest when it holds more than [keep].
+  Future<void> mergeDiscovered(
+    String radioKey,
+    List<DiscoveredData> rows, {
+    required int keep,
+  }) => _db.transaction(() async {
+    await _db.batch((batch) {
+      for (final row in rows) {
+        batch.insert(_db.discovered, row, mode: InsertMode.insertOrReplace);
+      }
+    });
+    final surplus =
+        await (_db.select(_db.discovered)
+              ..where((d) => d.radioKey.equals(radioKey))
+              ..orderBy([
+                (d) => OrderingTerm.desc(d.heardAt),
+                (d) => OrderingTerm.asc(d.publicKey),
+              ])
+              ..limit(-1, offset: keep))
+            .get();
+    for (final row in surplus) {
+      await removeDiscovered(radioKey, row.publicKey);
+    }
+  });
+
   Future<void> removeDiscovered(String radioKey, String publicKeyHex) =>
       (_db.delete(_db.discovered)..where(
             (d) =>

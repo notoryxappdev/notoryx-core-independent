@@ -6,6 +6,8 @@ import '../app/hop_names.dart';
 import '../app/path_graph.dart';
 import '../l10n/l10n.dart';
 import 'network_diagram.dart';
+import 'path_map_screen.dart';
+import 'typed_trace_screen.dart';
 
 /// Every path heard, grouped by the repeater it reached you through, or
 /// drawn as rings of repeaters around you.
@@ -29,6 +31,13 @@ class _PathGraphScreenState extends ConsumerState<PathGraphScreen> {
       appBar: AppBar(
         title: Text(context.l10n.pathGraph),
         actions: [
+          IconButton(
+            tooltip: context.l10n.ttraceTitle,
+            icon: const Icon(Icons.keyboard_alt_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const TypedTraceScreen()),
+            ),
+          ),
           IconButton(
             tooltip: context.l10n.clearPaths,
             icon: const Icon(Icons.delete_sweep_outlined),
@@ -102,6 +111,22 @@ class _PathGraphScreenState extends ConsumerState<PathGraphScreen> {
                       ].join(' → '),
                     ),
                     trailing: Text('×${p.count}'),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => PathMapScreen(
+                          radioKey: radioKey,
+                          title: context.l10n.animTitle,
+                          paths: [pathHops(p.hops)],
+                          // The first repeater is as far back as it's known.
+                          start: (label: context.l10n.animSomeone, at: null),
+                          end: (
+                            label: context.l10n.yourRadio,
+                            at: radioSpot(ref.read(connectionProvider)),
+                          ),
+                          estimate: true,
+                        ),
+                      ),
+                    ),
                   ),
               ],
             ),

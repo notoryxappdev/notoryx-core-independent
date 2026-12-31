@@ -10,6 +10,7 @@ import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
 import '../theme/core_palette.dart';
+import 'flood_confirm.dart';
 import 'route_screen.dart';
 
 enum _Choice { send, advertise, route, resetRoute }
@@ -75,9 +76,10 @@ Future<void> showDeliveryHelp(
     );
     return;
   }
+  final reset = choice == _Choice.resetRoute;
+  if (reset && !await confirmFlood(context, contact!.name)) return;
   final state = ref.read(connectionProvider);
   if (state is! Connected) return;
-  final reset = choice == _Choice.resetRoute;
   String said;
   try {
     if (reset) {

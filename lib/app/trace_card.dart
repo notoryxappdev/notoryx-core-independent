@@ -46,7 +46,8 @@ class TraceCard {
 
   /// Builds a card from a returned [trace]. [contacts] name the hops and
   /// give their positions; [self] is this radio's own info. Without a
-  /// [targetName] the card is named after the farthest stop reached.
+  /// [targetName] the card is named after the farthest stop reached: the
+  /// middle one, or the last one when the trace was [oneWay].
   factory TraceCard.fromTrace({
     required TraceData trace,
     required List<Contact> contacts,
@@ -56,6 +57,7 @@ class TraceCard {
     String? targetName,
     double? selfLatitude,
     double? selfLongitude,
+    bool oneWay = false,
   }) {
     final self = (
       label: senderName,
@@ -86,17 +88,18 @@ class TraceCard {
     final count = trace.snrs.length;
     final stops = <TraceStop>[self, for (var i = 0; i < count; i++) hop(i)];
     if (count > 0) stops.add(self);
-    final turn = (count + 1) / 2;
+    final far = oneWay ? count : (count + 1) ~/ 2;
+    final turn = oneWay ? count + 1 : (count + 1) / 2;
     final legs = <TraceCardLeg>[
       for (var i = 0; i < count; i++)
         (from: i, to: i + 1, snr: trace.snrs[i], returning: i + 1 > turn),
       if (count > 0)
-        (from: count, to: count + 1, snr: trace.finalSnr, returning: true),
+        (from: count, to: count + 1, snr: trace.finalSnr, returning: !oneWay),
     ];
     final elapsed = returnedAt.difference(sentAt);
     return TraceCard(
       senderName: senderName,
-      targetName: targetName ?? stops[(count + 1) ~/ 2].label,
+      targetName: targetName ?? stops[far].label,
       sentAt: sentAt,
       roundTrip: elapsed.isNegative ? Duration.zero : elapsed,
       stops: stops,

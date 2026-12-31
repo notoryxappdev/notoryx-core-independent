@@ -55,17 +55,17 @@ abstract final class CommandCode {
   static const setAutoAddConfig = 58;
   static const getAutoAddConfig = 59;
 
-  /// Area-limited channel text (flood-corridor firmware only).
+  /// Area-limited channel text (corridor capable firmware only).
   static const sendChannelTextInArea = 53;
 
   /// Asks for the area-limit region name; stock firmware says unsupported,
   /// which is how support is detected.
   static const getAreaRegion = 69;
 
-  /// Asks for the circles that lead to a place (flood-corridor firmware).
+  /// Asks for the circles that lead to a place (corridor capable firmware).
   static const planAreaRoute = 67;
 
-  /// Sets the area-limit region name (flood-corridor firmware).
+  /// Sets the area-limit region name (corridor capable firmware).
   static const setAreaRegion = 68;
 }
 

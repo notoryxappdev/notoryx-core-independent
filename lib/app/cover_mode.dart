@@ -53,4 +53,8 @@ const coverHiddenTools = {
   // Name the places the person goes to.
   'map-download',
   'trails',
+  // Would write everyone's name, key and place to a file, or list who a
+  // file names.
+  'contacts-export',
+  'node-import',
 };

@@ -1,3 +1,6 @@
+import 'corridor_preview_screen.dart';
+import 'trace_pick_screen.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -5,6 +8,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../app/area_messages.dart' show areaOfferedProvider;
 import '../app/contact_room.dart' show isFavourite;
 import '../app/cover_mode.dart';
 import '../app/favourites_view.dart';
@@ -349,6 +353,19 @@ class _MapTabState extends ConsumerState<MapTab> {
         l10n.covPageTitle,
         () => push(const CoveragePage()),
       ),
+      _MapOption(
+        'map-trace',
+        Icons.timeline,
+        l10n.ttracePick,
+        () => push(const TracePickScreen()),
+      ),
+      if (ref.watch(areaOfferedProvider))
+        _MapOption(
+          'map-corridor',
+          Icons.linear_scale,
+          l10n.corridorTitle,
+          () => push(const CorridorPreviewScreen()),
+        ),
       _MapOption(
         'map-track',
         tracking ? Icons.radio_button_on : Icons.route,

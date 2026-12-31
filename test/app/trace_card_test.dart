@@ -49,6 +49,20 @@ void main() {
         selfLongitude: lon,
       );
 
+  test('a one way trace ends at the last hop, and nothing goes back', () {
+    final c = TraceCard.fromTrace(
+      trace: trace,
+      contacts: contacts,
+      senderName: 'Base',
+      targetName: 'Tower',
+      sentAt: sentAt,
+      returnedAt: sentAt,
+      oneWay: true,
+    );
+    expect(c.legs, hasLength(4));
+    expect(c.legs.any((l) => l.returning), isFalse);
+  });
+
   test('stops run from this radio, through each hop, and back', () {
     final c = card();
     expect(c.stops.map((s) => s.label), [
