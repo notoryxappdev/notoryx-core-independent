@@ -110,7 +110,10 @@ enum AlertKind {
   mesh('mesh'),
 
   /// Zones, trails and sensor limits.
-  places('places');
+  places('places'),
+
+  /// The person's own automation rules.
+  automation('automation');
 
   const AlertKind(this.id);
 
@@ -125,6 +128,7 @@ enum AlertKind {
     channel => l10n.filterChannels,
     mesh => l10n.alertKindMesh,
     places => l10n.alertKindPlaces,
+    automation => l10n.ruleTitle,
   };
 
   /// What a message or a notice in [chat] is, when nothing makes it special.

@@ -11,6 +11,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../data/data.dart';
 import '../radio/radio.dart';
+import 'automated_text.dart';
 import 'check_in_alarm.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
@@ -658,6 +659,8 @@ final checkInWatchdogProvider = Provider<void>((ref) {
 /// direct chat does. On a channel, where others keep talking, only a
 /// message that mentions [myName] or says SOS does.
 bool answersSos(Message m, {String? myName}) {
+  // A machine answered, not a person.
+  if (isAutomated(m.body)) return false;
   if (m.kind == MessageKind.direct) return true;
   final text = m.body.toLowerCase();
   if (RegExp(r'\bsos\b').hasMatch(text)) return true;

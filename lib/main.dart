@@ -16,6 +16,7 @@ import 'app/keep_alive.dart';
 import 'app/language.dart';
 import 'app/packet_log.dart';
 import 'app/radio_stats.dart';
+import 'app/rule_runner.dart';
 import 'app/safety.dart';
 import 'app/sos_relay.dart';
 import 'app/scheduled_messages.dart';
@@ -193,6 +194,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(notificationRepliesProvider, (_, _) {});
     ref.listen(filterKeeperProvider, (_, _) {});
     ref.listen(botRunnerProvider, (_, _) {});
+    ref.listen(ruleRunnerProvider, (_, _) {});
     ref.listen(channelCleanerProvider, (_, _) {});
     ref.listen(nodeCleanerProvider, (_, _) {});
     ref.listen(coverageSharingProvider, (_, _) {});

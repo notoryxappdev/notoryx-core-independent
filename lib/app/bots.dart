@@ -9,6 +9,8 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/data.dart';
+import 'auto_send.dart';
+import 'automated_text.dart';
 import 'blocking.dart';
 import 'bot_commands.dart';
 import 'chat_send.dart';
@@ -19,8 +21,9 @@ import 'safety.dart';
 
 const botSetting = 'bot_settings';
 
-/// Most automatic replies sent in any hour.
-const botHourlyLimit = 20;
+/// Most automatic replies sent in any hour, automation rules' messages
+/// included.
+const botHourlyLimit = autoSendHourlyLimit;
 
 /// A message older than this is backlog from being away, not a live
 /// question, so it gets no reply.
@@ -140,8 +143,10 @@ bool isSafetyTraffic(String text) =>
 
 /// Decides what to reply, and remembers what it has sent.
 final class BotEngine {
+  BotEngine([AutoSendBudget? budget]) : _budget = budget ?? AutoSendBudget();
+
+  final AutoSendBudget _budget;
   final _lastSent = <String, DateTime>{};
-  final _sentTimes = <DateTime>[];
 
   /// The reply to [m], or null for none. A non-null result counts as sent.
   String? decide(
@@ -156,16 +161,13 @@ final class BotEngine {
     if (!settings.enabled || m.outgoing || blocked || m.textType != 0) {
       return null;
     }
-    if (isSafetyTraffic(m.body)) return null;
+    if (isSafetyTraffic(m.body) || isAutomated(m.body)) return null;
     final sentAt = DateTime.fromMillisecondsSinceEpoch(m.sentAt * 1000);
     if (now.difference(sentAt) > botMaxAge) return null;
     final isChannel = m.kind == MessageKind.channel;
     // Only a full key can be replied to directly.
     if (!isChannel && m.thread.length != 2 + 64) return null;
-    _sentTimes.removeWhere(
-      (t) => now.difference(t) >= const Duration(hours: 1),
-    );
-    if (_sentTimes.length >= botHourlyLimit) return null;
+    if (!_budget.hasRoom(now)) return null;
 
     if (settings.commands && m.body.trimLeft().startsWith('!')) {
       final slot = isChannel ? int.tryParse(m.thread.substring(2)) : null;
@@ -186,7 +188,7 @@ final class BotEngine {
         return null;
       }
       _lastSent[key] = now;
-      _sentTimes.add(now);
+      _budget.note(now);
       return reply;
     }
 
@@ -207,7 +209,7 @@ final class BotEngine {
         continue;
       }
       _lastSent[key] = now;
-      _sentTimes.add(now);
+      _budget.note(now);
       return text;
     }
     return null;
@@ -288,12 +290,12 @@ final botsProvider = AsyncNotifierProvider<Bots, BotSettings>(Bots.new);
 
 /// Answers incoming messages while a radio is connected.
 final botRunnerProvider = Provider<void>((ref) {
-  final engine = BotEngine();
+  final engine = BotEngine(ref.read(autoSendBudgetProvider));
   StreamSubscription<Message>? incoming;
 
   Future<void> handle(Connected state, Message m) async {
     final settings = await ref.read(botsProvider.future);
-    if (!settings.enabled) return;
+    if (!settings.enabled || await autoSendHold(ref) != null) return;
     final store = ref.read(storeProvider);
     final blocks = await readBlockList(store);
     final name = m.kind == MessageKind.channel
@@ -318,7 +320,15 @@ final botRunnerProvider = Provider<void>((ref) {
     );
     if (reply == null) return;
     try {
-      await sendToThread(state, store, m.thread, reply);
+      // Marked as automatic, unless that would make it too long to send.
+      final marked = taggedAutomatic(reply);
+      final fits = await fitsOneMessage(
+        store,
+        m.thread,
+        marked,
+        radioName: state.radio.self.name,
+      );
+      await sendToThread(state, store, m.thread, fits ? marked : reply);
     } on Object catch (e) {
       ref.read(connectionLogProvider).add('auto-reply: $e');
     }
