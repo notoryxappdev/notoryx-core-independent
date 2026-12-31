@@ -42,13 +42,31 @@ class _Keeper implements BackgroundKeeper {
   Future<void> requestBatteryUnrestricted() async {}
 }
 
+/// Holds the reading of which chat each radio calls for help, as a slow phone
+/// would.
+class _HeldStore extends MeshStore {
+  _HeldStore(super.db);
+
+  Completer<void>? held;
+  Completer<void>? reading;
+
+  @override
+  Future<String?> setting(String key) async {
+    if (key == safetyTargetsSetting && held != null) {
+      if (!(reading?.isCompleted ?? true)) reading!.complete();
+      await held!.future;
+    }
+    return super.setting(key);
+  }
+}
+
 /// What several radios at once must keep to: calls for help, what a radio
 /// had kept, the cover, and settings that belong to one radio.
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
   late MeshDatabase db;
-  late MeshStore store;
+  late _HeldStore store;
   late RadioOnTheShelf camp, ridge, lake;
   late ShelfConnector connector;
   late FakeNotifier notifier;
@@ -197,7 +215,7 @@ void main() {
     ahead = Duration.zero;
     position = null;
     db = MeshDatabase.inMemory();
-    store = MeshStore(db);
+    store = _HeldStore(db);
     camp = RadioOnTheShelf('Camp', 0x21);
     ridge = RadioOnTheShelf(
       'Ridge Relay',
@@ -728,31 +746,21 @@ void main() {
     test('a radio asked for isn’t cut short by a take-over', () async {
       await campAndRidge();
       final connection = app.read(connectionProvider.notifier);
-      for (var wait = 24; wait < 40; wait += 2) {
-        await connection.disconnect();
-        await rest(wait);
-        lake.hold = Completer();
-        unawaited(connection.connect(ble('lake')));
-        final asked = inUse() is Connecting;
-        await rest(30);
-        lake.hold!.complete();
-        await until(() => inUse() is Connected);
-        await rest(20);
-        if (asked) expect(keyInUse(), lake.hexKey, reason: '$wait ms');
-        if (keyInUse() == lake.hexKey) {
-          await radios().useKey(ridge.hexKey);
-        }
-        for (final r in others()) {
-          if (r.radioKey == lake.hexKey) await radios().remove(r.id);
-        }
-        if (keyInUse() == ridge.hexKey &&
-            others().any((r) => r.radioKey == camp.hexKey)) {
-          radios().resume(
-            others().firstWhere((r) => r.radioKey == camp.hexKey).id,
-          );
-          await until(() => others().any((r) => r.connected));
-        }
-      }
+      lake.hold = Completer();
+      // Asked for just as Ridge begins to take over.
+      final asked = Completer<void>();
+      final reading = store.reading = Completer();
+      store.held = asked;
+      await connection.disconnect();
+      await reading.future;
+      unawaited(connection.connect(ble('lake')));
+      await until(() => inUse() is Connecting);
+      asked.complete();
+      await rest();
+      expect(inUse(), isA<Connecting>());
+      lake.hold!.complete();
+      await until(() => inUse() is Connected);
+      expect(keyInUse(), lake.hexKey);
     });
   });
 }
