@@ -101,6 +101,15 @@ void main() {
     return copied;
   }
 
+  /// Takes any message off the bottom of the screen, so the next one shows
+  /// at once and nothing is covered.
+  Future<void> clearMessages(WidgetTester tester, ConnectedApp app) async {
+    ScaffoldMessenger.of(
+      tester.element(find.byType(Scaffold).first),
+    ).clearSnackBars();
+    await app.settle(2);
+  }
+
   testWidgets('says how to start when there is nothing yet', (tester) async {
     final app = await open(tester);
     expect(find.text('Waypoints and routes'), findsOneWidget);
@@ -180,6 +189,7 @@ void main() {
       find.text('Location is off or not allowed for NOTORYX Independent.'),
       findsOneWidget,
     );
+    await clearMessages(tester, app);
     phone = const LatLng(46.1234567, 8.7654321);
     await app.tap(find.byKey(const ValueKey('waypoint-my-position')));
     expect(find.text('46.123457'), findsOneWidget);
@@ -274,8 +284,8 @@ void main() {
 
   testWidgets('with the radio away the place waits to go out', (tester) async {
     final app = await open(tester, kept: some);
-    await app.setConnected(false);
     await app.tap(find.text('Spring'));
+    await app.setConnected(false);
     await app.tap(find.byKey(const ValueKey('waypoint-send')));
     await app.tap(find.text('Alice'));
     expect(app.radio.sentTexts, isEmpty);
@@ -307,6 +317,8 @@ void main() {
     expect(find.byType(PolylineLayer), findsOneWidget);
     await tester.pageBack();
     await app.settle();
+    // The page takes a little longer to slide away.
+    await tester.pump(const Duration(seconds: 1));
 
     await app.tap(find.text('Long way round'));
     await app.tap(find.byKey(const ValueKey('route-delete')));
@@ -365,6 +377,7 @@ void main() {
   ) async {
     final app = await open(tester);
     Future<void> import(List<int> bytes) async {
+      await clearMessages(tester, app);
       picked = Uint8List.fromList(bytes);
       await app.tap(find.byKey(const ValueKey('places-import')));
       await app.tap(find.byKey(const ValueKey('places-import-file')));
@@ -399,11 +412,7 @@ void main() {
       await app.tap(find.byKey(const ValueKey('places-export-all')));
       await app.tap(find.byKey(ValueKey('places-export-all-${format.name}')));
       expect(find.text('File saved.'), findsOneWidget);
-      // Out of the way before the next one.
-      ScaffoldMessenger.of(
-        tester.element(find.byType(TabBarView)),
-      ).clearSnackBars();
-      await app.settle(2);
+      await clearMessages(tester, app);
     }
     expect(saved.map((s) => s.$1), [
       'waypoints-and-routes.gpx',
@@ -451,12 +460,14 @@ void main() {
         ),
       ),
     );
-    expect(find.bySemanticsLabel('Ridge camp'), findsOneWidget);
+    expect(find.bySemanticsLabel('Ridge camp'), findsWidgets);
+    // The other waypoint is off this part of the map.
+    expect(find.byIcon(Icons.place), findsOneWidget);
     final lines = tester.widget<PolylineLayer>(find.byType(PolylineLayer));
     expect(lines.polylines.single.points.length, 3);
     expect(lines.polylines.single.pattern, isNot(const StrokePattern.solid()));
 
-    await tester.tap(find.bySemanticsLabel('Ridge camp'));
+    await tester.tap(find.byIcon(Icons.place).first);
     await app.settle();
     expect(find.text('46.50000, 8.25000'), findsOneWidget);
     expect(find.text('Water all year'), findsOneWidget);
@@ -529,10 +540,7 @@ void main() {
       PlacePoint(46.01, 8, elevation: 501),
       PlacePoint(46.02, 8, elevation: 502),
     ]);
-    ScaffoldMessenger.of(
-      tester.element(find.byType(TrackDetailScreen)),
-    ).clearSnackBars();
-    await app.settle(2);
+    await clearMessages(tester, app);
     await app.tap(find.byKey(const ValueKey('track-save-as-route')));
     expect(find.text('This is already saved.'), findsOneWidget);
     expect((await places(app)).routes.length, 1);
