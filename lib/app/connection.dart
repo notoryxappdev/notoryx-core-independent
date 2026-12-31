@@ -181,12 +181,19 @@ final class RadioAttempts {
       if (!wanted()) return null;
     }
     if (!own.address.startsWith('ble ')) return open();
-    final hasTurn = await _takeTurn(first: first);
+    var hasTurn = await _takeTurn(first: first);
+    void pass() {
+      if (hasTurn) _passTurn();
+      hasTurn = false;
+    }
+
+    // The person never waits for a radio they gave up on.
+    if (first) own._onGivenUp = pass;
     try {
-      if (!wanted()) return null;
+      if (own.givenUp || !wanted()) return null;
       return await open();
     } finally {
-      if (hasTurn) _passTurn();
+      pass();
     }
   }
 
@@ -795,6 +802,7 @@ final class RadioAttempt {
   MeshSync? sync;
 
   bool givenUp = false;
+  void Function()? _onGivenUp;
   Future<void>? _closing;
   final _over = Completer<void>();
 
@@ -805,6 +813,7 @@ final class RadioAttempt {
   /// attempt closes it when it comes, with [end].
   Future<void> giveUp() {
     givenUp = true;
+    _onGivenUp?.call();
     return link == null ? Future.value() : end();
   }
 
