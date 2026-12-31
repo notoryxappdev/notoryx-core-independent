@@ -34,7 +34,7 @@ import 'safety_screen.dart';
 import 'search_screen.dart';
 import 'telemetry_screen.dart';
 import 'timeline_screen.dart';
-import 'trip_brief_screen.dart';
+import 'trip_hub_screen.dart';
 import 'who_repeats_me_screen.dart';
 
 void _open(BuildContext context, Widget page) => unawaited(
@@ -579,9 +579,9 @@ class _Trip extends ConsumerWidget {
         if (online)
           ActionRow(
             icon: Icons.hiking_rounded,
-            title: l10n.tripBrief,
-            note: l10n.tellYourPeopleWhereYouRe,
-            onTap: () => _open(context, const TripBriefScreen()),
+            title: l10n.tripPlan,
+            note: l10n.tripToolSubtitle,
+            onTap: () => _open(context, const TripHubScreen()),
           ),
       ],
     );

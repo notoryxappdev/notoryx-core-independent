@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app/appearance.dart';
 import 'app/bots.dart';
 import 'app/channel_cleanup.dart';
+import 'app/check_in_alarm.dart';
 import 'app/coverage_sharing.dart';
 import 'app/home_widget.dart';
 import 'app/keep_alive.dart';
@@ -151,6 +152,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(checkInWatchdogProvider, (_, _) {});
     ref.listen(sosWatchdogProvider, (_, _) {});
     ref.listen(tripQuietWatchdogProvider, (_, _) {});
+    ref.listen(tripRunnersProvider, (_, _) {});
     ref.listen(sosRelayRunnerProvider, (_, _) {});
     ref.listen(scanRestoreProvider, (_, _) {});
     ref.listen(pathRecorderProvider, (_, _) {});
