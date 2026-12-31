@@ -202,8 +202,9 @@ void main() {
       expect(find.textContaining('has no position'), findsOneWidget);
       await tester.tap(find.text('Philadelphia'));
       await settle(tester);
-      // Back through Radio settings to Home, letting each screen leave.
-      for (var i = 0; i < 2; i++) {
+      // Back through All settings and Settings to Home, letting each screen
+      // leave.
+      for (var i = 0; i < 3; i++) {
         await tester.pageBack();
         await settle(tester);
         await settle(tester);
