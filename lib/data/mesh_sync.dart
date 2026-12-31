@@ -66,9 +66,13 @@ sealed class LoginResult {
 }
 
 final class LoggedIn extends LoginResult {
-  const LoggedIn(this.role);
+  const LoggedIn(this.role, {this.serverTime});
 
   final ServerRole role;
+
+  /// The server's clock when it answered, in seconds since 1970. Null from
+  /// old firmware, which doesn't say.
+  final int? serverTime;
 }
 
 /// The server answered that the login failed.
@@ -950,7 +954,17 @@ class MeshSync {
 
   /// Logs in to a repeater or room server. A wrong password gets no reply
   /// at all from the firmware, so that shows up as [LoginNoReply].
-  Future<LoginResult> login(PublicKey server, String password) async {
+  ///
+  /// [extraWait] is added to the wait for the answer and [maxWait] caps it.
+  /// [onSent] hears how the request left the radio, by flood or along a
+  /// saved path.
+  Future<LoginResult> login(
+    PublicKey server,
+    String password, {
+    Duration extraWait = Duration.zero,
+    Duration? maxWait,
+    void Function(SentReply sent)? onSent,
+  }) async {
     final prefix = server.prefix();
     final reply = _session.pushes
         .where(
@@ -969,10 +983,16 @@ class MeshSync {
     final sent = await _session.request<SentReply>(
       SendLogin(server: server, password: password),
     );
+    onSent?.call(sent);
+    var wait = _replyWait(sent) + extraWait;
+    if (maxWait != null && wait > maxWait) wait = maxWait;
     try {
-      final push = await reply.timeout(_replyWait(sent));
+      final push = await reply.timeout(wait);
       return switch (push) {
-        LoginSucceeded() => LoggedIn(ServerRole.from(push)),
+        LoginSucceeded() => LoggedIn(
+          ServerRole.from(push),
+          serverTime: push.serverTime,
+        ),
         _ => const LoginRefused(),
       };
     } on TimeoutException {
