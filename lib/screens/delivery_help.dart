@@ -6,14 +6,16 @@ import '../app/delivery.dart';
 import '../app/node_journal.dart';
 import '../app/safety.dart';
 import '../app/stale_nodes.dart';
+import '../app/troubleshooting.dart' show Trouble;
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
 import '../theme/core_palette.dart';
 import 'flood_confirm.dart';
 import 'route_screen.dart';
+import 'troubleshooting_screen.dart';
 
-enum _Choice { send, advertise, route, resetRoute }
+enum _Choice { send, advertise, route, resetRoute, troubleshoot }
 
 /// Shows how far [message] got and, if it didn't get through, what to try.
 /// [onSend] sends it once more.
@@ -68,6 +70,9 @@ Future<void> showDeliveryHelp(
   );
   if (choice == null || !context.mounted) return;
   if (choice == _Choice.send) return onSend();
+  if (choice == _Choice.troubleshoot) {
+    return openTrouble(context, Trouble.notDelivered);
+  }
   if (choice == _Choice.route) {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -174,6 +179,8 @@ class _DeliveryDialog extends StatelessWidget {
         ),
       ),
       actions: [
+        if (message.status == MessageStatus.failed)
+          button(_Choice.troubleshoot, l10n.trblTitle),
         if (message.status == MessageStatus.held)
           button(_Choice.send, l10n.sendNow),
         if (contact != null && !(picksRoute && connected))

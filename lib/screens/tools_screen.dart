@@ -34,12 +34,14 @@ import 'connection_log_screen.dart';
 import 'coverage_page.dart';
 import 'coverage_screen.dart';
 import 'day_replay_screen.dart';
+import 'diagnostics_screen.dart';
 import 'fhss_screen.dart';
 import 'field_guide_screen.dart';
 import 'filters_screen.dart';
 import 'fleet_screen.dart';
 import 'hop_names_screen.dart';
 import 'identity_key_screen.dart';
+import 'internet_use_screen.dart';
 import 'line_of_sight_screen.dart';
 import 'map_download_screen.dart';
 import 'map_packs_screen.dart';
@@ -62,6 +64,7 @@ import 'safety_screen.dart';
 import 'saved_logins_screen.dart';
 import 'sarneg/sarneg_ui.dart';
 import 'saved_networks_screen.dart';
+import 'settings_screen.dart';
 import 'scheduled_screen.dart';
 import 'tak_screen.dart';
 import 'team_setup_screen.dart';
@@ -71,7 +74,10 @@ import 'timeline_screen.dart';
 import 'track_log_screen.dart';
 import 'trails_screen.dart';
 import 'trip_hub_screen.dart';
+import 'troubleshooting_screen.dart';
+import 'updates_screen.dart';
 import 'wardrive_screen.dart';
+import 'whats_new_screen.dart';
 import 'who_repeats_me_screen.dart';
 import 'zone_alerts_screen.dart';
 
@@ -596,6 +602,52 @@ final List<ToolEntry> allTools = [
     page: () => const SavedLoginsScreen(),
   ),
   // App
+  ToolEntry(
+    id: 'settings',
+    section: ToolSection.app,
+    icon: Icons.settings_outlined,
+    title: (l) => l.setgTitle,
+    page: () => const SettingsScreen(),
+  ),
+  ToolEntry(
+    id: 'diagnostics',
+    section: ToolSection.app,
+    icon: Icons.monitor_heart_outlined,
+    title: (l) => l.diagTitle,
+    subtitle: (l) => l.diagNote,
+    page: () => const DiagnosticsScreen(),
+  ),
+  ToolEntry(
+    id: 'troubleshooting',
+    section: ToolSection.app,
+    icon: Icons.build_outlined,
+    title: (l) => l.trblTitle,
+    subtitle: (l) => l.trblNote,
+    page: () => const TroubleshootingScreen(),
+  ),
+  ToolEntry(
+    id: 'whats-new',
+    section: ToolSection.app,
+    icon: Icons.auto_awesome_outlined,
+    title: (l) => l.newsTitle,
+    page: () => const WhatsNewScreen(),
+  ),
+  ToolEntry(
+    id: 'updates',
+    section: ToolSection.app,
+    icon: Icons.new_releases_outlined,
+    title: (l) => l.newsUpdates,
+    subtitle: (l) => l.newsUpdatesNote,
+    page: () => const UpdatesScreen(),
+  ),
+  ToolEntry(
+    id: 'privacy',
+    section: ToolSection.app,
+    icon: Icons.privacy_tip_outlined,
+    title: (l) => l.coveragePrivacyTitle,
+    subtitle: (l) => l.privNote,
+    page: () => const InternetUseScreen(),
+  ),
   ToolEntry(
     id: 'radio-settings',
     section: ToolSection.app,

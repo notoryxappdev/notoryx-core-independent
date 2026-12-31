@@ -25,8 +25,7 @@ final appReleasesApi = Uri.https(
 );
 
 /// Where the MeshCore project puts its firmware out.
-const firmwareReleasesUrl =
-    'https://github.com/meshcore-dev/MeshCore/releases';
+const firmwareReleasesUrl = 'https://github.com/meshcore-dev/MeshCore/releases';
 
 /// Page [page] of the MeshCore firmware releases. Every kind of firmware is
 /// in the one list, so the one for phones' radios can be a few pages in.
@@ -366,7 +365,9 @@ Uri firmwareReleasePage(String tag) =>
     Uri.parse('$firmwareReleasesUrl/tag/${Uri.encodeComponent(tag)}');
 
 /// How often the app looks whether a check is due.
-final updateTickProvider = Provider<Duration>((ref) => const Duration(hours: 1));
+final updateTickProvider = Provider<Duration>(
+  (ref) => const Duration(hours: 1),
+);
 
 /// Makes the daily check while the app runs, if the person switched it on.
 final updateRunnerProvider = Provider<void>((ref) {

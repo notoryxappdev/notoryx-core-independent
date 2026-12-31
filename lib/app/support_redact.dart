@@ -33,8 +33,7 @@ class SupportRedactor {
       if (kept.length < maxHiddenNames) kept.add(n);
     }
     // The longest first, so "Ridge Relay" isn't taken for "Ridge".
-    final ordered = kept.toList()
-      ..sort((a, b) => b.length.compareTo(a.length));
+    final ordered = kept.toList()..sort((a, b) => b.length.compareTo(a.length));
     for (final n in ordered) {
       _numbers.putIfAbsent(_fold(n), () => _numbers.length + 1);
     }
@@ -87,17 +86,12 @@ class SupportRedactor {
   }
 
   /// [RegExp.escape], without the escapes a Unicode pattern refuses.
-  static String _escape(String s) => s.replaceAllMapped(
-    RegExp(r'[\\^$.*+?()[\]{}|/]'),
-    (m) => '\\${m[0]}',
-  );
+  static String _escape(String s) =>
+      s.replaceAllMapped(RegExp(r'[\\^$.*+?()[\]{}|/]'), (m) => '\\${m[0]}');
 
   /// The stand-in for [name], such as "node-3".
   String nameFor(String name) {
-    final n = _numbers.putIfAbsent(
-      _fold(name),
-      () => _numbers.length + 1,
-    );
+    final n = _numbers.putIfAbsent(_fold(name), () => _numbers.length + 1);
     return 'node-$n';
   }
 
@@ -134,7 +128,10 @@ class SupportRedactor {
     r'(?<![\w.])(?:[A-Za-z]:[\\/]|~?/)(?:[^\s/\\]+[\\/])+\S*',
   );
 
-  static final _url = RegExp(r'\b[a-z][a-z0-9+.-]*://\S+', caseSensitive: false);
+  static final _url = RegExp(
+    r'\b[a-z][a-z0-9+.-]*://\S+',
+    caseSensitive: false,
+  );
 
   static final _email = RegExp(r'[^\s<>()]+@[^\s<>()]+\.[^\s<>()]+');
 
@@ -222,7 +219,10 @@ class SupportRedactor {
     if (_names case final names?) {
       s = s.replaceAllMapped(names, (m) => nameFor(m[0]!));
     }
-    s = s.replaceAllMapped(_hostField, (m) => '${m[1]}${m[2]}${Hidden.address}');
+    s = s.replaceAllMapped(
+      _hostField,
+      (m) => '${m[1]}${m[2]}${Hidden.address}',
+    );
     s = s.replaceAll(_numbered, Hidden.address);
     s = s.replaceAll(_colons, Hidden.address);
     s = s.replaceAll(_place, Hidden.place);

@@ -33,6 +33,8 @@ import 'identity_key_screen.dart';
 import 'filters_screen.dart';
 import '../app/sentinel.dart';
 import 'sentinel_screen.dart';
+import 'setting_catalog.dart';
+import 'settings_screen.dart';
 import '../l10n/l10n.dart';
 import 'node_journal_screen.dart';
 import 'timeline_screen.dart';
@@ -699,6 +701,7 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
                   },
                 ),
               ),
+              const RemainingSettings(shown: onLongPage),
             ],
           ),
         ),
@@ -853,6 +856,7 @@ class _OfflineSettings extends ConsumerWidget {
                 null,
                 () => const AboutScreen(),
               ),
+              const RemainingSettings(shown: onLongPageOffline),
             ],
           ),
         ),

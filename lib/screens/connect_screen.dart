@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app/connection.dart';
 import '../app/cover_mode.dart';
 import '../app/radio_connector.dart';
+import '../app/troubleshooting.dart' show Trouble;
 import '../data/data.dart' show Radio;
 import 'appearance_screen.dart';
 import 'backup_screen.dart';
@@ -13,6 +14,7 @@ import 'connection_log_screen.dart';
 import 'field_guide_screen.dart';
 import '../l10n/l10n.dart';
 import 'about_screen.dart';
+import 'troubleshooting_screen.dart';
 
 /// Finds a radio over Bluetooth, USB or Wi-Fi and connects to it.
 class ConnectScreen extends ConsumerStatefulWidget {
@@ -147,6 +149,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
             _Banner(
               message: connectionErrorText(context.l10n, error),
               color: theme.colorScheme.errorContainer,
+              troubleshoot: true,
             ),
           if (state case Connecting(:final target))
             _Banner(
@@ -338,11 +341,15 @@ class _Banner extends StatelessWidget {
     required this.message,
     required this.color,
     this.busy = false,
+    this.troubleshoot = false,
   });
 
   final String message;
   final Color color;
   final bool busy;
+
+  /// Whether to offer the checks for a radio that won't connect.
+  final bool troubleshoot;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -362,6 +369,11 @@ class _Banner extends StatelessWidget {
           const SizedBox(width: 12),
         ],
         Expanded(child: Text(message)),
+        if (troubleshoot)
+          TextButton(
+            onPressed: () => openTrouble(context, Trouble.cannotConnect),
+            child: Text(context.l10n.trblTitle),
+          ),
       ],
     ),
   );

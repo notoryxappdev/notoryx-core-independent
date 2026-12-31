@@ -50,9 +50,8 @@ final class ReleaseVersion implements Comparable<ReleaseVersion> {
   /// The three numbers at the start of a radio's firmware name, which can
   /// have anything after them, such as "v1.18.0-8f2a1c3".
   static ReleaseVersion? parseFirmware(String? text) {
-    final m = RegExp(
-      r'^\s*[vV]?(\d{1,6})\.(\d{1,6})(?:\.(\d{1,6}))?',
-    ).firstMatch(text ?? '');
+    final m = RegExp(r'^\s*[vV]?(\d{1,6})\.(\d{1,6})(?:\.(\d{1,6}))?')
+        .firstMatch(text ?? '');
     if (m == null) return null;
     return ReleaseVersion(
       int.parse(m[1]!),

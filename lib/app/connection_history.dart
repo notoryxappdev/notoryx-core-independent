@@ -50,14 +50,16 @@ List<LinkEvent> connectionHistory(List<String> log) {
     if (change != null) {
       out.add((at: at, change: change, cause: cause));
       // Getting a radio back can take many tries, all for the same reason.
-      if (change != LinkChange.reconnecting && change != LinkChange.connecting) {
+      if (change != LinkChange.reconnecting &&
+          change != LinkChange.connecting) {
         cause = LinkCause.unknown;
       }
       continue;
     }
     cause = switch (text) {
-      'disconnect tapped' || 'reconnect tapped' || 'try now tapped' =>
-        LinkCause.person,
+      'disconnect tapped' ||
+      'reconnect tapped' ||
+      'try now tapped' => LinkCause.person,
       'app started' => LinkCause.automatic,
       _ when text.startsWith('connect tapped') => LinkCause.person,
       _ when text.startsWith('link dropped') => LinkCause.dropped,
