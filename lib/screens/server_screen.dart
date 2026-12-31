@@ -12,6 +12,8 @@ import 'conversation_screen.dart';
 import 'key_loss_guard.dart';
 import 'node_avatar.dart';
 import 'node_details.dart';
+import 'path_filter_sheet.dart';
+import 'repeater_settings_screen.dart';
 import 'repeater_tools.dart';
 import 'server_cards.dart';
 import 'server_history_card.dart';
@@ -363,6 +365,34 @@ class _ServerScreenState extends ConsumerState<ServerScreen> {
                               .value ??
                           const [],
                     ),
+                    if (!_isRoom)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          icon: const Icon(Icons.tune),
+                          label: Text(context.l10n.rsetTitle),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => RepeaterSettingsScreen(
+                                publicKey: widget.node.publicKey,
+                                name: widget.node.name,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (!_isRoom)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          icon: const Icon(Icons.filter_alt_outlined),
+                          label: Text(context.l10n.pathFilterTitle),
+                          onPressed: () async {
+                            final command = await showPathFilterSheet(context);
+                            if (command != null) _command.text = command;
+                          },
+                        ),
+                      ),
                     Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton.icon(
