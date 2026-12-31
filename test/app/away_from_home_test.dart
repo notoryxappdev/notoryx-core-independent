@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:notoryx_core/app/battery_watch.dart';
 import 'package:notoryx_core/app/bots.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/cover_mode.dart';
@@ -91,6 +92,7 @@ void main() {
         scanRestoreSetting(app.radioKey),
         ScanRestore(settings: _on(910.525), manualAdd: false).encode(),
       );
+      app.container.read(connectionProvider);
       await app.reconnect(FakeRadioLink());
     }
     app.container
@@ -252,16 +254,43 @@ void main() {
 
   test('a bot’s answer waits for the radio', () async {
     await open();
+    await app.container.read(botsProvider.future);
+    final bots = app.container.read(botsProvider.notifier);
+    await bots.setEnabled(true);
+    await bots.addRule(trigger: 'ping', reply: 'pong', onChannels: true);
+    app.container.listen(botRunnerProvider, (_, _) {});
+    app.sync.session.away = AwayReason.notBack;
+    app.radio.queue.add(
+      channelMessageFrame('Sam: ping')
+        ..replaceRange(7, 11, u32(app.now.millisecondsSinceEpoch ~/ 1000)),
+    );
+    app.link.emit([PushCode.messagesWaiting]);
+    await settle(100);
+    expect(sent, isEmpty);
+    app.sync.session.away = null;
+    await settle(100);
+    expect(sent, [(_home, 'pong')]);
+  });
+
+  test('waiting for the radio has an end', () async {
+    await open();
     final session = app.sync.session..away = AwayReason.notBack;
-    var home = false;
-    final waited = session.untilHome(botAnswerWait).then((v) => home = v);
-    await settle();
-    expect(home, isFalse);
-    session.away = null;
-    await waited;
-    expect(home, isTrue);
-    session.away = AwayReason.notBack;
     expect(await session.untilHome(const Duration(milliseconds: 5)), isFalse);
+    session.away = null;
+    expect(await session.untilHome(Duration.zero), isTrue);
+  });
+
+  test('the battery watch asks nobody, and counts nothing', () async {
+    await open();
+    final watch = app.container.read(batteryWatchStoreProvider);
+    final node = (await watch.contactKeys(app.radioKey)).first;
+    await watch.change(app.radioKey, node, (e) => e.copyWith(watched: true));
+    final runner = app.container.read(batteryWatchRunnerProvider);
+    app.sync.session.away = AwayReason.notBack;
+    expect(await runner.tick(), isNull);
+    expect((await watch.entry(app.radioKey, node)).lastCheck, isNull);
+    app.sync.session.away = null;
+    expect(await runner.tick(), node);
   });
 
   test('the person can say the settings are fine', () async {
