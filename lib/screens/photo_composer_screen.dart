@@ -217,7 +217,9 @@ class _PhotoComposerScreenState extends ConsumerState<PhotoComposerScreen> {
                   ),
               ],
             ),
-            if (_cuts)
+            if (_cuts) ...[
+              const SizedBox(height: 8),
+              ExcludeSemantics(child: Text(l10n.cphotoSlide)),
               Slider(
                 key: const ValueKey('photo-slide'),
                 value: _slide,
@@ -227,6 +229,7 @@ class _PhotoComposerScreenState extends ConsumerState<PhotoComposerScreen> {
                 onChanged: (v) => setState(() => _slide = v),
                 onChangeEnd: (_) => _remake(),
               ),
+            ],
             const SizedBox(height: 16),
             Text(l10n.cphotoSize, style: theme.textTheme.titleMedium),
             RadioGroup<PhotoLook>(

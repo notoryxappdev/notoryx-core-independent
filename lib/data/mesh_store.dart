@@ -880,9 +880,6 @@ SELECT k FROM asked WHERE short IN (
         : DateTime.fromMillisecondsSinceEpoch(row.storedAt);
   }
 
-  /// The radio accepted the message. Direct messages carry the [ackCode]
-  /// their delivery confirmation will match, and how many [attempts] have
-  /// been sent so far.
   /// Photos kept for each radio. Anyone on a channel can send pieces, so
   /// the oldest photos make room for new ones.
   static const photosKept = 200;
@@ -1011,6 +1008,9 @@ SELECT k FROM asked WHERE short IN (
         MessagesCompanion(region: Value(region)),
       );
 
+  /// The radio accepted the message. Direct messages carry the [ackCode]
+  /// their delivery confirmation will match, and how many [attempts] have
+  /// been sent so far.
   Future<void> markSent(
     int id, {
     int? ackCode,

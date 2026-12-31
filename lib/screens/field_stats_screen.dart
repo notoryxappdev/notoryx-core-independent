@@ -209,7 +209,11 @@ class _FieldStatsScreenState extends ConsumerState<FieldStatsScreen> {
           _CountRows(
             rows: [
               for (final MapEntry(:key, :value) in stats.kinds.entries)
-                (id: key.name, label: _kindText(key, l10n), nodes: value),
+                (
+                  id: 'kind-${key.name}',
+                  label: _kindText(key, l10n),
+                  nodes: value,
+                ),
             ],
             onOpen: _openNodes,
           ),
