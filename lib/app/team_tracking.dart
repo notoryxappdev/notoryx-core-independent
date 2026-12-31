@@ -202,6 +202,14 @@ Stream<List<Message>> watchTeamPosts(
           ..orderBy([(m) => OrderingTerm.asc(m.id)]))
         .watch();
 
+/// The block lists as stored, so the team is read again when they change.
+final _blockListsProvider = StreamProvider<String>(
+  (ref) => ref
+      .watch(storeProvider)
+      .watchSettingsWithPrefix('blocked_')
+      .map((m) => m.entries.map((e) => '${e.key}=${e.value}').join('\n')),
+);
+
 /// Everyone sharing a tracked position on [radioKey]'s channels in the
 /// last day: the newest position of each with the ones before it.
 final teamPositionsProvider = StreamProvider.family<List<TeamMember>, String>((
@@ -210,6 +218,7 @@ final teamPositionsProvider = StreamProvider.family<List<TeamMember>, String>((
 ) {
   final db = ref.watch(databaseProvider);
   final myName = ref.watch(radioNameProvider) ?? '';
+  ref.watch(_blockListsProvider);
   final since = ref.read(teamClockProvider)().subtract(teamTrailLength);
   return watchTeamPosts(
     db,

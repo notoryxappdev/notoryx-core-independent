@@ -144,7 +144,14 @@ class _DayReplayScreenState extends ConsumerState<DayReplayScreen> {
             final t when t.isAfter(span.end) => span.end,
             final t => t,
           };
+    final seconds = span == null
+        ? 0.0
+        : span.end.difference(span.start).inSeconds.toDouble();
     final onDay = replayPeopleOn(people, day);
+    final listed = [
+      for (final p in onDay)
+        if (!_hidden.contains(p.id)) p,
+    ];
     final views = time == null
         ? const <ReplayView>[]
         : replayAt(people, day, time, hidden: _hidden);
@@ -178,18 +185,23 @@ class _DayReplayScreenState extends ConsumerState<DayReplayScreen> {
               children: [
                 SizedBox(
                   width: 200,
-                  child: DropdownButtonFormField<DateTime>(
-                    key: ValueKey('replay-day-$day'),
-                    initialValue: day,
-                    isExpanded: true,
+                  child: InputDecorator(
                     decoration: InputDecoration(labelText: l10n.replayDay),
-                    items: [
-                      for (final d in days)
-                        DropdownMenuItem(value: d, child: Text(dayName(d))),
-                    ],
-                    onChanged: (d) {
-                      if (d != null) _pickDay(d);
-                    },
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<DateTime>(
+                        key: const Key('replay-day'),
+                        value: day,
+                        isExpanded: true,
+                        isDense: true,
+                        items: [
+                          for (final d in days)
+                            DropdownMenuItem(value: d, child: Text(dayName(d))),
+                        ],
+                        onChanged: (d) {
+                          if (d != null) _pickDay(d);
+                        },
+                      ),
+                    ),
                   ),
                 ),
                 SegmentedButton<bool>(
@@ -276,44 +288,32 @@ class _DayReplayScreenState extends ConsumerState<DayReplayScreen> {
                     tooltip: _playing ? l10n.replayPause : l10n.replayPlay,
                     iconSize: 32,
                     icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
-                    onPressed: span.start == span.end
+                    onPressed: seconds == 0
                         ? null
                         : () => _playing ? _pause() : _play(span),
                   ),
                   Expanded(
-                    child: Slider(
-                      key: const Key('replay-slider'),
-                      min: 0,
-                      max: span.start == span.end
-                          ? 1
-                          : span.end
+                    // One moment only: there is nothing to move through.
+                    child: seconds == 0
+                        ? const SizedBox(height: 48)
+                        : Slider(
+                            key: const Key('replay-slider'),
+                            min: 0,
+                            max: seconds,
+                            value: time
                                 .difference(span.start)
                                 .inSeconds
-                                .toDouble(),
-                      value: time
-                          .difference(span.start)
-                          .inSeconds
-                          .toDouble()
-                          .clamp(
-                            0,
-                            span.start == span.end
-                                ? 1
-                                : span.end
-                                      .difference(span.start)
-                                      .inSeconds
-                                      .toDouble(),
-                          ),
-                      label: clock(time),
-                      semanticFormatterCallback: (v) =>
-                          clock(span.start.add(Duration(seconds: v.round()))),
-                      onChanged: span.start == span.end
-                          ? null
-                          : (v) => setState(
+                                .toDouble()
+                                .clamp(0, seconds),
+                            semanticFormatterCallback: (v) => clock(
+                              span.start.add(Duration(seconds: v.round())),
+                            ),
+                            onChanged: (v) => setState(
                               () => _time = span.start.add(
                                 Duration(seconds: v.round()),
                               ),
                             ),
-                    ),
+                          ),
                   ),
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
@@ -365,7 +365,11 @@ class _DayReplayScreenState extends ConsumerState<DayReplayScreen> {
                   final p = onDay[i];
                   return FilterChip(
                     key: ValueKey('replay-chip-${p.id}'),
-                    avatar: Icon(Icons.circle, size: 12, color: colourOf(p)),
+                    // The avatar says shown or hidden, so no tick is drawn.
+                    showCheckmark: false,
+                    avatar: _hidden.contains(p.id)
+                        ? const Icon(Icons.visibility_off, size: 16)
+                        : Icon(Icons.circle, size: 12, color: colourOf(p)),
                     label: Text(p.name),
                     selected: !_hidden.contains(p.id),
                     onSelected: (show) => setState(
@@ -380,9 +384,9 @@ class _DayReplayScreenState extends ConsumerState<DayReplayScreen> {
               child: ListView.builder(
                 key: const Key('replay-list'),
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                itemCount: onDay.length + 1,
+                itemCount: listed.length + 1,
                 itemBuilder: (context, i) {
-                  if (i == onDay.length) {
+                  if (i == listed.length) {
                     return Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(
@@ -391,8 +395,7 @@ class _DayReplayScreenState extends ConsumerState<DayReplayScreen> {
                       ),
                     );
                   }
-                  final p = onDay[i];
-                  if (_hidden.contains(p.id)) return const SizedBox.shrink();
+                  final p = listed[i];
                   final view = views
                       .where((v) => v.person.id == p.id)
                       .firstOrNull;
