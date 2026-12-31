@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -180,6 +181,7 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
           ),
         ),
     ];
+    final pins = shown.where((e) => e.pinned).length;
     final padding = EdgeInsets.only(
       top: Gap.xs,
       bottom: roomUnderList(context, button: true),
@@ -212,6 +214,8 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
                     scrollController: _scroll,
                     padding: padding,
                     buildDefaultDragHandles: false,
+                    dragBoundaryProvider: (list) =>
+                        _PinBorder.of(list, _scroll, pins: pins),
                     header: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: notes,
@@ -291,7 +295,11 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
   /// below them.
   Future<void> _move(List<InboxEntry> shown, int from, int to) async {
     final order = [for (final e in shown) e.id];
-    order.insert(to, order.removeAt(from));
+    final pins = shown.where((e) => e.pinned).length;
+    final place = shown[from].pinned
+        ? math.min(to, pins - 1)
+        : math.max(to, pins);
+    order.insert(place, order.removeAt(from));
     setState(() {
       _held = null;
       _moved = order;
@@ -567,6 +575,58 @@ class _DragRow extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// Keeps a dragged chat on its side of the border between the pinned chats
+/// and the others.
+class _PinBorder extends DragBoundaryDelegate<Rect> {
+  _PinBorder(this._scroll, this._start) : _from = _scroll.offset;
+
+  /// The border below the first [pins] rows of [list], as it is when a drag
+  /// starts. Null when no row next to it is built.
+  static _PinBorder? of(
+    BuildContext list,
+    ScrollController scroll, {
+    required int pins,
+  }) {
+    double? border;
+    void look(Element at) {
+      final widget = at.widget;
+      if (widget is! _DragRow) return at.visitChildElements(look);
+      if (pins == 0 || widget.index != pins && widget.index != pins - 1) {
+        return;
+      }
+      final box = at.renderObject! as RenderBox;
+      border = box
+          .localToGlobal(Offset(0, widget.index == pins ? 0 : box.size.height))
+          .dy;
+    }
+
+    list.visitChildElements(look);
+    return border == null ? null : _PinBorder(scroll, border!);
+  }
+
+  final ScrollController _scroll;
+  final double _start, _from;
+
+  /// Whether the dragged chat is a pinned one, from where it was at first.
+  bool? _pinned;
+
+  @override
+  bool isWithinBoundary(Rect dragged) =>
+      nearestPositionWithinBoundary(dragged) == dragged;
+
+  @override
+  Rect nearestPositionWithinBoundary(Rect dragged) {
+    // The list can scroll under the finger.
+    final border = _start + _from - _scroll.offset;
+    final pinned = _pinned ??= dragged.center.dy < border;
+    // A bit away from it, so the list doesn't count the row as past it.
+    final top = pinned
+        ? math.min(dragged.top, border - 0.5 - dragged.height)
+        : math.max(dragged.top, border + 0.5);
+    return Rect.fromLTWH(dragged.left, top, dragged.width, dragged.height);
+  }
 }
 
 /// All, Unread, Direct and Channels, as one row of chips.

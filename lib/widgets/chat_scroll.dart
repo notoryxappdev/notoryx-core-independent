@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -6,6 +7,13 @@ import 'package:flutter/rendering.dart';
 /// Up to this far from the newest message, a chat counts as being at the
 /// bottom, and moves up for what comes in.
 const _atBottom = 24.0;
+
+/// How often one layout may move the view. Flutter gives up on a list after
+/// ten rounds, and the list's own corrections count too.
+const _mostCorrections = 6;
+
+/// A row, and how far its lower edge is from the bottom of the view.
+typedef _Held = ({Object row, double distance});
 
 /// Scrolls a chat: a reversed list, which starts at the bottom, with rows of
 /// any height that are only built near the screen. Every row sits in a
@@ -15,12 +23,25 @@ const _atBottom = 24.0;
 /// and it can go to a row that isn't built yet.
 class ChatScrollController extends ScrollController {
   final _spots = <Object, _ChatSpotState>{};
+
+  /// The oldest first, and how many rows are below each.
+  List<Object> _rows = const [];
   Map<Object, int> _places = const {};
 
-  /// The row to keep in place in the next layout, and how far its lower edge
-  /// is from the bottom of the view.
-  ({Object row, double distance})? _anchor;
+  /// How tall rows were when they were last laid out, also those that were
+  /// only passed on the way.
+  final _heights = <Object, double>{};
+
+  /// What was in view before the rows changed, the lowest first, and the
+  /// places all rows had then. Kept until the frame is done, as the rows can
+  /// change more than once in it.
+  ({List<_Held> shown, Map<Object, int> places})? _before;
+
+  /// The row to keep in place in the next layout.
+  _Held? _anchor;
   int _corrections = 0;
+  double _shifted = 0;
+
   int _turn = 0;
   bool _moved = false;
   bool _below = false;
@@ -34,12 +55,26 @@ class ChatScrollController extends ScrollController {
   /// while building, before the list is laid out with them.
   void showRows(List<Object> rows) {
     final last = rows.length - 1;
-    if (hasClients && position.hasPixels && position.pixels > _atBottom) {
-      _anchor ??= _lowestShown();
-      _corrections = 0;
+    if (_before == null &&
+        hasClients &&
+        position.hasPixels &&
+        position.pixels > _atBottom) {
+      final shown = _shownRows();
+      if (shown.isNotEmpty) _before = (shown: shown, places: _places);
     }
+    _rows = rows;
     _places = {for (final (i, row) in rows.indexed) row: last - i};
+    _heights.removeWhere((row, _) => !_places.containsKey(row));
+    _anchor = _rowToHold();
+    _corrections = 0;
+    _shifted = 0;
+    if (_anchor != null) {
+      // Rows as tall as the ones before them wouldn't be laid out again.
+      final box = _built.first.box;
+      (RenderAbstractViewport.of(box) as RenderObject).markNeedsLayout();
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _before = null;
       _anchor = null;
       if (!_moved || _gone) return;
       _moved = false;
@@ -89,45 +124,109 @@ class ChatScrollController extends ScrollController {
     }
   }
 
-  ({Object row, double distance})? _lowestShown() {
-    ({Object row, double distance})? lowest;
-    for (final (:row, :box, :at) in _built) {
-      if (!box.hasSize || at + box.size.height <= position.pixels) continue;
-      final distance = at - position.pixels;
-      if (lowest == null || distance < lowest.distance) {
-        lowest = (row: row, distance: distance);
+  /// The rows in view, the lowest first. None right after a long jump, when
+  /// the rows there still have to be built.
+  List<_Held> _shownRows() => [
+    for (final (:row, :box, :at) in _built)
+      if (box.hasSize &&
+          at + box.size.height > position.pixels &&
+          at < position.pixels + position.viewportDimension)
+        (row: row, distance: at - position.pixels),
+  ]..sort((a, b) => a.distance.compareTo(b.distance));
+
+  /// The rows being read, while the chat isn't at the bottom.
+  Iterable<Object> get rowsInView =>
+      hasClients && position.hasPixels && position.pixels > _atBottom
+      ? _shownRows().map((s) => s.row)
+      : const [];
+
+  /// The lowest row that was in view and is still there. When all of those
+  /// are gone, the nearest one that is left, at the bottom of the view.
+  _Held? _rowToHold() {
+    final before = _before;
+    if (before == null) return null;
+    for (final held in before.shown) {
+      if (_places.containsKey(held.row)) return held;
+    }
+    final lowest = before.places[before.shown.first.row];
+    final highest = before.places[before.shown.last.row];
+    if (lowest == null || highest == null) return null;
+    Object? nearest;
+    var least = 0;
+    for (final MapEntry(key: row, value: place) in before.places.entries) {
+      if (!_places.containsKey(row)) continue;
+      final away = place > highest ? place - highest : lowest - place;
+      if (nearest == null || away < least) {
+        nearest = row;
+        least = away;
       }
     }
-    return lowest;
+    return nearest == null ? null : (row: nearest, distance: 0);
   }
 
   /// How far the view has to move, during layout, to keep the anchor where
   /// it was.
   double _correction() {
     final anchor = _anchor;
-    if (anchor == null || _corrections >= 12) return 0;
-    final place = _places[anchor.row];
-    if (place == null) return 0; // it was deleted or hidden
+    if (anchor == null || _corrections >= _mostCorrections) return 0;
     var shift = 0.0;
-    int? near;
+    var found = false;
+    final built = <({int place, double at})>[];
     for (final (:row, box: _, :at) in _built) {
       if (row == anchor.row) {
         shift = at - anchor.distance - position.pixels;
-        near = null;
+        found = true;
         break;
       }
-      near ??= _places[row];
+      if (_places[row] case final place?) built.add((place: place, at: at));
     }
-    // So much came or went that it isn't built any more: a page at a time.
-    if (near != null) {
-      shift = position.viewportDimension * (place > near ? 1 : -1);
-    }
+    // So much came or went that it isn't built any more.
+    if (!found) shift = _shiftTowards(anchor, built);
     if (position.pixels + shift < 0) shift = -position.pixels;
     if (shift.abs() < 0.5) return 0;
     _corrections++;
     _moved = true;
-    if (shift > 0) _below = true;
+    _shifted += shift;
+    if (_shifted > 0) _below = true;
     return shift;
+  }
+
+  /// How far it is to [anchor], which isn't one of the rows that are [built].
+  double _shiftTowards(_Held anchor, List<({int place, double at})> built) {
+    if (built.isEmpty) return 0;
+    final place = _places[anchor.row]!;
+    final shift =
+        _whereabouts(place, built) - anchor.distance - position.pixels;
+    // It is out of reach, so at least some way.
+    final least = position.viewportDimension / 4;
+    return built.any((b) => b.place > place)
+        ? math.min(shift, -least)
+        : math.max(shift, least);
+  }
+
+  /// Where the lower edge of the row at [place] is, going from the nearest of
+  /// the rows that are [built]. Exact once the rows between have been laid
+  /// out; until then they count as tall as the ones before them.
+  double _whereabouts(int place, List<({int place, double at})> built) {
+    final near = built.reduce(
+      (a, b) => (a.place - place).abs() <= (b.place - place).abs() ? a : b,
+    );
+    final way = place > near.place ? 1 : -1;
+    double? heightAt(int place) => _heights[_rows[_rows.length - 1 - place]];
+    final before = [
+      for (var i = 0; i < 30; i++)
+        if (near.place - way * i case final p when p >= 0 && p < _rows.length)
+          ?heightAt(p),
+    ];
+    final usual = before.isEmpty
+        ? position.viewportDimension
+        : before.fold(0.0, (sum, h) => sum + h) / before.length;
+    var at = near.at;
+    for (var p = near.place; p != place; p += way) {
+      // From one lower edge to the next is the height of the lower row.
+      at += way * (heightAt(way > 0 ? p : p - 1) ?? usual);
+    }
+    return at;
   }
 
   RenderBox? _boxOf(Object row) =>
@@ -155,21 +254,15 @@ class ChatScrollController extends ScrollController {
         top + position.viewportDimension > position.pixels;
   }
 
-  /// A place near [row], from the heights of the rows that are built.
+  /// A place near [row], from the heights of rows that have been laid out.
   double _guess(Object row) {
     final place = _places[row]!;
-    final built = _built.where((b) => _places.containsKey(b.row)).toList();
+    final built = [
+      for (final (:row, box: _, :at) in _built)
+        if (_places[row] case final place?) (place: place, at: at),
+    ];
     if (built.isEmpty) return place * 80;
-    int placeOf(({Object row, RenderBox box, double at}) b) => _places[b.row]!;
-    final height =
-        built.fold(0.0, (sum, b) => sum + b.box.size.height) / built.length;
-    final nearest = built.reduce(
-      (a, b) =>
-          (placeOf(a) - place).abs() <= (placeOf(b) - place).abs() ? a : b,
-    );
-    return nearest.at +
-        (place - placeOf(nearest)) * height -
-        position.viewportDimension / 2;
+    return _whereabouts(place, built) - position.viewportDimension / 2;
   }
 
   /// Scrolls until the top of [row] is [at] of the way down the view, or as
@@ -203,7 +296,7 @@ class ChatScrollController extends ScrollController {
       await WidgetsBinding.instance.endOfFrame;
       if (_gone || turn != _turn || !hasClients) return false;
       // A finger on the list goes first.
-      if (position.isScrollingNotifier.value) break;
+      if ((position as _ChatScrollPosition).isHeld) break;
     }
     if (_boxOf(row) == null) return false;
     _below = offset > _atBottom;
@@ -229,6 +322,11 @@ class _ChatScrollPosition extends ScrollPositionWithSingleContext {
   });
 
   final ChatScrollController controller;
+
+  /// Whether a finger is on the list. Coming back from beyond the oldest row
+  /// is scrolling too, but not by the person.
+  bool get isHeld =>
+      activity is HoldScrollActivity || activity is DragScrollActivity;
 
   @override
   bool applyContentDimensions(double minScrollExtent, double maxScrollExtent) {
@@ -316,22 +414,59 @@ class _ChatSpotState extends State<ChatSpot> {
   Widget build(BuildContext context) {
     final colour = Theme.of(context).colorScheme.primary;
     final marked = widget.marked;
-    return Semantics(
-      container: true,
-      child: AnimatedContainer(
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 250),
-        foregroundDecoration: BoxDecoration(
-          color: colour.withValues(alpha: marked ? 0.2 : 0),
-          border: Border.all(
-            color: colour.withValues(alpha: marked ? 1 : 0),
-            width: 2,
+    return _Measured(
+      onHeight: (height) => widget.controller._heights[widget.row] = height,
+      child: Semantics(
+        container: true,
+        child: AnimatedContainer(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 250),
+          foregroundDecoration: BoxDecoration(
+            color: colour.withValues(alpha: marked ? 0.2 : 0),
+            border: Border.all(
+              color: colour.withValues(alpha: marked ? 1 : 0),
+              width: 2,
+            ),
+            borderRadius: BorderRadius.circular(18),
           ),
-          borderRadius: BorderRadius.circular(18),
+          child: widget.child,
         ),
-        child: widget.child,
       ),
     );
+  }
+}
+
+/// Tells how tall [child] is each time it has been laid out.
+class _Measured extends SingleChildRenderObjectWidget {
+  const _Measured({required this.onHeight, required super.child});
+
+  final ValueSetter<double> onHeight;
+
+  @override
+  _RenderMeasured createRenderObject(BuildContext context) =>
+      _RenderMeasured(onHeight);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderMeasured renderObject) {
+    renderObject.onHeight = onHeight;
+  }
+}
+
+class _RenderMeasured extends RenderProxyBox {
+  _RenderMeasured(this._onHeight);
+
+  double? _height;
+  ValueSetter<double> _onHeight;
+  set onHeight(ValueSetter<double> value) {
+    _onHeight = value;
+    // Another row may have come here with the same height.
+    if (_height case final height?) value(height);
+  }
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    _onHeight(_height = size.height);
   }
 }
