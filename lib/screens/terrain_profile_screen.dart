@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 
+import '../app/elevation.dart';
 import '../app/terrain_profile.dart';
 import '../l10n/l10n.dart';
 import '../presets/area_presets_provider.dart';
@@ -31,12 +32,14 @@ class TerrainProfileScreen extends ConsumerStatefulWidget {
 class _TerrainProfileScreenState extends ConsumerState<TerrainProfileScreen> {
   final _mine = TextEditingController(text: '2');
   final _other = TextEditingController(text: '10');
-  List<double>? _ground;
+  List<double?>? _ground;
+  final _stop = ElevationCancel();
   bool _loading = false;
   bool _failed = false;
 
   @override
   void dispose() {
+    _stop.cancel();
     _mine.dispose();
     _other.dispose();
     super.dispose();
@@ -48,7 +51,14 @@ class _TerrainProfileScreenState extends ConsumerState<TerrainProfileScreen> {
       _failed = false;
     });
     final points = pathPoints(widget.from, widget.to, terrainSamples);
-    final ground = await ref.read(elevationLookupProvider)(points);
+    List<double?>? ground;
+    try {
+      ground = await ref
+          .read(elevationClientProvider)
+          .heights(points, stop: _stop);
+    } on ElevationProblem {
+      ground = null;
+    }
     if (!mounted) return;
     setState(() {
       _loading = false;
@@ -186,6 +196,13 @@ class FresnelVerdictRow extends StatelessWidget {
         scheme.error,
         l10n.fresnelBlocked,
       ),
+      FresnelVerdict.unknown => (
+        Icons.help_outline,
+        scheme.onSurfaceVariant,
+        profile.samples.isEmpty
+            ? l10n.losNoEnds
+            : l10n.losMissing(profile.missing),
+      ),
     };
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -197,12 +214,13 @@ class FresnelVerdictRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(text),
-              Text(
-                profile.lineOfSightClear
-                    ? l10n.lineOfSightClearNote
-                    : l10n.lineOfSightBlockedNote,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
+              if (profile.verdict != FresnelVerdict.unknown)
+                Text(
+                  profile.lineOfSightClear
+                      ? l10n.lineOfSightClearNote
+                      : l10n.lineOfSightBlockedNote,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
             ],
           ),
         ),
@@ -224,7 +242,9 @@ class ProfileLegend extends StatelessWidget {
       spacing: 6,
       children: [
         ExcludeSemantics(child: SizedBox(width: 24, height: 12, child: swatch)),
-        Text(label, style: Theme.of(context).textTheme.bodySmall),
+        Flexible(
+          child: Text(label, style: Theme.of(context).textTheme.bodySmall),
+        ),
       ],
     );
     return Wrap(
@@ -290,8 +310,8 @@ class ProfilePainter extends CustomPainter {
     if (samples.length < 2) return;
     var low = double.infinity, high = -double.infinity;
     for (final s in samples) {
-      low = math.min(low, math.min(s.ground, s.beam - s.fresnel));
-      high = math.max(high, math.max(s.ground, s.beam + s.fresnel));
+      low = math.min(low, math.min(s.ground ?? s.beam, s.beam - s.fresnel));
+      high = math.max(high, math.max(s.ground ?? s.beam, s.beam + s.fresnel));
     }
     final pad = math.max((high - low) * 0.08, 5.0);
     low -= pad;
@@ -318,14 +338,23 @@ class ProfilePainter extends CustomPainter {
       Paint()..color = scheme.primary.withValues(alpha: 0.18),
     );
 
-    final ground = Path()..moveTo(0, size.height);
+    // One shape for each run of known ground, so a gap in what's known is
+    // a gap in the drawing.
+    final ground = Path();
+    double? lastX;
     for (final s in samples) {
-      final p = at(s.distance, s.ground);
+      final height = s.ground;
+      if (height == null) {
+        if (lastX != null) ground.lineTo(lastX, size.height);
+        lastX = null;
+        continue;
+      }
+      final p = at(s.distance, height);
+      if (lastX == null) ground.moveTo(p.dx, size.height);
       ground.lineTo(p.dx, p.dy);
+      lastX = p.dx;
     }
-    ground
-      ..lineTo(size.width, size.height)
-      ..close();
+    if (lastX != null) ground.lineTo(lastX, size.height);
     canvas.drawPath(ground, Paint()..color = _groundColour(scheme));
 
     final dash = Paint()

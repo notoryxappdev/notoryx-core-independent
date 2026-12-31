@@ -20,11 +20,11 @@ import 'package:notoryx_core/app/appearance.dart';
 import 'package:notoryx_core/app/compass.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/deep_link_handler.dart';
+import 'package:notoryx_core/app/elevation.dart';
 import 'package:notoryx_core/app/keep_alive.dart';
 import 'package:notoryx_core/app/node_look.dart';
 import 'package:notoryx_core/app/notifications.dart';
 import 'package:notoryx_core/app/radio_connector.dart';
-import 'package:notoryx_core/app/terrain_profile.dart';
 import 'package:notoryx_core/app/traffic.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/main.dart';
@@ -258,11 +258,16 @@ void main() {
           phonePositionProvider.overrideWithValue(() async => _home),
           compassSourceProvider.overrideWithValue(compass),
           powerSaveProvider.overrideWith((ref) async => false),
-          elevationLookupProvider.overrideWithValue(
-            (points) async => [
-              for (var i = 0; i < points.length; i++)
-                _ground(i / (points.length - 1)),
-            ],
+          elevationFetchProvider.overrideWithValue(
+            (points, _) async => (
+              status: 200,
+              body: jsonEncode({
+                'elevation': [
+                  for (var i = 0; i < points.length; i++)
+                    _ground(i / (points.length - 1)),
+                ],
+              }),
+            ),
           ),
         ],
         child: const NotoryxApp(),

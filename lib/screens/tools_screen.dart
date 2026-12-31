@@ -34,6 +34,7 @@ import 'filters_screen.dart';
 import 'fleet_screen.dart';
 import 'hop_names_screen.dart';
 import 'identity_key_screen.dart';
+import 'line_of_sight_screen.dart';
 import 'map_packs_screen.dart';
 import 'mqtt_screen.dart';
 import 'my_regions_screen.dart';
@@ -56,6 +57,7 @@ import 'scheduled_screen.dart';
 import 'tak_screen.dart';
 import 'team_setup_screen.dart';
 import 'team_tracking_screen.dart';
+import 'terrain_coverage_screen.dart';
 import 'timeline_screen.dart';
 import 'track_log_screen.dart';
 import 'trip_hub_screen.dart';
@@ -229,6 +231,22 @@ final List<ToolEntry> allTools = [
     title: (l) => l.coverage,
     page: () => const CoverageScreen(),
     needsRadio: true,
+  ),
+  ToolEntry(
+    id: 'terrain-coverage',
+    section: ToolSection.mapAndField,
+    icon: Icons.settings_input_antenna,
+    title: (l) => l.terrainCovTitle,
+    subtitle: (l) => l.terrainCovSubtitle,
+    page: () => const TerrainCoverageScreen(),
+  ),
+  ToolEntry(
+    id: 'line-of-sight',
+    section: ToolSection.mapAndField,
+    icon: Icons.terrain,
+    title: (l) => l.lineOfSight,
+    subtitle: (l) => l.losSubtitle,
+    page: () => const LineOfSightScreen(),
   ),
   ToolEntry(
     id: 'field-guide',

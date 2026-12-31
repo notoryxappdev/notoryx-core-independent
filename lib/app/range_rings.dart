@@ -70,6 +70,12 @@ String ringLabel(double metres, DistanceUnit unit) {
   return '${_trim(metres / 1000)} km';
 }
 
+/// A height or a gap: "4.9 m", "12 m", "16 ft".
+String heightLabel(double metres, DistanceUnit unit) {
+  if (unit == DistanceUnit.imperial) return '${(metres / 0.3048).round()} ft';
+  return metres.abs() < 10 ? '${_trim(metres)} m' : '${metres.round()} m';
+}
+
 /// One decimal place at most, and none when it's a whole number.
 String _trim(double value) {
   final tenths = (value * 10).round();
