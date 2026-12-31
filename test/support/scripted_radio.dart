@@ -206,6 +206,7 @@ class ScriptedRadio {
     CommandCode.sendTracePath => _trace(frame),
     CommandCode.sendTelemetryRequest => _telemetry(frame),
     CommandCode.getStats => _stats(frame),
+    CommandCode.sendControlData => _discover(frame),
     CommandCode.exportPrivateKey => [
       [ResponseCode.privateKey, ...privateKey],
     ],
@@ -491,6 +492,29 @@ class ScriptedRadio {
           ...hashes,
           for (var i = 0; i < hops; i++) (-20 + 10 * i) & 0xFF,
           24,
+        ],
+    ];
+  }
+
+  /// The repeaters that answer a discover ping, by the byte their key
+  /// repeats: how well each heard this radio, and how it comes in here.
+  final nearRepeaters = <int, ({double there, double here, int rssi})>{};
+  int discoverPings = 0;
+
+  List<List<int>> _discover(List<int> frame) {
+    discoverPings++;
+    return [
+      okFrame(),
+      for (final MapEntry(:key, value: r) in nearRepeaters.entries)
+        [
+          PushCode.controlData,
+          (r.here * 4).round() & 0xFF,
+          r.rssi & 0xFF,
+          0,
+          0x92,
+          (r.there * 4).round() & 0xFF,
+          ...frame.sublist(3, 7),
+          ...List.filled(32, key),
         ],
     ];
   }
