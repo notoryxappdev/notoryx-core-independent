@@ -57,4 +57,7 @@ const coverHiddenTools = {
   // file names.
   'contacts-export',
   'node-import',
+  // List who is around and how far off, and what was heard when.
+  'field-stats',
+  'signal-stats',
 };

@@ -821,6 +821,8 @@ void main() {
         'trails': 'Trails and walking routes',
         'contacts-export': 'Export contacts',
         'node-import': 'Import nodes',
+        'field-stats': 'Field statistics',
+        'signal-stats': 'Signal statistics',
       };
       expect(hidden.keys.toSet(), coverHiddenTools);
       for (final MapEntry(:key, :value) in hidden.entries) {

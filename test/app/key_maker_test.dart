@@ -28,9 +28,7 @@ Uint8List sign(NodeKeys keys, List<int> message) {
       order;
   final point = publicKeyFor(bytesOf(r));
   final k =
-      number(
-        sha512.convert([...point, ...keys.publicKey, ...message]).bytes,
-      ) %
+      number(sha512.convert([...point, ...keys.publicKey, ...message]).bytes) %
       order;
   return Uint8List.fromList([...point, ...bytesOf((r + k * secret) % order)]);
 }
@@ -118,10 +116,7 @@ void main() {
 
     final long = IsolateKeySearch(Uint8List.fromList([1, 2, 3]));
     unawaited(
-      Future<void>.delayed(
-        const Duration(milliseconds: 50),
-        long.cancel,
-      ),
+      Future<void>.delayed(const Duration(milliseconds: 50), long.cancel),
     );
     expect(await long.events.toList(), everyElement(isA<KeysTried>()));
     long.cancel(); // Twice is fine.

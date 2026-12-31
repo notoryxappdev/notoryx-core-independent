@@ -19,6 +19,7 @@ import 'app/radio_stats.dart';
 import 'app/safety.dart';
 import 'app/sos_relay.dart';
 import 'app/scheduled_messages.dart';
+import 'app/signal_stats.dart';
 import 'app/team_tracking.dart';
 import 'app/telemetry.dart';
 import 'app/connection.dart';
@@ -165,6 +166,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(messageAlertsProvider, (_, _) {});
     ref.listen(keepAliveWatcherProvider, (_, _) {});
     ref.listen(packetLogProvider, (_, _) {});
+    ref.listen(signalStatsProvider, (_, _) {});
     ref.listen(selfTelemetrySamplerProvider, (_, _) {});
     ref.listen(radioStatsSamplerProvider, (_, _) {});
     ref.listen(checkInWatchdogProvider, (_, _) {});

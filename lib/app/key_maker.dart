@@ -65,7 +65,8 @@ final keySearchProvider = Provider<KeySearch Function(Uint8List start)>(
 /// Keys this device can try in a second, measured away from the screen's
 /// thread.
 final keySpeedProvider = FutureProvider.autoDispose<double>(
-  (ref) => Isolate.run(() => measureKeySpeed(const Duration(milliseconds: 300))),
+  (ref) =>
+      Isolate.run(() => measureKeySpeed(const Duration(milliseconds: 300))),
 );
 
 /// Runs [KeyWalk] in an isolate of its own.
@@ -159,9 +160,8 @@ double measureKeySpeed(Duration time) {
 class KeyWalk {
   KeyWalk(this.start, {math.Random? random})
     : assert(start.isNotEmpty && start.length <= 3, 'one to three bytes'),
-      _wanted = [
-        for (final (i, b) in start.indexed) b << (8 * i),
-      ].fold(0, (a, b) => a | b),
+      _wanted = [for (final (i, b) in start.indexed) b << (8 * i)]
+          .fold(0, (a, b) => a | b),
       _mask = (1 << (8 * start.length)) - 1,
       _random = random ?? math.Random.secure() {
     _begin();

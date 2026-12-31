@@ -182,8 +182,22 @@ void main() {
       y2: 99,
       color: img.ColorRgb8(255, 0, 0),
     );
-    expect(cutPhoto(openPhoto(png(wide))!, PhotoShape.square, slide: 1).getPixel(50, 50).r, 255);
-    expect(cutPhoto(openPhoto(png(wide))!, PhotoShape.square, slide: 0).getPixel(50, 50).r, 0);
+    expect(
+      cutPhoto(
+        openPhoto(png(wide))!,
+        PhotoShape.square,
+        slide: 1,
+      ).getPixel(50, 50).r,
+      255,
+    );
+    expect(
+      cutPhoto(
+        openPhoto(png(wide))!,
+        PhotoShape.square,
+        slide: 0,
+      ).getPixel(50, 50).r,
+      0,
+    );
 
     final turned = img.Image(width: 80, height: 40)
       ..exif.imageIfd.orientation = 6;
@@ -260,7 +274,8 @@ void main() {
       ]),
     );
     final bytes = encodeColour(picture, 60);
-    expect(toHex(bytes), 
+    expect(
+      toHex(bytes),
       '1810080f3a1bfebb72b0f703f7c6412ddf6fce41067627187b2fb2606c5722920b1f'
       '362974c15b5d46839587fa267bce9133e10720ceca71e5c123',
     );
@@ -327,8 +342,7 @@ void main() {
       for (var i = 0; i < 30; i++) {
         final bad = [for (final p in good) Uint8List.fromList(p)];
         final piece = bad[random.nextInt(bad.length)];
-        piece[9 + random.nextInt(piece.length - 9)] ^=
-            1 + random.nextInt(255);
+        piece[9 + random.nextInt(piece.length - 9)] ^= 1 + random.nextInt(255);
         expect(
           assembleColour(byNumber(bad), good.length).progress,
           PhotoProgress.damaged,

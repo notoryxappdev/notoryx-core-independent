@@ -160,7 +160,8 @@ PhotoCost photoCost(
 
 /// Reads a picked file into a photo, or null if it isn't one.
 final photoOpenerProvider = Provider<Future<img.Image?> Function(Uint8List)>(
-  (ref) => (bytes) => _away(() => openPhoto(bytes)),
+  (ref) =>
+      (bytes) => _away(() => openPhoto(bytes)),
 );
 
 /// [makePhotos], away from the screen's thread.
@@ -169,8 +170,7 @@ final photoMakerProvider =
       Future<Map<PhotoLook, MadePhoto>> Function(img.Image, PhotoShape, double)
     >(
       (ref) =>
-          (photo, shape, slide) =>
-              _away(() => makePhotos(photo, shape, slide)),
+          (photo, shape, slide) => _away(() => makePhotos(photo, shape, slide)),
     );
 
 /// A colour photo as far as it has come, as a picture file.
@@ -178,7 +178,9 @@ typedef ShownPhoto = ({PhotoProgress progress, Uint8List? file});
 
 /// Puts received pieces together (see [assembleColour]).
 final photoAssemblerProvider =
-    Provider<Future<ShownPhoto> Function(Map<int, Uint8List> pieces, int count)>(
+    Provider<
+      Future<ShownPhoto> Function(Map<int, Uint8List> pieces, int count)
+    >(
       (ref) =>
           (pieces, count) => _away(() => showColour(pieces, count)),
     );

@@ -39,6 +39,7 @@ import '../app/translate.dart';
 import '../app/shared_items.dart';
 import '../app/team_tracking.dart' show parseTeamPost;
 import '../data/data.dart';
+import '../radio/protocol/colour_photo.dart' show anyPhotoIdIn;
 import '../radio/radio.dart';
 import '../theme/core_palette.dart';
 import 'area_messages_screen.dart' show areaKmLabel;
@@ -577,14 +578,15 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     messenger.showSnackBar(SnackBar(content: Text(l10n.sendingPhoto)));
     try {
       final slot = int.parse(widget.thread.substring(2));
-      await (photo.colour
+      final (:bytes, :colour, :recovery) = photo!;
+      await (colour
           ? state.sync.sendColourPhoto(
               slot,
-              photo.bytes,
-              recovery: photo.recovery,
+              bytes,
+              recovery: recovery,
               region: region,
             )
-          : state.sync.sendPhoto(slot, photo.bytes, region: region));
+          : state.sync.sendPhoto(slot, bytes, region: region));
     } on Object {
       messenger.showSnackBar(
         SnackBar(content: Text(l10n.theRadioCouldNotSendIt)),

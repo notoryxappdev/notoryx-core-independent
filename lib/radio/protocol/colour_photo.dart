@@ -107,11 +107,7 @@ img.Image? openPhoto(Uint8List source) {
   final wide = photo.width >= photo.height;
   return img.copyResize(
     // A picture with a colour table can't be averaged as it is.
-    photo.convert(
-      format: img.Format.uint8,
-      numChannels: 4,
-      withPalette: false,
-    ),
+    photo.convert(format: img.Format.uint8, numChannels: 4, withPalette: false),
     width: wide ? openPhotoSide : null,
     height: wide ? null : openPhotoSide,
     interpolation: img.Interpolation.average,
@@ -146,11 +142,7 @@ RgbPicture shrinkPhoto(img.Image photo, ColourPhotoSize size) {
   );
   final (w, h) = wide ? (size.side, short) : (short, size.side);
   final small = img.copyResize(
-    photo.convert(
-      format: img.Format.uint8,
-      numChannels: 4,
-      withPalette: false,
-    ),
+    photo.convert(format: img.Format.uint8, numChannels: 4, withPalette: false),
     width: w,
     height: h,
     interpolation: img.Interpolation.average,

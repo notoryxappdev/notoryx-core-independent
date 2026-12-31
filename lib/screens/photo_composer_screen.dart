@@ -69,8 +69,7 @@ class _PhotoComposerScreenState extends ConsumerState<PhotoComposerScreen> {
       // The camera is off limits, or the file went away.
       if (mounted) {
         setState(
-          () =>
-              _problem = camera ? l10n.cphotoNoCamera : l10n.photoNotImage,
+          () => _problem = camera ? l10n.cphotoNoCamera : l10n.photoNotImage,
         );
       }
     } finally {
@@ -128,12 +127,7 @@ class _PhotoComposerScreenState extends ConsumerState<PhotoComposerScreen> {
     final chosen = _made[_look];
     PhotoCost? cost(MadePhoto photo) => radio == null
         ? null
-        : photoCost(
-            photo,
-            radio,
-            recovery: _recovery,
-            region: widget.inRegion,
-          );
+        : photoCost(photo, radio, recovery: _recovery, region: widget.inRegion);
     final chosenCost = chosen == null ? null : cost(chosen);
     return Scaffold(
       appBar: AppBar(title: Text(l10n.cphotoTitle)),
@@ -304,9 +298,7 @@ class _LookTile extends StatelessWidget {
           when airtime == Duration.zero =>
         l10n.cphotoPackets(packets),
       (:final packets, bytes: _, :final airtime) =>
-        '${l10n.cphotoPackets(packets)} ${l10n.cphotoAirtime(
-          NumberFormat.decimalPatternDigits(locale: l10n.localeName, decimalDigits: 1).format(airtime.inMilliseconds / 1000),
-        )}',
+        '${l10n.cphotoPackets(packets)} ${l10n.cphotoAirtime(NumberFormat.decimalPatternDigits(locale: l10n.localeName, decimalDigits: 1).format(airtime.inMilliseconds / 1000))}',
     };
     return RadioListTile<PhotoLook>(
       key: ValueKey('photo-look-${photo.look.name}'),
