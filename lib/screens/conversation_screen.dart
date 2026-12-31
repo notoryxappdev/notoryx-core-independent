@@ -26,6 +26,7 @@ import '../radio/protocol/region_scope.dart';
 import '../app/spam_filter.dart';
 import '../app/appearance.dart';
 import '../app/connection.dart';
+import '../app/cover_mode.dart';
 import '../app/delivery.dart';
 import '../app/notification_replies.dart';
 import '../app/notifications.dart';
@@ -179,7 +180,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
 
   Future<void> _loadDraft() async {
     final radioKey = ref.read(radioKeyProvider);
-    if (radioKey == null) return;
+    // Under the cover no stored draft is shown, and none is written.
+    if (radioKey == null || ref.read(coverModeProvider)) return;
     final draft = await _store.draft(radioKey, widget.thread);
     if (!mounted) return;
     _draftRadio = radioKey;
@@ -614,8 +616,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final key = message.radioKey;
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
-    final channels = await _store.channels(key);
-    final contacts = await _store.contacts(key);
+    // Under the cover there is nobody to pick.
+    final covered = ref.read(coverModeProvider);
+    final channels = covered ? const <Channel>[] : await _store.channels(key);
+    final contacts = covered ? const <Contact>[] : await _store.contacts(key);
     if (!mounted) return;
     final picked = await showModalBottomSheet<(String, String)>(
       context: context,

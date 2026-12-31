@@ -39,6 +39,8 @@ const coverHiddenTools = {
   'app-lock',
   'backup',
   'identity-key',
+  // Shows where the people sharing with TAK are.
+  'tak',
   // Reached from Tools only, so leaving them off is enough.
   'team-setup',
   'team-tracking',

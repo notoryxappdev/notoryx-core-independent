@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/cover_mode.dart';
 import '../app/mesh_alerts.dart';
 import '../app/notifications.dart';
 import '../l10n/l10n.dart';
@@ -146,11 +147,13 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                       ),
                     ),
                   ),
-                ActionRow(
-                  title: l10n.zoneAlerts,
-                  icon: Icons.fence_outlined,
-                  onTap: () => _open(const ZoneAlertsScreen()),
-                ),
+                // Left out under the cover: it would ask for the PIN.
+                if (!ref.watch(coverModeProvider))
+                  ActionRow(
+                    title: l10n.zoneAlerts,
+                    icon: Icons.fence_outlined,
+                    onTap: () => _open(const ZoneAlertsScreen()),
+                  ),
                 ActionRow(
                   title: l10n.sosAndCheckIns,
                   note: l10n.alertSafetyDetail,

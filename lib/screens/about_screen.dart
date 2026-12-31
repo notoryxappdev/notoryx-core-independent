@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/about.dart';
+import '../app/cover_mode.dart';
 import '../app/connection.dart';
 import 'backup_screen.dart';
 import 'field_guide_screen.dart';
@@ -95,16 +96,18 @@ class AboutScreen extends ConsumerWidget {
               MaterialPageRoute<void>(builder: (_) => const FieldGuideScreen()),
             ),
           ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.backup_outlined),
-            title: Text(context.l10n.backupAndRestore),
-            subtitle: Text(context.l10n.moveYourChatsToANew),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const BackupScreen()),
+          // Left out under the cover: it would ask for the PIN.
+          if (!ref.watch(coverModeProvider))
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.backup_outlined),
+              title: Text(context.l10n.backupAndRestore),
+              subtitle: Text(context.l10n.moveYourChatsToANew),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const BackupScreen()),
+              ),
             ),
-          ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.description_outlined),

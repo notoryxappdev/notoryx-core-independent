@@ -115,6 +115,15 @@ final pinRoundsProvider = Provider<int>((ref) => pinRounds);
 /// Random bytes for salts.
 final pinRandomProvider = Provider<Random>((ref) => Random.secure());
 
+final _running = Stopwatch()..start();
+
+/// How long the app has been running. Changing the phone's clock doesn't
+/// move it, so a wait can't be skipped by setting the clock forward.
+final pinUptimeProvider = Provider<Duration Function()>(
+  (ref) =>
+      () => _running.elapsed,
+);
+
 /// Where the PIN records are kept.
 abstract interface class PinVault {
   Future<String?> read(String name);
@@ -254,33 +263,68 @@ final class PinSetup {
 class AppPin extends AsyncNotifier<PinSetup> {
   PinVault get _vault => ref.read(pinVaultProvider);
   DateTime get _now => ref.read(appLockClockProvider)();
+  Duration get _uptime => ref.read(pinUptimeProvider)();
+
+  /// When the running wait ends, by the app's own running time. Kept in
+  /// memory beside the stored time, and whichever is later counts.
+  Duration? _waitUntilUptime;
 
   @override
   Future<PinSetup> build() => _read();
 
-  /// Which PINs exist. Secure storage that can't be read counts as none,
-  /// the same as a PIN that has gone missing: the lock then falls back to
-  /// the phone's unlock.
+  /// Which PINs exist. A PIN that has gone missing counts as none, and the
+  /// lock then falls back to the phone's unlock. Secure storage that can't
+  /// be read is an error instead, never "no PIN": a storage hiccup must not
+  /// open a PIN lock.
   Future<PinSetup> _read() async {
     final vault = ref.read(pinVaultProvider);
-    try {
-      return PinSetup(
-        hasPin: PinRecord.decode(await vault.read(appPinName)) != null,
-        hasDuress: PinRecord.decode(await vault.read(duressPinName)) != null,
-      );
-    } on Object {
-      return const PinSetup();
-    }
+    return PinSetup(
+      hasPin: PinRecord.decode(await vault.read(appPinName)) != null,
+      hasDuress: PinRecord.decode(await vault.read(duressPinName)) != null,
+    );
   }
 
   Future<void> _refresh() async {
-    final setup = await _read();
-    if (ref.mounted) state = AsyncData(setup);
+    final setup = await AsyncValue.guard(_read);
+    if (ref.mounted) state = setup;
+  }
+
+  /// The stored count. A wait that ends further off than the longest wait
+  /// can only come from a phone clock that was set back, so it is cut to a
+  /// fresh wait from now and written back. Otherwise it would keep
+  /// starting over until the clock caught up.
+  Future<PinTries> _tries() async {
+    final tries = PinTries.decode(await _vault.read(pinTriesName));
+    final until = tries.until;
+    if (until == null || until.difference(_now) <= pinLongestWait) {
+      return tries;
+    }
+    final wait = pinWaitAfter(tries.wrong);
+    final fixed = PinTries(
+      wrong: tries.wrong,
+      until: wait == Duration.zero ? null : _now.add(wait),
+    );
+    await _vault.write(pinTriesName, fixed.encode());
+    return fixed;
+  }
+
+  /// The wait left for [tries]: by the phone's clock or by the app's own
+  /// running time, whichever is longer.
+  Duration _left(PinTries tries) {
+    final byClock = tries.waitLeft(_now);
+    final until = _waitUntilUptime;
+    final byUptime = until == null ? Duration.zero : until - _uptime;
+    return byUptime > byClock ? byUptime : byClock;
   }
 
   /// The wait still running from earlier wrong tries.
-  Future<Duration> waitLeft() async =>
-      PinTries.decode(await _vault.read(pinTriesName)).waitLeft(_now);
+  Future<Duration> waitLeft() async {
+    try {
+      return _left(await _tries());
+    } on Object {
+      return Duration.zero;
+    }
+  }
 
   Future<bool> _matches(String pin, PinRecord? record) async {
     // With no record, the same work is still done against a stand-in, so a
@@ -301,9 +345,29 @@ class AppPin extends AsyncNotifier<PinSetup> {
   /// neither the time taken nor anything stored tells them apart. A wrong
   /// try is counted before the answer is known, so stopping the app in the
   /// middle of a try doesn't get it back.
-  Future<PinAnswer> check(String pin) async {
-    final before = PinTries.decode(await _vault.read(pinTriesName));
-    final left = before.waitLeft(_now);
+  ///
+  /// With [realOnly], for a change to the lock or a look behind the cover,
+  /// the duress PIN is a wrong try like any other: it is counted and it
+  /// doesn't clear the count. Otherwise knowing the duress PIN would give
+  /// endless tries at the real one, and a "wrong" PIN that never leads to a
+  /// wait would show itself to be the duress PIN.
+  ///
+  /// Secure storage that can't be read opens nothing: the try comes back
+  /// as wrong, without being counted.
+  Future<PinAnswer> check(String pin, {bool realOnly = false}) async {
+    try {
+      return await _check(pin, realOnly);
+    } on Object {
+      return (match: PinMatch.wrong, wait: Duration.zero);
+    } finally {
+      // Storage that failed earlier may be readable again by now.
+      if (ref.mounted && state.hasError) await _refresh();
+    }
+  }
+
+  Future<PinAnswer> _check(String pin, bool realOnly) async {
+    final before = await _tries();
+    final left = _left(before);
     if (left > Duration.zero) return (match: PinMatch.waiting, wait: left);
 
     final wrong = before.wrong + 1;
@@ -322,12 +386,16 @@ class AppPin extends AsyncNotifier<PinSetup> {
       _matches(pin, app),
       _matches(pin, duress),
     ]);
-    if (!isReal && !isDuress) return (match: PinMatch.wrong, wait: wait);
-    await _vault.write(pinTriesName, const PinTries().encode());
-    return (
-      match: isReal ? PinMatch.real : PinMatch.duress,
-      wait: Duration.zero,
-    );
+    if (isReal || (isDuress && !realOnly)) {
+      await _vault.write(pinTriesName, const PinTries().encode());
+      _waitUntilUptime = null;
+      return (
+        match: isReal ? PinMatch.real : PinMatch.duress,
+        wait: Duration.zero,
+      );
+    }
+    _waitUntilUptime = wait == Duration.zero ? null : _uptime + wait;
+    return (match: PinMatch.wrong, wait: wait);
   }
 
   Future<PinRecord> _make(String pin) async {
@@ -379,6 +447,7 @@ class AppPin extends AsyncNotifier<PinSetup> {
     await _vault.delete(appPinName);
     await _vault.delete(duressPinName);
     await _vault.delete(pinTriesName);
+    _waitUntilUptime = null;
     await _refresh();
   }
 }

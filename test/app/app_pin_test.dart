@@ -128,10 +128,10 @@ void main() {
     late DeriveCount count;
     late DateTime now;
 
-    ProviderContainer start() {
+    ProviderContainer start({Duration Function()? uptime}) {
       final container = ProviderContainer(
         overrides: [
-          ...pinTestOverrides(vault, count: count),
+          ...pinTestOverrides(vault, count: count, uptime: uptime),
           appLockClockProvider.overrideWithValue(() => now),
         ],
       );
@@ -295,6 +295,108 @@ void main() {
       }
       expect((await pin.check('1379')).match, PinMatch.duress);
       expect(PinTries.decode(vault.values[pinTriesName]).wrong, 0);
+    });
+
+    test('where only the real PIN will do, the duress PIN is a wrong try '
+        'that counts', () async {
+      final pin = start().read(appPinProvider.notifier);
+      await pin.setPin('2580');
+      await pin.setDuress('1379');
+      // Knowing the duress PIN buys no extra tries at the real one.
+      for (var i = 0; i < 3; i++) {
+        await pin.check('0000', realOnly: true);
+      }
+      expect(await pin.check('1379', realOnly: true), (
+        match: PinMatch.wrong,
+        wait: Duration.zero,
+      ));
+      expect(PinTries.decode(vault.values[pinTriesName]).wrong, 4);
+      // And it leads to the wait like any wrong PIN, so it can't be told
+      // from one.
+      expect(await pin.check('1379', realOnly: true), (
+        match: PinMatch.wrong,
+        wait: const Duration(seconds: 30),
+      ));
+      now = now.add(const Duration(seconds: 30));
+      expect((await pin.check('2580', realOnly: true)).match, PinMatch.real);
+      expect(PinTries.decode(vault.values[pinTriesName]).wrong, 0);
+    });
+
+    test('a clock set back means one more wait, not a wait that keeps '
+        'starting over', () async {
+      final pin = start().read(appPinProvider.notifier);
+      await pin.setPin('2580');
+      // Wrong tries while the phone's clock was a year ahead.
+      final real = now;
+      now = now.add(const Duration(days: 365));
+      for (var i = 0; i < 5; i++) {
+        await pin.check('0000');
+      }
+      now = real;
+
+      // Started again with the clock put right.
+      final again = start().read(appPinProvider.notifier);
+      expect(await again.waitLeft(), const Duration(seconds: 30));
+      expect(
+        PinTries.decode(vault.values[pinTriesName]).until,
+        real.add(const Duration(seconds: 30)),
+      );
+      expect((await again.check('2580')).match, PinMatch.waiting);
+      now = now.add(const Duration(seconds: 30));
+      expect((await again.check('2580')).match, PinMatch.real);
+    });
+
+    test('setting the clock forward does not skip the wait', () async {
+      var running = Duration.zero;
+      final pin = start(uptime: () => running).read(appPinProvider.notifier);
+      await pin.setPin('2580');
+      for (var i = 0; i < 5; i++) {
+        await pin.check('0000');
+      }
+      // The clock jumps an hour, but only 10 seconds really went by.
+      now = now.add(const Duration(hours: 1));
+      running += const Duration(seconds: 10);
+      final before = count.calls;
+      expect(await pin.waitLeft(), const Duration(seconds: 20));
+      expect(await pin.check('2580'), (
+        match: PinMatch.waiting,
+        wait: const Duration(seconds: 20),
+      ));
+      expect(count.calls, before);
+
+      running += const Duration(seconds: 20);
+      expect((await pin.check('2580')).match, PinMatch.real);
+      expect(await pin.waitLeft(), Duration.zero);
+    });
+
+    test('storage that can not be read is an error, not "no PIN", and '
+        'opens nothing', () async {
+      final flaky = FlakyPinVault();
+      final container = ProviderContainer(
+        overrides: [
+          ...pinTestOverrides(flaky),
+          appLockClockProvider.overrideWithValue(() => now),
+        ],
+        retry: (_, _) => null,
+      );
+      addTearDown(container.dispose);
+      await container.read(appPinProvider.notifier).setPin('2580');
+      container.invalidate(appPinProvider);
+      flaky.broken = true;
+      container.listen(appPinProvider, (_, _) {});
+      await pumpEventQueue(times: 20);
+      expect(container.read(appPinProvider).hasError, isTrue);
+      expect(container.read(appPinProvider).value?.hasPin, isNot(false));
+      final pin = container.read(appPinProvider.notifier);
+      expect(await pin.check('2580'), (
+        match: PinMatch.wrong,
+        wait: Duration.zero,
+      ));
+
+      // Once storage answers again, the PIN works and is known to be set.
+      flaky.broken = false;
+      expect((await pin.check('2580')).match, PinMatch.real);
+      expect(container.read(appPinProvider).value?.hasPin, isTrue);
     });
   });
 }

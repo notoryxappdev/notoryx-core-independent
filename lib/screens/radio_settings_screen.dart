@@ -7,6 +7,7 @@ import '../widgets/utf8_limit.dart';
 import 'background_layer.dart';
 
 import '../app/refresh_rate.dart';
+import '../app/cover_mode.dart';
 import '../app/connection.dart';
 import '../app/radio_connector.dart';
 import '../radio/radio.dart';
@@ -453,26 +454,32 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
                   ),
                 ),
               ),
-              ListTile(
-                key: const ValueKey('settings-identity-key'),
-                leading: const Icon(Icons.key),
-                title: Text(context.l10n.identityKey),
-                subtitle: Text(context.l10n.identityKeySubtitle),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const IdentityKeyScreen(),
+              // Left out under the cover: it would ask for the PIN.
+              if (!ref.watch(coverModeProvider))
+                ListTile(
+                  key: const ValueKey('settings-identity-key'),
+                  leading: const Icon(Icons.key),
+                  title: Text(context.l10n.identityKey),
+                  subtitle: Text(context.l10n.identityKeySubtitle),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const IdentityKeyScreen(),
+                    ),
                   ),
                 ),
-              ),
-              ListTile(
-                leading: const Icon(Icons.backup_outlined),
-                title: Text(context.l10n.backupAndRestore),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const BackupScreen()),
+              // Left out under the cover: it would ask for the PIN.
+              if (!ref.watch(coverModeProvider))
+                ListTile(
+                  leading: const Icon(Icons.backup_outlined),
+                  title: Text(context.l10n.backupAndRestore),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const BackupScreen(),
+                    ),
+                  ),
                 ),
-              ),
               ListTile(
                 key: const ValueKey('settings-filters'),
                 leading: const Icon(Icons.filter_alt_outlined),
@@ -510,17 +517,19 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
                   MaterialPageRoute<void>(builder: (_) => const AboutScreen()),
                 ),
               ),
-              ListTile(
-                leading: const Icon(Icons.lock_outline),
-                title: Text(context.l10n.appLock),
-                subtitle: Text(context.l10n.fingerprintFaceOrScreenLock),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const AppLockSettingsScreen(),
+              // Left out under the cover: it would ask for the PIN.
+              if (!ref.watch(coverModeProvider))
+                ListTile(
+                  leading: const Icon(Icons.lock_outline),
+                  title: Text(context.l10n.appLock),
+                  subtitle: Text(context.l10n.fingerprintFaceOrScreenLock),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AppLockSettingsScreen(),
+                    ),
                   ),
                 ),
-              ),
               ListTile(
                 leading: const Icon(Icons.terminal),
                 title: Text(context.l10n.commandLine),
@@ -705,11 +714,11 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
 
 /// Radio settings with no radio connected: the radio's own settings wait
 /// for a connection, but everything kept on this device still opens.
-class _OfflineSettings extends StatelessWidget {
+class _OfflineSettings extends ConsumerWidget {
   const _OfflineSettings();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     Widget open(
@@ -759,20 +768,24 @@ class _OfflineSettings extends StatelessWidget {
                 l10n.sarneg_toolSubtitle,
                 () => const SarnegScreen(),
               ),
-              open(
-                'app-lock',
-                Icons.lock_outline,
-                l10n.appLock,
-                l10n.fingerprintFaceOrScreenLock,
-                () => const AppLockSettingsScreen(),
-              ),
-              open(
-                'backup',
-                Icons.backup_outlined,
-                l10n.backupAndRestore,
-                null,
-                () => const BackupScreen(),
-              ),
+              // Left out under the cover: it would ask for the PIN.
+              if (!ref.watch(coverModeProvider))
+                open(
+                  'app-lock',
+                  Icons.lock_outline,
+                  l10n.appLock,
+                  l10n.fingerprintFaceOrScreenLock,
+                  () => const AppLockSettingsScreen(),
+                ),
+              // Left out under the cover: it would ask for the PIN.
+              if (!ref.watch(coverModeProvider))
+                open(
+                  'backup',
+                  Icons.backup_outlined,
+                  l10n.backupAndRestore,
+                  null,
+                  () => const BackupScreen(),
+                ),
               open(
                 'filters',
                 Icons.filter_alt_outlined,

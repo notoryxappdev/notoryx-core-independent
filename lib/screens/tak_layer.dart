@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../app/tak_cot.dart';
+import '../app/cover_mode.dart';
 import '../app/tak_feed.dart';
 import '../l10n/l10n.dart';
 
@@ -18,7 +19,10 @@ class TakLayer extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final contacts = ref.watch(takHeardProvider.select((h) => h.contacts));
-    if (contacts.isEmpty) return const SizedBox.shrink();
+    // Where other people are would give the cover away.
+    if (contacts.isEmpty || ref.watch(coverModeProvider)) {
+      return const SizedBox.shrink();
+    }
     return MarkerLayer(
       markers: [
         for (final c in contacts)

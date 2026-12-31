@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/cover_mode.dart';
 import '../app/message_filters.dart';
 import '../app/spam_filter.dart';
 import '../l10n/l10n.dart';
@@ -120,12 +121,14 @@ class FiltersScreen extends ConsumerWidget {
                     },
                     onTap: () => open(HiddenPostsScreen(radioKey: radioKey)),
                   ),
-                ActionRow(
-                  key: const ValueKey('filters-blocked'),
-                  icon: Icons.block,
-                  title: l10n.blockedSenders,
-                  onTap: () => open(const BlockedScreen()),
-                ),
+                // Left out under the cover: it would ask for the PIN.
+                if (!ref.watch(coverModeProvider))
+                  ActionRow(
+                    key: const ValueKey('filters-blocked'),
+                    icon: Icons.block,
+                    title: l10n.blockedSenders,
+                    onTap: () => open(const BlockedScreen()),
+                  ),
               ],
             ),
           ),

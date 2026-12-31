@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/battery_level.dart';
+import '../app/cover_mode.dart';
 import '../app/connection.dart';
 import '../app/packet_log.dart';
 import '../app/path_graph.dart';
@@ -576,7 +577,8 @@ class _Trip extends ConsumerWidget {
           },
           onTap: () => _open(context, const SafetyScreen()),
         ),
-        if (online)
+        // Left out under the cover: it would ask for the PIN.
+        if (online && !ref.watch(coverModeProvider))
           ActionRow(
             icon: Icons.hiking_rounded,
             title: l10n.tripPlan,

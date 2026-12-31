@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../app/contact_room.dart' show isFavourite;
+import '../app/cover_mode.dart';
 import '../app/favourites_view.dart';
 import '../app/connection.dart';
 import '../app/map_cache.dart';
@@ -296,12 +297,14 @@ class _MapTabState extends ConsumerState<MapTab> {
         l10n.offlineMapPacks,
         () => push(const MapPacksScreen()),
       ),
-      _MapOption(
-        'map-zones',
-        Icons.radar,
-        l10n.zoneAlerts,
-        () => push(const ZoneAlertsScreen()),
-      ),
+      // Left out under the cover: it would ask for the PIN.
+      if (!ref.watch(coverModeProvider))
+        _MapOption(
+          'map-zones',
+          Icons.radar,
+          l10n.zoneAlerts,
+          () => push(const ZoneAlertsScreen()),
+        ),
       _MapOption(
         'map-favourites-only',
         favouritesOnly ? Icons.star : Icons.star_outline,
