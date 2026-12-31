@@ -14,6 +14,7 @@ import 'connection.dart';
 import 'language.dart';
 import 'notifications.dart';
 import 'safety.dart';
+import 'trip.dart';
 
 /// The question, as it goes out. English on the air, so every app and every
 /// person can read it.
@@ -262,7 +263,7 @@ class RuokController {
   /// place of the last. Returns how many the radio took it for. Throws a
   /// [SafetyException] with no radio or nobody to ask.
   Future<int> ask() async {
-    final safety = await _ref.read(safetyProvider.future);
+    final safety = await loadedSafety(_ref);
     final sent = await _send(safety.tripContacts);
     final now = _now();
     await _store.saveSetting(

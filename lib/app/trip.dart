@@ -618,6 +618,10 @@ final tripRosterProvider = Provider.autoDispose
       );
     });
 
+/// The safety settings, waited for only when they aren't loaded yet.
+Future<SafetyState> loadedSafety(Ref ref) async =>
+    ref.read(safetyProvider).value ?? await ref.read(safetyProvider.future);
+
 /// Reads the connected radio's battery, 0 to 100, or null when it doesn't
 /// say. Tests replace this.
 final tripBatteryProvider = Provider<Future<int?> Function()>(
@@ -675,31 +679,47 @@ LatLng? _radioPosition(Ref ref) {
   return lat == null || lon == null ? null : LatLng(lat, lon);
 }
 
-/// The readiness checks for the trip on [radioKey]. Refreshing it runs them
-/// again.
+/// Runs the readiness checks for the trip on a radio, once, as things are
+/// now.
+final tripReadinessCheckProvider =
+    Provider.family<Future<List<TripCheck>> Function(), String>(
+      (ref, radioKey) => () async {
+        final safety = await loadedSafety(ref);
+        final contacts = await ref.read(storeProvider).contacts(radioKey);
+        final connected = ref.read(connectionProvider) is Connected;
+        final battery = connected
+            ? await ref.read(tripBatteryProvider)()
+            : null;
+        final allowed = await ref.read(notificationsAllowedProvider.future);
+        final hasPosition = await ref.read(tripHasPositionProvider)();
+        return tripReadiness(
+          roster: safety.tripContacts,
+          contacts: [
+            for (final c in contacts)
+              (
+                key: c.publicKey,
+                name: c.name,
+                hasPath: c.outPathLength != pathUnknown,
+              ),
+          ],
+          connected: connected,
+          batteryPercent: battery,
+          notificationsAllowed: allowed,
+          hasPosition: hasPosition,
+        );
+      },
+    );
+
+/// What the readiness checks found for the trip on [radioKey]. They run
+/// again when the roster, the contacts or the connection change, and when
+/// this is refreshed.
 final tripReadinessProvider = FutureProvider.autoDispose
-    .family<List<TripCheck>, String>((ref, radioKey) async {
-      final safety = await ref.watch(safetyProvider.future);
-      final contacts = await ref.watch(contactsProvider(radioKey).future);
-      final connected = ref.watch(connectionProvider) is Connected;
-      final battery = connected ? await ref.read(tripBatteryProvider)() : null;
-      final allowed = await ref.watch(notificationsAllowedProvider.future);
-      final hasPosition = await ref.read(tripHasPositionProvider)();
-      return tripReadiness(
-        roster: safety.tripContacts,
-        contacts: [
-          for (final c in contacts)
-            (
-              key: c.publicKey,
-              name: c.name,
-              hasPath: c.outPathLength != pathUnknown,
-            ),
-        ],
-        connected: connected,
-        batteryPercent: battery,
-        notificationsAllowed: allowed,
-        hasPosition: hasPosition,
-      );
+    .family<List<TripCheck>, String>((ref, radioKey) {
+      // Watched before anything is waited for: afterwards it is too late.
+      ref.watch(safetyProvider.select((s) => s.value?.tripContacts.join()));
+      ref.watch(contactsProvider(radioKey));
+      ref.watch(connectionProvider.select((s) => s is Connected));
+      return ref.watch(tripReadinessCheckProvider(radioKey))();
     });
 
 /// Saves the exported trip file. Returns false when the person cancelled.
@@ -738,7 +758,7 @@ class TripController {
   /// How often to check in on the trip; null for no timer. While the trip
   /// is going on the check-in timer follows straight away.
   Future<void> setEvery(Duration? every) async {
-    await _ref.read(safetyProvider.future);
+    await loadedSafety(_ref);
     await _trips.changePlan((plan) => plan.copyWith(every: every));
     if (!(await _trips.plan()).started) return;
     final safety = _ref.read(safetyProvider.notifier);
@@ -748,7 +768,7 @@ class TripController {
   /// Starts the trip, and the check-in timer when the plan has one. The
   /// readiness checks are the caller's to run first.
   Future<void> start() async {
-    await _ref.read(safetyProvider.future);
+    await loadedSafety(_ref);
     final plan = await _trips.plan();
     if (plan.started) return;
     final now = _now();
@@ -763,7 +783,7 @@ class TripController {
 
   /// Ends the trip and stops the check-in timer.
   Future<void> end() async {
-    final safety = await _ref.read(safetyProvider.future);
+    final safety = await loadedSafety(_ref);
     final plan = await _trips.plan();
     if (!plan.started) return;
     await _trips.changePlan((plan) => plan.copyWith(startedAt: null));
@@ -796,7 +816,7 @@ class TripController {
     final store = _ref.read(storeProvider);
     return tripExportJson(
       plan: await _trips.plan(),
-      safety: await _ref.read(safetyProvider.future),
+      safety: await loadedSafety(_ref),
       names: {
         for (final c in await store.contacts(_radioKey)) c.publicKey: c.name,
       },

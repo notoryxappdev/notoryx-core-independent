@@ -130,9 +130,10 @@ class _TripCardState extends ConsumerState<_TripCard> {
     final l10n = context.l10n;
     setState(() => _busy = true);
     try {
-      final checks = await ref.refresh(
-        tripReadinessProvider(widget.radioKey).future,
-      );
+      final checks = await ref.read(
+        tripReadinessCheckProvider(widget.radioKey),
+      )();
+      ref.invalidate(tripReadinessProvider(widget.radioKey));
       if (!mounted) return;
       if (checks.any((c) => c.blocker)) {
         await showDialog<void>(
