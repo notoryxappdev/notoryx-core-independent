@@ -17,6 +17,7 @@ import 'area_messages_screen.dart';
 import 'area_screen.dart';
 import 'background_layer.dart';
 import 'backup_screen.dart';
+import 'battery_watch_screen.dart';
 import 'bots_screen.dart';
 import 'channel_directory_screen.dart';
 import 'checklists_screen.dart';
@@ -301,6 +302,14 @@ final List<ToolEntry> allTools = [
     title: (l) => l.noiseFloorHistory,
     page: () => const RadioNoiseScreen(),
     needsRadio: true,
+  ),
+  ToolEntry(
+    id: 'battery-watch',
+    section: ToolSection.network,
+    icon: Icons.battery_charging_full,
+    title: (l) => l.battTitle,
+    subtitle: (l) => l.battSubtitle,
+    page: () => const BatteryWatchScreen(),
   ),
   ToolEntry(
     id: 'mqtt',

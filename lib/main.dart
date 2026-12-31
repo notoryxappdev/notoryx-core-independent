@@ -4,6 +4,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app/appearance.dart';
+import 'app/battery_watch.dart';
 import 'app/bots.dart';
 import 'app/channel_cleanup.dart';
 import 'app/coverage_sharing.dart';
@@ -158,6 +159,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(journalRecorderProvider, (_, _) {});
     ref.listen(zoneWatcherProvider, (_, _) {});
     ref.listen(telemetryAlertWatcherProvider, (_, _) {});
+    ref.listen(batteryWatchProvider, (_, _) {});
     ref.listen(meshAlertWatcherProvider, (_, _) {});
     ref.listen(silentLinkProvider, (_, _) {});
     ref.listen(dbEncryptionDefaultProvider, (_, _) {});

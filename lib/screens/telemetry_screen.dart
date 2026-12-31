@@ -8,6 +8,7 @@ import '../radio/radio.dart';
 import 'history_chart.dart';
 import '../l10n/l10n.dart';
 import '../app/telemetry_alerts.dart';
+import 'telemetry_live.dart';
 
 export 'history_chart.dart' show TelemetryRange;
 
@@ -189,7 +190,22 @@ class _TelemetryScreenState extends ConsumerState<TelemetryScreen> {
           ),
           if (_note case final note?)
             Padding(padding: const EdgeInsets.only(top: 8), child: Text(note)),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
+          if (!widget.isSelf)
+            AutoRefreshCard(
+              radioKey: radioKey,
+              nodeKey: widget.nodeKey,
+              onAsk: _ask,
+            ),
+          if (widget.type == NodeType.sensor && !widget.isSelf)
+            LiveSensorCard(
+              nodeKey: widget.nodeKey,
+              name: widget.name,
+              readings: latest == null
+                  ? const []
+                  : decodeLpp(latest.data),
+            ),
+          const SizedBox(height: 8),
           if (latest != null) _Latest(sample: latest),
           if (samples.isEmpty)
             Padding(

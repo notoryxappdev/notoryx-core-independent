@@ -34,8 +34,13 @@ class HistoryChartCard extends StatelessWidget {
     required this.label,
     required this.points,
     required this.format,
+    this.minSpan = 0,
     super.key,
   });
+
+  /// The least the chart's height stands for, so small wobbles in a steady
+  /// value don't look like swings.
+  final double minSpan;
 
   final String label;
 
@@ -92,6 +97,7 @@ class HistoryChartCard extends StatelessWidget {
                     child: CustomPaint(
                       painter: _LinePainter(
                         points: points,
+                        minSpan: minSpan,
                         line: theme.colorScheme.primary,
                         grid: theme.colorScheme.outlineVariant,
                       ),
@@ -109,9 +115,15 @@ class HistoryChartCard extends StatelessWidget {
 /// A plain line through the points, spaced by time, with the low and high
 /// marked by faint lines top and bottom.
 class _LinePainter extends CustomPainter {
-  _LinePainter({required this.points, required this.line, required this.grid});
+  _LinePainter({
+    required this.points,
+    required this.line,
+    required this.grid,
+    this.minSpan = 0,
+  });
 
   final List<TelemetryPoint> points;
+  final double minSpan;
   final Color line;
   final Color grid;
 
@@ -124,6 +136,11 @@ class _LinePainter extends CustomPainter {
     for (final p in points) {
       low = math.min(low, p.value);
       high = math.max(high, p.value);
+    }
+    if (high - low < minSpan) {
+      final middle = (high + low) / 2;
+      low = middle - minSpan / 2;
+      high = middle + minSpan / 2;
     }
     final range = high - low == 0 ? 1.0 : high - low;
     const pad = 4.0;
@@ -163,5 +180,8 @@ class _LinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_LinePainter old) =>
-      old.points != points || old.line != line || old.grid != grid;
+      old.points != points ||
+      old.line != line ||
+      old.grid != grid ||
+      old.minSpan != minSpan;
 }
