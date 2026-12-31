@@ -51,6 +51,17 @@ void main() {
       expect(classifyRuokReply('The helper left'), RuokReply.other);
     });
 
+    test('the name a reply starts with is no part of the answer', () {
+      expect(classifyRuokReply('@[Sam] OK'), RuokReply.ok);
+      expect(classifyRuokReply('@[Sam] yes, at the hut'), RuokReply.ok);
+      expect(classifyRuokReply('@[Sam] help'), RuokReply.help);
+      expect(classifyRuokReply('@[Sam] on my way'), RuokReply.other);
+      // The asker's own name can hold one of the words.
+      expect(classifyRuokReply('@[Base No 2] OK'), RuokReply.ok);
+      expect(classifyRuokReply('@[SOS Team] fine'), RuokReply.ok);
+      expect(classifyRuokReply('@[Help Desk] back at 6'), RuokReply.other);
+    });
+
     test('anything else is an answer to read', () {
       for (final text in ['On my way', 'Back at 6', '', '?', 'not ok']) {
         expect(classifyRuokReply(text), RuokReply.other, reason: text);
@@ -99,6 +110,47 @@ void main() {
         ),
         isNull,
       );
+    });
+
+    test('a later call for help changes an answer, once', () {
+      final first = asked.add(const Duration(minutes: 2));
+      final later = asked.add(const Duration(minutes: 5));
+      for (final start in ['wait', 'OK']) {
+        final answered = round().withAnswer('a1', start, first)!;
+        final upgraded = answered.withAnswer('a1', 'HELP broken leg', later)!;
+        expect(upgraded.people.first.reply, RuokReply.help, reason: start);
+        expect(upgraded.people.first.text, 'HELP broken leg');
+        expect(upgraded.people.first.answeredAt, later);
+        // Asked when they were asked, so the two hours still count from it.
+        expect(upgraded.people.first.askedAt, asked);
+        // Nothing takes it back, and a second call changes nothing more.
+        final after = later.add(const Duration(minutes: 1));
+        expect(upgraded.withAnswer('a1', 'OK now', after), isNull);
+        expect(upgraded.withAnswer('a1', 'help', after), isNull);
+      }
+    });
+
+    test('a later call for help counts only within two hours', () {
+      final answered = round().withAnswer('a1', 'OK', asked)!;
+      expect(
+        answered.withAnswer('a1', 'help', asked.add(const Duration(hours: 3))),
+        isNull,
+      );
+    });
+
+    test('a reaction to a message does not use up the answer', () {
+      final at = asked.add(const Duration(minutes: 1));
+      const heart = '❤️ re "Are you OK? Reply OK or …"';
+      const thumb = '👍 re "Are you OK? Reply OK or …"';
+      expect(round().withAnswer('a1', heart, at), isNull);
+      expect(round().withAnswer('a1', thumb, at), isNull);
+      // What they write afterwards is still their answer.
+      final answered = round().withAnswer(
+        'a1',
+        'HELP',
+        at.add(const Duration(minutes: 1)),
+      )!;
+      expect(answered.people.first.reply, RuokReply.help);
     });
 
     test('something written before the question is not an answer', () {

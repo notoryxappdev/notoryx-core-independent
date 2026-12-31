@@ -597,8 +597,9 @@ final checkInWatchdogProvider = Provider<void>((ref) {
       reminded = true;
       if (target != null &&
           radioKey != null &&
-          // The phone may have shown its own copy of this reminder already.
-          !(await notifier.showing()).contains(checkInReminderId)) {
+          // The phone may have shown its own copy of this reminder already,
+          // and one that was swiped away isn't shown a second time.
+          !await checkInReminderShown(ref, due)) {
         await takeBackCheckInAlarm(ref);
         final chat = await chatLinkFor(
           ref.read(storeProvider),
@@ -617,6 +618,7 @@ final checkInWatchdogProvider = Provider<void>((ref) {
           kind: AlertKind.safety,
           radioKey: radioKey,
         );
+        await noteCheckInReminded(ref, due);
       }
     }
     if (s.alertOnMiss && !now.isBefore(due.add(grace))) {

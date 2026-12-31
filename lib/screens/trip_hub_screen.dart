@@ -135,11 +135,13 @@ class _TripCardState extends ConsumerState<_TripCard> {
     final l10n = context.l10n;
     setState(() => _busy = true);
     try {
+      // Taken before anything is waited for: the page may be gone by then.
+      final trip = ref.read(tripControllerProvider(widget.radioKey));
       final checks = await ref.read(
         tripReadinessCheckProvider(widget.radioKey),
       )();
-      ref.invalidate(tripReadinessProvider(widget.radioKey));
       if (!mounted) return;
+      ref.invalidate(tripReadinessProvider(widget.radioKey));
       if (checks.any((c) => c.blocker)) {
         await showDialog<void>(
           context: context,
@@ -183,7 +185,7 @@ class _TripCardState extends ConsumerState<_TripCard> {
         if (choice == _StartChoice.review) widget.onReview();
         if (choice != _StartChoice.start) return;
       }
-      await ref.read(tripControllerProvider(widget.radioKey)).start();
+      await trip.start();
       if (mounted) showNotice(context, l10n.tripLogStarted);
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -667,7 +669,9 @@ class _RuokCardState extends ConsumerState<_RuokCard> {
               spacing: Gap.sm,
               runSpacing: Gap.xs,
               children: [
-                if (round != null && round.toAskAgain(now).isNotEmpty)
+                // Only people still on the trip are asked again.
+                if (round != null &&
+                    round.toAskAgain(now).any(roster.contains))
                   FilledButton.tonal(
                     key: const ValueKey('ruok-again'),
                     onPressed: canAsk ? () => _ask(again: true) : null,
