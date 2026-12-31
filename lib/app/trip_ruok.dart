@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/data.dart';
 import '../radio/radio.dart';
 import 'automated_text.dart';
+import 'calls_for_help.dart';
 import 'collected.dart';
 import 'connection.dart';
 import 'language.dart';
@@ -57,6 +58,7 @@ const _notWords = {'no', 'not', 'dont', "don't", 'without'};
 /// `@[Name] OK`. That name is no part of the answer and is left out.
 RuokReply classifyRuokReply(String text) {
   final said = parseReply(text.trim())?.text ?? text;
+  if (isCallForHelp(said)) return RuokReply.help;
   final lower = said.trim().toLowerCase();
   final words = [for (final m in RegExp(r"[a-z']+").allMatches(lower)) m[0]!];
   bool callsForHelp() {

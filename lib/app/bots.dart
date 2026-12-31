@@ -9,11 +9,13 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/data.dart';
+import '../radio/protocol/emergency_text.dart';
 import 'auto_send.dart';
 import 'automated_text.dart';
 import 'blocking.dart';
 import 'bot_commands.dart';
 import 'area_messages.dart';
+import 'calls_for_help.dart';
 import 'chat_send.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
@@ -176,12 +178,15 @@ String? moveBotChannels(String? raw, String radioKey) {
 
 /// Whether [text] is SOS or check-in traffic, or asks whether someone is OK.
 /// A bot must never answer it: any reply tells the sender's app that a
-/// person has answered.
+/// person has answered. That goes for every emergency message, drills too.
 bool isSafetyTraffic(String text) =>
     text.toLowerCase().contains(ruokQuestion.toLowerCase()) ||
     RegExp(r'\bsos\b', caseSensitive: false).hasMatch(text) ||
     text.startsWith('Check-in:') ||
-    text.startsWith('Missed check-in');
+    text.startsWith('Missed check-in') ||
+    isCallForHelp(text) ||
+    EmergencyText.parse(text) != null ||
+    EmergencyText.looksCutShort(text);
 
 /// Decides what to reply, and remembers what it has sent.
 final class BotEngine {

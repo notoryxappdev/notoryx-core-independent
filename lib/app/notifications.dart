@@ -15,9 +15,11 @@ import '../radio/protocol/open_check_in.dart';
 import 'app_lock.dart';
 import 'blocking.dart';
 import 'busy_channels.dart';
+import 'calls_for_help.dart';
 import 'collected.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
+import 'emergency_words.dart';
 import 'gifs.dart';
 import 'heard_twice.dart';
 import 'language.dart';
@@ -25,7 +27,6 @@ import 'message_filters.dart';
 import 'notification_replies.dart';
 import 'radios.dart';
 import 'safety.dart';
-import 'spam_filter.dart';
 
 /// A chat to open, carried by a notification.
 typedef ChatLink = ({String thread, String title, bool isChannel});
@@ -687,7 +688,8 @@ class _MessageAlerts {
     // Someone asking for help through another app is told even in a
     // muted channel.
     final help = asCall && openCheckInNeedsHelp(message.body);
-    final urgent = mentioned || mentionsSos(message.body) || help;
+    final sos = raisesSosAlarm(message.body);
+    final urgent = mentioned || sos || help;
     final wanted = await _store.alertsFor(chat.radioKey, chat.thread);
     if (wanted == ChatAlerts.none && !help) return null;
     if (wanted == ChatAlerts.mentions && !urgent) return null;
@@ -695,9 +697,7 @@ class _MessageAlerts {
     // send one, so it does that once in a while and not for every copy.
     final quiet =
         wanted == ChatAlerts.none ||
-        (wanted == ChatAlerts.mentions &&
-            !mentioned &&
-            !mentionsSos(message.body));
+        (wanted == ChatAlerts.mentions && !mentioned && !sos);
     if (help && quiet && !_helpMayBreakQuiet(chat)) return null;
     return (mentioned: mentioned, urgent: urgent);
   }
@@ -784,11 +784,13 @@ class _MessageAlerts {
               : '${chat.title}$on',
           body: [
             if (count != null) l10n.notifyNewPosts(count),
+            // How serious it says it is, or that it is a drill.
+            if (!locked) ?emergencyWords(l10n, message.body),
             if (!locked) says else if (count == null) l10n.newMessageHidden,
             ?note,
           ].join('\n'),
           chat: chat,
-          kind: mentionsSos(message.body) || openCheckInNeedsHelp(message.body)
+          kind: isCallForHelp(message.body)
               ? AlertKind.safety
               : mentioned
               ? AlertKind.mention

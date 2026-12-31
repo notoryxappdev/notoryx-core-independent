@@ -185,6 +185,32 @@ void main() {
       expect(notifier.shown, hasLength(2));
     });
 
+    test('an emergency message alerts like an SOS, a drill doesn’t', () async {
+      await store.setAlerts(key, trail, ChatAlerts.mentions);
+      await receive([
+        channelMessageFrame('Ridge: MECP/0/M01 at the ford', channel: 1),
+        channelMessageFrame('Ridge: MECP/0/D01 practice', channel: 1),
+        channelMessageFrame('Ridge: MECP/3/R01 all well', channel: 1),
+        channelMessageFrame('Ridge: say MECP/0/M01 for help', channel: 1),
+      ]);
+      final alert = notifier.shown.single;
+      expect(alert.kind, AlertKind.safety);
+      expect(
+        alert.body,
+        'Emergency message: mayday, the most serious kind\n'
+        'Ridge: MECP/0/M01 at the ford',
+      );
+      // With all alerts on, a drill comes as an ordinary post that says so.
+      await store.setAlerts(key, trail, ChatAlerts.all);
+      await receive([
+        channelMessageFrame('Ridge: MECP/1/D02 practice', channel: 1),
+        channelMessageFrame('Ridge: mayday on the radio', channel: 1),
+      ]);
+      expect(notifier.shown[1].kind, AlertKind.channel);
+      expect(notifier.shown[1].body, startsWith('Marked as a drill.'));
+      expect(notifier.shown[2].kind, AlertKind.channel);
+    });
+
     test('a chat set to none stays silent, even for an SOS', () async {
       await store.setAlerts(key, trail, ChatAlerts.none);
       await receive([

@@ -42,12 +42,14 @@ import '../app/shared_items.dart';
 import '../app/team_tracking.dart' show parseTeamPost;
 import '../data/data.dart';
 import '../radio/protocol/colour_photo.dart' show anyPhotoIdIn;
+import '../radio/protocol/emergency_text.dart';
 import '../radio/radio.dart';
 import '../theme/core_palette.dart';
 import 'area_messages_screen.dart' show areaKmLabel;
 import 'chat_alerts.dart';
 import 'corridor_send.dart';
 import 'delivery_help.dart';
+import 'emergency_label.dart';
 import 'path_map_screen.dart' show MessagePathScreen;
 import 'gif_picker.dart';
 import 'gif_view.dart';
@@ -877,7 +879,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final channel = message.kind == MessageKind.channel;
     // Channel posts are blocked and reported by the name in front of them.
     final named = !channel || (message.senderName ?? '').trim().isNotEmpty;
-    final isPhoto = anyPhotoIdIn(message.body) != null;
+    // An emergency message is shown as text, whatever else is in it.
+    final isPhoto =
+        anyPhotoIdIn(message.body) != null &&
+        EmergencyText.parse(message.body) == null;
     final isPicture = isPhoto || gifIdIn(message.body) != null;
     final action = await showMessageActions(
       context,
@@ -903,7 +908,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         ],
         if (incoming) MessageAction.markUnread else MessageAction.details,
         if (channel) MessageAction.path,
-        if (incoming && channel && !mentionsSos(message.body))
+        if (incoming && channel && !neverHidden(message.body))
           MessageAction.hideAsSpam,
         if (incoming && named) ...[MessageAction.report, MessageAction.block],
         MessageAction.delete,
@@ -1832,7 +1837,9 @@ class _Bubble extends StatelessWidget {
                             name: quoted.name,
                             body: previewText(quoted.body),
                           ),
-                        if (anyPhotoIdIn(body) != null)
+                        if (EmergencyText.parse(message.body) != null)
+                          LinkedText(body)
+                        else if (anyPhotoIdIn(body) != null)
                           MeshPhotoView(
                             caption: body,
                             thread: message.thread,
@@ -1844,6 +1851,7 @@ class _Bubble extends StatelessWidget {
                           TeamPositionLine(body: body)
                         else
                           LinkedText(body),
+                        EmergencyLabel(message.body, mine: mine),
                         if (!mine) OpenCheckInLabel(body),
                         if (isSarnegMessage(body))
                           SarnegDecodeLine(

@@ -12,6 +12,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/data.dart';
+import '../radio/protocol/emergency_text.dart';
 import '../radio/protocol/packet_header.dart';
 import '../radio/radio.dart';
 import 'connection.dart';
@@ -23,8 +24,15 @@ import '../radio/protocol/region_scope.dart';
 /// How long to wait for a repeater to pass the SOS on before relaying.
 const sosRelayWait = Duration(seconds: 8);
 
-/// Whether [body] is an SOS this app sends ("SOS - ..." or "SOS (2) - ...").
-bool isSosPost(String body) => RegExp(r'^SOS( \(\d+\))? - ').hasMatch(body);
+/// Whether [body] is worth relaying: an SOS this app sends ("SOS - ..." or
+/// "SOS (2) - ..."), or a mayday or urgent message in the emergency format.
+/// Stricter than what raises an alarm, since each one costs airtime: a post
+/// that only talks about an SOS stays out.
+bool isSosPost(String body) =>
+    _ownSos.hasMatch(body) ||
+    (EmergencyText.parse(body)?.callsForHelp ?? false);
+
+final _ownSos = RegExp(r'^SOS( \(\d+\))? - ');
 
 final class _Heard {
   _Heard(this.raw, this.at);
