@@ -3039,5 +3039,7 @@
   "chgQuietTitle": "{name} está em silêncio",
   "chgQuietBody": "Não é ouvido há {time}.",
   "chgNearTitle": "Novo repetidor por perto: {name}",
-  "chgNearBody": "Seu rádio o ouviu diretamente pela primeira vez."
+  "chgNearBody": "Seu rádio o ouviu diretamente pela primeira vez.",
+  "wdCutShort": "Interrompido, mas mantido",
+  "wdFromFile": "De um arquivo"
 }

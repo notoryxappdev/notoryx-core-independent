@@ -3039,5 +3039,7 @@
   "chgQuietTitle": "{name} elhallgatott",
   "chgQuietBody": "Nem hallható ennyi ideje: {time}.",
   "chgNearTitle": "Új átjátszó a közelben: {name}",
-  "chgNearBody": "A rádiód először hallotta közvetlenül."
+  "chgNearBody": "A rádiód először hallotta közvetlenül.",
+  "wdCutShort": "Félbeszakadt, de megmaradt",
+  "wdFromFile": "Fájlból"
 }

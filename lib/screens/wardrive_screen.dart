@@ -199,8 +199,8 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> {
     final connected = ref.watch(connectionProvider) is Connected;
     final covered = ref.watch(coverModeProvider);
     final drives = ref.watch(wardrivesProvider).value ?? const [];
-    final settings =
-        ref.watch(wardriveSettingsProvider).value ?? const WardriveSettings();
+    final saved = ref.watch(wardriveSettingsProvider).value;
+    final settings = saved ?? const WardriveSettings();
     final shown = active ?? _shown ?? drives.firstOrNull?.id;
     final data = shown == null
         ? const <DriveData>[]
@@ -212,6 +212,7 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> {
     }.toList()..sort();
     final repeater = repeaters.contains(_repeater) ? _repeater : null;
     final known = ref.watch(knownRepeatersProvider);
+    final metas = ref.watch(wardriveMetasProvider).value ?? const {};
     final actions = [
       IconButton(
         tooltip: l10n.wdGuide,
@@ -234,7 +235,8 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> {
           child: Text(l10n.wardriveIntro),
         ),
         const CoverageShareTile(),
-        if (active == null) _WardriveOptions(settings: settings),
+        if (active == null && saved != null)
+          _WardriveOptions(settings: settings),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: active != null
@@ -324,6 +326,11 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> {
           ListTile(
             selected: d.id == shown,
             title: Text(d.name),
+            subtitle: switch (metas[d.id]) {
+              WardriveMeta(cutShort: true) => Text(l10n.wdCutShort),
+              WardriveMeta(imported: true) => Text(l10n.wdFromFile),
+              _ => null,
+            },
             onTap: () => setState(() {
               _shown = d.id;
               _all = false;

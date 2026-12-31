@@ -3039,5 +3039,7 @@
   "chgQuietTitle": "{name} stíchol",
   "chgQuietBody": "Nepočuť už {time}.",
   "chgNearTitle": "Nový opakovač nablízku: {name}",
-  "chgNearBody": "Vaše rádio ho prvýkrát počulo priamo."
+  "chgNearBody": "Vaše rádio ho prvýkrát počulo priamo.",
+  "wdCutShort": "Prerušená, ale zachovaná",
+  "wdFromFile": "Zo súboru"
 }

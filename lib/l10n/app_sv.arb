@@ -3039,5 +3039,7 @@
   "chgQuietTitle": "{name} har tystnat",
   "chgQuietBody": "Har inte hörts på {time}.",
   "chgNearTitle": "Ny repeater i närheten: {name}",
-  "chgNearBody": "Din radio hörde den direkt för första gången."
+  "chgNearBody": "Din radio hörde den direkt för första gången.",
+  "wdCutShort": "Avbruten, men sparad",
+  "wdFromFile": "Från en fil"
 }

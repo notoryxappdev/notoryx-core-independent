@@ -5171,5 +5171,7 @@
   "@chgQuietBody": {"placeholders": {"time": {"type": "Object"}}},
   "chgNearTitle": "New repeater nearby: {name}",
   "@chgNearTitle": {"placeholders": {"name": {"type": "Object"}}},
-  "chgNearBody": "Your radio heard it directly for the first time."
+  "chgNearBody": "Your radio heard it directly for the first time.",
+  "wdCutShort": "Cut short, but kept",
+  "wdFromFile": "From a file"
 }

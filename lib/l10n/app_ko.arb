@@ -3039,5 +3039,7 @@
   "chgQuietTitle": "{name}이(가) 조용합니다",
   "chgQuietBody": "{time} 동안 들리지 않았습니다.",
   "chgNearTitle": "근처의 새 리피터: {name}",
-  "chgNearBody": "무전기가 처음으로 직접 들었습니다."
+  "chgNearBody": "무전기가 처음으로 직접 들었습니다.",
+  "wdCutShort": "중간에 끊겼지만 보관됨",
+  "wdFromFile": "파일에서 가져옴"
 }

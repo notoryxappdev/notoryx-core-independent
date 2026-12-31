@@ -86,6 +86,7 @@ class RepeaterAlertSettingsNotifier
   );
 
   Future<void> save(RepeaterAlertSettings settings) async {
+    await future; // or reading the old ones would undo this
     state = AsyncData(settings);
     await ref
         .read(storeProvider)

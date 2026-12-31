@@ -23,7 +23,6 @@ import 'channel_regions.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
 import 'language.dart';
-import 'mesh_links.dart' show hashtagSecret;
 import 'network_scan.dart' show networkScanProvider, scanRestoreSetting;
 import 'network_stats_share.dart' show OwnRadio, isOwnPacket, readHeard;
 import 'node_journal.dart' show advertIn;
@@ -377,6 +376,7 @@ class WardriveSettingsNotifier extends AsyncNotifier<WardriveSettings> {
   );
 
   Future<void> save(WardriveSettings settings) async {
+    await future; // or reading the old ones would undo this
     state = AsyncData(settings);
     await ref
         .read(storeProvider)
@@ -392,11 +392,6 @@ Channel? wardriveChannel(List<Channel> channels, String name) =>
 /// Whether pings may go to [c] when the person picks it.
 bool channelForPings(Channel c) =>
     c.slot != 0 && c.name.isNotEmpty && c.name.toLowerCase() != 'public';
-
-/// Whether [c] is the documented channel for this, with its public key.
-bool isWardrivingChannel(Channel c) =>
-    c.name == wardriveChannelName &&
-    listEquals(c.secret, hashtagSecret(wardriveChannelName));
 
 // ---------------------------------------------------------------------------
 // Rules for when to ping and what to leave out.
@@ -656,6 +651,7 @@ class Wardrive extends Notifier<int?> {
     _starting = true;
     try {
       await _recovered;
+      await ref.read(safetyProvider.future);
       final settings = await ref.read(wardriveSettingsProvider.future);
       final connection = ref.read(connectionProvider);
       if (connection is! Connected) return WardriveStart.noRadio;
@@ -672,10 +668,8 @@ class Wardrive extends Notifier<int?> {
       if (settings.mode == WardriveMode.channel ||
           settings.mode == WardriveMode.hybrid) {
         final channel = await _channel(connection, settings.channel);
-        if (channel == null && settings.mode == WardriveMode.channel) {
-          return WardriveStart.noChannel;
-        }
-        if (channel != null && settings.agreedChannel != channel.name) {
+        if (channel == null) return WardriveStart.noChannel;
+        if (settings.agreedChannel != channel.name) {
           return WardriveStart.askChannel;
         }
       }
@@ -1099,6 +1093,27 @@ final wardrivePointsProvider = StreamProvider.family<List<WardrivePoint>, int>((
     return out;
   });
 });
+
+/// What is known about each saved drive as a whole, by its id.
+final wardriveMetasProvider = StreamProvider<Map<int, WardriveMeta>>(
+  (ref) => uncovered(
+    ref,
+    const {},
+    () => ref
+        .watch(storeProvider)
+        .watchSettingsWithPrefix('wardrive.meta:')
+        .map(
+          (all) => {
+            for (final MapEntry(:key, :value) in all.entries)
+              if ((int.tryParse(key), WardriveMeta.decode(value)) case (
+                final id?,
+                final meta?,
+              ))
+                id: meta,
+          },
+        ),
+  ),
+);
 
 final wardrivesProvider = StreamProvider<List<WardriveRow>>((ref) {
   if (ref.watch(coverModeProvider)) return Stream.value(const []);

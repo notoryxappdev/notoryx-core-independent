@@ -3039,5 +3039,7 @@
   "chgQuietTitle": "{name} ist still",
   "chgQuietBody": "Seit {time} nicht gehört.",
   "chgNearTitle": "Neuer Repeater in der Nähe: {name}",
-  "chgNearBody": "Dein Funkgerät hat ihn zum ersten Mal direkt gehört."
+  "chgNearBody": "Dein Funkgerät hat ihn zum ersten Mal direkt gehört.",
+  "wdCutShort": "Unterbrochen, aber behalten",
+  "wdFromFile": "Aus einer Datei"
 }

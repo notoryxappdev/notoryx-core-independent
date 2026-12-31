@@ -3039,5 +3039,7 @@
   "chgQuietTitle": "{name} が沈黙しています",
   "chgQuietBody": "{time}聞こえていません。",
   "chgNearTitle": "近くに新しいリピーター: {name}",
-  "chgNearBody": "無線機が初めて直接受信しました。"
+  "chgNearBody": "無線機が初めて直接受信しました。",
+  "wdCutShort": "途中で終了、記録は保存済み",
+  "wdFromFile": "ファイルから"
 }

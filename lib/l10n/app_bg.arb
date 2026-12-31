@@ -3039,5 +3039,7 @@
   "chgQuietTitle": "{name} мълчи",
   "chgQuietBody": "Не е чут от {time}.",
   "chgNearTitle": "Нов ретранслатор наблизо: {name}",
-  "chgNearBody": "Радиото ви го чу директно за първи път."
+  "chgNearBody": "Радиото ви го чу директно за първи път.",
+  "wdCutShort": "Прекъснат, но запазен",
+  "wdFromFile": "От файл"
 }
