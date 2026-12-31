@@ -136,13 +136,15 @@ void main() {
     await app.tap(keyed('los-add'));
     await app.tap(find.bySemanticsLabel('Sam'));
     await app.tap(find.bySemanticsLabel('Point 1'));
-    expect(status(tester), isNot(startsWith('Not checked yet')));
+    expect(find.text('Sam to Point 1'), findsOneWidget);
+    expect(requests, 1);
     await app.tap(keyed('los-clear'));
     await app.tap(find.widgetWithText(FilledButton, 'Remove'));
-    expect(keyed('los-added-1'), findsNothing);
-    if (keyed('los-status').evaluate().isNotEmpty) {
-      expect(status(tester), startsWith('Not checked yet'));
-    }
+    // The next one has the same name, but nobody asked about it.
+    await app.tap(keyed('los-add'));
+    expect(find.text('Point 1'), findsWidgets);
+    expect(find.text('Sam to Point 1'), findsNothing);
+    expect(requests, 1);
     await app.close();
   });
 
