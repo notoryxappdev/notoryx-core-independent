@@ -23,6 +23,7 @@ import 'channel_directory.dart' show channelCode;
 import 'channel_regions.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
+import 'heard_twice.dart';
 import 'language.dart';
 import 'mesh_links.dart' show publicChannelSecret;
 import 'network_scan.dart' show networkScanProvider;
@@ -1051,6 +1052,15 @@ class Wardrive extends Notifier<int?> {
     final heard = <RxLog>[];
     final sub = connection.sync.heard.listen(heard.add);
     final int sentAt;
+    final now = DateTime.now();
+    // The person's other radios will hear it, and shouldn't show it.
+    ref
+        .read(heardTwiceProvider)
+        .notePing(
+          channel.secret,
+          now.millisecondsSinceEpoch ~/ 1000,
+          wardrivePingText,
+        );
     try {
       sentAt = await connection.sync.postPing(
         channel.slot,
@@ -1060,6 +1070,7 @@ class Wardrive extends Notifier<int?> {
           connection.radio.key,
           channel.slot,
         ),
+        now: now,
       );
       await Future<void>.delayed(listen);
     } finally {

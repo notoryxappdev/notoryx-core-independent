@@ -17,8 +17,13 @@
 ///   for one also listen to [otherRadiosIncomingProvider].
 /// * A radio is known by its key. One that turns out to be here already is
 ///   turned down before anything is stored or taken off it.
+/// * What a radio had kept while no phone was there comes in one go, and
+///   never as news: see collected.dart. That is the same for all of them.
 /// * [RadiosController.switchRefusal] says when changing the radio in use
-///   would break something that is going on, such as an SOS.
+///   would break something that is going on, such as an SOS. When the radio
+///   in use is out of reach there is nothing to break, and an SOS goes on
+///   with the other one.
+/// * Under the cover nothing takes the place of the radio in use by itself.
 /// * When the radio in use is disconnected by hand, a connected one takes
 ///   its place, so that an SOS always has a radio to go out on.
 /// * The list is saved as one setting. If it can't be read there are no
@@ -33,6 +38,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
+import 'collected.dart';
 import 'connection.dart';
 import 'coverage_capture.dart';
 import 'cover_mode.dart';
@@ -76,9 +82,34 @@ final radioStaggerProvider = Provider<Duration>(
 
 /// How long nothing is in use before a connected radio takes the place. Long
 /// enough for the person to connect to another one, or to read why that
-/// didn't work.
-final takeOverDelaysProvider = Provider<({Duration usual, Duration failed})>(
-  (ref) => const (usual: Duration(seconds: 1), failed: Duration(seconds: 8)),
+/// didn't work. While they are choosing, on the page to connect, it is
+/// longer still.
+final takeOverDelaysProvider =
+    Provider<({Duration usual, Duration failed, Duration choosing})>(
+      (ref) => const (
+        usual: Duration(seconds: 1),
+        failed: Duration(seconds: 8),
+        choosing: Duration(minutes: 1),
+      ),
+    );
+
+/// Whether the page to connect to a radio is open.
+final choosingRadioProvider = NotifierProvider<ChoosingRadio, bool>(
+  ChoosingRadio.new,
+);
+
+class ChoosingRadio extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void show(bool open) {
+    if (ref.mounted) state = open;
+  }
+}
+
+/// How long before an "I'm safe" that a radio didn't take is tried again.
+final allClearAgainProvider = Provider<Duration>(
+  (ref) => const Duration(minutes: 1),
 );
 
 /// Why something with the radios can't be done now.
@@ -313,10 +344,16 @@ final class _Place {
   /// Whether it connects by itself.
   bool auto = true;
 
-  RadioLink? link;
-  RadioSession? session;
-  MeshSync? sync;
+  /// The connection it has or is being given.
+  RadioAttempt? attempt;
+  RadioLink? get link => attempt?.link;
+  RadioSession? get session => attempt?.session;
+  MeshSync? get sync => attempt?.sync;
+
   Timer? retry;
+
+  /// Waits to say an "I'm safe" that it couldn't yet.
+  Timer? allClear;
   StreamSubscription<Message>? incoming;
   StreamSubscription<AwayReason?>? awayChanges;
   void Function()? stopOutbox;
@@ -343,7 +380,13 @@ class RadiosController implements OtherRadios {
     _ref.listen(connectionProvider, (_, next) => _onInUse(next));
     _onInUse(_ref.read(connectionProvider));
     // Under the cover nothing new goes out.
-    _ref.listen(coverModeProvider, (_, _) => _places.forEach(_updateOutbox));
+    _ref.listen(coverModeProvider, (_, covered) {
+      _places.forEach(_updateOutbox);
+      if (!covered && _nothingInUse) _takeOverSoon();
+    });
+    _ref.listen(choosingRadioProvider, (_, choosing) {
+      if (!choosing && _nothingInUse) _takeOverSoon();
+    });
     loaded = _load();
   }
 
@@ -360,8 +403,6 @@ class RadiosController implements OtherRadios {
   SavedOther? _lastInUse;
   Timer? _takeOver;
 
-  /// Bluetooth radios connect one after the other.
-  Future<void> _bluetoothTurn = Future.value();
   Future<void> _saving = Future.value();
 
   ConnectionController get _connection =>
@@ -654,55 +695,67 @@ class RadiosController implements OtherRadios {
     }
   }
 
-  Future<RadioLink> _openLink(_Place p, int generation) async {
-    final connector = _ref.read(radioConnectorProvider);
-    if (p.target is! BleTarget) return connector.open(p.target);
-    final before = _bluetoothTurn;
-    final mine = Completer<void>();
-    _bluetoothTurn = mine.future;
+  Future<void> _open(_Place p, int generation) async {
+    final attempts = _ref.read(radioAttemptsProvider);
+    final own = p.attempt = attempts.begin(p.target);
+    bool wanted() => !own.givenUp && _wanted(p, generation);
+    Future<RadioLink>? late;
     try {
-      await before;
-      // The radio in use goes first.
-      if (_closed) throw const _NotWanted();
-      if (_connection.opening case final opening?) {
-        await opening.timeout(const Duration(seconds: 30), onTimeout: () {});
-      }
-      if (!_wanted(p, generation)) throw const _NotWanted();
-      final opened = connector.open(p.target);
-      return await opened.timeout(
-        const Duration(minutes: 1),
-        onTimeout: () {
-          // It may still open. Then nobody is waiting for it.
-          opened.then((link) => link.close()).ignore();
-          throw const LinkClosedException('no answer within a minute');
+      final link = await attempts.open(
+        own,
+        () {
+          final opened = _ref.read(radioConnectorProvider).open(p.target);
+          return opened.timeout(
+            const Duration(minutes: 1),
+            onTimeout: () {
+              late = opened;
+              throw const LinkClosedException('no answer within a minute');
+            },
+          );
         },
+        first: false,
+        wanted: wanted,
       );
-    } finally {
-      mine.complete();
+      if (link == null) return await own.end();
+      own.link = link;
+      if (!wanted()) return await own.end();
+      await _start(p, own, generation);
+    } on Object {
+      if (p.attempt == own) p.attempt = null;
+      if (late case final late?) {
+        // It may still open. Until then the radio counts as taken.
+        unawaited(
+          late
+              .then<void>((link) => own.link = link)
+              .catchError((_) {})
+              .whenComplete(own.end),
+        );
+      } else {
+        try {
+          await own.end();
+        } on Object catch (e) {
+          _log('closing after a failed try: $e');
+        }
+      }
+      rethrow;
     }
   }
 
-  Future<void> _open(_Place p, int generation) async {
-    final link = await _openLink(p, generation);
-    if (!_wanted(p, generation)) {
-      await link.close();
-      return;
-    }
-    p.link = link;
+  Future<void> _start(_Place p, RadioAttempt own, int generation) async {
+    bool wanted() => !own.givenUp && _wanted(p, generation);
+    final link = own.link!;
     unawaited(link.done.then((_) => _onDropped(p, link)));
     // Messages stay on the radio until it's known to be one for this list.
-    final session = p.session = RadioSession(link, autoSyncMessages: false);
-    final sync = p.sync = MeshSync(
+    final session = own.session = RadioSession(link, autoSyncMessages: false);
+    final sync = own.sync = MeshSync(
       session,
       _store,
       judge: _ref.read(messageFiltersProvider).judge,
+      isOwnPing: _ref.read(heardTwiceProvider).isPing,
     );
-    // What came while a radio was away alerts too: here the waits are long.
-    // Not the first time, when all of it is old.
-    if (p.key != null) _listen(p, sync);
     final radio = await sync.start(
       accept: (key) async {
-        if (!_wanted(p, generation)) throw const _NotWanted();
+        if (!wanted()) throw const _NotWanted();
         final elsewhere =
             _inUse(_ref.read(connectionProvider))?.radioKey == key ||
             _places.any((o) => o != p && o.key == key);
@@ -710,19 +763,38 @@ class RadiosController implements OtherRadios {
         session.autoSyncMessages = true;
       },
     );
-    if (!_wanted(p, generation)) {
-      await sync.stop();
-      await session.close();
-      return;
-    }
+    if (!wanted()) return own.end();
     p.key = radio.key;
     p.name = radio.self.name;
     p.state = Connected(radio: radio, sync: sync, target: p.target);
     _log('connected to ${p.name}');
     _attach(p);
     _publish();
+    _ref.read(collectedProvider).add(sync);
+    unawaited(_readOwn(sync));
     if (_nothingInUse) _takeOverSoon();
     await _save();
+  }
+
+  /// Marks a chat read whose only news is what this person's other radios
+  /// sent while [sync]'s was away.
+  Future<void> _readOwn(MeshSync sync) async {
+    try {
+      final own = <String, int>{};
+      final twice = _ref.read(heardTwiceProvider);
+      for (final m in sync.collected.messages) {
+        if (!await twice.isOwn(m)) continue;
+        own.update(m.thread, (n) => n + 1, ifAbsent: () => 1);
+      }
+      final radioKey = sync.radio?.key;
+      if (own.isEmpty || radioKey == null || _closed) return;
+      final unread = await _store.watchUnreadCounts(radioKey).first;
+      for (final MapEntry(key: thread, value: count) in own.entries) {
+        if (unread[thread] == count) await _store.markRead(radioKey, thread);
+      }
+    } on Object catch (e) {
+      _log('own posts: $e');
+    }
   }
 
   void _listen(_Place p, MeshSync sync) =>
@@ -737,6 +809,27 @@ class RadiosController implements OtherRadios {
         _publish();
       });
       _updateOutbox(p);
+      if (p.allClear == null) unawaited(_sayAllClear(p, sync));
+    }
+  }
+
+  /// Has [p] say the "I'm safe" that waits for it, and looks again later
+  /// while it can't.
+  Future<void> _sayAllClear(_Place p, MeshSync sync) async {
+    p.allClear?.cancel();
+    p.allClear = null;
+    try {
+      final waits = await _ref
+          .read(safetyProvider.notifier)
+          .sayWaitingAllClear(sync);
+      if (!waits || _closed || p.sync != sync || !_places.contains(p)) return;
+      p.allClear?.cancel();
+      p.allClear = Timer(
+        _ref.read(allClearAgainProvider),
+        () => unawaited(_sayAllClear(p, sync)),
+      );
+    } on Object catch (e) {
+      _log('all clear: $e');
     }
   }
 
@@ -800,19 +893,17 @@ class RadiosController implements OtherRadios {
 
   Future<void> _teardown(_Place p) async {
     p.retry?.cancel();
+    p.allClear?.cancel();
+    p.allClear = null;
     p.stopOutbox?.call();
     p.stopOutbox = null;
-    final sync = p.sync, session = p.session, link = p.link;
-    p.sync = null;
-    p.session = null;
-    p.link = null;
+    final attempt = p.attempt;
+    p.attempt = null;
     final incoming = p.incoming, away = p.awayChanges;
     p.incoming = null;
     p.awayChanges = null;
     unawaited(away?.cancel());
-    await sync?.stop();
-    await session?.close();
-    await link?.close();
+    await attempt?.giveUp();
     await incoming?.cancel();
   }
 
@@ -835,8 +926,14 @@ class RadiosController implements OtherRadios {
       return RadioRefusal.wardrive;
     }
     if (takeOver) return null;
-    if (_ref.read(safetyProvider).value?.sosActive ?? false) {
-      return RadioRefusal.sos;
+    // With the radio in use out of reach, another one is what an SOS needs.
+    if (state is Connected) {
+      if (_ref.read(safetyProvider).value?.sosActive ?? false) {
+        return RadioRefusal.sos;
+      }
+      if (_ref.read(callingForHelpProvider).underWay) {
+        return RadioRefusal.notReady;
+      }
     }
     if (_ref.read(remoteBusyProvider) ||
         (_ref.exists(fleetBulkProvider) && _ref.read(fleetBulkProvider).busy)) {
@@ -870,7 +967,12 @@ class RadiosController implements OtherRadios {
   }
 
   Future<RadioRefusal?> _switchTo(_Place p, {bool takeOver = false}) async {
-    RadioRefusal? no() => _closed || !_places.contains(p) || p.key == null
+    RadioRefusal? no() =>
+        _closed ||
+            !_places.contains(p) ||
+            p.key == null ||
+            // The person has asked for another one meanwhile.
+            takeOver && !_nothingInUse
         ? RadioRefusal.notReady
         : switchRefusal(takeOver: takeOver);
     if (_switching) return RadioRefusal.notReady;
@@ -879,13 +981,15 @@ class RadiosController implements OtherRadios {
     StreamSubscription<Message>? early;
     try {
       final from = _inUse(_ref.read(connectionProvider));
+      await _save(alsoInUse: from);
+      final safety = await _ref.read(safetyProvider.future);
       final moved = await safetyTargetFor(
         _store,
-        target: _ref.read(safetyProvider).value?.target,
+        target: safety.target,
         from: from?.radioKey ?? _lastInUse?.radioKey,
         to: p.key!,
+        people: safety.sosActive ? safety.tripContacts : const [],
       );
-      await _save(alsoInUse: from);
       if (_closed) return RadioRefusal.notReady;
       // Heard twice for a moment rather than not at all.
       final before = _ref.read(connectionProvider);
@@ -894,7 +998,10 @@ class RadiosController implements OtherRadios {
         early = beforeSync.incoming.listen((m) => _heard(beforeSync, m));
       }
       await _turn();
-      if (no() case final refused?) {
+      final changed =
+          _ref.read(safetyProvider).value?.target != safety.target ||
+          _inUse(_ref.read(connectionProvider))?.radioKey != from?.radioKey;
+      if (changed ? RadioRefusal.notReady : no() case final refused?) {
         await early?.cancel();
         return refused;
       }
@@ -914,21 +1021,19 @@ class RadiosController implements OtherRadios {
         target: p.target,
         radioKey: p.key!,
         radioName: p.name!,
-        link: p.link,
-        session: p.session,
-        sync: p.sync,
+        attempt: p.attempt,
       );
       final hearing = p.incoming;
       unawaited(p.awayChanges?.cancel());
+      p.allClear?.cancel();
       p
-        ..link = null
-        ..session = null
-        ..sync = null
+        ..attempt = null
         ..incoming = null
         ..awayChanges = null;
       final at = _places.indexOf(p);
       _places.removeAt(at);
       _ref.read(radioSwitchesProvider.notifier).count();
+      applySafetyTarget(_ref, moved, to: hand.radioKey);
       final given = _connection.trade(hand);
       if (given != null) {
         _places.insert(at, _placeFor(given, early));
@@ -949,9 +1054,20 @@ class RadiosController implements OtherRadios {
       await _turn();
       await hearing?.cancel();
       if (_closed) return null;
-      await applySafetyTarget(_ref, moved, to: hand.radioKey);
-      await _connection.rememberInUse();
+      try {
+        // Both or neither, or the app could open with the chat of the one
+        // radio and the other one in use.
+        await _ref.read(databaseProvider).transaction(() async {
+          await keepSafetyTarget(_ref, moved);
+          await _connection.rememberInUse();
+        });
+      } on Object catch (e) {
+        _log('could not save the radio in use: $e');
+      }
       await _save();
+      if (!_closed) {
+        unawaited(_ref.read(safetyProvider.notifier).goOnWithSos());
+      }
       return null;
     } finally {
       _switching = false;
@@ -973,12 +1089,11 @@ class RadiosController implements OtherRadios {
       name: given.radioName,
       state: const Disconnected(),
     );
-    final sync = given.sync, radio = sync?.radio;
-    if (given.link case final link? when sync != null && radio != null) {
+    final sync = given.attempt?.sync, radio = sync?.radio;
+    if (given.attempt?.link case final link?
+        when sync != null && radio != null) {
       p
-        ..link = link
-        ..session = given.session
-        ..sync = sync
+        ..attempt = given.attempt
         ..incoming = incoming
         ..state = Connected(radio: radio, sync: sync, target: given.target);
       unawaited(link.done.then((_) => _onDropped(p, link)));
@@ -1008,13 +1123,26 @@ class RadiosController implements OtherRadios {
   void _takeOverSoon({bool failed = false}) {
     if (!_places.any((p) => p.state is Connected)) return;
     final waits = _ref.read(takeOverDelaysProvider);
+    final choosing =
+        _ref.read(choosingRadioProvider) &&
+        !(_ref.read(safetyProvider).value?.sosActive ?? false);
     _takeOver?.cancel();
-    _takeOver = Timer(failed ? waits.failed : waits.usual, _takeTheirPlace);
+    _takeOver = Timer(
+      choosing
+          ? waits.choosing
+          : failed
+          ? waits.failed
+          : waits.usual,
+      _takeTheirPlace,
+    );
   }
 
   /// Puts a connected radio in use when none is.
   Future<void> _takeTheirPlace() async {
     if (_closed || !_nothingInUse) return;
+    // Nobody but the person may show there is another radio. It is looked
+    // at again when the cover comes off.
+    if (_ref.read(coverModeProvider)) return;
     final next = _places.where((p) => p.state is Connected).firstOrNull;
     if (next == null) return;
     final old = _lastInUse;
@@ -1061,7 +1189,7 @@ class RadiosController implements OtherRadios {
       await remove(p.id);
       return false;
     }
-    return await _switchTo(p, takeOver: true) == null;
+    return await _switchTo(p, takeOver: _nothingInUse) == null;
   }
 
   @override

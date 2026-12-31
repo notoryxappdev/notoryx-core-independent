@@ -3941,5 +3941,12 @@
   "mradioRouteDirect": "Direkt erreichbar",
   "mradioRouteVia": "{hops, plural, one{Über {hops} Repeater} other{Über {hops} Repeater}}",
   "mradioKeepAlive": "{connected} von {total} Funkgeräten verbunden",
-  "mradioSafetyMoved": "Dieses Funkgerät ruft jemand anderen oder niemanden zu Hilfe. Tippe zum Prüfen."
+  "mradioSafetyMoved": "Dieses Funkgerät ruft jemand anderen oder niemanden zu Hilfe. Tippe zum Prüfen.",
+  "mradioCollected": "{count, plural, one{{count} Nachricht kam, während dieses Funkgerät nicht verbunden war} other{{count} Nachrichten kamen, während dieses Funkgerät nicht verbunden war}}",
+  "mradioSentAt": "Gesendet um {time}",
+  "mradioSentUnknown": "Wann es gesendet wurde, ist nicht bekannt",
+  "mradioSosOffer": "Das benutzte Funkgerät ist außer Reichweite. Benutze ein anderes, damit dein SOS weitergeht.",
+  "mradioSosUse": "{name} benutzen",
+  "mradioSosNobody": "Dieses Funkgerät hat niemanden und keinen Kanal, an den dein SOS ging, darum kann es hier nicht weitergehen. Wähle, wen du rufst.",
+  "mradioSosElsewhere": "Dein SOS geht mit diesem Funkgerät weiter, aber nicht an alle dieselben Leute. Tippe zum Prüfen."
 }

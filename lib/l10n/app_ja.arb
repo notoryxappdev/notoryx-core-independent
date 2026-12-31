@@ -3941,5 +3941,12 @@
   "mradioRouteDirect": "直接届きます",
   "mradioRouteVia": "{hops, plural, other{リピーター{hops}台を経由}}",
   "mradioKeepAlive": "{total}台中{connected}台の無線機を接続中",
-  "mradioSafetyMoved": "この無線機では助けを呼ぶ相手が異なるか、設定されていません。タップして確認してください。"
+  "mradioSafetyMoved": "この無線機では助けを呼ぶ相手が異なるか、設定されていません。タップして確認してください。",
+  "mradioCollected": "{count, plural, other{この無線機が接続されていない間に{count}件のメッセージが届きました}}",
+  "mradioSentAt": "{time}に送信",
+  "mradioSentUnknown": "送信された時刻は不明です",
+  "mradioSosOffer": "使用中の無線機に届きません。SOSを続けるには別の無線機を使ってください。",
+  "mradioSosUse": "{name}を使う",
+  "mradioSosNobody": "この無線機には、SOSを送った相手もチャンネルもないため、ここでは続けられません。呼ぶ相手を選んでください。",
+  "mradioSosElsewhere": "SOSはこの無線機で続きますが、同じ相手全員には届きません。タップして確認してください。"
 }

@@ -79,6 +79,7 @@ void main() {
         takeOverDelaysProvider.overrideWithValue((
           usual: const Duration(milliseconds: 30),
           failed: const Duration(milliseconds: 60),
+          choosing: const Duration(milliseconds: 400),
         )),
         outboxGapProvider.overrideWithValue(Duration.zero),
         if (updating) updatingFirmwareProvider.overrideWith(_Updating.new),

@@ -14,6 +14,7 @@ import '../app/notification_replies.dart';
 import '../app/notifications.dart';
 import '../app/radio_connector.dart';
 import '../app/radios.dart';
+import '../app/safety.dart';
 import '../app/safety_radios.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
@@ -511,7 +512,11 @@ class SafetyMovedBanner extends ConsumerWidget {
         minTileHeight: 48,
         leading: Icon(Icons.sos, color: colours.onErrorContainer),
         title: Text(
-          context.l10n.mradioSafetyMoved,
+          !(ref.watch(safetyProvider).value?.sosActive ?? false)
+              ? context.l10n.mradioSafetyMoved
+              : ref.watch(callsReachSomeoneProvider)
+              ? context.l10n.mradioSosElsewhere
+              : context.l10n.mradioSosNobody,
           style: TextStyle(color: colours.onErrorContainer),
         ),
         trailing: IconButton(
@@ -523,6 +528,59 @@ class SafetyMovedBanner extends ConsumerWidget {
           ref.read(safetyMovedProvider.notifier).seen();
           unawaited(_open(context, const SafetyScreen()));
         },
+      ),
+    );
+  }
+}
+
+/// Offers another radio while an SOS is on and the one in use is out of
+/// reach, so the SOS can go on. Takes no room otherwise.
+class SosRadioOffer extends ConsumerWidget {
+  const SosRadioOffer({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(connectionProvider);
+    final others = ref
+        .watch(otherRadiosProvider)
+        .where((r) => r.connected)
+        .toList();
+    if (others.isEmpty ||
+        state is Connected ||
+        state is Connecting ||
+        !(ref.watch(safetyProvider).value?.sosActive ?? false) ||
+        ref.watch(coverModeProvider)) {
+      return const SizedBox.shrink();
+    }
+    final l10n = context.l10n;
+    final titles = ref.watch(radioTitlesProvider);
+    final colours = Theme.of(context).colorScheme;
+    return Material(
+      color: colours.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(Gap.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              l10n.mradioSosOffer,
+              style: TextStyle(color: colours.onErrorContainer),
+            ),
+            for (final r in others)
+              Padding(
+                padding: const EdgeInsets.only(top: Gap.sm),
+                child: FilledButton.icon(
+                  key: ValueKey('sos-use-${r.id}'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: () => _use(context, ref, r.id),
+                  icon: const Icon(Icons.sensors),
+                  label: Text(l10n.mradioSosUse(_nameOf(l10n, titles, r))),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

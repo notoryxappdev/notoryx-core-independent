@@ -3941,5 +3941,12 @@
   "mradioRouteDirect": "Közvetlenül elérhető",
   "mradioRouteVia": "{hops, plural, one{{hops} átjátszón át} other{{hops} átjátszón át}}",
   "mradioKeepAlive": "{total} rádióból {connected} csatlakozva",
-  "mradioSafetyMoved": "Ez a rádió mást hív segítségül, vagy senkit. Koppints az ellenőrzéshez."
+  "mradioSafetyMoved": "Ez a rádió mást hív segítségül, vagy senkit. Koppints az ellenőrzéshez.",
+  "mradioCollected": "{count, plural, one{{count} üzenet érkezett, amíg ez a rádió nem volt csatlakoztatva} other{{count} üzenet érkezett, amíg ez a rádió nem volt csatlakoztatva}}",
+  "mradioSentAt": "Elküldve: {time}",
+  "mradioSentUnknown": "Nem tudni, mikor küldték",
+  "mradioSosOffer": "A használt rádió nem érhető el. Használj másikat, hogy az SOS folytatódjon.",
+  "mradioSosUse": "{name} használata",
+  "mradioSosNobody": "Ezen a rádión nincs meg senki és egyik csatorna sem, ahová az SOS ment, ezért itt nem folytatódhat. Válaszd ki, kit hívsz.",
+  "mradioSosElsewhere": "Az SOS ezzel a rádióval folytatódik, de nem mindenkihez, akihez eddig. Koppints az ellenőrzéshez."
 }

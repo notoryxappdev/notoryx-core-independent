@@ -208,7 +208,10 @@ void main() {
       expect(stored.map((m) => m.body), everyElement(text));
 
       final alice = PublicKey(List.filled(32, 1));
-      await store.saveSetting(smazSetting(key, Threads.direct(alice.hex)), 'on');
+      await store.saveSetting(
+        smazSetting(key, Threads.direct(alice.hex)),
+        'on',
+      );
       await sync.sendDirect(alice, text, now: now);
       expect(onAir(), contains(smazWrap(text)));
     });
@@ -219,7 +222,10 @@ void main() {
       await sync.sendChannel(1, text, now: now, compress: false);
       expect(onAir(), contains(text));
       final alice = PublicKey(List.filled(32, 1));
-      await store.saveSetting(smazSetting(key, Threads.direct(alice.hex)), 'on');
+      await store.saveSetting(
+        smazSetting(key, Threads.direct(alice.hex)),
+        'on',
+      );
       await sync.sendDirect(alice, text, now: now, compress: false);
       expect(onAir(), contains(text));
     });

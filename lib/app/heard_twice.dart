@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/data.dart';
+import '../radio/radio.dart';
 import 'connection.dart';
 import 'radios.dart';
 
@@ -53,6 +54,45 @@ class HeardTwice {
   /// How many posts to remember.
   static const _limit = 500;
 
+  /// The wardrive pings sent this run: channel key, time and words. They
+  /// are in no chat, so nothing else knows them.
+  final _pings = <String>{};
+
+  static String _pingKey(List<int> secret, int sentAt, String text) =>
+      '${secret.join(',')}|$sentAt|$text';
+
+  /// Remembers a ping that goes out now, before the other radios can hear it.
+  void notePing(List<int> secret, int sentAt, String text) {
+    _pings.add(_pingKey(secret, sentAt, text));
+    if (_pings.length > _limit) _pings.remove(_pings.first);
+  }
+
+  /// Whether [post], heard by the radio [radioKey], is one of those pings.
+  Future<bool> isPing(String radioKey, ChannelMessage post) async {
+    if (_pings.isEmpty) return false;
+    final secret = (await _store.channels(radioKey))
+        .where((c) => c.slot == post.channel)
+        .firstOrNull
+        ?.secret;
+    if (secret == null) return false;
+    return _bodies(post.senderAndBody.body)
+        .any((body) => _pings.contains(_pingKey(secret, post.timestamp, body)));
+  }
+
+  /// What a post heard as [body] may have said when it was sent. The name
+  /// and the words come as one text, so a name with ": " in it leaves the
+  /// rest of itself in front of the words.
+  static Iterable<String> _bodies(String body) sync* {
+    yield body;
+    for (
+      var at = body.indexOf(': ');
+      at >= 0;
+      at = body.indexOf(': ', at + 1)
+    ) {
+      yield body.substring(at + 2);
+    }
+  }
+
   /// The radio that told of each post, and whether it really did.
   final _told = <String, ({String radioKey, Future<bool> done})>{};
 
@@ -77,7 +117,8 @@ class HeardTwice {
   }
 
   /// Whether another radio of this person sent [message]: it is on that
-  /// radio, in the same channel, with the same words and time.
+  /// radio, in the same channel, with the same words and time. Not by its
+  /// name, which can have changed since it connected.
   Future<bool> isOwn(Message message) async {
     if (_one || message.kind != MessageKind.channel || message.outgoing) {
       return false;
@@ -87,7 +128,6 @@ class HeardTwice {
       for (final r in _ref.read(otherRadiosProvider)) ?r.radioKey,
     }) {
       if (other == message.radioKey) continue;
-      if ((await _store.radio(other))?.name != message.senderName) continue;
       final thread = await sameChatOn(
         _store,
         from: message.radioKey,
@@ -96,9 +136,10 @@ class HeardTwice {
       );
       if (thread == null) continue;
       final recent = await _store.watchThread(other, thread, newest: 100).first;
+      final bodies = _bodies(message.body).toSet();
       if (recent.any(
         (m) =>
-            m.outgoing && m.sentAt == message.sentAt && m.body == message.body,
+            m.outgoing && m.sentAt == message.sentAt && bodies.contains(m.body),
       )) {
         return true;
       }

@@ -3941,5 +3941,12 @@
   "mradioRouteDirect": "Inom direkt räckhåll",
   "mradioRouteVia": "{hops, plural, one{Via {hops} repeater} other{Via {hops} repeatrar}}",
   "mradioKeepAlive": "{connected} av {total} radior anslutna",
-  "mradioSafetyMoved": "Den här radion ropar på hjälp från någon annan, eller ingen. Tryck för att kontrollera."
+  "mradioSafetyMoved": "Den här radion ropar på hjälp från någon annan, eller ingen. Tryck för att kontrollera.",
+  "mradioCollected": "{count, plural, one{{count} meddelande kom in medan den här radion inte var ansluten} other{{count} meddelanden kom in medan den här radion inte var ansluten}}",
+  "mradioSentAt": "Skickat {time}",
+  "mradioSentUnknown": "Det är inte känt när det skickades",
+  "mradioSosOffer": "Radion som används är utom räckhåll. Använd en annan så att ditt SOS fortsätter.",
+  "mradioSosUse": "Använd {name}",
+  "mradioSosNobody": "Den här radion har ingen av de personer eller kanaler som ditt SOS gick till, så det kan inte fortsätta här. Välj vem du ropar på.",
+  "mradioSosElsewhere": "Ditt SOS fortsätter med den här radion, men inte till alla samma personer. Tryck för att kontrollera."
 }

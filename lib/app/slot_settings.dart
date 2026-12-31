@@ -40,7 +40,10 @@ Future<void> moveSlotSettings(MeshStore store) async {
     await store.removeSetting('smaz.$thread');
   }
   if (hasOldBots) {
-    await store.changeSetting(botSetting, (raw) => moveBotChannels(raw, radioKey));
+    await store.changeSetting(
+      botSetting,
+      (raw) => moveBotChannels(raw, radioKey),
+    );
   }
 }
 

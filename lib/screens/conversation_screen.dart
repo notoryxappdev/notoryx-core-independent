@@ -462,7 +462,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
           widget.thread,
           text,
           radioKey: ref.read(radioKeyProvider) ?? '',
-radioName: ref.read(radioNameProvider) ?? '',
+          radioName: ref.read(radioNameProvider) ?? '',
         )) {
           return tooLong();
         }
@@ -766,7 +766,7 @@ radioName: ref.read(radioNameProvider) ?? '',
       widget.thread,
       text,
       radioKey: ref.read(radioKeyProvider) ?? '',
-radioName: ref.read(radioNameProvider) ?? '',
+      radioName: ref.read(radioNameProvider) ?? '',
     )) {
       messenger.showSnackBar(
         SnackBar(content: Text(l10n.thatMessageIsTooLongTo)),
@@ -1287,9 +1287,7 @@ radioName: ref.read(radioNameProvider) ?? '',
 
     final compressed =
         ref
-            .watch(
-              compressedThreadsProvider(ref.watch(radioKeyProvider) ?? ''),
-            )
+            .watch(compressedThreadsProvider(ref.watch(radioKeyProvider) ?? ''))
             .value
             ?.contains(widget.thread) ??
         false;

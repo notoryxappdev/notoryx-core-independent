@@ -3941,5 +3941,12 @@
   "mradioRouteDirect": "Al alcance directo",
   "mradioRouteVia": "{hops, plural, one{Por {hops} repetidor} other{Por {hops} repetidores}}",
   "mradioKeepAlive": "{connected} de {total} radios conectadas",
-  "mradioSafetyMoved": "Esta radio pide ayuda a otra persona, o a nadie. Toca para revisarlo."
+  "mradioSafetyMoved": "Esta radio pide ayuda a otra persona, o a nadie. Toca para revisarlo.",
+  "mradioCollected": "{count, plural, one{Llegó {count} mensaje mientras esta radio no estaba conectada} other{Llegaron {count} mensajes mientras esta radio no estaba conectada}}",
+  "mradioSentAt": "Enviado a las {time}",
+  "mradioSentUnknown": "No se sabe cuándo se envió",
+  "mradioSosOffer": "La radio en uso está fuera de alcance. Usa otra para que tu SOS continúe.",
+  "mradioSosUse": "Usar {name}",
+  "mradioSosNobody": "Esta radio no tiene a ninguna de las personas ni canales a los que fue tu SOS, así que aquí no puede continuar. Elige a quién llamar.",
+  "mradioSosElsewhere": "Tu SOS continúa con esta radio, pero no a todas las mismas personas. Toca para revisarlo."
 }

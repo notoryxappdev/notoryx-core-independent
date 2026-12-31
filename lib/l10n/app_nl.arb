@@ -3941,5 +3941,12 @@
   "mradioRouteDirect": "Direct bereikbaar",
   "mradioRouteVia": "{hops, plural, one{Via {hops} repeater} other{Via {hops} repeaters}}",
   "mradioKeepAlive": "{connected} van {total} radio’s verbonden",
-  "mradioSafetyMoved": "Deze radio roept iemand anders om hulp, of niemand. Tik om te controleren."
+  "mradioSafetyMoved": "Deze radio roept iemand anders om hulp, of niemand. Tik om te controleren.",
+  "mradioCollected": "{count, plural, one{Er kwam {count} bericht binnen terwijl deze radio niet verbonden was} other{Er kwamen {count} berichten binnen terwijl deze radio niet verbonden was}}",
+  "mradioSentAt": "Verzonden om {time}",
+  "mradioSentUnknown": "Wanneer het verzonden is, is niet bekend",
+  "mradioSosOffer": "De radio in gebruik is buiten bereik. Gebruik een andere zodat je SOS doorgaat.",
+  "mradioSosUse": "{name} gebruiken",
+  "mradioSosNobody": "Deze radio heeft niemand en geen kanaal waar je SOS naartoe ging, dus hier kan die niet doorgaan. Kies wie je roept.",
+  "mradioSosElsewhere": "Je SOS gaat door met deze radio, maar niet naar al dezelfde mensen. Tik om te controleren."
 }
