@@ -49,6 +49,7 @@ import 'photo_making.dart' show photoPickerProvider;
 import 'radio_connector.dart';
 import 'repeater_logins.dart';
 import 'rule_web.dart';
+import 'analyzer_server.dart';
 import 'safety.dart';
 import 'sentinel.dart';
 import 'support_file.dart' show supportFileSaverProvider;
@@ -270,6 +271,7 @@ List<Override> demoOverrides(
   // The network.
   areaPresetsFetchProvider.overrideWithValue(() async => null),
   trailClientProvider.overrideWithValue(_noInternet),
+  analyzerClientProvider.overrideWithValue(_noInternet),
   ruleWebClientProvider.overrideWithValue(_noInternet),
   mapAreaClientProvider.overrideWithValue(_noInternet),
   coveragePostProvider.overrideWithValue(

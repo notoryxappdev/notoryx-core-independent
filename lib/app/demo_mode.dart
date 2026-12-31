@@ -95,6 +95,7 @@ const demoHiddenSettings = {
   ...demoHiddenTools,
   'network-stats',
   'observer-reach',
+  'missed-posts',
   'sentinel',
   'coverage-share',
   'updates',

@@ -85,12 +85,13 @@ class MessagePathScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final radioKey = message.radioKey;
-    final key = keyOfMessage(
-      message,
-      radioName: ref.watch(radioNameProvider) ?? '',
-    );
-    final paths = [...?ref.watch(messagePathsProvider(radioKey)).value?[key]]
-      ..sort((a, b) => a.hops.length.compareTo(b.hops.length));
+    final paths = [
+      ...?copiesOf(
+        message,
+        ref.watch(messageCopiesProvider(radioKey)).value ?? const {},
+        radioName: ref.watch(radioNameProvider) ?? '',
+      )?.ways,
+    ]..sort((a, b) => a.hops.length.compareTo(b.hops.length));
     final contacts = ref.watch(contactsProvider(radioKey)).value ?? const [];
     final mine = radioSpot(ref.watch(connectionProvider));
     // A post only says a name, so a place is used only when one person here

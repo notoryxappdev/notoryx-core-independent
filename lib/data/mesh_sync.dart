@@ -575,6 +575,7 @@ class MeshSync {
           );
           await _post(id, plain, message.body, region: region);
         } else {
+          _limitedToArea.add(id);
           await _session.run(
             SendChannelTextInArea(
               channel: slot,
@@ -1392,6 +1393,7 @@ class MeshSync {
       return _send(thread, text, sentAt, limited, false, area: area, (
         id,
       ) async {
+        _limitedToArea.add(id);
         await _sendInArea(limited);
         await _store.markSent(id);
         await _store.forgetAreas([id]);
@@ -1490,6 +1492,12 @@ class MeshSync {
       rethrow;
     }
   }
+
+  /// The posts sent on this connection that were limited to an area.
+  final _limitedToArea = <int>{};
+
+  /// Whether message [id] went out limited to an area on this connection.
+  bool wasLimitedToArea(int id) => _limitedToArea.contains(id);
 
   AreaSupport? _areaSupport;
 

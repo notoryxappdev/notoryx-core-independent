@@ -1208,6 +1208,31 @@ SELECT k FROM asked WHERE short IN (
             ..limit(1))
           .getSingleOrNull();
 
+  /// The posts of your own in [slot] that carry the time [sentAt].
+  Future<List<Message>> ownPostsAt(String radioKey, int slot, int sentAt) =>
+      (_db.select(_db.messages)..where(
+            (m) =>
+                m.radioKey.equals(radioKey) &
+                m.thread.equals(Threads.channel(slot)) &
+                m.sentAt.equals(sentAt) &
+                m.outgoing.equals(true),
+          ))
+          .get();
+
+  /// The newest channel posts that went out from [radioKey], newest first.
+  Stream<List<Message>> watchSentPosts(String radioKey, {int newest = 30}) =>
+      (_db.select(_db.messages)
+            ..where(
+              (m) =>
+                  m.radioKey.equals(radioKey) &
+                  m.kind.equalsValue(MessageKind.channel) &
+                  m.outgoing.equals(true) &
+                  m.status.equalsValue(MessageStatus.sent),
+            )
+            ..orderBy([(m) => OrderingTerm.desc(m.id)])
+            ..limit(newest))
+          .watch();
+
   /// Records who signed message [id], and whether it checked out.
   Future<void> setSignature(int id, String signer, {required bool valid}) =>
       (_db.update(_db.messages)..where((m) => m.id.equals(id))).write(

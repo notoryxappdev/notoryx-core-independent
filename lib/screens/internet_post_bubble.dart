@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
 import '../app/internet_posts.dart';
+import '../app/missed_posts.dart' show notePostDeleted;
 import '../app/safety.dart' show safetyClockProvider;
 import '../l10n/l10n.dart';
 import 'emergency_label.dart';
@@ -87,8 +88,20 @@ class InternetPostBubble extends ConsumerWidget {
                     child: Text(l10n.copyText),
                   ),
                   PopupMenuItem(
-                    onTap: () =>
-                        forgetInternetPosts(store, radioKey, which: post.same),
+                    onTap: () async {
+                      await notePostDeleted(
+                        store,
+                        radioKey,
+                        channel: post.channel,
+                        sentAt: post.sentAt,
+                        body: post.body,
+                      );
+                      await forgetInternetPosts(
+                        store,
+                        radioKey,
+                        which: post.same,
+                      );
+                    },
                     child: Text(l10n.delete),
                   ),
                 ];
