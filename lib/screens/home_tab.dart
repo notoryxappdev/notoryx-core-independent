@@ -22,7 +22,7 @@ import '../widgets/radio_hero_card.dart';
 import 'chats_tab.dart';
 import 'connect_screen.dart';
 import 'connection_log_screen.dart';
-import 'coverage_screen.dart';
+import 'coverage_page.dart';
 import 'getting_started_card.dart';
 import 'manage_actions.dart';
 import 'mesh_health_strip.dart';
@@ -600,7 +600,7 @@ class _FieldTools extends ConsumerWidget {
     final tools = <(IconData, String, Widget)>[
       if (online) ...[
         (Icons.graphic_eq, l10n.noiseFloorHistory, const RadioNoiseScreen()),
-        (Icons.map_outlined, l10n.coverage, const CoverageScreen()),
+        (Icons.map_outlined, l10n.coverage, const CoveragePage()),
         (
           Icons.cell_tower_rounded,
           l10n.nearbyRepeaterTest,

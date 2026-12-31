@@ -161,6 +161,7 @@ class CoverageShareState {
     this.recording = false,
     this.fixStatus = CoverageFixStatus.off,
     this.accuracy,
+    this.position,
     this.targetStatus = const {},
     this.revision = 0,
   });
@@ -183,6 +184,9 @@ class CoverageShareState {
   /// How good the phone's position is, in metres, while recording.
   final double? accuracy;
 
+  /// Where the phone was last while recording.
+  final LatLng? position;
+
   /// The other maps' uploads, by their ids.
   final Map<String, CoverageTargetStatus> targetStatus;
 
@@ -199,6 +203,7 @@ class CoverageShareState {
     bool clearError = false,
     bool? recording,
     ({CoverageFixStatus status, double? accuracy})? fix,
+    LatLng? position,
     Map<String, CoverageTargetStatus>? targetStatus,
     int? revision,
   }) => CoverageShareState(
@@ -211,6 +216,7 @@ class CoverageShareState {
     recording: recording ?? this.recording,
     fixStatus: fix == null ? fixStatus : fix.status,
     accuracy: fix == null ? accuracy : fix.accuracy,
+    position: position ?? this.position,
     targetStatus: targetStatus ?? this.targetStatus,
     revision: revision ?? this.revision,
   );
@@ -531,6 +537,7 @@ class CoverageSharing extends Notifier<CoverageShareState> {
   void _takeFix(CoverageFix f) {
     _fix = f;
     lastFix = f;
+    state = state.copyWith(position: LatLng(f.latitude, f.longitude));
     _updateFixStatus();
   }
 

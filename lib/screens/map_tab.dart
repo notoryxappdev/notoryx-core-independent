@@ -30,6 +30,7 @@ import 'tak_layer.dart';
 import 'traffic_layer.dart';
 import 'packet_log_screen.dart';
 import 'places_layer.dart';
+import 'coverage_page.dart';
 import 'dead_zones_layer.dart';
 import '../app/position.dart';
 import '../app/range_rings.dart';
@@ -318,6 +319,12 @@ class _MapTabState extends ConsumerState<MapTab> {
             : Icons.radio_button_on,
         l10n.wardrive,
         () => push(const WardriveScreen()),
+      ),
+      _MapOption(
+        'map-coverage',
+        Icons.hexagon_outlined,
+        l10n.covPageTitle,
+        () => push(const CoveragePage()),
       ),
       _MapOption(
         'map-track',
