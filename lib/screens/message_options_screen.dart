@@ -12,6 +12,7 @@ import '../widgets/choice_tile.dart';
 import '../widgets/core_nav_bar.dart';
 import '../widgets/core_widgets.dart';
 import 'background_layer.dart';
+import 'read_new_tiles.dart';
 
 const _cardMargin = EdgeInsets.fromLTRB(Gap.lg, 0, Gap.lg, Gap.sm);
 
@@ -35,6 +36,8 @@ class MessageOptionsScreen extends StatelessWidget {
               children: [
                 SectionLabel(l10n.clangTries),
                 const GlassCard(margin: _cardMargin, child: TryCountTiles()),
+                SectionLabel(l10n.clangRead),
+                const GlassCard(margin: _cardMargin, child: ReadNewTiles()),
               ],
             ),
           ),

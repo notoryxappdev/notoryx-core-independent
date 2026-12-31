@@ -263,6 +263,13 @@ final List<SettingEntry> allSettings = [
     (l) => l.clangTriesFlood,
     () => const MessageOptionsScreen(),
   ),
+  SettingEntry.row(
+    'read-new',
+    SettingGroup.chats,
+    Icons.record_voice_over_outlined,
+    (l) => l.clangRead,
+    () => const MessageOptionsScreen(),
+  ),
   SettingEntry.tile(
     'channel-cleanup',
     SettingGroup.chats,

@@ -4099,5 +4099,16 @@
   "clangTriesDetail": "Zalewanie sieci powtarza każdy przekaźnik w zasięgu, więc mniej takich prób zostawia więcej miejsca innym. Bez znanej trasy wiadomość ma tylko zalewanie. Wiadomość o pełnej długości dostaje najwyżej 4 próby, bo przekaźniki odrzucają kolejne jako kopie.",
   "clangTriesSafety": "SOS, meldunki i pytanie, czy ktoś jest cały, zawsze dostają zwykłe 4 i 4.",
   "clangTriesFails": "Jeśli nikt nie potwierdzi wiadomości, po około {seconds} sekundach uznaje się ją za nieudaną, a na długich trasach później.",
-  "clangTriesUsual": "Wróć do zwykłych 4 i 4"
+  "clangTriesUsual": "Wróć do zwykłych 4 i 4",
+  "clangRead": "Czytaj nowe wiadomości na głos",
+  "clangReadDetail": "Tylko gdy aplikacja jest otwarta przed tobą. Uwzględnia, kogo blokujesz, co jest ukryte i co ustawiono dla każdego czatu. Wołanie o pomoc jest czytane jako pierwsze.",
+  "clangReadDirect": "Wiadomości bezpośrednie",
+  "clangReadAll": "Wiadomości bezpośrednie i kanały",
+  "clangReadTry": "Wypróbuj",
+  "clangReadSample": "Tak brzmią nowe wiadomości.",
+  "clangReadNoVoice": "To urządzenie nie ma głosu do czytania. Możesz go dodać w jego ustawieniach.",
+  "clangReading": "Czytanie na głos",
+  "clangSaysIn": "{sender} w {chat} mówi: {body}",
+  "clangSaidLink": "link",
+  "clangSaidPosition": "pozycja"
 }

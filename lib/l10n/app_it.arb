@@ -4099,5 +4099,16 @@
   "clangTriesDetail": "Ogni ripetitore raggiungibile ripete un flooding, quindi usarne meno lascia più spazio agli altri. Senza un percorso noto un messaggio ha solo il flooding. Un messaggio di lunghezza massima ha al massimo 4 tentativi, perché i ripetitori scartano gli altri come copie.",
   "clangTriesSafety": "SOS, check-in e la domanda se qualcuno sta bene hanno sempre i soliti 4 e 4.",
   "clangTriesFails": "Se nessuno conferma un messaggio, risulta non riuscito dopo circa {seconds} secondi, o più tardi su percorsi lunghi.",
-  "clangTriesUsual": "Torna ai soliti 4 e 4"
+  "clangTriesUsual": "Torna ai soliti 4 e 4",
+  "clangRead": "Leggi ad alta voce i nuovi messaggi",
+  "clangReadDetail": "Solo mentre l’app è aperta davanti a te. Rispetta chi hai bloccato, ciò che è nascosto e la scelta di ogni chat. Una richiesta di aiuto viene letta per prima.",
+  "clangReadDirect": "Messaggi diretti",
+  "clangReadAll": "Messaggi diretti e canali",
+  "clangReadTry": "Prova",
+  "clangReadSample": "Ecco come suonano i nuovi messaggi.",
+  "clangReadNoVoice": "Questo dispositivo non ha una voce per leggere. Puoi aggiungerne una nelle sue impostazioni.",
+  "clangReading": "Lettura ad alta voce",
+  "clangSaysIn": "{sender} in {chat} dice: {body}",
+  "clangSaidLink": "link",
+  "clangSaidPosition": "posizione"
 }

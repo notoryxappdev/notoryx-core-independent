@@ -4099,5 +4099,16 @@
   "clangTriesDetail": "플러드는 닿는 모든 리피터가 다시 보내므로 적을수록 다른 사람이 쓸 여유가 늘어납니다. 알려진 경로가 없으면 플러드만 합니다. 최대 길이의 메시지는 많아야 4번 시도합니다. 그 이상은 리피터가 복사본으로 버립니다.",
   "clangTriesSafety": "SOS, 체크인, 괜찮은지 묻는 메시지는 항상 평소대로 4번과 4번입니다.",
   "clangTriesFails": "아무도 확인하지 않으면 약 {seconds}초 뒤, 긴 경로에서는 더 늦게 실패로 처리됩니다.",
-  "clangTriesUsual": "평소의 4번과 4번으로 되돌리기"
+  "clangTriesUsual": "평소의 4번과 4번으로 되돌리기",
+  "clangRead": "새 메시지 소리 내어 읽기",
+  "clangReadDetail": "앱이 화면에 열려 있는 동안에만 읽습니다. 차단한 사람, 숨긴 글, 대화별 설정을 따릅니다. 도움 요청은 가장 먼저 읽습니다.",
+  "clangReadDirect": "개인 메시지",
+  "clangReadAll": "개인 메시지와 채널",
+  "clangReadTry": "들어 보기",
+  "clangReadSample": "새 메시지는 이렇게 들립니다.",
+  "clangReadNoVoice": "이 기기에는 읽어 줄 음성이 없습니다. 기기 설정에서 추가할 수 있습니다.",
+  "clangReading": "읽는 중",
+  "clangSaysIn": "{chat}에서 {sender}: {body}",
+  "clangSaidLink": "링크",
+  "clangSaidPosition": "위치"
 }

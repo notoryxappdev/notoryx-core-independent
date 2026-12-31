@@ -6441,5 +6441,17 @@
   "clangTriesSafety": "SOS, check-ins and asking whether someone is OK always get the usual 4 and 4.",
   "clangTriesFails": "If nobody confirms a message, it counts as failed after about {seconds} seconds, or later over long routes.",
   "@clangTriesFails": {"placeholders": {"seconds": {"type": "int"}}},
-  "clangTriesUsual": "Back to the usual 4 and 4"
+  "clangTriesUsual": "Back to the usual 4 and 4",
+  "clangRead": "Read new messages aloud",
+  "clangReadDetail": "Only while the app is open in front of you. Follows who you blocked, what is hidden and what each chat is set to. A call for help is read first.",
+  "clangReadDirect": "Direct messages",
+  "clangReadAll": "Direct messages and channels",
+  "clangReadTry": "Try it",
+  "clangReadSample": "This is how new messages sound.",
+  "clangReadNoVoice": "This device has no voice to read with. You can add one in its own settings.",
+  "clangReading": "Reading aloud",
+  "clangSaysIn": "{sender} in {chat} says: {body}",
+  "@clangSaysIn": {"placeholders": {"sender": {"type": "String"}, "chat": {"type": "String"}, "body": {"type": "String"}}},
+  "clangSaidLink": "link",
+  "clangSaidPosition": "position"
 }

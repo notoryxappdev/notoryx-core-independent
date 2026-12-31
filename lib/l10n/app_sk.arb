@@ -4099,5 +4099,16 @@
   "clangTriesDetail": "Záplavu zopakuje každý opakovač v dosahu, preto menej záplav necháva viac miesta ostatným. Bez známej trasy má správa len záplavy. Správa plnej dĺžky dostane najviac 4 pokusy, lebo ďalšie opakovače zahodia ako kópie.",
   "clangTriesSafety": "SOS, hlásenia a otázka, či je niekto v poriadku, majú vždy zvyčajné 4 a 4.",
   "clangTriesFails": "Ak správu nikto nepotvrdí, asi po {seconds} sekundách sa považuje za nedoručenú, na dlhých trasách neskôr.",
-  "clangTriesUsual": "Späť na zvyčajné 4 a 4"
+  "clangTriesUsual": "Späť na zvyčajné 4 a 4",
+  "clangRead": "Čítať nové správy nahlas",
+  "clangReadDetail": "Len keď je aplikácia otvorená pred vami. Riadi sa tým, koho blokujete, čo je skryté a čo je nastavené pre každý čet. Volanie o pomoc sa prečíta ako prvé.",
+  "clangReadDirect": "Priame správy",
+  "clangReadAll": "Priame správy a kanály",
+  "clangReadTry": "Vyskúšať",
+  "clangReadSample": "Takto znejú nové správy.",
+  "clangReadNoVoice": "Toto zariadenie nemá hlas na čítanie. Môžete ho pridať v jeho nastaveniach.",
+  "clangReading": "Číta sa nahlas",
+  "clangSaysIn": "{sender} v {chat} hovorí: {body}",
+  "clangSaidLink": "odkaz",
+  "clangSaidPosition": "poloha"
 }

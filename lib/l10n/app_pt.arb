@@ -4099,5 +4099,16 @@
   "clangTriesDetail": "Todo repetidor ao alcance repete uma inundação, então usar menos deixa mais espaço para os outros. Sem rota conhecida, a mensagem só tem as inundações. Uma mensagem de tamanho máximo tem no máximo 4 tentativas, porque os repetidores descartam as demais como cópias.",
   "clangTriesSafety": "SOS, check-ins e a pergunta se alguém está bem sempre têm as 4 e 4 de costume.",
   "clangTriesFails": "Se ninguém confirmar a mensagem, ela conta como falha depois de cerca de {seconds} segundos, ou mais tarde em rotas longas.",
-  "clangTriesUsual": "Voltar às 4 e 4 de costume"
+  "clangTriesUsual": "Voltar às 4 e 4 de costume",
+  "clangRead": "Ler novas mensagens em voz alta",
+  "clangReadDetail": "Só enquanto o app está aberto à sua frente. Respeita quem você bloqueou, o que está oculto e o que foi escolhido para cada conversa. Um pedido de socorro é lido primeiro.",
+  "clangReadDirect": "Mensagens diretas",
+  "clangReadAll": "Mensagens diretas e canais",
+  "clangReadTry": "Experimentar",
+  "clangReadSample": "É assim que soam as novas mensagens.",
+  "clangReadNoVoice": "Este aparelho não tem uma voz para ler. Você pode adicionar uma nas configurações dele.",
+  "clangReading": "Lendo em voz alta",
+  "clangSaysIn": "{sender} em {chat} diz: {body}",
+  "clangSaidLink": "link",
+  "clangSaidPosition": "posição"
 }

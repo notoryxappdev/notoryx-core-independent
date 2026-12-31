@@ -4099,5 +4099,16 @@
   "clangTriesDetail": "范围内的每个中继器都会重复泛洪，所以次数越少，留给别人的空间越多。没有已知路由时只能泛洪。达到最大长度的消息最多尝试 4 次，因为中继器会把更多的当作副本丢弃。",
   "clangTriesSafety": "SOS、签到以及询问某人是否安好始终使用通常的 4 次和 4 次。",
   "clangTriesFails": "如果没有人确认，消息约 {seconds} 秒后视为失败，长路由会更晚。",
-  "clangTriesUsual": "恢复通常的 4 次和 4 次"
+  "clangTriesUsual": "恢复通常的 4 次和 4 次",
+  "clangRead": "朗读新消息",
+  "clangReadDetail": "仅在应用于屏幕上打开时朗读。遵循您屏蔽的人、已隐藏的内容以及每个聊天的设置。求救消息会最先朗读。",
+  "clangReadDirect": "私信",
+  "clangReadAll": "私信和频道",
+  "clangReadTry": "试听",
+  "clangReadSample": "新消息听起来是这样的。",
+  "clangReadNoVoice": "此设备没有可用于朗读的语音。您可以在设备设置中添加。",
+  "clangReading": "正在朗读",
+  "clangSaysIn": "{sender}在{chat}中说：{body}",
+  "clangSaidLink": "链接",
+  "clangSaidPosition": "位置"
 }

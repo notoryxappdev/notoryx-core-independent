@@ -4099,5 +4099,16 @@
   "clangTriesDetail": "Varje repeater inom räckhåll upprepar en flood, så färre lämnar mer plats åt andra. Utan känd rutt har ett meddelande bara flood. Ett meddelande i full längd får högst 4 försök, eftersom repeatrar kastar fler som kopior.",
   "clangTriesSafety": "SOS, incheckningar och frågan om någon är okej får alltid de vanliga 4 och 4.",
   "clangTriesFails": "Om ingen bekräftar ett meddelande räknas det som misslyckat efter ungefär {seconds} sekunder, eller senare på långa rutter.",
-  "clangTriesUsual": "Tillbaka till de vanliga 4 och 4"
+  "clangTriesUsual": "Tillbaka till de vanliga 4 och 4",
+  "clangRead": "Läs upp nya meddelanden",
+  "clangReadDetail": "Bara medan appen är öppen framför dig. Följer vem du har blockerat, vad som är dolt och vad varje chatt är inställd på. Ett rop på hjälp läses först.",
+  "clangReadDirect": "Direktmeddelanden",
+  "clangReadAll": "Direktmeddelanden och kanaler",
+  "clangReadTry": "Prova",
+  "clangReadSample": "Så här låter nya meddelanden.",
+  "clangReadNoVoice": "Den här enheten har ingen röst att läsa med. Du kan lägga till en i dess inställningar.",
+  "clangReading": "Läser upp",
+  "clangSaysIn": "{sender} i {chat} säger: {body}",
+  "clangSaidLink": "länk",
+  "clangSaidPosition": "position"
 }

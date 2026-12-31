@@ -4099,5 +4099,16 @@
   "clangTriesDetail": "Eine Flutung wird von jedem Repeater in Reichweite wiederholt, weniger davon lassen also mehr Platz für andere. Ohne bekannte Route gibt es nur die Flutungen. Eine Nachricht in voller Länge bekommt höchstens 4 Versuche, weil Repeater weitere als Kopien verwerfen.",
   "clangTriesSafety": "SOS, Check-ins und die Frage, ob jemand okay ist, bekommen immer die üblichen 4 und 4.",
   "clangTriesFails": "Bestätigt niemand eine Nachricht, gilt sie nach etwa {seconds} Sekunden als fehlgeschlagen, bei langen Routen später.",
-  "clangTriesUsual": "Zurück zu den üblichen 4 und 4"
+  "clangTriesUsual": "Zurück zu den üblichen 4 und 4",
+  "clangRead": "Neue Nachrichten vorlesen",
+  "clangReadDetail": "Nur solange die App offen vor dir ist. Richtet sich danach, wen du blockiert hast, was ausgeblendet ist und was für jeden Chat eingestellt ist. Ein Hilferuf wird zuerst vorgelesen.",
+  "clangReadDirect": "Direktnachrichten",
+  "clangReadAll": "Direktnachrichten und Kanäle",
+  "clangReadTry": "Ausprobieren",
+  "clangReadSample": "So klingen neue Nachrichten.",
+  "clangReadNoVoice": "Dieses Gerät hat keine Stimme zum Vorlesen. Du kannst in seinen Einstellungen eine hinzufügen.",
+  "clangReading": "Wird vorgelesen",
+  "clangSaysIn": "{sender} in {chat} sagt: {body}",
+  "clangSaidLink": "Link",
+  "clangSaidPosition": "Position"
 }

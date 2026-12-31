@@ -14,7 +14,6 @@ import '../radio/radio.dart';
 import '../radio/protocol/open_check_in.dart';
 import 'alert_choices.dart';
 import 'app_lock.dart';
-import 'blocking.dart';
 import 'busy_channels.dart';
 import 'calls_for_help.dart';
 import 'collected.dart';
@@ -24,10 +23,11 @@ import 'gifs.dart';
 import 'heard_twice.dart';
 import 'language.dart';
 import 'message_filters.dart';
+import 'message_standing.dart';
 import 'notification_replies.dart';
 import 'radios.dart';
+import 'read_new.dart';
 import 'safety.dart';
-import 'spam_filter.dart';
 
 /// A chat to open, carried by a notification.
 typedef ChatLink = ({String thread, String title, bool isChannel});
@@ -676,6 +676,8 @@ class _MessageAlerts {
     if (await twice.isOwn(message)) return;
     final chat = (radioKey: message.radioKey, thread: message.thread);
     if (hiddenReason(message) != null) return;
+    // Also in the chat on screen, and apart from which radio tells of it.
+    unawaited(_ref.read(newMessageReaderProvider)(message, myName: myName));
     if (_onScreen(chat)) return twice.noteRead(message);
     final how = await _wanted(message, myName);
     if (how == null) return;
@@ -699,33 +701,23 @@ class _MessageAlerts {
     String myName, {
     bool asCall = true,
   }) async {
-    final chat = (radioKey: message.radioKey, thread: message.thread);
-    if (hiddenReason(message) != null) return null;
-    if ((await readBlockList(_store)).blocks(message)) return null;
     final choices = await readAlertChoices(_store);
     if (!choices.lets(message.kind) &&
         !(asCall && callsForHelp(message.body))) {
       return null;
     }
-    final mentioned = _ref
-        .read(ownRadioNamesProvider(myName))
-        .any((name) => mentions(message.body, name));
-    // Someone asking for help through another app is told even in a
-    // muted channel.
-    final help = asCall && openCheckInNeedsHelp(message.body);
-    final urgent = mentioned || mentionsSos(message.body) || help;
-    final wanted = await _store.alertsFor(chat.radioKey, chat.thread);
-    if (wanted == ChatAlerts.none && !help) return null;
-    if (wanted == ChatAlerts.mentions && !urgent) return null;
-    // Only the check-in gets this through a quiet channel, and anyone can
-    // send one, so it does that once in a while and not for every copy.
-    final quiet =
-        wanted == ChatAlerts.none ||
-        (wanted == ChatAlerts.mentions &&
-            !mentioned &&
-            !mentionsSos(message.body));
-    if (help && quiet && !_helpMayBreakQuiet(chat)) return null;
-    return (mentioned: mentioned, urgent: urgent, shows: choices.shows);
+    final how = await standingOf(
+      _store,
+      message,
+      names: _ref.read(ownRadioNamesProvider(myName)),
+      asCall: asCall,
+    );
+    if (how == null) return null;
+    // Anyone can send a check-in, so it gets through a quiet channel once in
+    // a while and not for every copy.
+    final chat = (radioKey: message.radioKey, thread: message.thread);
+    if (how.help && how.quiet && !_helpMayBreakQuiet(chat)) return null;
+    return (mentioned: how.mentioned, urgent: how.urgent, shows: choices.shows);
   }
 
   /// When a check-in from another app last alerted in a quiet channel.

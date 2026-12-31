@@ -4099,5 +4099,16 @@
   "clangTriesDetail": "Az elárasztást minden elérhető átjátszó megismétli, ezért a kevesebb több helyet hagy másoknak. Ismert útvonal nélkül csak elárasztás van. A teljes hosszúságú üzenet legfeljebb 4 próbálkozást kap, mert a többit az átjátszók másolatként eldobják.",
   "clangTriesSafety": "Az SOS, a bejelentkezések és a kérdés, hogy valaki jól van-e, mindig a szokásos 4 és 4 próbálkozást kapja.",
   "clangTriesFails": "Ha senki sem igazolja vissza az üzenetet, körülbelül {seconds} másodperc után sikertelennek számít, hosszú útvonalon később.",
-  "clangTriesUsual": "Vissza a szokásos 4 és 4 értékre"
+  "clangTriesUsual": "Vissza a szokásos 4 és 4 értékre",
+  "clangRead": "Új üzenetek felolvasása",
+  "clangReadDetail": "Csak amíg az alkalmazás nyitva van előtted. Figyelembe veszi, kit tiltottál le, mi van elrejtve, és mi van beállítva az egyes csevegéseknél. A segélyhívást olvassa fel először.",
+  "clangReadDirect": "Közvetlen üzenetek",
+  "clangReadAll": "Közvetlen üzenetek és csatornák",
+  "clangReadTry": "Kipróbálás",
+  "clangReadSample": "Így hangzanak az új üzenetek.",
+  "clangReadNoVoice": "Ezen az eszközön nincs hang a felolvasáshoz. A saját beállításaiban adhatsz hozzá egyet.",
+  "clangReading": "Felolvasás",
+  "clangSaysIn": "{sender} ezt mondja itt: {chat}: {body}",
+  "clangSaidLink": "hivatkozás",
+  "clangSaidPosition": "pozíció"
 }

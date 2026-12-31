@@ -36,6 +36,7 @@ import '../app/places.dart' show sharedPlaceName;
 import '../app/position.dart';
 import '../app/radios.dart';
 import '../app/read_aloud.dart';
+import '../app/read_new.dart';
 import '../app/reactions.dart';
 import '../app/translate.dart';
 import '../app/shared_items.dart';
@@ -1073,9 +1074,16 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     try {
-      await ref.read(speakerProvider)(
-        readAloudText(sender, message.body, mine: message.outgoing, l10n: l10n),
-      );
+      await ref
+          .read(readingAloudProvider.notifier)
+          .now(
+            readAloudText(
+              sender,
+              spokenBody(message.body, l10n),
+              mine: message.outgoing,
+              l10n: l10n,
+            ),
+          );
     } on Object {
       messenger.showSnackBar(SnackBar(content: Text(l10n.cantReadAloud)));
     }

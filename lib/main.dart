@@ -50,6 +50,7 @@ import 'screens/conversation_screen.dart';
 import 'screens/demo_layer.dart';
 import 'screens/home_screen.dart';
 import 'screens/radios_screen.dart' show radioRefusalText;
+import 'screens/reading_bar.dart';
 import 'screens/safety_screen.dart';
 import 'widgets/notice.dart';
 import 'app/telemetry_alerts.dart';
@@ -122,7 +123,9 @@ class NotoryxApp extends ConsumerWidget {
       locale: ref.watch(languageProvider).value,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      builder: (_, child) => AppLockGate(child: DemoLayer(child: child!)),
+      builder: (_, child) => AppLockGate(
+        child: DemoLayer(child: ReadingBar(child: child!)),
+      ),
       home: const _RadioGate(),
     );
   }

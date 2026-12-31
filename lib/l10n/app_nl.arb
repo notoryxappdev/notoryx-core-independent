@@ -4099,5 +4099,16 @@
   "clangTriesDetail": "Elke repeater binnen bereik herhaalt een flood, dus minder floods laten meer ruimte voor anderen. Zonder bekende route zijn er alleen floods. Een bericht van volle lengte krijgt hooguit 4 pogingen, omdat repeaters de rest als kopie weggooien.",
   "clangTriesSafety": "SOS, check-ins en de vraag of iemand in orde is krijgen altijd de gebruikelijke 4 en 4.",
   "clangTriesFails": "Als niemand een bericht bevestigt, geldt het na ongeveer {seconds} seconden als mislukt, of later bij lange routes.",
-  "clangTriesUsual": "Terug naar de gebruikelijke 4 en 4"
+  "clangTriesUsual": "Terug naar de gebruikelijke 4 en 4",
+  "clangRead": "Nieuwe berichten voorlezen",
+  "clangReadDetail": "Alleen zolang de app open voor je staat. Houdt rekening met wie je hebt geblokkeerd, wat verborgen is en wat per chat is ingesteld. Een hulproep wordt als eerste voorgelezen.",
+  "clangReadDirect": "Directe berichten",
+  "clangReadAll": "Directe berichten en kanalen",
+  "clangReadTry": "Proberen",
+  "clangReadSample": "Zo klinken nieuwe berichten.",
+  "clangReadNoVoice": "Dit apparaat heeft geen stem om mee voor te lezen. Je kunt er een toevoegen in de eigen instellingen.",
+  "clangReading": "Wordt voorgelezen",
+  "clangSaysIn": "{sender} in {chat} zegt: {body}",
+  "clangSaidLink": "link",
+  "clangSaidPosition": "positie"
 }

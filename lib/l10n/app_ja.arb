@@ -4099,5 +4099,16 @@
   "clangTriesDetail": "フラッドは届く範囲のすべてのリピーターが中継するため、少ないほど他の人が使える余裕が増えます。経路がわからない場合はフラッドだけになります。最大の長さのメッセージは多くても4回です。それ以上はコピーとしてリピーターに捨てられます。",
   "clangTriesSafety": "SOS、チェックイン、無事かどうかの確認は、常に通常の4回と4回です。",
   "clangTriesFails": "誰からも確認が届かない場合、約{seconds}秒後（長い経路ではさらに後）に失敗とみなします。",
-  "clangTriesUsual": "通常の4回と4回に戻す"
+  "clangTriesUsual": "通常の4回と4回に戻す",
+  "clangRead": "新しいメッセージを読み上げる",
+  "clangReadDetail": "アプリを画面に開いている間だけです。ブロックした相手、非表示の投稿、チャットごとの設定に従います。助けを求める連絡は最初に読み上げます。",
+  "clangReadDirect": "ダイレクトメッセージ",
+  "clangReadAll": "ダイレクトメッセージとチャンネル",
+  "clangReadTry": "試す",
+  "clangReadSample": "新しいメッセージはこのように聞こえます。",
+  "clangReadNoVoice": "この端末には読み上げ用の音声がありません。端末の設定で追加できます。",
+  "clangReading": "読み上げ中",
+  "clangSaysIn": "{chat}で{sender}さん：{body}",
+  "clangSaidLink": "リンク",
+  "clangSaidPosition": "位置"
 }

@@ -25,7 +25,15 @@ LatLng? sharedPosition(String body) {
   return LatLng(lat, lon);
 }
 
+/// [body] with [word] in place of every position in it.
+String withoutPositions(String body, String word) =>
+    body.replaceAll(RegExp('(?:📍\\s*)?${_coordinates.pattern}'), word);
+
 final _link = RegExp(r'meshcore://\S+');
+
+/// [body] with [word] in place of every contact or channel link in it.
+String withoutMeshLinks(String body, String word) =>
+    body.replaceAll(_link, word);
 
 /// The first `meshcore://` contact or channel link in [body].
 MeshLink? sharedLink(String body) {

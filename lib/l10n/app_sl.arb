@@ -4099,5 +4099,16 @@
   "clangTriesDetail": "Poplavljanje ponovi vsak repetitor v dosegu, zato ga manj pusti več prostora drugim. Brez znane poti ima sporočilo samo poplavljanje. Sporočilo polne dolžine dobi največ 4 poskuse, ker repetitorji nadaljnje zavržejo kot kopije.",
   "clangTriesSafety": "SOS, javljanja in vprašanje, ali je kdo dobro, imajo vedno običajne 4 in 4.",
   "clangTriesFails": "Če sporočila nihče ne potrdi, po približno {seconds} sekundah velja za neuspelo, na dolgih poteh pozneje.",
-  "clangTriesUsual": "Nazaj na običajne 4 in 4"
+  "clangTriesUsual": "Nazaj na običajne 4 in 4",
+  "clangRead": "Beri nova sporočila na glas",
+  "clangReadDetail": "Samo dokler je aplikacija odprta pred vami. Upošteva, koga ste blokirali, kaj je skrito in kaj je izbrano za vsak klepet. Klic na pomoč se prebere prvi.",
+  "clangReadDirect": "Neposredna sporočila",
+  "clangReadAll": "Neposredna sporočila in kanali",
+  "clangReadTry": "Preizkusi",
+  "clangReadSample": "Tako zvenijo nova sporočila.",
+  "clangReadNoVoice": "Ta naprava nima glasu za branje. Dodate ga lahko v njenih nastavitvah.",
+  "clangReading": "Branje na glas",
+  "clangSaysIn": "{sender} v {chat} pravi: {body}",
+  "clangSaidLink": "povezava",
+  "clangSaidPosition": "položaj"
 }
