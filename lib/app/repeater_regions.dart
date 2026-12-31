@@ -42,22 +42,91 @@ const canadaRegions = [
   'yt',
 ];
 
-/// The commands that add [regions] under [parent], make [home] this
-/// repeater's home region, and save. They only add: nothing is removed or
-/// blocked. [parent] may be null for a flat list.
+/// The longest region name a repeater holds.
+const maxRepeaterRegionNameLength = 29;
+
+/// The most regions a repeater holds.
+const maxRepeaterRegions = 32;
+
+/// Lets posts that carry no region through, or stops them.
+const noRegionName = '*';
+
+/// Stops the repeater passing on posts that carry no region.
+const denyNoRegionCommand = 'region denyf $noRegionName';
+
+/// Writes the region list to the repeater's storage.
+const regionSaveCommand = 'region save';
+
+/// What stops a region setup from being sent.
+enum RegionSetupProblem { nameTooLong, tooMany }
+
+/// Checks the names a setup would put on a repeater: at most 29
+/// characters each and 32 regions in all. Gives the problem and the name
+/// it is about, or null when all is well.
+({RegionSetupProblem problem, String? name})? regionSetupProblem(
+  Iterable<String> names,
+) {
+  final all = {for (final n in names) ?cleanRegionName(n)};
+  for (final n in all) {
+    if (n.length > maxRepeaterRegionNameLength) {
+      return (problem: RegionSetupProblem.nameTooLong, name: n);
+    }
+  }
+  if (all.length > maxRepeaterRegions) {
+    return (problem: RegionSetupProblem.tooMany, name: null);
+  }
+  return null;
+}
+
+/// The commands that set up a repeater's regions, in the order they are
+/// sent. [chain] is a line of regions inside one another, broadest first;
+/// [parent], when given, is broader still. [regions] all go inside the
+/// narrowest of those, or at the top with no chain and no parent.
+///
+/// With [allowFlood] each region is told to pass floods on. [home] and
+/// [defaultRegion] are only sent for a region in this setup.
+/// [denyNoRegion] stops posts that carry no region. The list is saved last.
+/// Nothing is removed. No names give no commands.
 List<String> regionSetupCommands({
   required Iterable<String> regions,
   String? parent,
   String? home,
+  Iterable<String> chain = const [],
+  bool allowFlood = false,
+  String? defaultRegion,
+  bool denyNoRegion = false,
 }) {
-  final top = cleanRegionName(parent);
-  final names = {for (final r in regions) ?cleanRegionName(r)}..remove(top);
-  if (names.isEmpty) return const [];
+  final line = <String>[
+    ?cleanRegionName(parent),
+    for (final c in chain)
+      if (cleanRegionName(c) case final name?) name,
+  ];
+  final nested = <String>[];
+  for (final name in line) {
+    if (!nested.contains(name)) nested.add(name);
+  }
+  final under = nested.lastOrNull;
+  final names = {for (final r in regions) ?cleanRegionName(r)}
+    ..removeAll(nested);
+  // A parent alone is no setup; a chain typed out is.
+  if (names.isEmpty && nested.length < 2 && cleanRegionName(parent) != null) {
+    return const [];
+  }
+  if (names.isEmpty && nested.isEmpty) return const [];
+  final all = [...nested, ...names];
   final homeName = cleanRegionName(home);
+  final defaultName = cleanRegionName(defaultRegion);
   return [
-    if (top != null) 'region put $top',
-    for (final n in names) top == null ? 'region put $n' : 'region put $n $top',
-    if (homeName != null && names.contains(homeName)) 'region home $homeName',
-    'region save',
+    for (final (i, n) in nested.indexed)
+      i == 0 ? 'region put $n' : 'region put $n ${nested[i - 1]}',
+    for (final n in names)
+      under == null ? 'region put $n' : 'region put $n $under',
+    if (allowFlood)
+      for (final n in all) 'region allowf $n',
+    if (homeName != null && all.contains(homeName)) 'region home $homeName',
+    if (defaultName != null && all.contains(defaultName))
+      'region default $defaultName',
+    if (denyNoRegion) denyNoRegionCommand,
+    regionSaveCommand,
   ];
 }

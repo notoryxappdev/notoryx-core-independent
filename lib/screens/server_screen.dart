@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'region_setup_screen.dart';
+import 'repeater_region_switches_card.dart';
 
 import '../app/connection.dart';
 import '../app/risky_commands.dart';
@@ -301,6 +302,8 @@ class _ServerScreenState extends ConsumerState<ServerScreen> {
           if (radioKey != null && !_isRoom) RepeaterRegionsCard(repeater: _key),
           if (radioKey != null && role == ServerRole.admin)
             AccessListCard(radioKey: radioKey, server: _key),
+          if (radioKey != null && role == ServerRole.admin && !_isRoom)
+            RepeaterRegionSwitchesCard(publicKey: widget.node.publicKey),
 
           Card(
             child: ListTile(
@@ -401,8 +404,7 @@ class _ServerScreenState extends ConsumerState<ServerScreen> {
                         onPressed: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (_) => RegionSetupScreen(
-                              send: (c) async =>
-                                  await _sync()?.sendCommand(_key, c),
+                              publicKey: widget.node.publicKey,
                             ),
                           ),
                         ),
