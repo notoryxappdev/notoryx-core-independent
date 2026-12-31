@@ -4064,5 +4064,6 @@
   "mradioSosOffer": "Radion som används är utom räckhåll. Använd en annan så att ditt SOS fortsätter.",
   "mradioSosUse": "Använd {name}",
   "mradioSosNobody": "Den här radion har ingen av de personer eller kanaler som ditt SOS gick till, så det kan inte fortsätta här. Välj vem du ropar på.",
-  "mradioSosElsewhere": "Ditt SOS fortsätter med den här radion, men inte till alla samma personer. Tryck för att kontrollera."
+  "mradioSosElsewhere": "Ditt SOS fortsätter med den här radion, men inte till alla samma personer. Tryck för att kontrollera.",
+  "pingBothWaysHint": "Signal åt båda hållen, ett hopp"
 }

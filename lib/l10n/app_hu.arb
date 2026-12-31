@@ -4064,5 +4064,6 @@
   "mradioSosOffer": "A használt rádió nem érhető el. Használj másikat, hogy az SOS folytatódjon.",
   "mradioSosUse": "{name} használata",
   "mradioSosNobody": "Ezen a rádión nincs meg senki és egyik csatorna sem, ahová az SOS ment, ezért itt nem folytatódhat. Válaszd ki, kit hívsz.",
-  "mradioSosElsewhere": "Az SOS ezzel a rádióval folytatódik, de nem mindenkihez, akihez eddig. Koppints az ellenőrzéshez."
+  "mradioSosElsewhere": "Az SOS ezzel a rádióval folytatódik, de nem mindenkihez, akihez eddig. Koppints az ellenőrzéshez.",
+  "pingBothWaysHint": "Jel mindkét irányban, egy ugrás"
 }

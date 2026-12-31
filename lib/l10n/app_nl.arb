@@ -4064,5 +4064,6 @@
   "mradioSosOffer": "De radio in gebruik is buiten bereik. Gebruik een andere zodat je SOS doorgaat.",
   "mradioSosUse": "{name} gebruiken",
   "mradioSosNobody": "Deze radio heeft niemand en geen kanaal waar je SOS naartoe ging, dus hier kan die niet doorgaan. Kies wie je roept.",
-  "mradioSosElsewhere": "Je SOS gaat door met deze radio, maar niet naar al dezelfde mensen. Tik om te controleren."
+  "mradioSosElsewhere": "Je SOS gaat door met deze radio, maar niet naar al dezelfde mensen. Tik om te controleren.",
+  "pingBothWaysHint": "Signaal in beide richtingen, één sprong"
 }

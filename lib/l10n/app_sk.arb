@@ -4064,5 +4064,6 @@
   "mradioSosOffer": "Používané rádio je mimo dosahu. Použite iné, aby vaše SOS pokračovalo.",
   "mradioSosUse": "Použiť {name}",
   "mradioSosNobody": "Toto rádio nemá nikoho z ľudí ani žiadny z kanálov, kam išlo vaše SOS, preto tu nemôže pokračovať. Vyberte, koho zavolať.",
-  "mradioSosElsewhere": "Vaše SOS pokračuje cez toto rádio, ale nie ku všetkým tým istým ľuďom. Ťuknutím to skontrolujete."
+  "mradioSosElsewhere": "Vaše SOS pokračuje cez toto rádio, ale nie ku všetkým tým istým ľuďom. Ťuknutím to skontrolujete.",
+  "pingBothWaysHint": "Signál oboma smermi, jeden skok"
 }

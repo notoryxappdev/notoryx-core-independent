@@ -23,7 +23,7 @@
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>NOTORYX Core uses Bluetooth to connect to your MeshCore radio.</string>
+	<string>NOTORYX Independent uses Bluetooth to connect to your MeshCore radio.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>NOTORYX Independent uses the camera to scan contact and channel QR codes.</string>
 	<key>NSHumanReadableCopyright</key>

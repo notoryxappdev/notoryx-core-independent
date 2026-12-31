@@ -4064,5 +4064,6 @@
   "mradioSosOffer": "使用中の無線機に届きません。SOSを続けるには別の無線機を使ってください。",
   "mradioSosUse": "{name}を使う",
   "mradioSosNobody": "この無線機には、SOSを送った相手もチャンネルもないため、ここでは続けられません。呼ぶ相手を選んでください。",
-  "mradioSosElsewhere": "SOSはこの無線機で続きますが、同じ相手全員には届きません。タップして確認してください。"
+  "mradioSosElsewhere": "SOSはこの無線機で続きますが、同じ相手全員には届きません。タップして確認してください。",
+  "pingBothWaysHint": "双方向の信号、1ホップ"
 }
