@@ -31,6 +31,7 @@ import '../app/notification_replies.dart';
 import '../app/notifications.dart';
 import '../app/link_preview.dart';
 import '../app/mesh_links.dart';
+import '../app/places.dart' show sharedPlaceName;
 import '../app/position.dart';
 import '../app/read_aloud.dart';
 import '../app/reactions.dart';
@@ -53,6 +54,7 @@ import 'message_box.dart';
 import 'message_status_icon.dart';
 import 'sentinel_screen.dart';
 import 'manage_actions.dart';
+import 'places_screen.dart' show saveSharedPlace;
 import 'position_map_screen.dart';
 import 'quick_messages_screen.dart';
 import 'scheduled_screen.dart';
@@ -1323,6 +1325,19 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                                 ),
                                 null => null,
                               },
+                              onSavePosition: switch (sharedPosition(
+                                message.body,
+                              )) {
+                                final p? => () => saveSharedPlace(
+                                  context,
+                                  p,
+                                  name: sharedPlaceName(
+                                    message.body,
+                                    senderOf(message),
+                                  ),
+                                ),
+                                null => null,
+                              },
                               link: message.outgoing
                                   ? null
                                   : sharedLink(message.body),
@@ -1439,6 +1454,7 @@ class _Bubble extends StatelessWidget {
     this.bookmarked = false,
     this.mentionsMe = false,
     this.onShowPosition,
+    this.onSavePosition,
     this.link,
     this.onAddLink,
   });
@@ -1450,6 +1466,9 @@ class _Bubble extends StatelessWidget {
 
   /// Opens the position this message shares; null when it shares none.
   final VoidCallback? onShowPosition;
+
+  /// Keeps the position this message shares as a waypoint.
+  final VoidCallback? onSavePosition;
 
   /// A contact or channel this message shares, and how to add it.
   final MeshLink? link;
@@ -1633,6 +1652,17 @@ class _Bubble extends StatelessWidget {
                                     ),
                                     label: Text(context.l10n.showOnMap),
                                     onPressed: show,
+                                  ),
+                                if (onSavePosition case final keep?)
+                                  ActionChip(
+                                    avatar: const Icon(
+                                      Icons.add_location_alt_outlined,
+                                      size: 18,
+                                    ),
+                                    label: Text(
+                                      context.l10n.placesSaveAsWaypoint,
+                                    ),
+                                    onPressed: keep,
                                   ),
                                 if (link case final link?)
                                   ActionChip(

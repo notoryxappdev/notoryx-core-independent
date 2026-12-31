@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../app/connection.dart';
+import '../app/places.dart';
 import '../app/track_log.dart';
 import '../data/data.dart';
 import 'map_tab.dart' show mapTilesProvider;
+import 'places_screen.dart' show saveTrackAsRoute;
 import '../l10n/l10n.dart';
 
 final tracksProvider = StreamProvider<List<Track>>(
@@ -158,6 +160,26 @@ class TrackDetailScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(track.name),
         actions: [
+          IconButton(
+            key: const ValueKey('track-save-as-route'),
+            tooltip: context.l10n.placesSaveAsRoute,
+            onPressed: points.length < 2
+                ? null
+                : () => saveTrackAsRoute(
+                    context,
+                    ref,
+                    name: track.name,
+                    points: [
+                      for (final p in points)
+                        PlacePoint(
+                          p.latitude,
+                          p.longitude,
+                          elevation: p.altitude,
+                        ),
+                    ],
+                  ),
+            icon: const Icon(Icons.alt_route),
+          ),
           IconButton(
             tooltip: context.l10n.saveAsGPX,
             onPressed: points.isEmpty ? null : () => _export(context, ref),

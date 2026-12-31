@@ -19,6 +19,7 @@ import 'background_layer.dart';
 import 'backup_screen.dart';
 import 'bots_screen.dart';
 import 'channel_directory_screen.dart';
+import 'checklists_screen.dart';
 import 'community_presets_screen.dart';
 import 'connection_log_screen.dart';
 import 'coverage_screen.dart';
@@ -33,6 +34,7 @@ import 'network_scan_screen.dart';
 import 'node_journal_screen.dart';
 import 'packet_log_screen.dart';
 import 'path_graph_screen.dart';
+import 'places_screen.dart';
 import 'quick_messages_screen.dart';
 import 'radio_console_screen.dart';
 import 'radio_noise_screen.dart';
@@ -160,6 +162,20 @@ final List<ToolEntry> allTools = [
     title: (l) => l.trackLog,
     page: () => const TrackLogScreen(),
     needsRadio: true,
+  ),
+  ToolEntry(
+    id: 'places',
+    section: ToolSection.mapAndField,
+    icon: Icons.place_outlined,
+    title: (l) => l.placesTitle,
+    page: () => const PlacesScreen(),
+  ),
+  ToolEntry(
+    id: 'checklists',
+    section: ToolSection.mapAndField,
+    icon: Icons.checklist,
+    title: (l) => l.checklistTitle,
+    page: () => const ChecklistsScreen(),
   ),
   ToolEntry(
     id: 'zone-alerts',

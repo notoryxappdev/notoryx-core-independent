@@ -19,6 +19,7 @@ import '../radio/radio.dart';
 import '../app/hop_names.dart';
 import '../app/node_look.dart';
 import '../app/path_graph.dart';
+import '../app/places.dart';
 import 'manage_actions.dart';
 import 'node_details.dart';
 import 'map_packs_screen.dart';
@@ -26,6 +27,7 @@ import 'zone_alerts_screen.dart';
 import 'track_log_screen.dart';
 import 'traffic_layer.dart';
 import 'packet_log_screen.dart';
+import 'places_layer.dart';
 import '../app/position.dart';
 import '../app/range_rings.dart';
 import '../app/stale_nodes.dart';
@@ -256,6 +258,7 @@ class _MapTabState extends ConsumerState<MapTab> {
     void push(Widget screen) =>
         Navigator.of(context)
             .push(MaterialPageRoute<void>(builder: (_) => screen));
+    final places = ref.watch(placesLayerProvider).value ?? true;
     return [
       if (radio != null)
         _MapOption(
@@ -269,6 +272,12 @@ class _MapTabState extends ConsumerState<MapTab> {
         rings ? Icons.track_changes : Icons.adjust,
         rings ? l10n.rangeRingsHide : l10n.rangeRingsShow,
         () => _toggleRings(on: !rings, centre: me),
+      ),
+      _MapOption(
+        'map-places-layer',
+        places ? Icons.place : Icons.place_outlined,
+        places ? l10n.placesMapHide : l10n.placesMapShow,
+        () => setPlacesLayer(ref.read(storeProvider), !places),
       ),
       _MapOption(
         'map-packs',
@@ -423,6 +432,7 @@ class _MapTabState extends ConsumerState<MapTab> {
                 ],
               ),
             if (pathLines.isNotEmpty) PolylineLayer(polylines: pathLines),
+            const PlacesLayer(),
             if (rings && me != null)
               RangeRingsLayer(
                 centre: me,
