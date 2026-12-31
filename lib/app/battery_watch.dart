@@ -67,7 +67,8 @@ const batteryAheadOk = Duration(minutes: 10);
 
 /// The battery readings in [samples] (telemetry replies) and [checks]
 /// (status replies), oldest first: the last [batteryKeep] before [now],
-/// none from the future, nothing at or before [clearedAt], at most [batteryMaxReadings].
+/// none from the future, nothing at or before [clearedAt], at most
+/// [batteryMaxReadings].
 List<BatteryReading> batteryReadings({
   required List<TelemetrySample> samples,
   required List<ServerCheck> checks,

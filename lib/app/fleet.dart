@@ -203,12 +203,18 @@ List<int>? newestFirmware(Iterable<FleetRepeater> repeaters) {
   return newest;
 }
 
+/// How far ahead of the clock an answer may be before it counts as one
+/// noted while the clock was wrong.
+const _aheadOk = Duration(minutes: 10);
+
 /// How a repeater with [health] is doing at [now], given the [newest]
 /// firmware on the list.
 FleetStatus fleetStatus(FleetHealth health, DateTime now, {List<int>? newest}) {
   if (health.polledAt == null) return FleetStatus.notPolled;
   final answered = health.answeredAt;
-  if (answered == null || now.difference(answered) > fleetQuietAfter) {
+  if (answered == null ||
+      answered.difference(now) > _aheadOk ||
+      now.difference(answered) > fleetQuietAfter) {
     return FleetStatus.quiet;
   }
   final volts = health.batteryVolts;

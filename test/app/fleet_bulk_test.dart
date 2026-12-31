@@ -500,7 +500,14 @@ void main() {
       expect(row(barn).outcome, FleetBulkOutcome.failed);
       expect(row(barn).canUndo, isFalse);
 
+      // Trying again without getting in settles nothing.
       radio.onCommand = null;
+      radio.logins[creek] = FleetLogin.noAnswer;
+      await runner.retryFailed();
+      expect(row(creek).outcome, FleetBulkOutcome.unsure);
+      expect(row(creek).canUndo, isTrue);
+      radio.logins.clear();
+
       await runner.undo();
       expect(radio.settings[creek]!['advert.interval'], '120');
       expect(row(creek).outcome, FleetBulkOutcome.undone);

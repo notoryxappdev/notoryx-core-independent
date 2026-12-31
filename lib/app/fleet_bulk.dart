@@ -401,11 +401,16 @@ final class FleetBulkRunner {
     final setting = _setting!;
     FleetBulkRow failed(FleetBulkProblem why, [String? reply]) =>
         row._sent(FleetBulkOutcome.failed, problem: why, reply: reply);
+    // One that may have changed before still may have, until it is read.
+    FleetBulkRow notSet(FleetBulkProblem why, [String? reply]) =>
+        row.outcome == FleetBulkOutcome.unsure
+        ? row._sent(FleetBulkOutcome.unsure, problem: why, reply: reply)
+        : failed(why, reply);
     try {
       final problem = await _logIn(row.key);
-      if (problem != null) return failed(problem);
+      if (problem != null) return notSet(problem);
     } on Object {
-      return failed(FleetBulkProblem.other);
+      return notSet(FleetBulkProblem.other);
     }
     String? reply;
     var why = FleetBulkProblem.noAnswer;
@@ -413,13 +418,13 @@ final class FleetBulkRunner {
       reply = await _radio.command(row.key, setting.setCommand(value));
     } on RadioRejected {
       // The radio didn't take it, so it was never sent.
-      return failed(FleetBulkProblem.other);
+      return notSet(FleetBulkProblem.other);
     } on Object {
       why = FleetBulkProblem.other;
     }
     final result = reply == null ? null : parseSetReply(reply);
     if (result != null && !result.ok) {
-      return failed(FleetBulkProblem.refused, reply);
+      return notSet(FleetBulkProblem.refused, reply);
     }
     // Ask again, to see the change took, or whether it did after all.
     final now = await _readBack(row.key);

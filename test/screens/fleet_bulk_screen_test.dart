@@ -338,6 +338,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await settle(tester);
     await tap(tester, key('fleet-bulk-leave'));
+    await settle(tester, 12); // until the page has slid away
     expect(find.byType(FleetBulkScreen), findsNothing);
 
     // The one being asked isn't done: a poll or a new change has to wait.
@@ -356,7 +357,7 @@ void main() {
     // Nobody else was asked, and with no run going there is no question.
     expect(radio.log.where((l) => l.startsWith('login')), hasLength(1));
     await tester.binding.handlePopRoute();
-    await settle(tester);
+    await settle(tester, 20);
     expect(find.byType(FleetBulkScreen), findsNothing);
     await close(tester);
   });

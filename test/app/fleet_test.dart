@@ -80,6 +80,11 @@ void main() {
         FleetStatus.healthy,
       );
       expect(fleetStatus(health(), now, newest: newest), FleetStatus.healthy);
+      // An answer from the future was noted with a wrong clock.
+      expect(
+        fleetStatus(health(), now.subtract(const Duration(days: 30))),
+        FleetStatus.quiet,
+      );
     });
 
     test('low battery is counted per cell', () {
