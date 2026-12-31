@@ -1,12 +1,19 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/widgets.dart' show AppLifecycleState;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:notoryx_core/app/analyzer_server.dart';
+import 'package:notoryx_core/app/connection.dart';
+import 'package:notoryx_core/app/cover_mode.dart';
+import 'package:notoryx_core/app/demo_mode.dart';
 import 'package:notoryx_core/app/internet_posts.dart';
 import 'package:notoryx_core/app/missed_posts.dart';
 import 'package:notoryx_core/app/observer_reach.dart';
+import 'package:notoryx_core/app/safety.dart' show safetyClockProvider;
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/radio/radio.dart';
 
@@ -309,5 +316,95 @@ void main() {
     expect(posts, hasLength(internetPostsMax));
     expect(posts.first.body, 'rare');
     expect(posts.last.body, '349');
+  });
+
+  group('by itself', () {
+    late ProviderContainer container;
+
+    Future<void> settle() async {
+      for (var i = 0; i < 40; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+    }
+
+    void open({bool demo = false}) {
+      container = ProviderContainer(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          radioKeyProvider.overrideWithValue(_key),
+          radioNameProvider.overrideWithValue('Base'),
+          safetyClockProvider.overrideWithValue(() => now),
+          analyzerClientProvider.overrideWithValue(client),
+          if (demo) demoModeProvider.overrideWithValue(true),
+        ],
+      );
+      addTearDown(container.dispose);
+    }
+
+    setUp(() {
+      TestWidgetsFlutterBinding.ensureInitialized()
+          .handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    });
+
+    test('asks once switched on, and stops when switched off', () async {
+      open();
+      container.listen(missedPostsRunnerProvider, (_, _) {});
+      await settle();
+      expect(asked, isEmpty, reason: 'it starts off');
+      const on = MissedPosts(on: true, area: 'AMS');
+      await saveMissedPosts(store, on);
+      await settle();
+      expect(asked, hasLength(1));
+      // Switching it off and on doesn't ask faster.
+      await saveMissedPosts(store, const MissedPosts(area: 'AMS'));
+      await settle();
+      await saveMissedPosts(store, on);
+      await settle();
+      expect(asked, hasLength(1));
+      now = now.add(missedPostsPace);
+      await saveMissedPosts(store, const MissedPosts(area: 'AMS'));
+      await settle();
+      expect(asked, hasLength(1));
+    });
+
+    test('never under the cover', () async {
+      await saveMissedPosts(store, const MissedPosts(on: true, area: 'AMS'));
+      open();
+      container.read(coverModeProvider.notifier).raise();
+      container.listen(missedPostsRunnerProvider, (_, _) {});
+      await settle();
+      expect(asked, isEmpty);
+      container.read(coverModeProvider.notifier).drop();
+      await settle();
+      expect(asked, hasLength(1));
+    });
+
+    test('never in the demo', () async {
+      await saveMissedPosts(store, const MissedPosts(on: true, area: 'AMS'));
+      open(demo: true);
+      container.listen(missedPostsRunnerProvider, (_, _) {});
+      await settle();
+      expect(asked, isEmpty);
+    });
+
+    test('not while the app is out of sight', () async {
+      await saveMissedPosts(store, const MissedPosts(on: true, area: 'AMS'));
+      open();
+      final binding = TestWidgetsFlutterBinding.instance
+        ..handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      container.listen(missedPostsRunnerProvider, (_, _) {});
+      await settle();
+      expect(asked, isEmpty);
+      // The way back, as a phone reports it.
+      for (final state in [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        binding.handleAppLifecycleStateChanged(state);
+      }
+      await settle();
+      expect(asked, hasLength(1));
+    });
   });
 }

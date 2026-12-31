@@ -1,5 +1,6 @@
 // What a chat says about emergency messages, about your own posts being
 // passed on, and about who heard one; and the page for missed posts.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -249,6 +250,30 @@ void main() {
       await hear(tester, app, 'Base: at the hut', m.sentAt);
       expect(find.text('Times heard being passed on: 1'), findsOneWidget);
       expect(find.textContaining('heard nobody'), findsNothing);
+      await app.close();
+    });
+
+    testWidgets('one limited to an area says that instead', (tester) async {
+      final app = await openChat(tester);
+      app.radio.areaLimits = true;
+      // Not waited for: it stores the post while the chat is open.
+      unawaited(
+        app.sync.sendChannel(
+          1,
+          'near me',
+          area: const [AreaCircle(latitude: 35, longitude: -83)],
+        ),
+      );
+      await app.settle();
+      await tester.pump(const Duration(minutes: 1));
+      await app.settle();
+      await tester.longPress(find.text('near me'));
+      await app.settle();
+      await pick(tester, app, 'Delivery details');
+      expect(
+        find.textContaining('This post was limited to an area.'),
+        findsOneWidget,
+      );
       await app.close();
     });
 
