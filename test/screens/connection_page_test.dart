@@ -13,6 +13,7 @@ import 'package:notoryx_core/l10n/l10n.dart';
 import 'package:notoryx_core/radio/radio.dart' show RadioLink;
 import 'package:notoryx_core/screens/connect_screen.dart';
 import 'package:notoryx_core/screens/setup_guide_screen.dart';
+import 'package:notoryx_core/screens/troubleshooting_screen.dart';
 import 'package:notoryx_core/screens/wifi_connect_section.dart';
 
 import '../support/connected_app.dart';
@@ -89,6 +90,31 @@ void main() {
     expect(ended, 0);
     await app.tap(byKey('connection-reconnect'));
     expect(ended, 1);
+    await app.close();
+  });
+
+  testWidgets('a radio that would not connect leads to the checks', (
+    tester,
+  ) async {
+    final app = await ConnectedApp.open(
+      tester,
+      home: (_) => const ConnectScreen(),
+      before: save,
+      overrides: [radioConnectorProvider.overrideWithValue(_Radios())],
+    );
+    await app.setConnected(false);
+    expect(byKey('connection-trouble'), findsNothing);
+    ProviderScope.containerOf(tester.element(find.byType(ConnectScreen)))
+        .read(connectionProvider.notifier)
+        .viewSaved(
+          radioKey: 'ab' * 32,
+          radioName: 'Ridge Relay',
+          error: 'The radio did not answer.',
+        );
+    await app.settle();
+    await app.tap(byKey('connection-trouble'));
+    await app.settle();
+    expect(find.byType(TroubleScreen), findsOneWidget);
     await app.close();
   });
 

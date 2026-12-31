@@ -405,7 +405,7 @@ void main() {
       expect(radio.sentTexts, isEmpty);
       limits.setLimited('screen', null);
       await ping('Barn');
-      expect(radio.sentTexts, ['pong']);
+      expect(radio.sentTexts, ['[auto] pong']);
     });
 
     test('length counts bytes, and a direct chat has its own', () async {

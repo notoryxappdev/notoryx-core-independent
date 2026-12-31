@@ -10,7 +10,9 @@ import '../app/radio_connector.dart';
 import '../app/radio_stats.dart';
 import '../app/saved_radio.dart';
 import '../app/telemetry.dart';
+import '../app/troubleshooting.dart' show Trouble;
 import '../l10n/l10n.dart';
+import 'troubleshooting_screen.dart';
 
 /// How a radio is reached, in words.
 String radioLinkName(AppLocalizations l10n, RadioTarget target) =>
@@ -131,6 +133,15 @@ class RadioConnectionCard extends ConsumerWidget {
                   connectionErrorText(l10n, error),
                   key: const ValueKey('connection-error'),
                   style: TextStyle(color: theme.colorScheme.error),
+                ),
+              ),
+            if (error != null && state is! Connected)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  key: const ValueKey('connection-trouble'),
+                  onPressed: () => openTrouble(context, Trouble.cannotConnect),
+                  child: Text(l10n.trblTitle),
                 ),
               ),
             const SizedBox(height: 8),
