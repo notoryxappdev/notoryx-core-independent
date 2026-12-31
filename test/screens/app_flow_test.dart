@@ -45,6 +45,9 @@ class _FakeConnector implements RadioConnector {
   /// Makes the link each connection gets, like a radio answering again.
   final FakeRadioLink Function() newLink;
   bool failOpen = false;
+
+  /// The one Bluetooth radio that can't be reached.
+  String? failFor;
   final opened = <RadioTarget>[];
 
   @override
@@ -73,7 +76,9 @@ class _FakeConnector implements RadioConnector {
   @override
   Future<RadioLink> open(RadioTarget target) async {
     opened.add(target);
-    if (failOpen) throw const LinkClosedException('radio out of range');
+    if (failOpen || target is BleTarget && target.deviceId == failFor) {
+      throw const LinkClosedException('radio out of range');
+    }
     return newLink();
   }
 }
@@ -223,6 +228,26 @@ void main() {
         MeshStore(db)
             .saveSetting(areaMessagesSetting, '{"on":true,"radius":8}'),
   );
+
+  testWidgets('a switch that fails says so and goes back', (tester) async {
+    await connect(tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(NotoryxApp)),
+    );
+    final name = container.read(radioNameProvider);
+    connector.failFor = 'bb';
+    unawaited(
+      container
+          .read(connectionProvider.notifier)
+          .switchTo(const BleTarget(deviceId: 'bb', label: 'Ridge')),
+    );
+    await settle(tester);
+    expect(find.textContaining('Couldn’t connect to Ridge.'), findsOneWidget);
+    expect(find.textContaining('Going back to $name.'), findsOneWidget);
+    final now = container.read(connectionProvider);
+    expect(((now as Connected).target as BleTarget).deviceId, 'aa');
+    await cleanUp(tester);
+  });
 
   testWidgets('area-limited post on corridor capable firmware', (tester) async {
     final semantics = tester.ensureSemantics();

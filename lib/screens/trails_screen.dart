@@ -16,6 +16,8 @@ import '../app/trail_store.dart';
 import '../l10n/l10n.dart';
 import 'places_layer.dart';
 import 'starting_map.dart';
+import '../app/demo_mode.dart';
+import 'demo_gate.dart';
 
 /// "3.4", for sizes in megabytes.
 String megabytes(int bytes) => (bytes / 1e6).toStringAsFixed(1);
@@ -194,6 +196,7 @@ class _TrailsScreenState extends ConsumerState<TrailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(demoModeProvider)) return const DemoGate();
     final l10n = context.l10n;
     final areas = ref.watch(trailAreasProvider).value ?? const [];
     final scheme = Theme.of(context).colorScheme;

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:notoryx_core/app/auto_send.dart';
+import 'package:notoryx_core/app/battery_level.dart';
 import 'package:notoryx_core/app/blocking.dart';
 import 'package:notoryx_core/app/bots.dart';
 import 'package:notoryx_core/app/chat_send.dart';
@@ -640,6 +641,41 @@ void main() {
     await reads(355);
     expect(notifier.shown.single.body, '10%');
   });
+
+  test(
+    'the battery percent follows the battery type that was chosen',
+    () async {
+      final key = connected.radio.key;
+      await store.saveSetting(
+        ownBatteryTypeSetting(key),
+        BatteryChemistry.lifepo4.id,
+      );
+      await begin([
+        rule([
+          const NotifyAction(text: '{battery}'),
+        ], when: const BatteryCondition(percent: 50)),
+      ]);
+      now = DateTime.now();
+      Future<void> reads(int centivolts) async {
+        await store.saveTelemetry(key, key, [
+          1,
+          116,
+          centivolts >> 8,
+          centivolts & 0xFF,
+        ]);
+        await runner().check();
+        await settle();
+      }
+
+      await reads(345);
+      expect(notifier.shown, isEmpty);
+      // 3.25 V: nearly empty for the usual kind, not for this one.
+      await reads(325);
+      final percent = batteryPercent(3.25, BatteryChemistry.lifepo4);
+      expect(percent, inInclusiveRange(30, 49));
+      expect(notifier.shown.single.body, '$percent%');
+    },
+  );
 
   test('a missed time is logged and not run', () async {
     await begin([

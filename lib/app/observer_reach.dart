@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'connection.dart';
 import 'hop_names.dart' show defaultHopServer;
+import 'demo_mode.dart';
 
 const observerReachSetting = 'observer_reach';
 
@@ -253,6 +254,7 @@ class ReachNotifier extends Notifier<ReachSettings> {
   Future<ReachResult> check(String nodeKey) async {
     final settings = state;
     if (!settings.on) return const ReachOff();
+    if (ref.read(demoModeProvider)) return const ReachFailed();
     if (!RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(nodeKey)) {
       return const ReachFailed();
     }

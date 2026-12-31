@@ -17,6 +17,8 @@ import 'pin_pad.dart' show CoverGate;
 import 'trip_brief_screen.dart';
 import 'trip_log_view.dart';
 import 'trip_plan_screen.dart';
+import '../app/demo_mode.dart';
+import 'demo_gate.dart';
 
 /// A day and a time, short, in the phone's own way of writing them.
 String tripTime(BuildContext context, DateTime t) {
@@ -31,6 +33,7 @@ class TripHubScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(demoModeProvider)) return const DemoGate();
     // The plan, the roster and the log would give the cover away, so this
     // page asks for the real PIN.
     if (ref.watch(coverModeProvider)) return const CoverGate();
@@ -187,6 +190,8 @@ class _TripCardState extends ConsumerState<_TripCard> {
       }
       await trip.start();
       if (mounted) showNotice(context, l10n.tripLogStarted);
+    } on SafetyException catch (e) {
+      if (mounted) showNotice(context, e.message);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

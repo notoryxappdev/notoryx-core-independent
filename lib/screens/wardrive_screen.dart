@@ -18,6 +18,8 @@ import 'coverage_share_screen.dart';
 import 'wardrive_guide_screen.dart';
 import 'wardrive_map.dart';
 import 'wardrive_noise.dart';
+import '../app/demo_mode.dart';
+import 'demo_gate.dart';
 
 export 'wardrive_map.dart' show wardriveColor;
 
@@ -190,6 +192,7 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(demoModeProvider)) return const DemoGate();
     final l10n = context.l10n;
     final active = ref.watch(wardriveProvider);
     final recorder = ref.read(wardriveProvider.notifier);

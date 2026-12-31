@@ -3894,5 +3894,9 @@
   "privWifi": "L’app parla direttamente con l’indirizzo della tua radio. La ricerca interroga i dispositivi della tua rete.",
   "privPhoneTitle": "Parti del tuo telefono",
   "privPhone": "Trovare la posizione e leggere i codici QR usa parti di Android o iOS. Il lettore QR di Google può inviare a Google cifre sull’uso, mai immagini.",
-  "privAutomation": "Una regola può chiamare un indirizzo web che inserisci tu. Riceve il nome della regola, l’ora, la batteria, il nodo e il testo."
+  "privAutomation": "Una regola può chiamare un indirizzo web che inserisci tu. Riceve il nome della regola, l’ora, la batteria, il nodo e il testo.",
+  "demoGateTitle": "Non nella demo",
+  "demoGateBody": "Questa parte usa le tue radio, i tuoi file o le tue impostazioni reali, quindi la demo la lascia fuori.",
+  "demoMapEmpty": "Mappa senza sfondo: la demo non scarica nulla.",
+  "connSwitchFailed": "Impossibile collegarsi a {name}. Si torna a {back}."
 }

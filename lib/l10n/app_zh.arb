@@ -3894,5 +3894,9 @@
   "privWifi": "应用直接与你的电台地址通信。搜索时会询问你网络中的设备。",
   "privPhoneTitle": "手机自带的功能",
   "privPhone": "查找位置和读取二维码会用到 Android 或 iOS 的功能。Google 的二维码读取器可能向 Google 发送使用数据，但绝不发送图片。",
-  "privAutomation": "规则可以调用你输入的网址。它会收到规则名称、时间、电量、节点和文本。"
+  "privAutomation": "规则可以调用你输入的网址。它会收到规则名称、时间、电量、节点和文本。",
+  "demoGateTitle": "演示中不可用",
+  "demoGateBody": "这部分会用到你真实的电台、文件或设置，因此演示不包含它。",
+  "demoMapEmpty": "无地图背景：演示不会下载任何内容。",
+  "connSwitchFailed": "无法连接到 {name}。正在返回 {back}。"
 }

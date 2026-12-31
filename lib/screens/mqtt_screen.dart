@@ -12,6 +12,8 @@ import '../widgets/notice.dart';
 import 'mqtt_feed_screen.dart';
 import 'mqtt_server_screen.dart';
 import 'pin_pad.dart';
+import '../app/demo_mode.dart';
+import 'demo_gate.dart';
 
 /// How a problem with a server is put to the person.
 String mqttProblemText(AppLocalizations l10n, MqttProblem problem) =>
@@ -46,6 +48,7 @@ class MqttScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (ref.watch(coverModeProvider)) return const CoverGate();
+    if (ref.watch(demoModeProvider)) return const DemoGate();
     final l10n = context.l10n;
     final servers = ref.watch(mqttServersProvider).value;
     final full = (servers?.length ?? 0) >= mqttMaxServers;

@@ -6192,5 +6192,19 @@
   "privWifi": "The app talks straight to the address of your radio. Searching asks the devices on your network.",
   "privPhoneTitle": "Parts of your phone",
   "privPhone": "Finding your location and reading QR codes use parts of Android or iOS. Google’s QR reader may send Google figures about its use, never pictures.",
-  "privAutomation": "A rule can call a web address that you enter. It gets the rule’s name, the time, the battery level, the node and the text."
+  "privAutomation": "A rule can call a web address that you enter. It gets the rule’s name, the time, the battery level, the node and the text.",
+  "demoGateTitle": "Not in the demo",
+  "demoGateBody": "This works with your real radios, files or settings, so the demo leaves it out.",
+  "demoMapEmpty": "No map background: the demo downloads nothing.",
+  "connSwitchFailed": "Couldn’t connect to {name}. Going back to {back}.",
+  "@connSwitchFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "back": {
+        "type": "String"
+      }
+    }
+  }
 }

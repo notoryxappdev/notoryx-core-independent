@@ -3894,5 +3894,9 @@
   "privWifi": "Die App spricht direkt mit der Adresse deines Funkgeräts. Die Suche fragt die Geräte in deinem Netzwerk.",
   "privPhoneTitle": "Teile deines Telefons",
   "privPhone": "Standort und QR-Codes nutzen Teile von Android oder iOS. Googles QR-Leser kann Google Zahlen über seine Nutzung senden, nie Bilder.",
-  "privAutomation": "Eine Regel kann eine Webadresse aufrufen, die du eingibst. Sie bekommt den Namen der Regel, die Zeit, den Akkustand, den Knoten und den Text."
+  "privAutomation": "Eine Regel kann eine Webadresse aufrufen, die du eingibst. Sie bekommt den Namen der Regel, die Zeit, den Akkustand, den Knoten und den Text.",
+  "demoGateTitle": "Nicht in der Demo",
+  "demoGateBody": "Das arbeitet mit deinen echten Funkgeräten, Dateien oder Einstellungen. Deshalb lässt die Demo es weg.",
+  "demoMapEmpty": "Kein Kartenhintergrund: Die Demo lädt nichts herunter.",
+  "connSwitchFailed": "Verbindung mit {name} hat nicht geklappt. Es geht zurück zu {back}."
 }

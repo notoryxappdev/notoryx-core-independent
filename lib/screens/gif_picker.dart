@@ -10,6 +10,7 @@ import '../app/gifs.dart';
 import '../l10n/l10n.dart';
 import '../theme/core_palette.dart';
 import 'gif_view.dart';
+import '../app/demo_mode.dart';
 
 /// Helps someone find a GIF and check it. Returns the message that sends it,
 /// or null if they left without one. GIFs have to be on for the check, so
@@ -77,6 +78,7 @@ class _GifSheetState extends State<_GifSheet> {
 
   Future<void> _openSite() async {
     var opened = false;
+    if (inDemo(context)) return setState(() => _siteFailed = true);
     try {
       opened = await launchUrl(
         Uri.https('giphy.com'),

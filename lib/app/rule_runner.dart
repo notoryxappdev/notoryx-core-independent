@@ -308,7 +308,13 @@ class RuleRunner {
     );
     if (age > _ref.read(selfTelemetryIntervalProvider) * 2) return null;
     final volts = batteryVolts(sample);
-    return volts == null ? null : batteryPercent(volts);
+    if (volts == null) return null;
+    return batteryPercent(
+      volts,
+      BatteryChemistry.tryFrom(
+        await _store.setting(ownBatteryTypeSetting(key)),
+      ),
+    );
   }
 
   Future<void> _onAdvert(

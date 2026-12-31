@@ -134,12 +134,18 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
         ),
       );
       if (sure != true) return;
-      await controller.disconnect();
+      _stopScan();
+      return controller.switchTo(target);
     }
-    unawaited(_scan?.cancel());
-    if (mounted) setState(() => _scanning = false);
+    _stopScan();
     controller.stopViewingSaved();
     await controller.connect(target);
+  }
+
+  /// A search still going on would disturb the connection being made.
+  void _stopScan() {
+    unawaited(_scan?.cancel());
+    if (mounted) setState(() => _scanning = false);
   }
 
   @override
@@ -184,7 +190,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                 busy: true,
               ),
           ] else
-            const RadioConnectionCard(),
+            RadioConnectionCard(onConnect: _connect),
           const RadiosSection(),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),

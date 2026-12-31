@@ -11,6 +11,8 @@ import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
 import 'position_map_screen.dart';
+import '../app/demo_mode.dart';
+import 'demo_gate.dart';
 
 /// The time now, again every [teamTickProvider], so ages on screen keep up.
 final teamNowProvider = StreamProvider.autoDispose<DateTime>((ref) async* {
@@ -29,6 +31,7 @@ class TeamTrackingScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(demoModeProvider)) return const DemoGate();
     final l10n = context.l10n;
     final radioKey = ref.watch(radioKeyProvider);
     final members = radioKey == null

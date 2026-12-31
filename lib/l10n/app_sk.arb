@@ -3894,5 +3894,9 @@
   "privWifi": "Aplikácia komunikuje priamo s adresou vášho rádia. Hľadanie sa pýta zariadení vo vašej sieti.",
   "privPhoneTitle": "Časti vášho telefónu",
   "privPhone": "Zistenie polohy a čítanie QR kódov používajú časti Androidu alebo iOS. Čítačka QR od Googlu môže posielať Googlu údaje o používaní, nikdy nie obrázky.",
-  "privAutomation": "Pravidlo môže zavolať webovú adresu, ktorú zadáte. Dostane názov pravidla, čas, stav batérie, uzol a text."
+  "privAutomation": "Pravidlo môže zavolať webovú adresu, ktorú zadáte. Dostane názov pravidla, čas, stav batérie, uzol a text.",
+  "demoGateTitle": "Nie je v ukážke",
+  "demoGateBody": "Toto pracuje s vašimi skutočnými rádiami, súbormi alebo nastaveniami, preto to ukážka vynecháva.",
+  "demoMapEmpty": "Mapa bez pozadia: ukážka nič nesťahuje.",
+  "connSwitchFailed": "Nepodarilo sa pripojiť k {name}. Návrat k {back}."
 }

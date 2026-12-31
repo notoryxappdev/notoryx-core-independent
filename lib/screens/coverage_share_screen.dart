@@ -8,6 +8,8 @@ import '../app/cover_mode.dart';
 import '../app/coverage_sharing.dart';
 import '../l10n/l10n.dart';
 import 'coverage_targets_card.dart';
+import '../app/demo_mode.dart';
+import 'demo_gate.dart';
 
 /// The entry for coverage sharing, for the wardrive screen.
 class CoverageShareTile extends ConsumerWidget {
@@ -224,6 +226,7 @@ class _CoverageShareScreenState extends ConsumerState<CoverageShareScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(demoModeProvider)) return const DemoGate();
     final state = ref.watch(coverageSharingProvider);
     final s = state.settings;
     if (state.loaded && !_mapperLoaded) {

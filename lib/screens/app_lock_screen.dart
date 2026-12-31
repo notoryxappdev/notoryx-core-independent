@@ -10,6 +10,8 @@ import '../l10n/l10n.dart';
 import '../widgets/core_widgets.dart';
 import 'pin_pad.dart';
 import 'safety_screen.dart';
+import '../app/demo_mode.dart';
+import 'demo_gate.dart';
 
 /// Covers the app while it is locked, and asks to unlock at launch.
 class AppLockGate extends ConsumerStatefulWidget {
@@ -232,6 +234,7 @@ class AppLockSettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(demoModeProvider)) return const DemoGate();
     // These settings would show that there is a second PIN.
     if (ref.watch(coverModeProvider)) return const CoverGate();
     final l10n = context.l10n;

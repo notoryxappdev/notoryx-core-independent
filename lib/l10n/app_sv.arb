@@ -3894,5 +3894,9 @@
   "privWifi": "Appen pratar direkt med adressen till din radio. Sökningen frågar enheterna i ditt nätverk.",
   "privPhoneTitle": "Delar av din telefon",
   "privPhone": "Att hitta din plats och läsa QR-koder använder delar av Android eller iOS. Googles QR-läsare kan skicka siffror om användningen till Google, aldrig bilder.",
-  "privAutomation": "En regel kan anropa en webbadress som du anger. Den får regelns namn, tiden, batterinivån, noden och texten."
+  "privAutomation": "En regel kan anropa en webbadress som du anger. Den får regelns namn, tiden, batterinivån, noden och texten.",
+  "demoGateTitle": "Finns inte i demon",
+  "demoGateBody": "Det här använder dina riktiga radior, filer eller inställningar, så demon utelämnar det.",
+  "demoMapEmpty": "Ingen kartbakgrund: demon laddar inte ner något.",
+  "connSwitchFailed": "Det gick inte att ansluta till {name}. Går tillbaka till {back}."
 }

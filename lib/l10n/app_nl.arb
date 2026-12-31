@@ -3894,5 +3894,9 @@
   "privWifi": "De app praat rechtstreeks met het adres van je radio. Zoeken vraagt het aan de apparaten in je netwerk.",
   "privPhoneTitle": "Onderdelen van je telefoon",
   "privPhone": "Je locatie vinden en QR-codes lezen gebruikt onderdelen van Android of iOS. De QR-lezer van Google kan Google cijfers over het gebruik sturen, nooit beelden.",
-  "privAutomation": "Een regel kan een webadres aanroepen dat jij invult. Dat krijgt de naam van de regel, de tijd, het batterijniveau, de node en de tekst."
+  "privAutomation": "Een regel kan een webadres aanroepen dat jij invult. Dat krijgt de naam van de regel, de tijd, het batterijniveau, de node en de tekst.",
+  "demoGateTitle": "Niet in de demo",
+  "demoGateBody": "Dit werkt met je echte radio’s, bestanden of instellingen. Daarom laat de demo het weg.",
+  "demoMapEmpty": "Geen kaartachtergrond: de demo downloadt niets.",
+  "connSwitchFailed": "Verbinden met {name} is niet gelukt. Terug naar {back}."
 }

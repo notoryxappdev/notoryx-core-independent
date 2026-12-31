@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/deep_link_handler.dart';
 import 'package:notoryx_core/app/demo.dart';
+import 'package:notoryx_core/app/track_log.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/l10n/l10n.dart';
 import 'package:notoryx_core/screens/demo_layer.dart';
@@ -74,6 +77,16 @@ void main() {
       demoHiddenTools.difference({for (final t in allTools) t.id}),
       isEmpty,
     );
+
+    // A button that isn't part of the demo says so.
+    await tester.runAsync(
+      () => outside.read(demoProvider)!.container.read(trackFileSaverProvider)(
+        'x',
+        Uint8List(1),
+      ),
+    );
+    await settle(4);
+    expect(find.textContaining('so the demo leaves it out'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('demo-leave')));
     await settle();

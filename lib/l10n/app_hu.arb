@@ -3894,5 +3894,9 @@
   "privWifi": "Az alkalmazás közvetlenül a rádiód címével beszél. A keresés a hálózatod eszközeit kérdezi.",
   "privPhoneTitle": "A telefonod részei",
   "privPhone": "A helymeghatározás és a QR-kódok olvasása az Android vagy az iOS részeit használja. A Google QR-olvasója használati számokat küldhet a Google-nak, képeket soha.",
-  "privAutomation": "Egy szabály meghívhat egy általad megadott webcímet. Az megkapja a szabály nevét, az időt, az akkumulátor szintjét, a csomópontot és a szöveget."
+  "privAutomation": "Egy szabály meghívhat egy általad megadott webcímet. Az megkapja a szabály nevét, az időt, az akkumulátor szintjét, a csomópontot és a szöveget.",
+  "demoGateTitle": "Nincs a demóban",
+  "demoGateBody": "Ez a valódi rádióiddal, fájljaiddal vagy beállításaiddal dolgozik, ezért a demó kihagyja.",
+  "demoMapEmpty": "Nincs térképháttér: a demó semmit sem tölt le.",
+  "connSwitchFailed": "Nem sikerült csatlakozni ehhez: {name}. Visszatérés ehhez: {back}."
 }

@@ -3894,5 +3894,9 @@
   "privWifi": "Aplikacija se pogovarja neposredno z naslovom vašega radia. Iskanje vpraša naprave v vašem omrežju.",
   "privPhoneTitle": "Deli vašega telefona",
   "privPhone": "Iskanje lokacije in branje kod QR uporabljata dele Androida ali iOS. Googlov bralnik QR lahko Googlu pošlje podatke o uporabi, nikoli slik.",
-  "privAutomation": "Pravilo lahko pokliče spletni naslov, ki ga vnesete. Ta dobi ime pravila, čas, stanje baterije, vozlišče in besedilo."
+  "privAutomation": "Pravilo lahko pokliče spletni naslov, ki ga vnesete. Ta dobi ime pravila, čas, stanje baterije, vozlišče in besedilo.",
+  "demoGateTitle": "Ni v predstavitvi",
+  "demoGateBody": "To dela z vašimi pravimi radii, datotekami ali nastavitvami, zato ga predstavitev izpusti.",
+  "demoMapEmpty": "Zemljevid brez ozadja: predstavitev ničesar ne prenaša.",
+  "connSwitchFailed": "Povezava z {name} ni uspela. Vračanje na {back}."
 }

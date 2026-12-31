@@ -20,6 +20,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'connection.dart';
+import 'demo_mode.dart';
 
 /// Setting holding the file name of the pack in use, or nothing.
 const activeMapPackSetting = 'map_pack_active';
@@ -169,6 +170,7 @@ Future<void> chooseMapPack(WidgetRef ref, String? fileName) {
 
 /// Deletes an imported pack, and stops using it if it was in use.
 Future<void> deleteMapPack(WidgetRef ref, String fileName) async {
+  refuseInDemo(ref.read(demoModeProvider));
   final dir = await ref.read(mapPackDirProvider.future);
   if (ref.read(activeMapPackProvider).value == fileName) {
     await chooseMapPack(ref, null);

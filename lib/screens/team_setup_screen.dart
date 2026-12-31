@@ -12,6 +12,8 @@ import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../widgets/notice.dart';
 import 'qr_widgets.dart';
+import '../app/demo_mode.dart';
+import 'demo_gate.dart';
 
 /// Saving and picking team setup files. The app uses the system file
 /// dialogs; tests swap in their own.
@@ -27,8 +29,10 @@ typedef TeamFiles = ({
 final teamFilesProvider = Provider<TeamFiles>(
   (ref) => (
     save: (name, bytes) async =>
+        !demoRefuses(ref) &&
         await FilePicker.saveFile(fileName: name, bytes: bytes) != null,
     pick: () async {
+      if (demoRefuses(ref)) return null;
       final file = await FilePicker.pickFile();
       if (file == null) return null;
       final length = await file.length();
@@ -64,7 +68,10 @@ class TeamSetupScreen extends StatelessWidget {
   const TeamSetupScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => DefaultTabController(
+  Widget build(BuildContext context) =>
+      inDemo(context) ? const DemoGate() : _page(context);
+
+  Widget _page(BuildContext context) => DefaultTabController(
     length: 2,
     child: Scaffold(
       appBar: AppBar(

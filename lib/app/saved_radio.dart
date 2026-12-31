@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'connection.dart';
+import 'cover_mode.dart';
 import 'radio_connector.dart';
 
 /// The last radio connected, and how it was reached.
@@ -45,14 +46,19 @@ final class SavedRadio {
   }
 }
 
-/// The saved radio as it changes, or null for none.
+/// The saved radio as it changes, or null for none. None under the cover
+/// either: its name and address would give the person away.
 final savedRadioProvider = StreamProvider<SavedRadio?>(
-  (ref) => ref
-      .watch(storeProvider)
-      .watchSettingsWithPrefix(ConnectionController.lastRadioSetting)
-      .map((m) => m[''])
-      .distinct()
-      .map(SavedRadio.decode),
+  (ref) => uncovered(
+    ref,
+    null,
+    () => ref
+        .watch(storeProvider)
+        .watchSettingsWithPrefix(ConnectionController.lastRadioSetting)
+        .map((m) => m[''])
+        .distinct()
+        .map(SavedRadio.decode),
+  ),
 );
 
 /// Lets go of the radio and no longer connects to it by itself. Its chats

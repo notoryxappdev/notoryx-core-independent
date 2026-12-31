@@ -23,6 +23,8 @@ import 'notifications.dart';
 import 'position.dart';
 import 'safety.dart';
 import 'text_folding.dart';
+import 'demo_mode.dart';
+import 'language.dart';
 
 /// The longest name a trip can have, in characters.
 const maxTripNameLength = 48;
@@ -780,17 +782,22 @@ class TripController {
   /// Starts the trip, and the check-in timer when the plan has one. The
   /// readiness checks are the caller's to run first.
   Future<void> start() async {
+    if (_ref.read(demoModeProvider)) {
+      throw SafetyException(_ref.read(appL10nProvider).demoNoSafety);
+    }
     await loadedSafety(_ref);
     final plan = await _trips.plan();
     if (plan.started) return;
     final now = _now();
+    // First: a trip whose timer was refused must not look like one that is
+    // being watched over.
+    if (plan.every case final every?) {
+      await _ref.read(safetyProvider.notifier).startTimer(every);
+    }
     await _trips.changePlan((plan) => plan.copyWith(startedAt: now));
     await _trips.add(
       TripLogEntry(at: now, kind: TripLogKind.started, text: plan.name),
     );
-    if (plan.every case final every?) {
-      await _ref.read(safetyProvider.notifier).startTimer(every);
-    }
   }
 
   /// Ends the trip and stops the check-in timer.

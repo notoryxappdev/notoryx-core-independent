@@ -25,6 +25,8 @@ import '../widgets/core_widgets.dart';
 import 'background_layer.dart';
 import 'pin_pad.dart';
 import 'rule_try_sheet.dart';
+import '../app/demo_mode.dart';
+import 'demo_gate.dart';
 
 /// Why [rule] can't be saved yet, or null when it can.
 String? ruleProblemText(AppLocalizations l10n, AutomationRule rule) {
@@ -76,6 +78,13 @@ class _RuleEditScreenState extends ConsumerState<RuleEditScreen> {
       );
   late final _name = TextEditingController(text: _rule.name);
   int _lastId = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _name; // Made now: behind a gate it's not used before dispose.
+  }
+
   late var _conditions = <_Part<RuleCondition>>[
     for (final c in _rule.conditions) (id: ++_lastId, value: c),
   ];
@@ -193,6 +202,7 @@ class _RuleEditScreenState extends ConsumerState<RuleEditScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(demoModeProvider)) return const DemoGate();
     // This screen would give the cover away, so it asks for the real PIN.
     if (ref.watch(coverModeProvider)) return const CoverGate();
     final l10n = context.l10n;

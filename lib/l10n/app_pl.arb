@@ -3894,5 +3894,9 @@
   "privWifi": "Aplikacja łączy się wprost z adresem twojego radia. Wyszukiwanie pyta urządzenia w twojej sieci.",
   "privPhoneTitle": "Części twojego telefonu",
   "privPhone": "Ustalanie położenia i odczyt kodów QR używa części Androida lub iOS. Czytnik QR od Google może wysyłać do Google dane o użyciu, nigdy obrazy.",
-  "privAutomation": "Reguła może wywołać podany przez ciebie adres internetowy. Dostaje on nazwę reguły, czas, poziom baterii, węzeł i tekst."
+  "privAutomation": "Reguła może wywołać podany przez ciebie adres internetowy. Dostaje on nazwę reguły, czas, poziom baterii, węzeł i tekst.",
+  "demoGateTitle": "Niedostępne w demo",
+  "demoGateBody": "Ta część działa na prawdziwych radiach, plikach lub ustawieniach, dlatego demo ją pomija.",
+  "demoMapEmpty": "Mapa bez tła: demo niczego nie pobiera.",
+  "connSwitchFailed": "Nie udało się połączyć z {name}. Powrót do {back}."
 }

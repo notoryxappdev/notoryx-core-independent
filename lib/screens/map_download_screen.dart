@@ -9,6 +9,8 @@ import '../app/trail_data.dart' show TrailBox;
 import '../l10n/l10n.dart';
 import 'starting_map.dart';
 import 'trails_screen.dart' show AreaNameDialog, confirmAreaDelete, megabytes;
+import '../app/demo_mode.dart';
+import 'demo_gate.dart';
 
 /// The map's tiles with the credit the downloaded areas need. It's part of
 /// the tiles so that every map in the app shows it.
@@ -162,6 +164,7 @@ class _MapDownloadScreenState extends ConsumerState<MapDownloadScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(demoModeProvider)) return const DemoGate();
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final damaged = ref.watch(damagedMapAreasProvider).value ?? const [];
