@@ -2241,7 +2241,7 @@
   "rsetIntThresh": "Порог помех",
   "rsetAgcReset": "Сброс регулировки усиления (секунды)",
   "rsetZeroIsOff": "0 выключает.",
-  "rsetOn": "Включено",
+  "rsetOn": "Вкл.",
   "rsetMinutes": "{count} мин",
   "rsetErrEmpty": "Не может быть пустым",
   "rsetErrNumber": "Введите число",

@@ -404,20 +404,15 @@ class _ReadAllCard extends ConsumerWidget {
                 value: reading.total == 0 ? null : reading.done / reading.total,
               ),
               const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      l10n.rsetReadingProgress(reading.done, reading.total),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: ref
-                        .read(repeaterSettingsProvider(hex).notifier)
-                        .stopReading,
-                    child: Text(l10n.stop),
-                  ),
-                ],
+              Text(l10n.rsetReadingProgress(reading.done, reading.total)),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  onPressed: ref
+                      .read(repeaterSettingsProvider(hex).notifier)
+                      .stopReading,
+                  child: Text(l10n.stop),
+                ),
               ),
             ] else ...[
               if (state.readAllGaveUp)
@@ -643,9 +638,15 @@ class _AdminAgain extends ConsumerStatefulWidget {
 }
 
 class _AdminAgainState extends ConsumerState<_AdminAgain> {
-  late final _text = TextEditingController(
-    text: ref.read(repeaterSettingsProvider(widget.hex)).adminAgain,
-  );
+  late final TextEditingController _text;
+
+  @override
+  void initState() {
+    super.initState();
+    _text = TextEditingController(
+      text: ref.read(repeaterSettingsProvider(widget.hex)).adminAgain,
+    );
+  }
 
   @override
   void dispose() {
@@ -703,23 +704,22 @@ class _ToggleSetting extends ConsumerWidget {
     return _SettingFrame(
       hex: hex,
       setting: setting,
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: SegmentedButton<String>(
-          key: Key('rset-field-${setting.name}'),
-          emptySelectionAllowed: true,
-          showSelectedIcon: true,
-          segments: [
-            ButtonSegment(value: 'on', label: Text(l10n.rsetOn)),
-            ButtonSegment(value: 'off', label: Text(l10n.off)),
-          ],
-          selected: {?now},
-          onSelectionChanged: state.saving != null
-              ? null
-              : (picked) => ref
-                    .read(provider.notifier)
-                    .edit(setting, picked.firstOrNull),
-        ),
+      child: Wrap(
+        key: Key('rset-field-${setting.name}'),
+        spacing: 8,
+        children: [
+          for (final (value, label) in [('on', l10n.rsetOn), ('off', l10n.off)])
+            ChoiceChip(
+              key: Key('rset-field-${setting.name}-$value'),
+              label: Text(label),
+              selected: now == value,
+              onSelected: state.saving != null
+                  ? null
+                  : (picked) => ref
+                        .read(provider.notifier)
+                        .edit(setting, picked ? value : null),
+            ),
+        ],
       ),
     );
   }

@@ -6,6 +6,8 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/data.dart';
+import 'connection.dart';
 import 'repeater_command_line.dart';
 import 'repeater_settings.dart';
 import 'safety.dart';
@@ -16,6 +18,38 @@ import 'safety.dart';
 final onAdminPasswordChangedProvider =
     Provider<Future<void> Function(String serverHex, String password)>(
       (ref) => (_, _) async {},
+    );
+
+/// Whether a console line gives a password away: a password command this
+/// form sent (they carry a tag), or the repeater spelling out the new
+/// admin password.
+bool revealsPassword(String body, {required bool outgoing}) {
+  final (:tag, :text) = splitTag(body);
+  if (!outgoing) return text.trim().toLowerCase().startsWith('password now:');
+  return tag != null &&
+      (text.startsWith('password ') ||
+          text.startsWith('set guest.password ') ||
+          text.startsWith('set ro.password '));
+}
+
+/// Takes the lines that give a password away out of the console history
+/// kept for the repeater with this public key (hex).
+final forgetPasswordLinesProvider =
+    Provider<Future<void> Function(String serverHex)>(
+      (ref) => (serverHex) async {
+        final radioKey = ref.read(radioKeyProvider);
+        if (radioKey == null) return;
+        final store = ref.read(storeProvider);
+        final lines = await store.threadSnapshot(
+          radioKey,
+          Threads.direct(serverHex),
+          console: true,
+        );
+        await store.deleteMessages([
+          for (final m in lines)
+            if (revealsPassword(m.body, outgoing: m.outgoing)) m.id,
+        ]);
+      },
     );
 
 /// The pause between two commands of a save, to keep the airtime clear.
@@ -420,6 +454,13 @@ class RepeaterSettingsForm extends Notifier<RepeaterSettingsState> {
       state = state._with(saving: () => (done: i + 1, total: changes.length));
     }
     if (!ref.mounted) return null;
+    if (changes.any((s) => s.kind == SettingKind.secret)) {
+      // Passwords don't belong in the console history.
+      await Future<void>.delayed(gap);
+      if (!ref.mounted) return null;
+      await ref.read(forgetPasswordLinesProvider)(serverHex);
+      if (!ref.mounted) return null;
+    }
     state = state._with(
       saving: () => null,
       adminAgain: state.isChanged(RepeaterSetting.adminPassword)

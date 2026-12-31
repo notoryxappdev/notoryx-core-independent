@@ -13,6 +13,7 @@ void main() {
   late FakeRepeater repeater;
   late ProviderContainer container;
   final passwordChanges = <(String, String)>[];
+  final forgotten = <String>[];
 
   ProviderContainer open({
     Duration wait = const Duration(milliseconds: 80),
@@ -26,6 +27,9 @@ void main() {
         safetyClockProvider.overrideWithValue(
           () => DateTime.fromMillisecondsSinceEpoch(1767000000000),
         ),
+        forgetPasswordLinesProvider.overrideWithValue((hex) async {
+          forgotten.add(hex);
+        }),
         onAdminPasswordChangedProvider.overrideWithValue((hex, password) async {
           passwordChanges.add((hex, password));
         }),
@@ -48,6 +52,7 @@ void main() {
   setUp(() {
     repeater = FakeRepeater();
     passwordChanges.clear();
+    forgotten.clear();
     container = open();
   });
 
@@ -170,6 +175,7 @@ void main() {
       expect(summary.failures, isEmpty);
       expect(summary.unconfirmed, isEmpty);
       expect(summary.rebootNeeded, isFalse);
+      expect(forgotten, isEmpty);
       expect(state().changed, isEmpty);
       expect(state().field(RepeaterSetting.txPower).value, '20');
       expect(state().field(RepeaterSetting.txPower).draft, isNull);
@@ -315,6 +321,7 @@ void main() {
       expect(repeater.commands, ['password new-pass']);
       expect(summary.saved, 1);
       expect(passwordChanges, [(_hex, 'new-pass')]);
+      expect(forgotten, [_hex]);
       expect(state().adminAgain, '');
     });
 
@@ -344,6 +351,19 @@ void main() {
     expect(repeater.commands, ['set tx 20', 'get tx']);
     expect(summary.saved, 1);
     expect(state().field(RepeaterSetting.txPower).value, '20');
+  });
+
+  test('which console lines give a password away', () {
+    expect(revealsPassword('4F|password s3cret', outgoing: true), isTrue);
+    expect(revealsPassword('50|set guest.password hi', outgoing: true), isTrue);
+    expect(revealsPassword('51|set ro.password look', outgoing: true), isTrue);
+    expect(revealsPassword('52|password now: s3cret', outgoing: false), isTrue);
+    expect(revealsPassword('password now: s3cret', outgoing: false), isTrue);
+    expect(revealsPassword('4F|set name Ridge', outgoing: true), isFalse);
+    expect(revealsPassword('4F|get name', outgoing: true), isFalse);
+    expect(revealsPassword('4F|OK', outgoing: false), isFalse);
+    // A command somebody typed in the console is theirs to keep.
+    expect(revealsPassword('password s3cret', outgoing: true), isFalse);
   });
 
   test('actions', () async {

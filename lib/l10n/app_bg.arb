@@ -2241,7 +2241,7 @@
   "rsetIntThresh": "Праг на смущенията",
   "rsetAgcReset": "Нулиране на усилването (секунди)",
   "rsetZeroIsOff": "0 го изключва.",
-  "rsetOn": "Включено",
+  "rsetOn": "Вкл.",
   "rsetMinutes": "{count} мин",
   "rsetErrEmpty": "Не може да е празно",
   "rsetErrNumber": "Въведете число",

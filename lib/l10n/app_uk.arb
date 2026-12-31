@@ -2241,7 +2241,7 @@
   "rsetIntThresh": "Поріг завад",
   "rsetAgcReset": "Скидання регулювання підсилення (секунди)",
   "rsetZeroIsOff": "0 вимикає.",
-  "rsetOn": "Увімкнено",
+  "rsetOn": "Увімк.",
   "rsetMinutes": "{count} хв",
   "rsetErrEmpty": "Не може бути порожнім",
   "rsetErrNumber": "Введіть число",
