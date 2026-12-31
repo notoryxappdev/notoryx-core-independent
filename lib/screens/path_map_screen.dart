@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../app/connection.dart';
 import '../app/message_paths.dart';
+import '../app/node_import.dart' show unprovenKeysProvider;
 import '../app/path_walk.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
@@ -270,10 +271,11 @@ class _PathMapViewState extends ConsumerState<PathMapView>
     final contacts = ref.watch(contactsProvider(radioKey)).value ?? const [];
     final discovered =
         ref.watch(discoveredProvider(radioKey)).value ?? const [];
+    final unproven = ref.watch(unprovenKeysProvider(radioKey));
     final named = ref.watch(hopLabelsProvider(radioKey)).value ?? const {};
     final still = MediaQuery.disableAnimationsOf(context);
     final off = ref.watch(walkAnimationOffProvider).value ?? false;
-    final nodes = walkNodes(contacts, discovered);
+    final nodes = walkNodes(contacts, discovered, unproven: unproven);
     final walks = [
       for (final p in widget.paths)
         buildWalk(
@@ -682,7 +684,10 @@ class _StopTile extends StatelessWidget {
       switch (stop.match) {
         StopMatch.end => number == 0 ? l10n.animStart : l10n.animEnd,
         StopMatch.confirmed => l10n.animSure,
+        StopMatch.likely when stop.unproven => l10n.animUnproven,
         StopMatch.likely => l10n.animLikely,
+        StopMatch.noPosition when stop.unproven =>
+          '${l10n.animNoPosition} · ${l10n.nodeioMark}',
         StopMatch.noPosition => l10n.animNoPosition,
         StopMatch.unknown => l10n.animUnknown,
       },

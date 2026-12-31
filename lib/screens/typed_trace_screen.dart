@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
 import '../app/hop_names.dart';
+import '../app/node_import.dart' show unprovenKeysProvider;
 import '../app/path_walk.dart';
 import '../app/trace_card.dart';
 import '../app/typed_trace.dart';
@@ -136,7 +137,8 @@ class _TypedTraceScreenState extends ConsumerState<TypedTraceScreen> {
     final contacts = ref.watch(contactsProvider(radioKey)).value ?? const [];
     final discovered =
         ref.watch(discoveredProvider(radioKey)).value ?? const [];
-    final known = walkNodes(contacts, discovered);
+    final unproven = ref.watch(unprovenKeysProvider(radioKey));
+    final known = walkNodes(contacts, discovered, unproven: unproven);
     final keys = [for (final n in known) n.publicKey];
     final idBytes = connection is Connected
         ? connection.radio.device.pathHashBytes ?? 1

@@ -3494,5 +3494,11 @@
   "chgNearTitle": "Nieuwe repeater in de buurt: {name}",
   "chgNearBody": "Je radio hoorde hem voor het eerst direct.",
   "wdCutShort": "Afgebroken, maar bewaard",
-  "wdFromFile": "Uit een bestand"
+  "wdFromFile": "Uit een bestand",
+  "areaCantLimit": "Dit kan niet tot een gebied worden beperkt. Om het naar iedereen te sturen, haal je eerst de beperking weg met de × boven het berichtvak.",
+  "areaResendLost": "Dit bericht was beperkt tot een gebied. Die beperking is nu niet mogelijk, dus het is niet opnieuw verzonden. Kopieer de tekst om het naar iedereen te sturen.",
+  "notifyAreaLimit": "Berichten in deze chat zijn beperkt tot een gebied. Je antwoord staat in het berichtvak van de chat, zodat je het kunt versturen.",
+  "animUnproven": "Waarschijnlijk deze, maar hij komt uit een bestand en is niet geverifieerd",
+  "mapdlDamaged": "Beschadigde kaart",
+  "mapdlDamagedNote": "Hij kan niet worden geopend. Verwijder hem om {size} MB vrij te maken."
 }

@@ -3494,5 +3494,11 @@
   "chgNearTitle": "Ny repeater i närheten: {name}",
   "chgNearBody": "Din radio hörde den direkt för första gången.",
   "wdCutShort": "Avbruten, men sparad",
-  "wdFromFile": "Från en fil"
+  "wdFromFile": "Från en fil",
+  "areaCantLimit": "Det här kan inte begränsas till ett område. Ta först bort gränsen med × ovanför meddelanderutan om du vill skicka till alla.",
+  "areaResendLost": "Det här meddelandet var begränsat till ett område. Den gränsen kan inte hållas nu, så det skickades inte igen. Kopiera texten om du vill skicka det till alla.",
+  "notifyAreaLimit": "Meddelanden i den här chatten är begränsade till ett område. Ditt svar ligger i chattens meddelanderuta så att du kan skicka det.",
+  "animUnproven": "Troligen den här, men den kommer från en fil och är inte verifierad",
+  "mapdlDamaged": "Skadad karta",
+  "mapdlDamagedNote": "Den går inte att öppna. Ta bort den för att frigöra {size} MB."
 }

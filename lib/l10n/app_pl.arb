@@ -3494,5 +3494,11 @@
   "chgNearTitle": "Nowy przekaźnik w pobliżu: {name}",
   "chgNearBody": "Radio pierwszy raz usłyszało go bezpośrednio.",
   "wdCutShort": "Przerwany, ale zachowany",
-  "wdFromFile": "Z pliku"
+  "wdFromFile": "Z pliku",
+  "areaCantLimit": "Tego nie można ograniczyć do obszaru. Aby wysłać to do wszystkich, najpierw usuń ograniczenie za pomocą × nad polem wiadomości.",
+  "areaResendLost": "Ta wiadomość była ograniczona do obszaru. Teraz nie da się zachować tego ograniczenia, więc nie została wysłana ponownie. Aby wysłać ją do wszystkich, skopiuj tekst.",
+  "notifyAreaLimit": "Wiadomości na tym czacie są ograniczone do obszaru. Twoja odpowiedź czeka w polu wiadomości tego czatu.",
+  "animUnproven": "Prawdopodobnie ten, ale pochodzi z pliku i jest niezweryfikowany",
+  "mapdlDamaged": "Uszkodzona mapa",
+  "mapdlDamagedNote": "Nie można jej otworzyć. Usuń ją, aby zwolnić {size} MB."
 }

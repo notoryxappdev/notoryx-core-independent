@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/data.dart';
 import 'blocking.dart';
 import 'bot_commands.dart';
+import 'area_messages.dart';
 import 'chat_send.dart';
 import 'connection.dart';
 import 'message_filters.dart';
@@ -317,6 +318,8 @@ final botRunnerProvider = Provider<void>((ref) {
       },
     );
     if (reply == null) return;
+    // An answer can't keep to the limit the person chose for this chat.
+    if (ref.read(chatLimitedProvider(m.thread))) return;
     try {
       await sendToThread(state, store, m.thread, reply);
     } on Object catch (e) {

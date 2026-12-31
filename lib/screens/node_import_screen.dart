@@ -83,12 +83,12 @@ class _NodeImportScreenState extends ConsumerState<NodeImportScreen> {
     setState(() => _busy = true);
     String said;
     try {
-      await applyNodeImport(
+      final done = await applyNodeImport(
         ref.read(storeProvider),
         found.radioKey,
-        found.plan,
+        found.read.nodes,
       );
-      said = l10n.nodeioDone(found.plan.added, found.plan.updated);
+      said = l10n.nodeioDone(done.added, done.updated);
     } on Object {
       said = l10n.notSaved;
     }

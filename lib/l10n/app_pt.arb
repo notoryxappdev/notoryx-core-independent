@@ -3494,5 +3494,11 @@
   "chgNearTitle": "Novo repetidor por perto: {name}",
   "chgNearBody": "Seu rádio o ouviu diretamente pela primeira vez.",
   "wdCutShort": "Interrompido, mas mantido",
-  "wdFromFile": "De um arquivo"
+  "wdFromFile": "De um arquivo",
+  "areaCantLimit": "Isto não pode ser limitado a uma área. Para enviar a todos, tire primeiro o limite com o × acima da caixa de mensagem.",
+  "areaResendLost": "Esta mensagem estava limitada a uma área. Agora não é possível manter esse limite, por isso ela não foi enviada de novo. Para enviar a todos, copie o texto.",
+  "notifyAreaLimit": "As mensagens nesta conversa estão limitadas a uma área. A sua resposta está na caixa de mensagem da conversa para você enviar.",
+  "animUnproven": "Provavelmente este, mas veio de um arquivo e não foi verificado",
+  "mapdlDamaged": "Mapa danificado",
+  "mapdlDamagedNote": "Não é possível abrir. Apague para liberar {size} MB."
 }

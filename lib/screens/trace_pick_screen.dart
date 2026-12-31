@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../app/connection.dart';
+import '../app/node_import.dart' show unprovenKeysProvider;
 import '../app/path_walk.dart';
 import '../app/typed_trace.dart';
 import '../l10n/l10n.dart';
@@ -59,8 +60,9 @@ class _TracePickScreenState extends ConsumerState<TracePickScreen> {
     final contacts = ref.watch(contactsProvider(radioKey)).value ?? const [];
     final discovered =
         ref.watch(discoveredProvider(radioKey)).value ?? const [];
+    final unproven = ref.watch(unprovenKeysProvider(radioKey));
     final nodes = {
-      for (final n in walkNodes(contacts, discovered))
+      for (final n in walkNodes(contacts, discovered, unproven: unproven))
         if (n.at != null) n.publicKey: n,
     }.values.toList();
     final idBytes = connection is Connected
@@ -132,7 +134,10 @@ class _TracePickScreenState extends ConsumerState<TracePickScreen> {
                             width: 48,
                             height: 48,
                             child: _PickMarker(
-                              name: n.name,
+                              name: n.unproven
+                                  ? '${n.name}, ${l10n.nodeioMark}'
+                                  : n.name,
+                              unproven: n.unproven,
                               turn:
                                   _picked.lastIndexWhere(
                                     (p) => p.publicKey == n.publicKey,
@@ -172,7 +177,12 @@ class _TracePickScreenState extends ConsumerState<TracePickScreen> {
                           ? l10n.ttraceNoPlaces
                           : _picked.isEmpty
                           ? l10n.ttracePickHelp
-                          : _picked.map((n) => n.name).join(' → '),
+                          : [
+                              for (final n in _picked)
+                                n.unproven
+                                    ? '${n.name} (${l10n.nodeioMark})'
+                                    : n.name,
+                            ].join(' → '),
                     ),
                     const SizedBox(height: 12),
                     Wrap(
@@ -207,11 +217,15 @@ class _TracePickScreenState extends ConsumerState<TracePickScreen> {
 class _PickMarker extends StatelessWidget {
   const _PickMarker({
     required this.name,
+    required this.unproven,
     required this.turn,
     required this.onTap,
   });
 
   final String name;
+
+  /// Whether it came from a file and nothing proves who it is.
+  final bool unproven;
 
   /// Its place on the path, or 0 when it isn't picked.
   final int turn;
@@ -235,7 +249,10 @@ class _PickMarker extends StatelessWidget {
             foregroundColor: turn > 0 ? scheme.onPrimary : scheme.onSurface,
             child: turn > 0
                 ? Text('$turn')
-                : const Icon(Icons.cell_tower, size: 18),
+                : Icon(
+                    unproven ? Icons.gpp_maybe_outlined : Icons.cell_tower,
+                    size: 18,
+                  ),
           ),
         ),
       ),

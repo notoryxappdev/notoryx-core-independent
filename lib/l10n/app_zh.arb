@@ -3494,5 +3494,11 @@
   "chgNearTitle": "附近有新中继器：{name}",
   "chgNearBody": "你的电台首次直接听到它。",
   "wdCutShort": "中途中断，但已保留",
-  "wdFromFile": "来自文件"
+  "wdFromFile": "来自文件",
+  "areaCantLimit": "这无法限定在某个区域内。要发送给所有人，请先点消息框上方的 × 取消限定。",
+  "areaResendLost": "这条消息原本限定在某个区域内。现在无法保持该限定，因此没有重新发送。要发送给所有人，请复制文字。",
+  "notifyAreaLimit": "此聊天中的消息限定在某个区域内。你的回复已放在聊天的消息框里，可从那里发送。",
+  "animUnproven": "很可能是它，但它来自文件，未经验证",
+  "mapdlDamaged": "地图已损坏",
+  "mapdlDamagedNote": "无法打开。删除后可释放 {size} MB。"
 }

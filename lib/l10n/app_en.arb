@@ -5741,5 +5741,12 @@
   "@chgNearTitle": {"placeholders": {"name": {"type": "Object"}}},
   "chgNearBody": "Your radio heard it directly for the first time.",
   "wdCutShort": "Cut short, but kept",
-  "wdFromFile": "From a file"
+  "wdFromFile": "From a file",
+  "areaCantLimit": "This can’t be limited to an area. To send it to everyone, first take the limit off with the × above the message box.",
+  "areaResendLost": "This message was limited to an area. That limit can’t be kept now, so it wasn’t sent again. To send it to everyone, copy its text.",
+  "notifyAreaLimit": "Messages in this chat are limited to an area. Your reply is in its message box for you to send.",
+  "animUnproven": "Probably this one, but it came from a file and isn’t verified",
+  "mapdlDamaged": "Damaged map",
+  "mapdlDamagedNote": "It can’t be opened. Delete it to free {size} MB.",
+  "@mapdlDamagedNote": {"placeholders": {"size": {"type": "Object"}}}
 }

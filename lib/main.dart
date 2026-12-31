@@ -67,6 +67,9 @@ Stream<LicenseEntry> _fontLicenses() async* {
 /// Lets a notification tap open a chat from outside the widget tree.
 final _navigator = GlobalKey<NavigatorState>();
 
+/// Lets the cover take away notices that are still showing.
+final _messenger = GlobalKey<ScaffoldMessengerState>();
+
 /// Root widget for NOTORYX Core.
 class NotoryxApp extends ConsumerWidget {
   const NotoryxApp({super.key});
@@ -76,11 +79,17 @@ class NotoryxApp extends ConsumerWidget {
     final theme = ref.watch(appearanceProvider.select((a) => a.theme));
     // The cover opens on the first screen, not on a chat that was left open.
     ref.listen(coverModeProvider, (_, up) {
-      if (up) _navigator.currentState?.popUntil((route) => route.isFirst);
+      if (!up) return;
+      _navigator.currentState?.popUntil((route) => route.isFirst);
+      // A notice can name a chat or a place, and stays when its screen goes.
+      _messenger.currentState
+        ?..clearSnackBars()
+        ..removeCurrentSnackBar();
     });
     return MaterialApp(
       title: 'NOTORYX Core',
       navigatorKey: _navigator,
+      scaffoldMessengerKey: _messenger,
       theme: themeFor(theme, Brightness.light),
       darkTheme: themeFor(theme, Brightness.dark),
       themeMode: theme.mode,

@@ -3494,5 +3494,11 @@
   "chgNearTitle": "Nový opakovač nablízku: {name}",
   "chgNearBody": "Vaše rádio ho prvýkrát počulo priamo.",
   "wdCutShort": "Prerušená, ale zachovaná",
-  "wdFromFile": "Zo súboru"
+  "wdFromFile": "Zo súboru",
+  "areaCantLimit": "Toto sa nedá obmedziť na oblasť. Ak to chcete poslať všetkým, najprv zrušte obmedzenie pomocou × nad poľom správy.",
+  "areaResendLost": "Táto správa bola obmedzená na oblasť. Toto obmedzenie sa teraz nedá dodržať, preto sa znova neodoslala. Ak ju chcete poslať všetkým, skopírujte jej text.",
+  "notifyAreaLimit": "Správy v tomto čete sú obmedzené na oblasť. Vaša odpoveď je v poli správy tohto četu, odkiaľ ju môžete odoslať.",
+  "animUnproven": "Pravdepodobne tento, ale pochádza zo súboru a je neoverený",
+  "mapdlDamaged": "Poškodená mapa",
+  "mapdlDamagedNote": "Nedá sa otvoriť. Odstráňte ju a uvoľníte {size} MB."
 }

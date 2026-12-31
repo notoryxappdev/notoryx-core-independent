@@ -3494,5 +3494,11 @@
   "chgNearTitle": "Nuovo ripetitore vicino: {name}",
   "chgNearBody": "La tua radio lo ha sentito direttamente per la prima volta.",
   "wdCutShort": "Interrotto, ma conservato",
-  "wdFromFile": "Da un file"
+  "wdFromFile": "Da un file",
+  "areaCantLimit": "Questo non si può limitare a un’area. Per inviarlo a tutti, togli prima il limite con la × sopra la casella del messaggio.",
+  "areaResendLost": "Questo messaggio era limitato a un’area. Ora quel limite non si può rispettare, quindi non è stato inviato di nuovo. Per inviarlo a tutti, copia il testo.",
+  "notifyAreaLimit": "I messaggi in questa chat sono limitati a un’area. La tua risposta è nella casella del messaggio, pronta da inviare.",
+  "animUnproven": "Probabilmente questo, ma viene da un file e non è verificato",
+  "mapdlDamaged": "Mappa danneggiata",
+  "mapdlDamagedNote": "Non si può aprire. Eliminala per liberare {size} MB."
 }

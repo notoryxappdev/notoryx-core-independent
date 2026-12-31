@@ -3494,5 +3494,11 @@
   "chgNearTitle": "Nov repetitor v bližini: {name}",
   "chgNearBody": "Vaš radio ga je prvič slišal neposredno.",
   "wdCutShort": "Prekinjena, vendar ohranjena",
-  "wdFromFile": "Iz datoteke"
+  "wdFromFile": "Iz datoteke",
+  "areaCantLimit": "Tega ni mogoče omejiti na območje. Če želite poslati vsem, najprej odstranite omejitev z znakom × nad poljem za sporočilo.",
+  "areaResendLost": "To sporočilo je bilo omejeno na območje. Te omejitve zdaj ni mogoče upoštevati, zato ni bilo znova poslano. Če ga želite poslati vsem, kopirajte besedilo.",
+  "notifyAreaLimit": "Sporočila v tem klepetu so omejena na območje. Vaš odgovor je v polju za sporočilo tega klepeta, da ga lahko pošljete.",
+  "animUnproven": "Verjetno ta, vendar je iz datoteke in ni preverjen",
+  "mapdlDamaged": "Poškodovan zemljevid",
+  "mapdlDamagedNote": "Ni ga mogoče odpreti. Izbrišite ga, da sprostite {size} MB."
 }

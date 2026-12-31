@@ -85,6 +85,32 @@ class AreaMessagesNotifier extends Notifier<AreaMessages> {
   }
 }
 
+/// The open chats in which the next messages are limited to an area, by
+/// thread. Whatever would post there from elsewhere must ask this first,
+/// because only the chat itself can keep to the limit.
+final limitedChatsProvider = NotifierProvider<LimitedChats, Set<String>>(
+  LimitedChats.new,
+);
+
+class LimitedChats extends Notifier<Set<String>> {
+  @override
+  Set<String> build() => const {};
+
+  void setLimited(String thread, bool limited) => state = limited
+      ? {...state, thread}
+      : {
+          for (final t in state)
+            if (t != thread) t,
+        };
+}
+
+/// Whether the limit to an area is on in the chat [thread] right now.
+final chatLimitedProvider = Provider.family<bool, String>(
+  (ref, thread) =>
+      ref.watch(areaMessagesProvider.select((a) => a.on)) &&
+      ref.watch(limitedChatsProvider).contains(thread),
+);
+
 /// Whether the connected radio supports area limits; unknown with no radio.
 /// The radio answers this by itself: nothing goes on the air.
 final areaSupportProvider = FutureProvider.autoDispose<AreaSupport>((

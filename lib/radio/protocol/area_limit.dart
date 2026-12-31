@@ -3,8 +3,8 @@
 /// pass it on.
 ///
 /// Experimental: only corridor capable firmware understands it. Standard
-/// firmware answers the commands with "unsupported", and the app then sends
-/// normally.
+/// firmware answers the commands with "unsupported", and the app then doesn't
+/// send the post at all, because it would go out without its limit.
 library;
 
 /// The radius sizes the firmware knows, by 4-bit code, in km. Code 15 is
