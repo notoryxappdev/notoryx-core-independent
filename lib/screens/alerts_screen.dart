@@ -12,6 +12,7 @@ import '../widgets/choice_tile.dart';
 import '../widgets/core_nav_bar.dart';
 import '../widgets/core_widgets.dart';
 import 'background_layer.dart';
+import 'battery_watch_screen.dart';
 import 'busy_channel_tile.dart';
 import 'safety_screen.dart';
 import 'telemetry_screen.dart';
@@ -159,6 +160,11 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                   note: l10n.alertSafetyDetail,
                   icon: Icons.health_and_safety_outlined,
                   onTap: () => _open(const SafetyScreen()),
+                ),
+                ActionRow(
+                  title: l10n.battTitle,
+                  icon: Icons.battery_charging_full,
+                  onTap: () => _open(const BatteryWatchScreen()),
                 ),
               ],
             ),

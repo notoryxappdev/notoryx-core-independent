@@ -150,6 +150,17 @@ class NodeQueries {
     );
   }
 
+  /// Sends [data] to [node] as a request this class has no method of its
+  /// own for, and returns the bytes of the answer, or null when none comes
+  /// in time.
+  Future<List<int>?> request(PublicKey node, List<int> data) =>
+      _request(node, data);
+
+  /// Everything nodes send with a tag: answers to requests, and updates a
+  /// node sends by itself after it was asked to.
+  Stream<BinaryResponse> get tagged =>
+      _session.pushes.where((p) => p is BinaryResponse).cast<BinaryResponse>();
+
   Future<List<int>?> _request(PublicKey node, List<int> data) async =>
       (await _ask<BinaryResponse>(
         SendBinaryRequest(node, data),

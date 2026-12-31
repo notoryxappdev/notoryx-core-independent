@@ -21,6 +21,7 @@ import 'repeater_login_card.dart';
 import 'repeater_report_card.dart';
 import 'repeater_tools.dart';
 import 'server_cards.dart';
+import 'battery_watch_screen.dart';
 import 'server_history_card.dart';
 import '../app/server_history.dart';
 import 'telemetry_screen.dart';
@@ -220,6 +221,13 @@ class _ServerScreenState extends ConsumerState<ServerScreen> {
               name: widget.node.name,
               version: _checks,
               onCheck: _refreshStatus,
+            ),
+          if (radioKey != null)
+            BatteryWatchCard(
+              radioKey: radioKey,
+              nodeKey: widget.node.publicKey,
+              name: widget.node.name,
+              title: context.l10n.battTitle,
             ),
 
           if (radioKey != null && role != null && !_isRoom) ...[
