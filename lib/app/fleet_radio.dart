@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../data/data.dart';
+import '../radio/protocol/airtime.dart';
 import '../radio/radio.dart';
 import 'connection.dart';
 import 'safety.dart';
@@ -107,10 +108,10 @@ final class CommandMatcher {
   String _tag() {
     final used = {for (final p in _open.followedBy(_expired)) ...p.tags};
     for (var i = 0; i < 256; i++) {
-      final tag = (_next++ & 0xFF).toRadixString(16).toUpperCase().padLeft(
-        2,
-        '0',
-      );
+      final tag = (_next++ & 0xFF)
+          .toRadixString(16)
+          .toUpperCase()
+          .padLeft(2, '0');
       if (!used.contains(tag)) return tag;
     }
     return '00';
@@ -179,13 +180,10 @@ final class SyncFleetRadio implements FleetRadio {
   SyncFleetRadio(
     this._sync,
     this._store, {
-    required DateTime Function() clock,
-    FleetTimer timer = Timer.new,
-    Duration Function({required Duration airtime, required int? hops}) wait =
-        commandWait,
-  }) : _clock = clock,
-       _timer = timer,
-       _wait = wait {
+    required this._clock,
+    this._timer = Timer.new,
+    this._wait = commandWait,
+  }) {
     _listening = _sync.incoming.listen((m) {
       if (m.outgoing || m.textType != TextType.cliData.value) return;
       if (!m.thread.startsWith('d:')) return;

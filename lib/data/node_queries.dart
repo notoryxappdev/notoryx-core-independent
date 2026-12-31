@@ -83,7 +83,8 @@ class NodeQueries {
         nonce: [for (var i = 0; i < 4; i++) _random.nextInt(256)],
       ),
     );
-    return data == null ? null : NeighbourPage.parse(data)?.total;
+    // The answer starts with how many there are in all.
+    return data == null || data.length < 2 ? null : data[0] | data[1] << 8;
   }
 
   /// Asks a repeater or room server who may use it. Needs an admin login.

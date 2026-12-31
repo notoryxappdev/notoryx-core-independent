@@ -171,7 +171,9 @@ final _versionNumber = RegExp(r'\d+(?:\.\d+)+');
 /// when it has none.
 List<int>? firmwareNumbers(String? firmware) {
   final found = _versionNumber.firstMatch(firmware ?? '')?[0];
-  return found == null ? null : [for (final p in found.split('.')) int.parse(p)];
+  return found == null
+      ? null
+      : [for (final p in found.split('.')) int.parse(p)];
 }
 
 /// Below zero when version [a] is older than [b], above when newer.
