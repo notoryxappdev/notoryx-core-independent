@@ -399,6 +399,7 @@ class RuokController {
           ruokQuestion,
           // Everyone has to be able to read it, whatever app they use.
           compress: false,
+          safety: true,
         );
         sent.add(key);
       } on Object catch (e) {

@@ -25,14 +25,15 @@ void _withRadio(
     MeshStore store,
     String key,
   )
-  body,
-) {
+  body, {
+  Future<RetryPolicy> Function()? readRetry,
+}) {
   fakeAsync((async) {
     final link = FakeRadioLink();
     final radio = ScriptedRadio(link);
     final db = MeshDatabase.inMemory();
     final store = MeshStore(db);
-    final sync = MeshSync(RadioSession(link), store);
+    final sync = MeshSync(RadioSession(link), store, readRetry: readRetry);
     String? key;
     sync.start(now: _now).then((r) => key = r.key);
     async.flushMicrotasks();
@@ -208,12 +209,120 @@ void main() {
     await db.close();
   });
 
-  test('a long message keeps its attempt byte within 0 to 3', () {
+  test('a full length message never sends the same packet twice', () {
     _withRadio((async, link, radio, sync, store, key) {
-      sync.sendDirect(_alice, 'y' * 159, now: _now);
+      int? id;
+      sync.sendDirect(_alice, 'y' * 159, now: _now).then((v) => id = v);
+      async.flushMicrotasks();
+      expect(sync.mostTries(id!), 4);
+      async.elapse(const Duration(seconds: 15));
+      // Two along the route, and two floods with numbers of their own.
+      expect(radio.textAttempts, [0, 1, 2]);
+      expect(radio.pathResets, 1);
+      async.elapse(const Duration(minutes: 2));
+      expect(radio.textAttempts, [0, 1, 2, 3]);
+      expect(_only(async, store, key).status, MessageStatus.failed);
+    });
+  });
+
+  test('a full length call for help keeps all its tries', () {
+    _withRadio((async, link, radio, sync, store, key) {
+      sync.sendDirect(_alice, 'SOS ${'y' * 155}', now: _now);
       async.flushMicrotasks();
       async.elapse(const Duration(minutes: 2));
-      expect(radio.textAttempts, [0, 1, 2, 3, 0, 1, 2, 3]);
+      expect(radio.textAttempts, [0, 1, 0, 1, 2, 3, 2, 3]);
+    });
+  });
+
+  group('the chosen number of tries', () {
+    late RetryPolicy chosen;
+    setUp(
+      () => chosen = const RetryPolicy(directAttempts: 2, floodAttempts: 1),
+    );
+
+    test('counts from the next message, not for one under way', () {
+      _withRadio(readRetry: () async => chosen, (
+        async,
+        link,
+        radio,
+        sync,
+        store,
+        key,
+      ) {
+        int? id;
+        sync.sendDirect(_alice, 'one', now: _now).then((v) => id = v);
+        async.flushMicrotasks();
+        expect(sync.mostTries(id!), 3);
+        chosen = const RetryPolicy(directAttempts: 1, floodAttempts: 1);
+        async.elapse(const Duration(seconds: 7));
+        expect(sync.mostTries(id!), 3);
+        async.elapse(const Duration(minutes: 2));
+        expect(radio.textAttempts, [0, 1, 2]);
+        expect(radio.pathResets, 1);
+        expect(sync.mostTries(id!), isNull);
+
+        radio.routed = true;
+        sync.sendDirect(_alice, 'two', now: _now);
+        async.flushMicrotasks();
+        async.elapse(const Duration(minutes: 2));
+        expect(radio.textAttempts.skip(3), [0, 1]);
+      });
+    });
+
+    test('with no route only the floods count, and it says so', () {
+      _withRadio(readRetry: () async => chosen, (
+        async,
+        link,
+        radio,
+        sync,
+        store,
+        key,
+      ) {
+        radio.routed = false;
+        int? id;
+        sync.sendDirect(_alice, 'one', now: _now).then((v) => id = v);
+        async.flushMicrotasks();
+        expect(sync.mostTries(id!), 1);
+        async.elapse(const Duration(minutes: 2));
+        expect(radio.textAttempts, [0]);
+      });
+    });
+
+    test('never lowers those of a call for help', () {
+      _withRadio(readRetry: () async => chosen, (
+        async,
+        link,
+        radio,
+        sync,
+        store,
+        key,
+      ) {
+        sync.sendDirect(_alice, 'SOS at the ford', now: _now);
+        async.flushMicrotasks();
+        async.elapse(const Duration(minutes: 2));
+        expect(radio.textAttempts, hasLength(8));
+        radio.routed = true;
+        sync.sendDirect(_alice, 'fine by me', now: _now, safety: true);
+        async.flushMicrotasks();
+        async.elapse(const Duration(minutes: 2));
+        expect(radio.textAttempts, hasLength(16));
+      });
+    });
+
+    test('that cannot be read is the usual one', () {
+      _withRadio(readRetry: () async => throw StateError('closed'), (
+        async,
+        link,
+        radio,
+        sync,
+        store,
+        key,
+      ) {
+        sync.sendDirect(_alice, 'hello', now: _now);
+        async.flushMicrotasks();
+        async.elapse(const Duration(minutes: 2));
+        expect(radio.textAttempts, hasLength(8));
+      });
     });
   });
 

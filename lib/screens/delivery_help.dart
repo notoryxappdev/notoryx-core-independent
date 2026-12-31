@@ -29,6 +29,10 @@ Future<void> showDeliveryHelp(
 }) async {
   final l10n = context.l10n;
   final messenger = ScaffoldMessenger.of(context);
+  final mostTries = switch (ref.read(connectionProvider)) {
+    Connected(:final sync) => sync.mostTries(message.id),
+    _ => null,
+  };
   final now = ref.read(safetyClockProvider)();
   final wrote = await ref
       .read(storeProvider)
@@ -62,6 +66,7 @@ Future<void> showDeliveryHelp(
         l10n: l10n,
         retrying: retrying,
         contact: contact,
+        mostTries: mostTries,
       ),
       tips: tips,
       contact: contact,
