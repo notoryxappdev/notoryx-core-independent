@@ -209,7 +209,10 @@ class _FleetBulkScreenState extends ConsumerState<FleetBulkScreen> {
                     contentPadding: EdgeInsets.zero,
                     controlAffinity: ListTileControlAffinity.leading,
                     title: Text(r.label),
-                    subtitle: _rowText(state, r.key, l10n),
+                    subtitle: switch (_rowLines(state, r.key, l10n)) {
+                      null => null,
+                      final lines => Text(lines),
+                    },
                     value: !state.unticked.contains(r.key),
                     onChanged: state.busy
                         ? null
@@ -264,7 +267,10 @@ class _FleetBulkScreenState extends ConsumerState<FleetBulkScreen> {
                     contentPadding: EdgeInsets.zero,
                     leading: _RowIcon(row: row, busy: state.current == row.key),
                     title: Text(row.name),
-                    subtitle: _rowText(state, row.key, l10n),
+                    subtitle: switch (_rowLines(state, row.key, l10n)) {
+                      null => null,
+                      final lines => Text(lines),
+                    },
                   ),
                 const SizedBox(height: 8),
                 if (state.phase == FleetBulkPhase.preview) ...[
@@ -329,8 +335,9 @@ class _FleetBulkScreenState extends ConsumerState<FleetBulkScreen> {
     );
   }
 
-  /// What is known about one repeater at this point of the change.
-  Widget? _rowText(FleetBulkState state, String key, AppLocalizations l10n) {
+  /// What is known about one repeater at this point of the change, a line
+  /// for each thing.
+  String? _rowLines(FleetBulkState state, String key, AppLocalizations l10n) {
     final row = state.rows.where((r) => r.key == key).firstOrNull;
     if (row == null) return null;
     final value = state.value;
@@ -369,7 +376,7 @@ class _FleetBulkScreenState extends ConsumerState<FleetBulkScreen> {
       if (row.late) lines.add(l10n.fleetBulkLate);
       if (row.reboot) lines.add(l10n.fleetBulkReboot);
     }
-    return lines.isEmpty ? null : Text(lines.join('\n'));
+    return lines.isEmpty ? null : lines.join('\n');
   }
 }
 
