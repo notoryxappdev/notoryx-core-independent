@@ -302,9 +302,12 @@ class MeshSync {
   /// Where the radio says it is now, as it was only told when connecting.
   /// This asks the radio itself and nothing goes on the air. Null when it
   /// has no position, or is on another network's settings for now.
-  Future<({double lat, double lon})?> readPosition() async {
+  Future<({double lat, double lon})?> readPosition({Duration? timeout}) async {
     if (_session.away != null) return null;
-    final self = await _session.request<SelfInfo>(AppStart(appName: appName));
+    final self = await _session.request<SelfInfo>(
+      AppStart(appName: appName),
+      timeout: timeout,
+    );
     return positionOf(self);
   }
 

@@ -16,6 +16,7 @@ import 'bot_commands.dart';
 import 'area_messages.dart';
 import 'chat_send.dart';
 import 'connection.dart';
+import 'cover_mode.dart';
 import 'message_filters.dart';
 import 'notifications.dart';
 import 'safety.dart';
@@ -300,7 +301,8 @@ final botRunnerProvider = Provider<void>((ref) {
 
   Future<void> handle(Connected state, Message m) async {
     final settings = await ref.read(botsProvider.future);
-    if (!settings.enabled) return;
+    // Under the cover the app sends nothing by itself.
+    if (!settings.enabled || ref.read(coverModeProvider)) return;
     if (await autoSendHold(ref) == AutoSendHold.sos) return;
     // An answer can't keep to the limit the person chose for this chat.
     if (ref.read(chatLimitedProvider(m.thread))) return;
@@ -341,6 +343,7 @@ final botRunnerProvider = Provider<void>((ref) {
       );
       if (marked == null) return;
       if (await autoSendHold(ref) != null) return;
+      if (ref.read(coverModeProvider)) return;
       if (ref.read(chatLimitedProvider(m.thread))) return;
       await sendToThread(state, store, m.thread, marked);
     } on Object catch (e) {

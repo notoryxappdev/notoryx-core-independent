@@ -329,6 +329,18 @@ void main() {
     });
   });
 
+  test('no automatic reply while the cover is up', () async {
+    now = DateTime.now();
+    await container.read(safetyProvider.future);
+    await startBot('hi');
+    container.read(coverModeProvider.notifier).raise();
+    await direct('Hello');
+    expect(radio.sentTexts, isEmpty);
+    container.read(coverModeProvider.notifier).drop();
+    await direct('Hello again');
+    expect(radio.sentTexts, ['[auto] hi']);
+  });
+
   test('a long automatic reply is shortened, never sent unmarked', () async {
     now = DateTime.now();
     await container.read(safetyProvider.future);
@@ -368,6 +380,16 @@ void main() {
       expect(notifier.shown, isEmpty);
       await moveInto();
       expect(notifier.shown.single.body, 'in');
+    });
+
+    test('is asked where it is now for an SOS', () async {
+      await container.read(safetyProvider.future);
+      await container.read(safetyProvider.notifier).setTarget('c:1');
+      radio
+        ..latitude = 45
+        ..longitude = 7;
+      await container.read(safetyProvider.notifier).sendSos();
+      expect(radio.sentTexts.single, contains('45.00000,7.00000'));
     });
 
     test('sets off a zone alert too', () async {

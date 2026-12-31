@@ -707,10 +707,17 @@ class Safety extends AsyncNotifier<SafetyState> {
     }
     final state = ref.read(connectionProvider);
     if (state is Connected) {
-      final self = state.radio.self;
-      if (self.latitude case final lat? when self.longitude != null) {
-        return LatLng(lat, self.longitude!);
+      ({double lat, double lon})? there;
+      try {
+        // It may have moved since it connected.
+        there = await state.sync.readPosition(
+          timeout: const Duration(seconds: 3),
+        );
+      } on Object {
+        // Better where it was than nothing.
       }
+      there ??= MeshSync.positionOf(state.radio.self);
+      if (there != null) return LatLng(there.lat, there.lon);
     }
     return null;
   }
