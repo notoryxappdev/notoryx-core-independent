@@ -8,12 +8,8 @@ import 'package:notoryx_core/data/data.dart';
 
 Uint8List _secret(int fill) => Uint8List(16)..fillRange(0, 16, fill);
 
-Channel _channel(int slot, String name, int secret) => Channel(
-  radioKey: 'r',
-  slot: slot,
-  name: name,
-  secret: _secret(secret),
-);
+Channel _channel(int slot, String name, int secret) =>
+    Channel(radioKey: 'r', slot: slot, name: name, secret: _secret(secret));
 
 InboxEntry _chat(
   String name, {

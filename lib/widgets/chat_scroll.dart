@@ -298,10 +298,18 @@ class _ChatSpotState extends State<ChatSpot> {
     widget.controller._spots[widget.row] = this;
   }
 
+  // Rows out of reach are let go in the middle of a layout, when the list is
+  // still asked where its rows are.
   @override
-  void dispose() {
+  void deactivate() {
     _leave(widget);
-    super.dispose();
+    super.deactivate();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    widget.controller._spots[widget.row] = this;
   }
 
   @override

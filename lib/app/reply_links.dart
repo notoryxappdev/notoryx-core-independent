@@ -25,8 +25,7 @@ final olderOriginalsProvider = StreamProvider.autoDispose
         ref,
         const [],
         () => ref.watch(storeProvider).watchMessagesById([
-          for (final id in ids.split(','))
-            ?int.tryParse(id),
+          for (final id in ids.split(',')) ?int.tryParse(id),
         ]),
       ),
     );

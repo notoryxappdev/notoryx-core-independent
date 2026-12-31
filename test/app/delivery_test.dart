@@ -12,6 +12,7 @@ Message _message({
   int attempts = 8,
   bool? flooded,
   MessageKind kind = MessageKind.direct,
+  int? pathLength,
 }) => Message(
   id: 1,
   radioKey: 'r',
@@ -24,6 +25,7 @@ Message _message({
   status: status,
   attempts: attempts,
   flooded: flooded,
+  pathLength: pathLength,
   textType: 0,
 );
 
@@ -128,6 +130,18 @@ void main() {
   test('a message the radio refused says so', () {
     final r = deliveryReport(l10n: en, _message(attempts: 0), retrying: false);
     expect(r.headline, 'The radio didn’t send it');
+  });
+
+  test('the route a message took is said in words', () {
+    List<String> details(int? pathLength) => deliveryReport(
+      l10n: en,
+      _message(status: MessageStatus.delivered, pathLength: pathLength),
+      retrying: false,
+    ).details;
+    const said = 'Sent along a known route. Repeaters on the way: 3.';
+    expect(details(0x43), contains(said));
+    expect(details(0).join(), isNot(contains('known route')));
+    expect(details(pathUnknown).join(), isNot(contains('known route')));
   });
 
   test('a flooded delivery explains the route was found again', () {
