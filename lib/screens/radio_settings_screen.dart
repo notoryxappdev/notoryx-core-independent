@@ -7,6 +7,7 @@ import '../widgets/utf8_limit.dart';
 import 'background_layer.dart';
 
 import '../app/area_messages.dart' show areaOfferedProvider;
+import '../app/battery_level.dart';
 import '../app/refresh_rate.dart';
 import '../app/cover_mode.dart';
 import '../app/connection.dart';
@@ -15,7 +16,9 @@ import '../radio/radio.dart';
 import 'area_screen.dart';
 import 'radio_noise_screen.dart';
 import 'radio_option_tiles.dart';
+import 'battery_type_field.dart';
 import 'bots_screen.dart';
+import 'buzzer_tile.dart';
 import 'app_lock_screen.dart';
 import 'repeater_ids_screen.dart';
 import 'region_tag_tile.dart';
@@ -216,6 +219,7 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
                     _change([_otherParams(self, locationPolicy: on ? 1 : 0)]),
               ),
               RadioGpsTiles(radioKey: state.radio.key, onChange: _change),
+              const BuzzerTile(),
 
               _Section(context.l10n.sectionRadio),
               ListTile(
@@ -394,8 +398,16 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
               if (_battery case final battery?) ...[
                 _Info(
                   context.l10n.infoBattery,
-                  '${(battery.millivolts / 1000).toStringAsFixed(2)} V',
+                  [
+                    '${(battery.millivolts / 1000).toStringAsFixed(2)} V',
+                    if (ref.watch(ownBatteryTypeProvider(state.radio.key)).value
+                        case final type?)
+                      if (batteryPercent(battery.millivolts / 1000, type)
+                          case final percent?)
+                        context.l10n.battPercent(percent),
+                  ].join(' · '),
                 ),
+                OwnBatteryTypeTile(radioKey: state.radio.key),
                 if (battery.usedKb != null && battery.totalKb != null)
                   _Info(
                     context.l10n.infoStorage,

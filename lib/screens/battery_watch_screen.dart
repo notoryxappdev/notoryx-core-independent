@@ -8,6 +8,7 @@ import '../app/telemetry.dart' show readingAge;
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../theme/core_palette.dart';
+import 'battery_type_field.dart';
 import 'history_chart.dart';
 
 /// Battery watch: the automatic checks, and one card per repeater with how
@@ -336,6 +337,7 @@ class BatteryWatchCard extends ConsumerWidget {
       ref,
       (e) => BatteryEntry(
         chemistry: e.chemistry,
+        typed: e.typed,
         cells: e.cells,
         watched: e.watched,
         lastCheck: e.lastCheck,
@@ -485,25 +487,16 @@ class BatteryWatchCard extends ConsumerWidget {
                 SizedBox(
                   width: 170,
                   key: const Key('battery-chemistry'),
-                  child: DropdownButtonFormField<BatteryChemistry>(
-                    key: ValueKey(entry.chemistry),
-                    initialValue: entry.chemistry,
-                    isExpanded: true,
-                    decoration: InputDecoration(labelText: l10n.battChemistry),
-                    items: [
-                      for (final c in BatteryChemistry.values)
-                        DropdownMenuItem(
-                          value: c,
-                          child: Text(batteryChemistryName(c)),
-                        ),
-                    ],
-                    onChanged: (c) => c == null
-                        ? null
-                        : _change(
-                            context,
-                            ref,
-                            (e) => e.copyWith(chemistry: c),
-                          ),
+                  child: BatteryTypeField(
+                    value: entry.typed ? entry.chemistry : null,
+                    onChanged: (type) => _change(
+                      context,
+                      ref,
+                      (e) => e.copyWith(
+                        chemistry: type ?? BatteryChemistry.nmc,
+                        typed: type != null,
+                      ),
+                    ),
                   ),
                 ),
                 SizedBox(
@@ -525,6 +518,8 @@ class BatteryWatchCard extends ConsumerWidget {
                 ),
               ],
             ),
+            const SizedBox(height: 8),
+            Text(l10n.bcellEstimate, style: small),
             SwitchListTile(
               key: const Key('battery-auto-check'),
               contentPadding: EdgeInsets.zero,
@@ -535,6 +530,7 @@ class BatteryWatchCard extends ConsumerWidget {
                 ref,
                 (e) => BatteryEntry(
                   chemistry: e.chemistry,
+                  typed: e.typed,
                   cells: e.cells,
                   watched: on,
                   clearedAt: e.clearedAt,

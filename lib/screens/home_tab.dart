@@ -214,7 +214,12 @@ class _Hero extends ConsumerWidget {
         online: online,
         nodes: nodes,
         volts: online ? volts : null,
-        percent: online && volts != null ? batteryPercent(volts) : null,
+        percent: online && volts != null
+            ? batteryPercent(
+                volts,
+                ref.watch(ownBatteryTypeProvider(radioKey)).value,
+              )
+            : null,
         snr: online ? packet?.snr ?? stats?.lastSnr : null,
         rssi: online ? packet?.rssi ?? stats?.lastRssi : null,
         beat: packet?.at,

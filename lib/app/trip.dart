@@ -633,7 +633,13 @@ final tripBatteryProvider = Provider<Future<int?> Function()>(
       final reply = await state.sync.batteryAndStorage().timeout(
         const Duration(seconds: 5),
       );
-      return batteryPercent(reply.millivolts / 1000);
+      final key = state.radio.key;
+      return batteryPercent(
+        reply.millivolts / 1000,
+        BatteryChemistry.tryFrom(
+          await ref.read(storeProvider).setting(ownBatteryTypeSetting(key)),
+        ),
+      );
     } on Object {
       return null;
     }
