@@ -281,3 +281,12 @@ Future<void> noteRepeaterChecked(
     await store.removeSetting('rcard_neighbours_v1:$id');
   }
 }
+
+/// A length of time in a few short words: "3 d 4 h", "2 h 5 min", "40 s".
+String spanText(int seconds) {
+  final d = Duration(seconds: seconds);
+  if (d.inDays > 0) return '${d.inDays} d ${d.inHours % 24} h';
+  if (d.inHours > 0) return '${d.inHours} h ${d.inMinutes % 60} min';
+  if (d.inMinutes > 0) return '${d.inMinutes} min';
+  return '${d.inSeconds} s';
+}

@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'region_setup_screen.dart';
 
 import '../app/connection.dart';
+import '../app/repeater_logins.dart';
+import '../app/repeater_report.dart';
 import '../app/risky_commands.dart';
 import '../data/data.dart';
 import '../radio/radio.dart';
@@ -12,6 +14,8 @@ import 'conversation_screen.dart';
 import 'key_loss_guard.dart';
 import 'node_avatar.dart';
 import 'node_details.dart';
+import 'repeater_login_card.dart';
+import 'repeater_report_card.dart';
 import 'repeater_tools.dart';
 import 'server_cards.dart';
 import 'server_history_card.dart';
@@ -31,9 +35,7 @@ class ServerScreen extends ConsumerStatefulWidget {
 }
 
 class _ServerScreenState extends ConsumerState<ServerScreen> {
-  final _password = TextEditingController();
   final _command = TextEditingController();
-  bool _loggingIn = false;
   bool _loadingStatus = false;
   bool _sending = false;
   ServerStatus? _status;
@@ -45,7 +47,6 @@ class _ServerScreenState extends ConsumerState<ServerScreen> {
 
   @override
   void dispose() {
-    _password.dispose();
     _command.dispose();
     super.dispose();
   }
@@ -57,51 +58,6 @@ class _ServerScreenState extends ConsumerState<ServerScreen> {
       SnackBar(content: Text(context.l10n.connectToTheRadioFirst)),
     );
     return null;
-  }
-
-  Future<void> _login() async {
-    final sync = _sync();
-    if (sync == null) return;
-    final messenger = ScaffoldMessenger.of(context);
-    setState(() => _loggingIn = true);
-    try {
-      final result = await sync.login(_key, _password.text);
-      if (!mounted) return;
-      switch (result) {
-        case LoggedIn(:final role):
-          ref
-              .read(serverRolesProvider.notifier)
-              .set(widget.node.publicKey, role);
-          _password.clear();
-        case LoginRefused():
-          messenger.showSnackBar(
-            SnackBar(content: Text(context.l10n.loginRefused)),
-          );
-        case LoginNoReply():
-          messenger.showSnackBar(
-            SnackBar(
-              content: Text(context.l10n.noReplyCheckThePasswordServers),
-            ),
-          );
-      }
-    } on RadioRequestException {
-      messenger.showSnackBar(
-        SnackBar(content: Text(context.l10n.theRadioCouldNotSendThe)),
-      );
-    } finally {
-      if (mounted) setState(() => _loggingIn = false);
-    }
-  }
-
-  Future<void> _logout() async {
-    final sync = _sync();
-    if (sync == null) return;
-    try {
-      await sync.logout(_key);
-    } on RadioRequestException {
-      // Forget the role either way.
-    }
-    ref.read(serverRolesProvider.notifier).set(widget.node.publicKey, null);
   }
 
   Future<void> _refreshStatus() async {
@@ -122,7 +78,19 @@ class _ServerScreenState extends ConsumerState<ServerScreen> {
           status,
           DateTime.now(),
         );
+        await noteRepeaterChecked(
+          ref.read(storeProvider),
+          radioKey,
+          widget.node.publicKey,
+          DateTime.now(),
+        );
         _checks++;
+      }
+      if (mounted) {
+        final doubt = ref.read(
+          loginDoubtProvider(widget.node.publicKey).notifier,
+        );
+        status == null ? doubt.missed() : doubt.answered();
       }
       if (!mounted) return;
       setState(() {
@@ -195,56 +163,7 @@ class _ServerScreenState extends ConsumerState<ServerScreen> {
           const SizedBox(height: 16),
 
           // Login
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: role != null
-                  ? Row(
-                      children: [
-                        const Icon(Icons.verified_user_outlined),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(context.l10n.loggedInAs(role.label)),
-                        ),
-                        TextButton(
-                          onPressed: _logout,
-                          child: Text(context.l10n.logOut),
-                        ),
-                      ],
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          context.l10n.logIn,
-                          style: theme.textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          _isRoom
-                              ? context.l10n.roomPasswordHint
-                              : context.l10n.adminOrGuestPassword,
-                        ),
-                        TextField(
-                          controller: _password,
-                          obscureText: true,
-                          enabled: !_loggingIn,
-                          decoration: InputDecoration(
-                            labelText: context.l10n.password,
-                          ),
-                          onSubmitted: (_) => _login(),
-                        ),
-                        const SizedBox(height: 12),
-                        FilledButton(
-                          onPressed: _loggingIn ? null : _login,
-                          child: Text(
-                            context.l10n.loggingInOrLogIn('$_loggingIn'),
-                          ),
-                        ),
-                      ],
-                    ),
-            ),
-          ),
+          RepeaterLoginCard(node: widget.node),
 
           if (_isRoom)
             Card(
@@ -290,6 +209,14 @@ class _ServerScreenState extends ConsumerState<ServerScreen> {
               radioKey: radioKey,
               nodeKey: widget.node.publicKey,
               version: _checks,
+            ),
+          if (radioKey != null)
+            RepeaterReportCard(
+              radioKey: radioKey,
+              nodeKey: widget.node.publicKey,
+              name: widget.node.name,
+              version: _checks,
+              onCheck: _refreshStatus,
             ),
 
           if (radioKey != null && role != null && !_isRoom) ...[

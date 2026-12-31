@@ -530,3 +530,38 @@ Future<ClockSyncResult> syncRepeaterClock(
     return ClockSyncResult.noReply;
   }
 }
+
+/// Whether to offer logging in again to the server with this public key.
+final loginDoubtProvider = NotifierProvider.autoDispose
+    .family<LoginDoubtNotifier, bool, String>(LoginDoubtNotifier.new);
+
+/// A [LoginDoubt] the server's page and its cards share.
+class LoginDoubtNotifier extends Notifier<bool> {
+  LoginDoubtNotifier(this.publicKey);
+
+  final String publicKey;
+  final _doubt = LoginDoubt();
+
+  @override
+  bool build() => false;
+
+  void loggedIn() {
+    _doubt.loggedIn();
+    state = _doubt.raised;
+  }
+
+  void loggedOut() {
+    _doubt.loggedOut();
+    state = _doubt.raised;
+  }
+
+  void answered() {
+    _doubt.answered();
+    state = _doubt.raised;
+  }
+
+  void missed() {
+    _doubt.missed();
+    state = _doubt.raised;
+  }
+}
