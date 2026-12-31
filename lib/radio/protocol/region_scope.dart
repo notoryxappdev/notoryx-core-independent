@@ -94,15 +94,21 @@ int? channelPostTime(Uint8List payload, Uint8List secret) {
   return ByteData.sublistView(block).getUint32(0, Endian.little);
 }
 
-/// Who sent channel post [payload] and when, by the sender's clock. Null
-/// when it doesn't open with [secret]: the text has to start with a name, a
-/// colon and a space, as the firmware writes it.
-({int sentAt, String sender})? openChannelPost(
+/// Who sent channel post [payload] and when, by the sender's clock, and all
+/// of its text, name included. Null when its 2 byte check doesn't fit
+/// [secret], or the text doesn't start with a name, a colon and a space, as
+/// the firmware writes it.
+({int sentAt, String sender, String text})? openChannelPost(
   Uint8List payload,
   Uint8List secret,
 ) {
   final size = payload.length - 3;
   if (size < 16 || size % 16 != 0 || secret.length < 16) return null;
+  final check = Hmac(
+    sha256,
+    secret,
+  ).convert(Uint8List.sublistView(payload, 3)).bytes;
+  if (check[0] != payload[1] || check[1] != payload[2]) return null;
   final aes = AESEngine()
     ..init(false, KeyParameter(Uint8List.sublistView(secret, 0, 16)));
   final plain = Uint8List(size);
@@ -113,10 +119,15 @@ int? channelPostTime(Uint8List payload, Uint8List secret) {
   if (plain[4] >> 2 != 0) return null;
   final colon = _indexOfPair(plain, 0x3A, 0x20, from: 5);
   if (colon < 0) return null;
+  var end = plain.length;
+  while (end > colon + 2 && plain[end - 1] == 0) {
+    end--;
+  }
   try {
     return (
       sentAt: ByteData.sublistView(plain).getUint32(0, Endian.little),
       sender: utf8.decode(plain.sublist(5, colon)),
+      text: utf8.decode(plain.sublist(5, end), allowMalformed: true),
     );
   } on FormatException {
     return null; // opened with the wrong key

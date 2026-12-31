@@ -260,10 +260,21 @@ void main() {
     await app.settle();
     await tester.pump(const Duration(seconds: 4));
     await app.settle();
+    final id = pathInPacket(
+      postPacket('Sam: hi', secret: secret, at: 1700000000),
+      [
+        Channel(
+          radioKey: app.radioKey,
+          slot: 4,
+          name: '#trail',
+          secret: Uint8List.fromList(secret),
+        ),
+      ],
+    )!.id;
     expect(
       await app.run(() => app.store.setting('message_paths:${app.radioKey}')),
       '{"${messagePathKey(4, 1700000000, 'Sam')}":'
-      '[["a1",5.0,2],["b2>a1",5.0,1]]}',
+      '[["a1",5.0,2],["b2>a1",5.0,1],{"id":"$id"}]}',
     );
     await app.close();
   });

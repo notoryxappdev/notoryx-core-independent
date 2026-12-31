@@ -9,10 +9,12 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/data.dart';
-import '../radio/protocol/open_check_in.dart';
 import 'blocking.dart';
+import 'calls_for_help.dart';
 import 'connection.dart';
-import 'text_folding.dart';
+
+export 'calls_for_help.dart'
+    show isCallForHelp, mentionsSos, neverHidden, raisesSosAlarm;
 
 const spamFilterSetting = 'spam_filter';
 
@@ -21,31 +23,6 @@ const spamWindow = Duration(minutes: 30);
 
 /// How many copies of a post stay visible within [spamWindow].
 const spamCopiesShown = 2;
-
-/// SOS as a word of its own, also with dots or spaces between the letters or
-/// said several times in a row.
-final _sos = RegExp(
-  r'(?<![a-z])(?:s+[^\p{L}\p{N}]{0,3}o+[^\p{L}\p{N}]{0,3})+s+(?![a-z])',
-  unicode: true,
-);
-
-/// The Cyrillic letter SOS starts and ends with there. It looks like a C.
-final _cyrillicS = RegExp('[сС]');
-
-/// Whether [body] could be a call for help, which no filter may hide: an
-/// SOS however it's written, or word that someone missed their check-in.
-bool mentionsSos(String body) =>
-    body.contains('🆘') ||
-    body.startsWith('Missed check-in') ||
-    _sos.hasMatch(foldText(body.replaceAll(_cyrillicS, 's')));
-
-/// Whether [body] is safety traffic that no filter may hide: a call for
-/// help, this app's own check-ins, and a check-in from another app that
-/// says its sender needs help.
-bool neverHidden(String body) =>
-    mentionsSos(body) ||
-    body.startsWith('Check-in:') ||
-    openCheckInNeedsHelp(body);
 
 /// Whether the filter is on.
 final spamFilterProvider = StreamProvider<bool>(

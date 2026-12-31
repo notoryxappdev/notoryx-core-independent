@@ -1,8 +1,13 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/message_paths.dart';
+import 'package:notoryx_core/app/mqtt_packets.dart';
+import 'package:notoryx_core/app/network_stats_share.dart' show readHeard;
 import 'package:notoryx_core/data/data.dart';
+import 'package:notoryx_core/radio/radio.dart';
 
 import '../support/mesh_packets.dart';
 
@@ -60,6 +65,84 @@ void main() {
       pathInPacket(postPacket('hello', secret: secret, at: at), channels),
       isNull,
     );
+  });
+
+  test('a post is only opened with a check that fits', () {
+    final post = postPacket('Sam: hi', secret: secret, at: at);
+    expect(pathInPacket(post, channels), isNotNull);
+    post[3] ^= 1; // the first byte of the check
+    expect(pathInPacket(post, channels), isNull);
+  });
+
+  test('one packet has one ID however it came', () {
+    final near = pathInPacket(
+      postPacket('Sam: hi', secret: secret, at: at),
+      channels,
+    )!;
+    final far = pathInPacket(
+      postPacket('Sam: hi', secret: secret, at: at, path: [1, 2]),
+      channels,
+    )!;
+    final next = pathInPacket(
+      postPacket('Sam: hi', secret: secret, at: at + 1),
+      channels,
+    )!;
+    expect(near.id, matches(RegExp(r'^[0-9a-f]{16}$')));
+    expect(far.id, near.id);
+    expect(next.id, isNot(near.id));
+    // The same as the app gives a server it shares packets with.
+    final raw = postPacket('Sam: hi', secret: secret, at: at);
+    expect(near.id, mqttPacketHash(raw, readHeard(raw)!).toLowerCase());
+  });
+
+  test('your words are found after any name, also compressed', () {
+    expect(heardSays('Sam: at the hut', 'at the hut'), isTrue);
+    expect(heardSays('Sam: base: at the hut', 'at the hut'), isTrue);
+    expect(heardSays('Sam: ${smazWrap('at the hut')}', 'at the hut'), isTrue);
+    expect(heardSays('Sam: at the hut now', 'at the hut'), isFalse);
+    expect(heardSays('at the hut', 'at the hut'), isFalse);
+  });
+
+  test('copies add up and are read back, old notes too', () async {
+    final db = MeshDatabase.inMemory();
+    addTearDown(db.close);
+    final store = MeshStore(db);
+    const id = '00112233aabbccdd';
+    for (var i = 0; i < maxPathsPerMessage + 3; i++) {
+      await saveMessageCopies(store, 'r', {
+        'mine': MessageCopies(
+          ways: [
+            (hops: ['$i'], snr: 1, count: 1),
+          ],
+          relayed: 1,
+          packetId: id,
+        ),
+      });
+    }
+    await saveMessageCopies(store, 'r', {
+      'mine': const MessageCopies(after: AfterSending.listened),
+    });
+    final container = ProviderContainer(
+      overrides: [databaseProvider.overrideWithValue(db)],
+    );
+    addTearDown(container.dispose);
+    container.listen(messageCopiesProvider('r'), (_, _) {});
+    final mine = (await container.read(messageCopiesProvider('r').future))
+        .values
+        .single;
+    expect(mine.ways, hasLength(maxPathsPerMessage));
+    expect(mine.relayed, maxPathsPerMessage + 3);
+    expect((mine.packetId, mine.after), (id, AfterSending.listened));
+
+    await store.saveSetting(
+      'message_paths:r2',
+      '{"old":[["a1",2.0,3],["",7.0,1]],"bad":[["a1",1.0,1],{"id":"x","n":"y"}]}',
+    );
+    container.listen(messageCopiesProvider('r2'), (_, _) {});
+    final old = await container.read(messageCopiesProvider('r2').future);
+    expect(old['old']!.relayed, 3);
+    expect(old['bad']!.packetId, isNull);
+    expect(old['bad']!.relayed, 1);
   });
 
   test('the same way counts up and keeps the best signal', () {

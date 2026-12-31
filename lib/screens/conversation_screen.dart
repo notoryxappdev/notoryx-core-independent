@@ -15,6 +15,7 @@ import '../app/blocking.dart';
 import '../app/gifs.dart';
 import '../app/internet_posts.dart';
 import '../app/message_filters.dart';
+import '../app/missed_posts.dart' show notePostDeleted;
 import '../app/outbox.dart';
 import '../app/sentinel.dart';
 import '../app/chat_send.dart';
@@ -41,10 +42,12 @@ import '../app/read_aloud.dart';
 import '../app/reactions.dart';
 import '../app/reply_links.dart';
 import '../app/translate.dart';
+import '../app/who_heard.dart' show whoHeardId;
 import '../app/shared_items.dart';
 import '../app/team_tracking.dart' show parseTeamPost;
 import '../data/data.dart';
 import '../radio/protocol/colour_photo.dart' show anyPhotoIdIn;
+import '../radio/protocol/emergency_text.dart';
 import '../radio/radio.dart';
 import '../theme/core_palette.dart';
 import 'area_messages_screen.dart' show areaKmLabel;
@@ -53,6 +56,7 @@ import 'chat_person_title.dart';
 import 'corridor_send.dart';
 import 'delivery_help.dart';
 import 'emoji_picker.dart';
+import 'emergency_label.dart';
 import 'path_map_screen.dart' show MessagePathScreen;
 import 'gif_picker.dart';
 import 'gif_view.dart';
@@ -67,6 +71,7 @@ import 'sentinel_screen.dart';
 import 'team_tracking_screen.dart' show TeamPositionLine;
 import 'manage_actions.dart';
 import 'open_check_in_label.dart';
+import 'passed_on_view.dart';
 import 'places_screen.dart' show saveSharedPlace;
 import 'position_map_screen.dart';
 import 'quick_messages_screen.dart';
@@ -78,6 +83,7 @@ import '../widgets/chat_zoom.dart';
 import '../widgets/linked_text.dart';
 import '../widgets/notice.dart';
 import 'link_preview_card.dart';
+import 'who_heard_sheet.dart';
 import 'mesh_photo_view.dart';
 import 'photo_composer_screen.dart';
 import 'sarneg/sarneg.dart';
@@ -987,8 +993,13 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final channel = message.kind == MessageKind.channel;
     // Channel posts are blocked and reported by the name in front of them.
     final named = !channel || (message.senderName ?? '').trim().isNotEmpty;
-    final isPhoto = anyPhotoIdIn(message.body) != null;
+    // An emergency message is shown as text, whatever else is in it.
+    final isPhoto =
+        anyPhotoIdIn(message.body) != null &&
+        EmergencyText.parse(message.body) == null;
     final isPicture = isPhoto || gifIdIn(message.body) != null;
+    final packetId = incoming ? await whoHeardId(ref, message) : null;
+    if (!mounted) return;
     final action = await showMessageActions(
       context,
       message: message,
@@ -1012,7 +1023,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         ],
         if (incoming) MessageAction.markUnread else MessageAction.details,
         if (channel) MessageAction.path,
-        if (incoming && channel && !mentionsSos(message.body))
+        if (packetId != null) MessageAction.whoHeard,
+        if (incoming && channel && !neverHidden(message.body))
           MessageAction.hideAsSpam,
         if (incoming && named) ...[MessageAction.report, MessageAction.block],
         MessageAction.delete,
@@ -1053,14 +1065,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         );
         if (mounted) Navigator.of(context).pop();
       case MessageAction.details:
-        await showDeliveryHelp(
-          context,
-          ref,
-          message,
-          retrying: retrying,
-          contact: contact,
-          onSend: () => _sendAgain(message),
-        );
+        await _showDetails(message, retrying: retrying, contact: contact);
+      case MessageAction.whoHeard:
+        await showWhoHeard(context, packetId!);
       case MessageAction.path:
         await Navigator.of(context).push(
           MaterialPageRoute<void>(
@@ -1085,6 +1092,20 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         await _delete(item);
     }
   }
+
+  /// How far a message of your own got.
+  Future<void> _showDetails(
+    Message message, {
+    required bool retrying,
+    Contact? contact,
+  }) => showDeliveryHelp(
+    context,
+    ref,
+    message,
+    retrying: retrying,
+    contact: contact,
+    onSend: () => _sendAgain(message),
+  );
 
   /// Sends a failed message again, or one that was held back.
   Future<void> _sendAgain(Message message) async {
@@ -1263,6 +1284,13 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final secret = channels.where((c) => c.slot == slot).firstOrNull?.secret;
     if (secret == null) return;
     final channel = channelMark(secret);
+    await notePostDeleted(
+      _store,
+      message.radioKey,
+      channel: channel,
+      sentAt: message.sentAt,
+      body: message.body,
+    );
     await forgetInternetPosts(
       _store,
       message.radioKey,
@@ -1753,6 +1781,11 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                                 onAddLink: (link) =>
                                     addLink(context, ref, link),
                                 retrying: retrying.contains(message.id),
+                                onDetails: () => _showDetails(
+                                  message,
+                                  retrying: retrying.contains(message.id),
+                                  contact: _contact(contacts),
+                                ),
                                 onReact: canWrite && connected && !_sending
                                     ? (emoji) => _react(emoji, message)
                                     : null,
@@ -1869,6 +1902,7 @@ class _Bubble extends StatelessWidget {
     required this.showSender,
     this.retrying = false,
     this.onLongPress,
+    this.onDetails,
     this.onReact,
     this.author,
     this.replyTo,
@@ -1910,6 +1944,9 @@ class _Bubble extends StatelessWidget {
   final SentinelBan? flagged;
   final bool retrying;
   final VoidCallback? onLongPress;
+
+  /// Shows how far your own message got.
+  final VoidCallback? onDetails;
 
   /// Adds the same reaction; null when sending isn't possible.
   final void Function(String emoji)? onReact;
@@ -2021,7 +2058,9 @@ class _Bubble extends StatelessWidget {
                             body: previewText(quoted.body),
                             onTap: onQuoteTap,
                           ),
-                        if (anyPhotoIdIn(body) != null)
+                        if (EmergencyText.parse(message.body) != null)
+                          LinkedText(body)
+                        else if (anyPhotoIdIn(body) != null)
                           MeshPhotoView(
                             caption: body,
                             thread: message.thread,
@@ -2033,6 +2072,7 @@ class _Bubble extends StatelessWidget {
                           TeamPositionLine(body: body)
                         else
                           LinkedText(body),
+                        EmergencyLabel(message.body, mine: mine),
                         if (!mine) OpenCheckInLabel(body),
                         if (isSarnegMessage(body))
                           SarnegDecodeLine(
@@ -2066,6 +2106,8 @@ class _Bubble extends StatelessWidget {
                             ],
                           ],
                         ),
+                        if (onDetails case final details?)
+                          PassedOnSign(message: message, onTap: details),
                         if (firstWebLink(body) case final url?)
                           Padding(
                             padding: const EdgeInsets.only(top: 4),

@@ -12,6 +12,7 @@ import 'coverage_share_screen.dart';
 import 'filters_screen.dart';
 import 'gif_view.dart';
 import 'network_stats_tile.dart';
+import 'missed_posts_screen.dart';
 import 'radio_settings_screen.dart';
 import 'region_tag_tile.dart';
 import 'safety_screen.dart';
@@ -337,6 +338,13 @@ final List<SettingEntry> allSettings = [
     (l) => l.observerReach,
     _radioPage,
     needsRadio: true,
+  ),
+  SettingEntry.page(
+    'missed-posts',
+    SettingGroup.location,
+    Icons.cloud_download_outlined,
+    (l) => l.cmsgMissedTitle,
+    () => const MissedPostsScreen(),
   ),
   SettingEntry.row(
     'moderation',

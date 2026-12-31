@@ -387,6 +387,22 @@ void main() {
       expect(notifier.shown.last.kind, AlertKind.safety);
     });
 
+    test('an emergency message on any of them raises the alarm', () async {
+      await connectCamp();
+      await add('ridge', ridge);
+      await store.setAlerts(ridge.hexKey, 'c:0', ChatAlerts.mentions);
+      ridge.hearsPost('Sam: MECP/1/M01 at the ford', slot: 0);
+      await until(() => notifier.shown.isNotEmpty);
+      expect(notifier.shown.single.kind, AlertKind.safety);
+      ridge.hearsPost(
+        'Sam: Missed check-in. No reply from me.',
+        slot: 0,
+        at: 1700000200,
+      );
+      await until(() => notifier.shown.length == 2);
+      expect(notifier.shown.last.kind, AlertKind.safety);
+    });
+
     test('send what waits for them, but not under the cover', () async {
       await connectCamp();
       await add('ridge', ridge);

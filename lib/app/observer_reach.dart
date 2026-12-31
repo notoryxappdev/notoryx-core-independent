@@ -42,6 +42,16 @@ class ReachSettings {
     );
   }
 
+  /// What was saved, or the defaults when that can't be read.
+  static ReachSettings decode(String? raw) {
+    if (raw == null) return const ReachSettings();
+    try {
+      return fromJson(jsonDecode(raw));
+    } on FormatException {
+      return const ReachSettings();
+    }
+  }
+
   /// The host shown to people, e.g. "analyzer.example.org".
   String get host => Uri.tryParse(server)?.host ?? server;
 }
@@ -224,11 +234,7 @@ class ReachNotifier extends Notifier<ReachSettings> {
   Future<void> _load() async {
     final raw = await ref.read(storeProvider).setting(observerReachSetting);
     if (!ref.mounted || raw == null) return;
-    try {
-      state = ReachSettings.fromJson(jsonDecode(raw));
-    } on FormatException {
-      // Unreadable: keep it off.
-    }
+    state = ReachSettings.decode(raw);
   }
 
   Future<void> _save() => ref

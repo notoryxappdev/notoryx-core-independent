@@ -7,15 +7,27 @@ import '../app/node_journal.dart';
 import '../app/safety.dart';
 import '../app/stale_nodes.dart';
 import '../app/troubleshooting.dart' show Trouble;
+import '../app/who_heard.dart' show whoHeardId;
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
 import '../theme/core_palette.dart';
 import 'flood_confirm.dart';
+import 'passed_on_view.dart';
+import 'path_map_screen.dart' show MessagePathScreen;
 import 'route_screen.dart';
 import 'troubleshooting_screen.dart';
+import 'who_heard_sheet.dart';
 
-enum _Choice { send, advertise, route, resetRoute, troubleshoot }
+enum _Choice {
+  send,
+  advertise,
+  route,
+  resetRoute,
+  troubleshoot,
+  paths,
+  askWhoHeard,
+}
 
 /// Shows how far [message] got and, if it didn't get through, what to try.
 /// [onSend] sends it once more.
@@ -40,6 +52,8 @@ Future<void> showDeliveryHelp(
           message.radioKey,
           contact.publicKey,
         );
+  if (!context.mounted) return;
+  final packetId = await whoHeardId(ref, message);
   if (!context.mounted) return;
   final tips = deliveryTips(
     message,
@@ -66,12 +80,23 @@ Future<void> showDeliveryHelp(
       tips: tips,
       contact: contact,
       connected: ref.read(connectionProvider) is Connected,
+      canAsk: packetId != null,
     ),
   );
   if (choice == null || !context.mounted) return;
   if (choice == _Choice.send) return onSend();
   if (choice == _Choice.troubleshoot) {
     return openTrouble(context, Trouble.notDelivered);
+  }
+  if (choice == _Choice.askWhoHeard) return showWhoHeard(context, packetId!);
+  if (choice == _Choice.paths) {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            MessagePathScreen(message: message, sender: l10n.youLabel),
+      ),
+    );
+    return;
   }
   if (choice == _Choice.route) {
     await Navigator.of(context).push(
@@ -108,6 +133,7 @@ class _DeliveryDialog extends StatelessWidget {
     required this.tips,
     required this.contact,
     required this.connected,
+    required this.canAsk,
   });
 
   final Message message;
@@ -115,6 +141,9 @@ class _DeliveryDialog extends StatelessWidget {
   final List<DeliveryTip> tips;
   final Contact? contact;
   final bool connected;
+
+  /// Whether a server can be asked who heard it.
+  final bool canAsk;
 
   static _Choice _choice(DeliveryAction action) => switch (action) {
     DeliveryAction.sendAgain => _Choice.send,
@@ -152,6 +181,13 @@ class _DeliveryDialog extends StatelessWidget {
                 padding: const EdgeInsets.only(top: Gap.sm),
                 child: Text(line),
               ),
+            PassedOnSection(
+              message: message,
+              onPaths: () => Navigator.pop(context, _Choice.paths),
+              onAsk: canAsk
+                  ? () => Navigator.pop(context, _Choice.askWhoHeard)
+                  : null,
+            ),
             if (tips.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: Gap.lg),

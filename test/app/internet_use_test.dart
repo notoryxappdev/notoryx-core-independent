@@ -23,6 +23,8 @@ const _notHosts = {
 /// the entry on the privacy page that tells about it. When this test sends
 /// you here: write the entry first, then add the file.
 const _connects = {
+  'app/analyzer_server.dart': 'who-heard', // and missed-posts
+  'app/missed_posts.dart': 'missed-posts',
   'app/capped_fetch.dart': 'links', // used by the others
   'app/coverage_sharing.dart': 'coverage',
   'app/elevation.dart': 'heights',

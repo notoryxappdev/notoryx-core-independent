@@ -20,6 +20,7 @@ enum MessageAction {
   markUnread,
   details,
   path,
+  whoHeard,
   hideAsSpam,
   report,
   block,
@@ -127,6 +128,7 @@ class _ActionTile extends StatelessWidget {
       ),
       MessageAction.details => (Icons.info_outline, l10n.deliveryDetails),
       MessageAction.path => (Icons.route, l10n.animShow),
+      MessageAction.whoHeard => (Icons.travel_explore, l10n.cmsgAskTitle),
       MessageAction.hideAsSpam => (
         Icons.visibility_off_outlined,
         l10n.hideAsSpam,
