@@ -2281,5 +2281,6 @@
   "fleetBulkReply": "Ha risposto: {reply}",
   "fleetBulkRetry": "Riprova quelli non riusciti",
   "fleetBulkUndoNote": "Annulla invia a ogni ripetitore modificato il suo vecchio valore.",
-  "fleetBulkStopped": "Fermato prima di aver letto tutti i ripetitori. Leggi di nuovo per vedere che cosa cambierà."
+  "fleetBulkStopped": "Fermato prima di aver letto tutti i ripetitori. Leggi di nuovo per vedere che cosa cambierà.",
+  "fleetPasswordTitle": "Password di amministratore"
 }

@@ -2281,5 +2281,6 @@
   "fleetBulkReply": "Ezt válaszolta: {reply}",
   "fleetBulkRetry": "A sikertelenek újrapróbálása",
   "fleetBulkUndoNote": "A visszavonás minden módosított átjátszónak elküldi a régi értékét.",
-  "fleetBulkStopped": "Megállt, mielőtt minden átjátszót beolvasott volna. Olvasd be újra, hogy lásd, mi fog változni."
+  "fleetBulkStopped": "Megállt, mielőtt minden átjátszót beolvasott volna. Olvasd be újra, hogy lásd, mi fog változni.",
+  "fleetPasswordTitle": "Adminisztrátori jelszó"
 }

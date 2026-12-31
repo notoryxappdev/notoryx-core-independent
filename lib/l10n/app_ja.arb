@@ -2281,5 +2281,6 @@
   "fleetBulkReply": "応答: {reply}",
   "fleetBulkRetry": "失敗したものをもう一度試す",
   "fleetBulkUndoNote": "元に戻すと、変更した各リピーターに元の値を送ります。",
-  "fleetBulkStopped": "すべてのリピーターを読み取る前に停止しました。変更内容を見るには、もう一度読み取ってください。"
+  "fleetBulkStopped": "すべてのリピーターを読み取る前に停止しました。変更内容を見るには、もう一度読み取ってください。",
+  "fleetPasswordTitle": "管理者パスワード"
 }

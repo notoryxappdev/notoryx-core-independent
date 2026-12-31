@@ -2281,5 +2281,6 @@
   "fleetBulkReply": "Odgovoril je: {reply}",
   "fleetBulkRetry": "Poskusi znova pri neuspelih",
   "fleetBulkUndoNote": "Razveljavitev pošlje vsakemu spremenjenemu repetitorju njegovo staro vrednost.",
-  "fleetBulkStopped": "Ustavljeno, preden so bili prebrani vsi repetitorji. Preberite znova, da vidite, kaj se bo spremenilo."
+  "fleetBulkStopped": "Ustavljeno, preden so bili prebrani vsi repetitorji. Preberite znova, da vidite, kaj se bo spremenilo.",
+  "fleetPasswordTitle": "Skrbniško geslo"
 }

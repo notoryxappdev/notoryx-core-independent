@@ -2281,5 +2281,6 @@
   "fleetBulkReply": "Antwort: {reply}",
   "fleetBulkRetry": "Fehlgeschlagene noch einmal versuchen",
   "fleetBulkUndoNote": "Rückgängig sendet jedem geänderten Repeater seinen alten Wert.",
-  "fleetBulkStopped": "Angehalten, bevor alle Repeater gelesen waren. Lies noch einmal, um zu sehen, was sich ändert."
+  "fleetBulkStopped": "Angehalten, bevor alle Repeater gelesen waren. Lies noch einmal, um zu sehen, was sich ändert.",
+  "fleetPasswordTitle": "Adminpasswort"
 }

@@ -2281,5 +2281,6 @@
   "fleetBulkReply": "它回复：{reply}",
   "fleetBulkRetry": "重试失败的",
   "fleetBulkUndoNote": "撤销会向每台已修改的中继器发送它的旧值。",
-  "fleetBulkStopped": "在读完所有中继器之前就停止了。请重新读取，查看将要改变的内容。"
+  "fleetBulkStopped": "在读完所有中继器之前就停止了。请重新读取，查看将要改变的内容。",
+  "fleetPasswordTitle": "管理员密码"
 }

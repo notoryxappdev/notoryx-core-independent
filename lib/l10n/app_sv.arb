@@ -2281,5 +2281,6 @@
   "fleetBulkReply": "Den svarade: {reply}",
   "fleetBulkRetry": "Försök igen med dem som misslyckades",
   "fleetBulkUndoNote": "Ångra skickar det gamla värdet till varje ändrad repeater.",
-  "fleetBulkStopped": "Stoppades innan alla repeatrar hade lästs. Läs igen för att se vad som ändras."
+  "fleetBulkStopped": "Stoppades innan alla repeatrar hade lästs. Läs igen för att se vad som ändras.",
+  "fleetPasswordTitle": "Adminlösenord"
 }

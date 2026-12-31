@@ -2281,5 +2281,6 @@
   "fleetBulkReply": "Respondió: {reply}",
   "fleetBulkRetry": "Reintentar los que fallaron",
   "fleetBulkUndoNote": "Deshacer envía a cada repetidor cambiado su valor anterior.",
-  "fleetBulkStopped": "Se detuvo antes de leer todos los repetidores. Lee otra vez para ver qué va a cambiar."
+  "fleetBulkStopped": "Se detuvo antes de leer todos los repetidores. Lee otra vez para ver qué va a cambiar.",
+  "fleetPasswordTitle": "Contraseña de administrador"
 }

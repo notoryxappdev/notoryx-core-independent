@@ -2281,5 +2281,6 @@
   "fleetBulkReply": "응답: {reply}",
   "fleetBulkRetry": "실패한 것 다시 시도",
   "fleetBulkUndoNote": "실행 취소는 변경된 리피터마다 이전 값을 보냅니다.",
-  "fleetBulkStopped": "모든 리피터를 읽기 전에 멈췄습니다. 바뀌는 내용을 보려면 다시 읽으세요."
+  "fleetBulkStopped": "모든 리피터를 읽기 전에 멈췄습니다. 바뀌는 내용을 보려면 다시 읽으세요.",
+  "fleetPasswordTitle": "관리자 비밀번호"
 }

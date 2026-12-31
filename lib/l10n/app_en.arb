@@ -4259,5 +4259,6 @@
   },
   "fleetBulkRetry": "Try the failed ones again",
   "fleetBulkUndoNote": "Undo sends each changed repeater its old value.",
-  "fleetBulkStopped": "Stopped before every repeater was read. Read again to see what will change."
+  "fleetBulkStopped": "Stopped before every repeater was read. Read again to see what will change.",
+  "fleetPasswordTitle": "Admin password"
 }

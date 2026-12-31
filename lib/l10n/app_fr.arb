@@ -2281,5 +2281,6 @@
   "fleetBulkReply": "Il a répondu : {reply}",
   "fleetBulkRetry": "Réessayer ceux qui ont échoué",
   "fleetBulkUndoNote": "Annuler envoie à chaque répéteur modifié son ancienne valeur.",
-  "fleetBulkStopped": "Arrêté avant d’avoir lu tous les répéteurs. Relisez pour voir ce qui va changer."
+  "fleetBulkStopped": "Arrêté avant d’avoir lu tous les répéteurs. Relisez pour voir ce qui va changer.",
+  "fleetPasswordTitle": "Mot de passe administrateur"
 }

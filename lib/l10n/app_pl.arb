@@ -2281,5 +2281,6 @@
   "fleetBulkReply": "Odpowiedział: {reply}",
   "fleetBulkRetry": "Spróbuj ponownie tam, gdzie się nie powiodło",
   "fleetBulkUndoNote": "Cofnięcie wysyła każdemu zmienionemu przekaźnikowi jego starą wartość.",
-  "fleetBulkStopped": "Zatrzymano, zanim odczytano wszystkie przekaźniki. Odczytaj ponownie, aby zobaczyć, co się zmieni."
+  "fleetBulkStopped": "Zatrzymano, zanim odczytano wszystkie przekaźniki. Odczytaj ponownie, aby zobaczyć, co się zmieni.",
+  "fleetPasswordTitle": "Hasło administratora"
 }

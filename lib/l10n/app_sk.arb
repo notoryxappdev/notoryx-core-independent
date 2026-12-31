@@ -2281,5 +2281,6 @@
   "fleetBulkReply": "Odpovedal: {reply}",
   "fleetBulkRetry": "Skúsiť znova tie, ktoré zlyhali",
   "fleetBulkUndoNote": "Vrátenie späť pošle každému zmenenému opakovaču jeho starú hodnotu.",
-  "fleetBulkStopped": "Zastavené skôr, než sa načítali všetky opakovače. Načítajte znova, aby ste videli, čo sa zmení."
+  "fleetBulkStopped": "Zastavené skôr, než sa načítali všetky opakovače. Načítajte znova, aby ste videli, čo sa zmení.",
+  "fleetPasswordTitle": "Heslo správcu"
 }

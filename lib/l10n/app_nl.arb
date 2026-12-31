@@ -2281,5 +2281,6 @@
   "fleetBulkReply": "Hij antwoordde: {reply}",
   "fleetBulkRetry": "De mislukte opnieuw proberen",
   "fleetBulkUndoNote": "Ongedaan maken stuurt elke gewijzigde repeater zijn oude waarde.",
-  "fleetBulkStopped": "Gestopt voordat alle repeaters gelezen waren. Lees opnieuw om te zien wat er verandert."
+  "fleetBulkStopped": "Gestopt voordat alle repeaters gelezen waren. Lees opnieuw om te zien wat er verandert.",
+  "fleetPasswordTitle": "Beheerderswachtwoord"
 }

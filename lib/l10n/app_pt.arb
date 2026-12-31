@@ -2281,5 +2281,6 @@
   "fleetBulkReply": "Respondeu: {reply}",
   "fleetBulkRetry": "Tentar de novo os que falharam",
   "fleetBulkUndoNote": "Desfazer envia a cada repetidor alterado o seu valor antigo.",
-  "fleetBulkStopped": "Parou antes de ler todos os repetidores. Leia de novo para ver o que vai mudar."
+  "fleetBulkStopped": "Parou antes de ler todos os repetidores. Leia de novo para ver o que vai mudar.",
+  "fleetPasswordTitle": "Senha de administrador"
 }
