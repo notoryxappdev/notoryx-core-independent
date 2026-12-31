@@ -10,7 +10,6 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // The notification plugin takes its times in this package's type and brings
 // the package along, but doesn't hand the type on.
-// ignore: depend_on_referenced_packages
 import 'package:timezone/timezone.dart' as tz;
 
 import '../l10n/l10n.dart';
