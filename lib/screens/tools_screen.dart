@@ -58,6 +58,7 @@ import 'repeater_changes_screen.dart';
 import 'repeater_ids_screen.dart';
 import 'repeater_ota_screen.dart';
 import 'repeater_test_screen.dart';
+import 'rules_screen.dart';
 import 'safety_screen.dart';
 import 'saved_logins_screen.dart';
 import 'sarneg/sarneg_ui.dart';
@@ -143,6 +144,14 @@ final List<ToolEntry> allTools = [
     title: (l) => l.autoReplies,
     subtitle: (l) => l.botsAndAwayMessages,
     page: () => const BotsScreen(),
+  ),
+  ToolEntry(
+    id: 'automation',
+    section: ToolSection.messages,
+    icon: Icons.auto_mode_outlined,
+    title: (l) => l.ruleTitle,
+    subtitle: (l) => l.ruleSubtitle,
+    page: () => const RulesScreen(),
   ),
   ToolEntry(
     id: 'find-channels',

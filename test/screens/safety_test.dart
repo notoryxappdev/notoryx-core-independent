@@ -463,6 +463,8 @@ void main() {
       isTrue,
     );
     expect(answersSos(m('sosig', MessageKind.channel)), isFalse);
+    // A machine's answer is no help.
+    expect(answersSos(m('[auto] ok', MessageKind.direct)), isFalse);
     expect(sosText(null, send: 3), 'SOS (3) - I need help. Position unknown.');
   });
 

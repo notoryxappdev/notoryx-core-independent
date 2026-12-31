@@ -57,4 +57,6 @@ const coverHiddenTools = {
   // file names.
   'contacts-export',
   'node-import',
+  // Names chats, people and places, and what happened.
+  'automation',
 };
