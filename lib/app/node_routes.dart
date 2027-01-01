@@ -61,6 +61,16 @@ final class NodeRoute {
     return true;
   }
 
+  @override
+  bool operator ==(Object other) =>
+      other is NodeRoute &&
+      other.mode == mode &&
+      other.hashBytes == hashBytes &&
+      toHex(other.path) == toHex(path);
+
+  @override
+  int get hashCode => Object.hash(mode, hashBytes, toHex(path));
+
   Object? _toJson() => switch (mode) {
     RouteMode.automatic => null,
     RouteMode.flood => 'flood',

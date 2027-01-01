@@ -132,12 +132,10 @@ class _RouteScreenState extends ConsumerState<RouteScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     final key = PublicKey.fromHex(contact.publicKey);
-    final store = ref.read(storeProvider);
     setState(() => _saving = true);
     try {
       if (hops == null) {
-        await connection.sync.resetRoute(key);
-        await releaseKeptRoute(store, connection.radio.key, contact.publicKey);
+        await connection.sync.resetRoute(key, letGo: true);
       } else {
         await connection.sync.setRoute(key, routeBytes(hops), hashBytes: size);
       }

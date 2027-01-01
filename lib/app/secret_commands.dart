@@ -68,35 +68,56 @@ String maskedAnswer(String answer) {
       '${text.startsWith('>') ? '> ' : ''}$_dots';
 }
 
+/// How long after a command its answer may still come. What is open longer
+/// has been lost, and no longer counts.
+const openCommandLimit = Duration(minutes: 30);
+
+typedef _Open = ({String? tag, bool secret, int storedAt, int sentAt});
+
 /// Follows one console, line by line from the oldest, and leaves passwords
 /// and keys out of the answers.
 ///
 /// An answer with a tag belongs to the last command with that tag. One
-/// without may belong to any command still open, so it is taken for the
-/// secret as long as one that reads a secret has had no answer: dots too
-/// many cost less than a password shown.
+/// without may belong to any command still open, and nothing says to which.
+/// So as long as one that reads a secret is open, every such answer is taken
+/// for the secret, until as many came as commands were open up to it: dots
+/// too many cost less than a password shown.
 final class SecretAnswers {
   final _tags = <String, bool>{};
-  final _open = <String?>[];
 
-  /// [command] went out.
-  void sent(String command) {
+  /// What may still be answered, oldest first.
+  final _open = <_Open>[];
+
+  /// [command] went out. [storedAt] is when this phone kept it, in
+  /// milliseconds, and [sentAt] the time it carries, in seconds. The two
+  /// differ in lines that were brought in from elsewhere.
+  void sent(String command, {required int storedAt, required int sentAt}) {
     final tag = splitTag(command).tag;
-    final reads = readsSecret(command);
-    if (tag != null) _tags[tag] = reads;
-    if (reads) _open.add(tag);
+    final secret = readsSecret(command);
+    if (tag != null) _tags[tag] = secret;
+    _open
+      ..removeWhere(
+        (o) =>
+            _lapsed(storedAt - o.storedAt) ||
+            _lapsed((sentAt - o.sentAt) * 1000),
+      )
+      ..add((tag: tag, secret: secret, storedAt: storedAt, sentAt: sentAt));
   }
 
-  /// [answer] as it may be kept and shown.
-  String received(String answer) {
+  /// [answer], kept at [storedAt], as it may be kept and shown.
+  String received(String answer, {required int storedAt}) {
+    _open.removeWhere((o) => _lapsed(storedAt - o.storedAt));
     final tag = splitTag(answer).tag;
     if (tag != null) {
-      _open.remove(tag);
-      if (_tags[tag] ?? false) return maskedAnswer(answer);
-    } else if (_open.isNotEmpty) {
-      _open.removeAt(0);
-      return maskedAnswer(answer);
+      final at = _open.lastIndexWhere((o) => o.tag == tag);
+      if (at >= 0) _open.removeAt(at);
+      return _tags[tag] ?? false ? maskedAnswer(answer) : withoutSecret(answer);
     }
-    return withoutSecret(answer);
+    final secret = _open.any((o) => o.secret);
+    if (_open.isNotEmpty) _open.removeAt(0);
+    return secret ? maskedAnswer(answer) : withoutSecret(answer);
   }
+
+  static bool _lapsed(int milliseconds) =>
+      milliseconds > openCommandLimit.inMilliseconds;
 }

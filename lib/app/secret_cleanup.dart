@@ -1,5 +1,5 @@
 /// Takes the passwords and keys out of console lines that earlier versions
-/// stored, once. Nothing is sent and nothing is shown.
+/// stored, once, and again after a backup was restored. Nothing is sent and nothing is shown.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';

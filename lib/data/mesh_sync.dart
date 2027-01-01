@@ -573,7 +573,7 @@ class MeshSync {
     final key = _requireKey();
     _checkDirectText(text);
     final job = _DirectSend(
-      safety: safety || isSafetyText(text),
+      safety: safety || await _isSafety(Threads.direct(to.hex), text),
       to: to,
       text: compress ? await _onAir(Threads.direct(to.hex), text) : text,
       sentAt: _seconds(now),
@@ -671,7 +671,7 @@ class MeshSync {
     }
     await _store.markPending(id);
     final job = _DirectSend(
-      safety: isSafetyText(message.body),
+      safety: await _isSafety(message.thread, message.body, before: id),
       to: PublicKey.fromHex(target),
       text: await _onAir(message.thread, message.body),
       sentAt: message.sentAt,
@@ -701,7 +701,7 @@ class MeshSync {
         }
         await _begin(
           _DirectSend(
-            safety: isSafetyText(body),
+            safety: await _isSafety(thread, body, before: id),
             to: PublicKey.fromHex(target),
             text: await _onAir(thread, body),
             sentAt: sentAt,
@@ -756,6 +756,26 @@ class MeshSync {
     await _store.markFailed(id);
   }
 
+  /// Whether [text] belongs to someone's safety when it goes out on [thread]:
+  /// by its words, or as a bare "no" to the question whether they are OK.
+  /// [before] is its id when it is stored already.
+  Future<bool> _isSafety(String thread, String text, {int? before}) async {
+    if (isSafetyText(text)) return true;
+    if (!isBareNo(text)) return false;
+    try {
+      final asked = await _store.lastHeard(
+        _requireKey(),
+        thread,
+        before: before,
+      );
+      return asked != null && asksIfOk(asked);
+    } on Object catch (e) {
+      if (!_errors.isClosed) _errors.add(e);
+      // A flood too many costs less than a call for help that got lost.
+      return true;
+    }
+  }
+
   Future<void> _begin(_DirectSend job) async {
     _outbox[job.id] = job;
     _notifyRetrying();
@@ -788,13 +808,16 @@ class MeshSync {
   }
 
   /// What the person chose for messages to [to]. Not being able to read it
-  /// mustn't keep a message from going out.
-  Future<NodeRoute> _routeTo(PublicKey to) async {
+  /// mustn't keep a message from going out, so then it is [otherwise].
+  Future<NodeRoute> _routeTo(
+    PublicKey to, {
+    NodeRoute otherwise = const NodeRoute.automatic(),
+  }) async {
     try {
       return await nodeRoute(_store, _requireKey(), to.hex);
     } on Object catch (e) {
       if (!_errors.isClosed) _errors.add(e);
-      return const NodeRoute.automatic();
+      return otherwise;
     }
   }
 
@@ -842,8 +865,12 @@ class MeshSync {
     }
   }
 
+  /// Contacts whose route the person is having forgotten just now.
+  final _resetting = <String>{};
+
   /// Gives the radio the route the person fixed for [to], if it has another
-  /// one now. Not while a call for help to them is on its way.
+  /// one now. Not while a call for help to them is on its way, and not when
+  /// the person let go of it meanwhile.
   Future<void> _holdRoute(PublicKey to, NodeRoute route) async {
     if (_callTo(to)) return;
     final key = _requireKey();
@@ -859,7 +886,10 @@ class MeshSync {
       to,
       route.path,
       hashBytes: route.hashBytes,
-      unlessCall: true,
+      onlyIf: () async =>
+          await _routeTo(to, otherwise: route) == route &&
+          !_resetting.contains(to.hex) &&
+          !_callTo(to),
     );
     await _trySyncContacts();
   }
@@ -908,7 +938,7 @@ class MeshSync {
         to,
         other.path,
         hashBytes: other.hashBytes,
-        unlessCall: true,
+        onlyIf: () async => !_callTo(to),
       );
       await _syncContacts();
     } on Object catch (e) {
@@ -1010,6 +1040,11 @@ class MeshSync {
 
   Future<void> _onNoAck(_DirectSend job) async {
     if (_outbox[job.id] != job) return;
+    if (!job.safety && await _choseAnew(job)) {
+      if (_outbox[job.id] != job) return;
+      return _tryAgain(job);
+    }
+    if (_outbox[job.id] != job) return;
     final directLeft =
         !job.lastFlooded && job.directs < job.tries.directAttempts;
     final floodLeft =
@@ -1034,11 +1069,25 @@ class MeshSync {
         _errors.add(e);
       }
     }
+    await _tryAgain(job);
+  }
+
+  Future<void> _tryAgain(_DirectSend job) async {
     try {
       await _transmit(job);
     } on RadioRequestException catch (e) {
       await _fail(job, gone: e is RadioDisconnected);
     }
+  }
+
+  /// Whether the person chose another way for messages to this contact while
+  /// [job] was on its way. Then it starts a new round that way.
+  Future<bool> _choseAnew(_DirectSend job) async {
+    final route = await _routeTo(job.to, otherwise: job.route);
+    if (route == job.route) return false;
+    job.planAgain(await _tries(), route);
+    _notifyRetrying();
+    return true;
   }
 
   /// Gives up on [job], or leaves it waiting when only the radio is [gone].
@@ -1407,10 +1456,25 @@ class MeshSync {
   }
 
   /// Forgets the radio's route to [contact], so the next message floods and
-  /// a fresh route is learned.
-  Future<void> resetRoute(PublicKey contact) async {
-    await _dropRoute(contact);
-    await _syncContacts();
+  /// a fresh route is learned. With [letGo] a route the person kept for them
+  /// is kept no more, or the next message would bring it right back.
+  ///
+  /// Throws only when the radio didn't forget it. Trouble with reading the
+  /// contacts after that is no reason to say so.
+  Future<void> resetRoute(PublicKey contact, {bool letGo = false}) async {
+    final key = _requireKey();
+    _resetting.add(contact.hex);
+    try {
+      await _dropRoute(contact);
+      if (letGo) await releaseKeptRoute(_store, key, contact.hex);
+    } finally {
+      _resetting.remove(contact.hex);
+    }
+    try {
+      await _syncContacts();
+    } on RadioRequestException catch (e) {
+      if (!_errors.isClosed) _errors.add(e);
+    }
   }
 
   /// Sets the route the radio uses for direct messages to [contact]:
@@ -1429,7 +1493,7 @@ class MeshSync {
     PublicKey contact,
     List<int> path, {
     required int hashBytes,
-    bool unlessCall = false,
+    Future<bool> Function()? onlyIf,
   }) async {
     if (hashBytes < 1 || hashBytes > 3 || path.length % hashBytes != 0) {
       throw ArgumentError.value(path, 'path');
@@ -1441,8 +1505,8 @@ class MeshSync {
     final key = _requireKey();
     final row = await _store.contact(key, contact.hex);
     if (row == null) throw ArgumentError.value(contact.hex, 'contact');
-    // Asked last: a call may have begun while the above was looked up.
-    if (unlessCall && _callTo(contact)) return;
+    // Asked last: things may have changed while the above was looked up.
+    if (onlyIf != null && !await onlyIf()) return;
     await _session.run(
       AddOrUpdateContact(
         RadioContact(
@@ -2501,7 +2565,7 @@ final class _DirectSend {
   final bool safety;
 
   /// Attempts sent in earlier rounds.
-  final int before;
+  int before;
 
   /// What the person chose for this contact.
   NodeRoute route = const NodeRoute.automatic();
@@ -2553,6 +2617,15 @@ final class _DirectSend {
         extraWait: wanted.extraWait,
       );
     }
+  }
+
+  /// Starts a new round, because the person chose another way meanwhile.
+  void planAgain(RetryPolicy policy, NodeRoute chosen) {
+    before = attempt;
+    directs = 0;
+    floods = 0;
+    lastFlooded = false;
+    plan(policy, chosen);
   }
 
   /// How many floods this round has: all of its tries, if there never was a

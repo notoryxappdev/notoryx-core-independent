@@ -364,6 +364,160 @@ void main() {
       });
     });
 
+    test('a route let go stays so for a message on its way', () {
+      _Rig rig() =>
+          _Rig(retry: const RetryPolicy(directAttempts: 3, floodAttempts: 2));
+      _onFakeClock(rig, (rig, async, settle) {
+        settle(rig.sync.setRoute(_alice, [7], hashBytes: 1));
+        settle(
+          setNodeRoute(
+            rig.store,
+            rig.key,
+            _alice.hex,
+            const NodeRoute.keep([7], hashBytes: 1),
+          ),
+        );
+        int? id;
+        settle(
+          rig.sync.sendDirect(_alice, 'hello', now: _now).then((v) => id = v),
+        );
+        settle(rig.sync.resetRoute(_alice, letGo: true));
+        async.elapse(const Duration(seconds: 7));
+        expect(rig.ways, ['route [7]', 'flood']);
+        expect(rig.sync.mostTries(id!), greaterThan(2));
+        async.elapse(const Duration(minutes: 2));
+        expect(rig.ways.skip(1), everyElement('flood'));
+        expect(rig.routes[1], isNull);
+        expect(rig.sync.retrying, isEmpty);
+      });
+    });
+
+    test('a message on its way follows each new choice', () {
+      _Rig rig() =>
+          _Rig(retry: const RetryPolicy(directAttempts: 3, floodAttempts: 2));
+      _onFakeClock(rig, (rig, async, settle) {
+        void choose(NodeRoute route) =>
+            settle(setNodeRoute(rig.store, rig.key, _alice.hex, route));
+        settle(rig.sync.setRoute(_alice, [7], hashBytes: 1));
+        choose(const NodeRoute.keep([7], hashBytes: 1));
+        settle(rig.sync.sendDirect(_alice, 'hello', now: _now));
+        async.elapse(const Duration(seconds: 7));
+        expect(rig.ways, ['route [7]', 'route [7]']);
+        choose(const NodeRoute.flood());
+        async.elapse(const Duration(seconds: 7));
+        expect(rig.ways.last, 'flood');
+        choose(const NodeRoute.keep([9], hashBytes: 1));
+        async.elapse(const Duration(seconds: 7));
+        expect(rig.ways.last, 'route [9]');
+        // Not being able to read the choice is no new choice.
+        (rig.store as _OddStore).trouble = nodeRoutePrefix;
+        async.elapse(const Duration(seconds: 7));
+        expect(rig.ways.last, 'route [9]');
+      });
+    });
+
+    test('a route let go while it is being given back is not', () {
+      _onFakeClock(_Rig.new, (rig, async, settle) {
+        settle(rig.sync.setRoute(_alice, [7], hashBytes: 1));
+        settle(
+          setNodeRoute(
+            rig.store,
+            rig.key,
+            _alice.hex,
+            const NodeRoute.keep([9], hashBytes: 1),
+          ),
+        );
+        final writes = rig.writes;
+        // Sending looks the contact up first, and the person is as quick.
+        rig.sync.sendDirect(_alice, 'hello', now: _now).ignore();
+        rig.sync.resetRoute(_alice, letGo: true).ignore();
+        async.elapse(const Duration(seconds: 1));
+        expect(rig.writes, writes);
+        expect(rig.ways, ['flood']);
+      });
+    });
+
+    test('contacts that cannot be read do not stop a route from being let '
+        'go', () async {
+      final rig = _Rig();
+      await rig.sync.start(now: _now);
+      await rig.sync.setRoute(_alice, [7], hashBytes: 1);
+      await setNodeRoute(
+        rig.store,
+        rig.key,
+        _alice.hex,
+        const NodeRoute.keep([7], hashBytes: 1),
+      );
+      final answer = rig.link.onSend!;
+      rig.link.onSend = (f) => f[0] == CommandCode.getContacts
+          ? [errorFrame(RadioErrorCode.badState)]
+          : answer(f);
+      await rig.sync.resetRoute(_alice, letGo: true);
+      expect(rig.routes[1], isNull);
+      expect(
+        await nodeRoute(rig.store, rig.key, _alice.hex),
+        const NodeRoute.automatic(),
+      );
+      await rig.sync.stop();
+      await rig.db.close();
+    });
+
+    test('a bare no floods after its first try only when it answers whether '
+        'someone is OK', () {
+      for (final (asked, ways) in [
+        (['Are you OK? Reply OK or HELP.'], ['route [7]', 'flood']),
+        (['Coffee?'], ['route [7]', 'route [7]']),
+        (
+          ['Are you OK? Reply OK or HELP.', 'Coffee?'],
+          ['route [7]', 'route [7]'],
+        ),
+        (<String>[], ['route [7]', 'route [7]']),
+      ]) {
+        _onFakeClock(_Rig.new, (rig, async, settle) {
+          settle(rig.sync.setRoute(_alice, [7], hashBytes: 1));
+          for (final (i, text) in asked.indexed) {
+            settle(
+              rig.store.saveIncoming(
+                rig.key,
+                ContactMessage(
+                  senderPrefix: Uint8List.fromList(_alice.bytes.sublist(0, 6)),
+                  pathLength: 0,
+                  type: TextType.plain,
+                  timestamp: 100 + i,
+                  text: text,
+                ),
+              ),
+            );
+          }
+          int? id;
+          settle(
+            rig.sync.sendDirect(_alice, 'No', now: _now).then((v) => id = v),
+          );
+          async.elapse(const Duration(seconds: 7));
+          expect(rig.ways, ways, reason: '$asked');
+          // Sent again it still answers what it did then.
+          settle(rig.sync.stopTrying(id!));
+          settle(
+            rig.store.saveIncoming(
+              rig.key,
+              ContactMessage(
+                senderPrefix: Uint8List.fromList(_alice.bytes.sublist(0, 6)),
+                pathLength: 0,
+                type: TextType.plain,
+                timestamp: 200,
+                text: 'hm',
+              ),
+            ),
+          );
+          settle(rig.sync.setRoute(_alice, [7], hashBytes: 1));
+          rig.sent.clear();
+          settle(rig.sync.resend(id!));
+          async.elapse(const Duration(seconds: 7));
+          expect(rig.ways, ways, reason: '$asked, again');
+        });
+      }
+    });
+
     group('after the route was dropped, a kept one is written again', () {
       late _Rig rig;
       const keep = NodeRoute.keep([7], hashBytes: 1);
