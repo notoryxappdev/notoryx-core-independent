@@ -592,7 +592,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       }
       // Someone who sends wants to see it in the chat. What others write
       // never moves the view.
-      if (_scroll.hasClients) _scroll.jumpTo(0);
+      unawaited(_scroll.goDown());
     }
 
     if (_limitUnusable()) return;
@@ -1854,7 +1854,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                     ? Center(child: Text(context.l10n.noMessagesYet))
                     : _WithWayDown(
                         show: _farUp,
-                        onDown: () => _scroll.jumpTo(0),
+                        onDown: _scroll.goDown,
                         child: ChatZoom(
                           child: ListView.builder(
                             controller: _scroll,
@@ -2155,6 +2155,11 @@ class _SendButton extends StatelessWidget {
   );
 }
 
+/// The red of your own bubble when its message wasn't sent. The page's text
+/// reads on it in every theme.
+Color failedBubble(CorePalette p) =>
+    Color.alphaBlend(p.alert.withValues(alpha: 0.24), p.page);
+
 class _Bubble extends StatefulWidget {
   const _Bubble({
     required this.message,
@@ -2324,7 +2329,7 @@ class _BubbleState extends State<_Bubble> {
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
             decoration: BoxDecoration(
               color: failed
-                  ? scheme.errorContainer
+                  ? failedBubble(CorePalette.of(context))
                   : mine
                   ? CorePalette.of(context).mine
                   : mentionsMe

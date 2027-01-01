@@ -325,6 +325,7 @@ void main() {
           app.store.saveSetting(areaMessagesSetting, '{"on":true,"radius":8}'),
     );
     final toggle = find.byKey(const ValueKey('area-toggle'));
+    await app.tap(find.byKey(const ValueKey('chat-plus')));
     await app.tap(toggle);
     await app.tap(find.byKey(const ValueKey('corridor-km-30')));
     await app.setConnected(false);
@@ -340,6 +341,7 @@ void main() {
     // Without the limit it can wait. The notice covers the box for a moment.
     await tester.pump(const Duration(seconds: 5));
     await app.settle();
+    await app.tap(find.byKey(const ValueKey('chat-plus')));
     await app.tap(toggle);
     expect(find.text('Message (within 30 km)'), findsNothing);
     await app.tap(find.byTooltip('Send'));
@@ -367,6 +369,7 @@ void main() {
           );
         },
       );
+      await app.tap(find.byKey(const ValueKey('chat-plus')));
       await app.tap(find.byKey(const ValueKey('area-toggle')));
       await app.tap(find.byKey(const ValueKey('corridor-km-30')));
       return app;
@@ -376,14 +379,15 @@ void main() {
 
     testWidgets('no photo is sent and nothing is scheduled', (tester) async {
       final app = await limited(tester);
-      await app.tap(find.byTooltip('Share position or contact'));
+      await app.tap(find.byKey(const ValueKey('chat-plus')));
       await app.tap(find.text('Photo'));
       expect(refused, findsOneWidget);
       await tester.pump(const Duration(seconds: 5));
       await app.settle();
 
       await tester.enterText(find.byType(TextField), 'back at six');
-      await app.tap(find.byTooltip('Schedule message'));
+      await app.tap(find.byKey(const ValueKey('chat-menu')));
+      await app.tap(find.text('Schedule message'));
       expect(find.text('In 1 hour'), findsNothing);
       expect(refused, findsOneWidget);
       expect(find.text('back at six'), findsOneWidget, reason: 'in the box');
@@ -623,7 +627,8 @@ void main() {
     await hold(tester, app, 'hi');
     await pick(tester, app, 'Reply');
     await tester.enterText(find.byType(TextField), 'back at six');
-    await app.tap(find.byTooltip('Schedule message'));
+    await app.tap(find.byKey(const ValueKey('chat-menu')));
+    await app.tap(find.text('Schedule message'));
     await app.tap(find.text('In 1 hour'));
     expect(
       ProviderScope.containerOf(tester.element(find.byType(TextField)))
@@ -744,8 +749,13 @@ void main() {
     await app.tap(find.byKey(const ValueKey('chat-alerts')));
     await app.tap(find.textContaining('Nothing, not even'));
     await tester.enterText(find.byType(TextField), 'short');
-    for (final menu in ['Share position or contact', 'Schedule message']) {
-      await app.tap(find.byTooltip(menu));
+    for (final schedule in [false, true]) {
+      if (schedule) {
+        await app.tap(find.byKey(const ValueKey('chat-menu')));
+        await app.tap(find.text('Schedule message'));
+      } else {
+        await app.tap(find.byKey(const ValueKey('chat-plus')));
+      }
       expect(find.byType(BottomSheet), findsOneWidget);
       Navigator.of(tester.element(find.byType(BottomSheet))).pop();
       await app.settle();

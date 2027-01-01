@@ -179,12 +179,17 @@ void main() {
     await goTo(tester, 'Chats', settle);
     await tap(tester, find.text('Public'));
     // The other radio has no channel with this key.
-    expect(find.byKey(const ValueKey('continue-elsewhere')), findsNothing);
+    await tap(tester, find.byKey(const ValueKey('chat-menu')));
+    expect(find.byKey(const ValueKey('chat-menu-clear')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-menu-elsewhere')), findsNothing);
+    await tester.tapAt(const Offset(10, 400));
+    await settle(tester);
     await tester.pageBack();
     await settle(tester);
     await tap(tester, find.text('#trail'));
     await tester.enterText(find.byType(TextField), 'heading down');
-    await tap(tester, find.byKey(const ValueKey('continue-elsewhere')));
+    await tap(tester, find.byKey(const ValueKey('chat-menu')));
+    await tap(tester, find.byKey(const ValueKey('chat-menu-elsewhere')));
     expect(find.text('Has the same channel'), findsOneWidget);
     await tap(tester, find.widgetWithText(ListTile, 'Ridge Relay'));
     expect(app.read(radioKeyProvider), ridge.hexKey);

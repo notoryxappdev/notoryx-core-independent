@@ -304,6 +304,19 @@ class ChatScrollController extends ScrollController {
     return true;
   }
 
+  /// Goes to the newest message. Rows on the way down that turn out to be
+  /// taller or smaller than they seemed can leave the view a bit above it,
+  /// so it looks again.
+  Future<void> goDown() async {
+    final turn = ++_turn;
+    for (var step = 0; step < 5 && hasClients; step++) {
+      jumpTo(0);
+      await WidgetsBinding.instance.endOfFrame;
+      if (_gone || turn != _turn || !hasClients || offset < 0.5) return;
+      if ((position as _ChatScrollPosition).isHeld) return;
+    }
+  }
+
   /// Moves a screen reader to [row].
   void focusOn(Object row) => _spots[row]?.context
       .findRenderObject()

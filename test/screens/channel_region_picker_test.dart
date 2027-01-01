@@ -39,7 +39,8 @@ void main() {
       .data!;
 
   Future<void> openPicker(WidgetTester tester, ConnectedApp app) async {
-    await tester.tap(find.byKey(const ValueKey('channel-region')));
+    await app.tap(find.byKey(const ValueKey('chat-menu')));
+    await tester.tap(find.byKey(const ValueKey('chat-menu-region')));
     await app.settle();
   }
 
@@ -53,13 +54,15 @@ void main() {
     tester,
   ) async {
     final app = await open(tester);
-    expect(label(tester), 'Whole mesh');
+    expect(label(tester), 'Private · Whole mesh');
     await app.close();
   });
 
   testWidgets('a direct chat has no region picker', (tester) async {
     final app = await open(tester, channel: false);
-    expect(find.byKey(const ValueKey('channel-region')), findsNothing);
+    await app.tap(find.byKey(const ValueKey('chat-menu')));
+    expect(find.byKey(const ValueKey('chat-menu-clear')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-menu-region')), findsNothing);
     expect(find.byKey(const ValueKey('channel-region-label')), findsNothing);
     await app.close();
   });
@@ -76,7 +79,7 @@ void main() {
     expect(find.byKey(const ValueKey('region-whole-mesh')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('region-pick-ny')));
     await app.settle();
-    expect(label(tester), 'Region: ny');
+    expect(label(tester), 'Private · Region: ny');
     expect(
       await app.run(() => sendRegionFor(app.store, app.radioKey, 1)),
       'ny',
@@ -97,12 +100,12 @@ void main() {
       tester,
       before: (app) => setChannelRegion(app.store, app.radioKey, 1, 'ny'),
     );
-    expect(label(tester), 'Region: ny');
+    expect(label(tester), 'Private · Region: ny');
     unawaited(app.sync.leaveChannel(1));
     await app.settle();
     unawaited(app.sync.addChannel('#hills', List.filled(16, 0x22)));
     await app.settle();
-    expect(label(tester), 'Whole mesh');
+    expect(label(tester), 'Private · Whole mesh');
     await app.close();
   });
 
@@ -114,7 +117,7 @@ void main() {
         await setChannelRegion(app.store, app.radioKey, 1, 'ny');
       },
     );
-    expect(label(tester), 'Region: ny');
+    expect(label(tester), 'Private · Region: ny');
     await openPicker(tester, app);
     expect(
       find.text('In use. Tap to go back to the whole mesh.'),
@@ -122,7 +125,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('region-pick-ny')));
     await app.settle();
-    expect(label(tester), 'Whole mesh');
+    expect(label(tester), 'Private · Whole mesh');
 
     await send(tester, app, 'for everyone');
     expect(app.radio.postScopes, [null]);
@@ -140,7 +143,7 @@ void main() {
     await openPicker(tester, app);
     await tester.tap(find.byKey(const ValueKey('region-whole-mesh')));
     await app.settle();
-    expect(label(tester), 'Whole mesh');
+    expect(label(tester), 'Private · Whole mesh');
     await app.close();
   });
 
@@ -153,7 +156,7 @@ void main() {
       },
     );
     // This is slot 1; slot 0 has the region.
-    expect(label(tester), 'Whole mesh');
+    expect(label(tester), 'Private · Whole mesh');
     await app.close();
   });
 
@@ -205,13 +208,13 @@ void main() {
         await setChannelRegion(app.store, app.radioKey, 1, 'ny');
       },
     );
-    expect(label(tester), 'Region: ny');
+    expect(label(tester), 'Private · Region: ny');
     // Started here, not awaited: the page is listening to the same
     // settings, and its answers only arrive while the test pumps.
     final removed = removeMyRegion(app.store, 'ny');
     await app.settle(12);
     await removed;
-    expect(label(tester), 'Whole mesh');
+    expect(label(tester), 'Private · Whole mesh');
     expect(
       await app.run(() => sendRegionFor(app.store, app.radioKey, 1)),
       isNull,

@@ -202,12 +202,11 @@ void main() {
     tester,
   ) async {
     final app = await openChat(tester, null);
-    await app.tap(find.byTooltip('Compress messages in this chat'));
+    await app.tap(find.byKey(const ValueKey('chat-menu')));
+    await app.tap(find.text('Compress messages in this chat'));
     expect(find.byKey(const ValueKey('chat-compress')), findsNothing);
-    expect(
-      find.byTooltip('Compression on: tap to send plain text'),
-      findsOneWidget,
-    );
+    await app.tap(find.byKey(const ValueKey('chat-menu')));
+    expect(find.text('Compression on: tap to send plain text'), findsOneWidget);
     await app.close();
   });
 
