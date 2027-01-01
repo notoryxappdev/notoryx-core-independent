@@ -301,10 +301,14 @@ class QuietCallStartScreen extends ConsumerStatefulWidget {
 }
 
 class _QuietCallStartScreenState extends ConsumerState<QuietCallStartScreen> {
-  late final _text = TextEditingController(
-    text: ref.read(quietCallProvider).choice.text ?? '',
-  );
+  final _text = TextEditingController();
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _text.text = ref.read(quietCallProvider).choice.text ?? '';
+  }
 
   @override
   void dispose() {

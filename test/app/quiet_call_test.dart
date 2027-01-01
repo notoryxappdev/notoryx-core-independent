@@ -111,6 +111,9 @@ class _Phone {
   late ProviderContainer app;
   LatLng? here = const LatLng(35.3, -83.8);
 
+  /// How long a PIN takes to check.
+  Duration checking = Duration.zero;
+
   /// How often the phone was asked for its place in a way that can open a
   /// question on the screen.
   int asked = 0;
@@ -130,7 +133,10 @@ class _Phone {
     _in(() {
       app = ProviderContainer(
         overrides: [
-          ...pinTestOverrides(vault),
+          ...pinTestOverrides(
+            vault,
+            working: () => Future<void>.delayed(checking),
+          ),
           databaseProvider.overrideWithValue(db),
           storeProvider.overrideWithValue(store),
           safetyClockProvider.overrideWithValue(now),
@@ -422,7 +428,8 @@ void main() {
   ) async {
     await p.choose(SecondPinUse.sos);
     await p.enter(_second);
-    await p.after(const Duration(seconds: 14, milliseconds: 970));
+    await p.after(const Duration(seconds: 14));
+    p.checking = const Duration(seconds: 2);
     unawaited(
       p._in(() => p.app.read(appLockProvider.notifier).unlockWithPin(_real)),
     );
