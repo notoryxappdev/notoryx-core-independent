@@ -440,7 +440,12 @@ void main() {
         find.text('The repeater’s clock is behind by 2 h 5 min.'),
         findsOneWidget,
       );
-      await app.tap(find.text('Sync clock'));
+      await app.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('rclock-notice')),
+          matching: find.text('Sync clock'),
+        ),
+      );
       await app.settle();
       expect(await commands(app), hasLength(1));
       expect(find.text('The repeater’s clock is set.'), findsOneWidget);
