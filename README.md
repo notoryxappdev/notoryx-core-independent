@@ -33,7 +33,9 @@ from scratch for this repository, part of the NOTORYX family. MIT licensed.
 
 ## Status
 
-Test builds are out on the releases page. **Test 59** is the biggest one so far: a new
+Test builds are out on the releases page. **Test 60** adds map filters, sharing to other
+apps, miles and °F, messages in the car, kept routes and US weather warnings. Test 59 is
+the biggest one so far: a new
 look with five tabs, safety tools, trips and teams, repeater care, coverage and route
 tools, automation, several radios at once, and many chat extras. Its features are listed in
 [docs/core-parity.md](docs/core-parity.md). Test 58 added
