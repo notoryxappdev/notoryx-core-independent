@@ -189,6 +189,66 @@ void main() {
       expect(await saved(), ridge.hexKey);
     });
 
+    test('also once another radio was put in use', () async {
+      bool usbConnected() => app
+          .read(otherRadiosProvider)
+          .any((r) => r.target is UsbTarget && r.connected);
+      await app.read(connectionProvider.notifier).connect(usb);
+      await until(() => state() is Connected);
+      expect(
+        app
+            .read(radiosProvider)
+            .add(const BleTarget(deviceId: 'ble', label: 'Lake')),
+        isNull,
+      );
+      await until(() => app.read(otherRadiosProvider).any((r) => r.connected));
+      camp.radio.key = ridge.key;
+      await app
+          .read(connectionProvider.notifier)
+          .importIdentityKey(List.filled(64, 1));
+      final [other] = app.read(otherRadiosProvider);
+      expect(await app.read(radiosProvider).use(other.id), isNull);
+
+      // It starts again with its new identity.
+      connector.shelf['usb'] = ridge;
+      // Also after the app was closed.
+      app.dispose();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      launch();
+      await until(() => state() is Connected && usbConnected());
+      expect(app.read(otherRadiosProvider).map((r) => r.radioKey), [
+        ridge.hexKey,
+      ]);
+    });
+
+    test('also when it is put in use again before it is back', () async {
+      const ble = BleTarget(deviceId: 'ble', label: 'Lake');
+      await app.read(connectionProvider.notifier).connect(usb);
+      await until(() => state() is Connected);
+      expect(app.read(radiosProvider).add(ble), isNull);
+      await until(() => app.read(otherRadiosProvider).any((r) => r.connected));
+      camp.radio.key = ridge.key;
+      await app
+          .read(connectionProvider.notifier)
+          .importIdentityKey(List.filled(64, 1));
+      final radios = app.read(radiosProvider);
+      expect(await radios.use(app.read(otherRadiosProvider).single.id), isNull);
+      connector.shelf.remove('usb');
+      camp.drop();
+      await until(
+        () => app.read(otherRadiosProvider).every((r) => !r.connected),
+      );
+      expect(await radios.use(app.read(otherRadiosProvider).single.id), isNull);
+      connector.shelf['usb'] = ridge;
+      await until(
+        () => switch (state()) {
+          Connected(:final target) => target is UsbTarget,
+          _ => false,
+        },
+      );
+      expect(await saved(), ridge.hexKey);
+    });
+
     test('nor beside the radio in use', () async {
       await app
           .read(connectionProvider.notifier)

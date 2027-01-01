@@ -15,8 +15,10 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pointycastle/export.dart';
 
+import '../data/data.dart';
 import '../data/secure_storage.dart';
-import 'app_lock.dart' show appLockClockProvider;
+import 'app_lock.dart' show appLockClockProvider, pinAfterStartOverSetting;
+import 'connection.dart' show storeProvider;
 
 const pinMinLength = 4;
 const pinMaxLength = 8;
@@ -368,7 +370,8 @@ class AppPin extends AsyncNotifier<PinSetup> {
   /// wait would show itself to be the duress PIN.
   ///
   /// Secure storage that can't be read opens nothing: the try comes back
-  /// as wrong, without being counted.
+  /// as wrong, without being counted. Only a spoiled count doesn't keep the
+  /// owner out: see [_triesSoFar].
   Future<PinAnswer> check(String pin, {bool realOnly = false}) async {
     final checking = _checking = Completer<void>();
     try {
@@ -386,8 +389,32 @@ class AppPin extends AsyncNotifier<PinSetup> {
     }
   }
 
+  /// The stored count. One that can't be read while the PIN can would shut
+  /// the owner out for good, so it counts as many wrong tries instead: this
+  /// one is looked at, and one more wrong one means the longest wait.
+  Future<PinTries> _triesSoFar() async {
+    try {
+      return await _tries();
+    } on Object {
+      await _vault.read(appPinName);
+      return const PinTries(wrong: 100);
+    }
+  }
+
+  /// Whether there is an app PIN, asked anew. Null when that can't be read.
+  Future<bool?> hasPinNow() async {
+    final bool has;
+    try {
+      has = PinRecord.decode(await _vault.read(appPinName)) != null;
+    } on Object {
+      return null;
+    }
+    if (ref.mounted && state.value?.hasPin != has) await _refresh();
+    return has;
+  }
+
   Future<PinAnswer> _check(String pin, bool realOnly) async {
-    final before = await _tries();
+    final before = await _triesSoFar();
     final left = _left(before);
     if (left > Duration.zero) return (match: PinMatch.waiting, wait: left);
 
@@ -446,8 +473,16 @@ class AppPin extends AsyncNotifier<PinSetup> {
 
   /// Sets or replaces the app PIN. Returns what is wrong with [pin], or
   /// null once it is saved. The caller has already checked who is asking.
-  Future<PinProblem?> setPin(String pin) =>
-      _set(pin, appPinName, duressPinName);
+  Future<PinProblem?> setPin(String pin) async {
+    final problem = await _set(pin, appPinName, duressPinName);
+    if (problem == null && startedOverBefore) {
+      // It took the place of one from before, so none of those turns up.
+      await ref
+          .read(storeProvider)
+          .saveSetting(pinAfterStartOverSetting, 'done');
+    }
+    return problem;
+  }
 
   /// Sets or replaces the duress PIN. It needs an app PIN to stand beside.
   Future<PinProblem?> setDuress(String pin) async {

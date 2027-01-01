@@ -104,20 +104,40 @@ String generateDbKey([Random? random]) {
   ].join();
 }
 
-/// The safety copy kept only while a conversion runs.
+/// The safety copy kept only while a conversion runs. It is whole: see
+/// [_withSafetyCopy].
 File dbSafetyCopy(File file) => File('${file.path}.converting');
+
+/// What becomes the safety copy, while it is still being written.
+File _unfinishedCopy(File file) => File('${file.path}.converting-part');
 
 const _asideMark = '.unreadable-';
 
-/// When the newest of the files set aside from [file] was, as it stands in
-/// its name. Null when there is none.
-String? _lastSetAside(File file) {
+/// The files set aside from [file], by when that was.
+Map<int, File> _setAside(File file) {
   final start = '${file.path}$_asideMark';
-  final found = [
+  return {
     if (file.parent.existsSync())
-      for (final e in file.parent.listSync())
+      for (final e in file.parent.listSync().whereType<File>())
         if (e.path.startsWith(start))
-          ?int.tryParse(e.path.substring(start.length)),
+          ?int.tryParse(e.path.substring(start.length)): e,
+  };
+}
+
+/// Whether the person ever started over without what was in [file].
+bool chatsWereSetAside(File file) => _setAside(file).isNotEmpty;
+
+/// Whether chats that were encrypted are among those set aside from [file].
+/// Then what comes after them is encrypted as well, on every system.
+bool encryptedChatsWereSetAside(File file) =>
+    _setAside(file).values.any((aside) => !isPlainDatabase(aside));
+
+/// When the newest of the encrypted files set aside from [file] was, as it
+/// stands in its name. Null when there is none.
+String? _lastSetAside(File file) {
+  final found = [
+    for (final MapEntry(key: at, value: aside) in _setAside(file).entries)
+      if (!isPlainDatabase(aside)) at,
   ]..sort();
   return found.isEmpty ? null : '${found.last}';
 }
@@ -136,7 +156,9 @@ Future<void> _clearKey(File file, DbKeyStore store) async {
 /// says there is none, this throws [DbKeyUnavailable] and leaves the file
 /// alone. Only the person decides to start without it: [setAsideDatabase].
 Future<String?> prepareDatabase(File file, DbKeyStore store) async {
-  final safety = dbSafetyCopy(file);
+  final safety = dbSafetyCopy(file), unfinished = _unfinishedCopy(file);
+  // Stopped before anything was changed.
+  if (unfinished.existsSync()) await unfinished.delete();
   // It only outlives a conversion that didn't finish.
   if (safety.existsSync()) await safety.rename(file.path);
   if (isPlainDatabase(file)) {
@@ -165,20 +187,27 @@ Future<String> _keyFrom(DbKeyStore store) async {
   return key;
 }
 
-/// Sets the encrypted [file] aside, so that the app can begin with a new
-/// one. Nothing is deleted. Gives where it is now, or null when nothing was
-/// done because the file can be opened after all.
+/// Sets [file] aside, so that the app can begin with a new one. Nothing is
+/// deleted. Gives where it is now, or null when nothing was done because the
+/// file can be opened after all.
+///
+/// With [evenIfOpen] it is set aside whether or not it can be opened, and
+/// whether or not it is encrypted: for when the lock can't be.
 Future<File?> setAsideDatabase(
   File file,
   DbKeyStore store, {
+  bool evenIfOpen = false,
   DateTime Function() clock = DateTime.now,
 }) async {
-  if (isPlainDatabase(file)) return null;
-  try {
-    await _keyFrom(store);
-    return null;
-  } on DbKeyUnavailable {
-    // As the person was told.
+  if (!file.existsSync()) return null;
+  if (!evenIfOpen) {
+    if (isPlainDatabase(file)) return null;
+    try {
+      await _keyFrom(store);
+      return null;
+    } on DbKeyUnavailable {
+      // As the person was told.
+    }
   }
   final path = file.path;
   final aside = await file.rename(
@@ -192,17 +221,51 @@ Future<File?> setAsideDatabase(
   return aside;
 }
 
+/// Runs [change] on [db] with a copy of it beside [file], which takes its
+/// place at the next start when this doesn't get to its end. So the copy only
+/// gets its name once it is whole and can be opened.
 Future<void> _withSafetyCopy(
   MeshDatabase db,
   File file,
   Future<void> Function() change,
 ) async {
-  final safety = dbSafetyCopy(file);
-  if (safety.existsSync()) await safety.delete();
-  await db.customStatement('VACUUM INTO ?', [safety.path]);
+  final safety = dbSafetyCopy(file), unfinished = _unfinishedCopy(file);
+  for (final old in [safety, unfinished]) {
+    if (old.existsSync()) await old.delete();
+  }
+  try {
+    await db.customStatement('VACUUM INTO ?', [unfinished.path]);
+    await _checkCopy(db, unfinished);
+  } on Object {
+    if (unfinished.existsSync()) await unfinished.delete();
+    throw const DbEncryptionException(DbEncryptionProblem.notChanged);
+  }
+  await unfinished.rename(safety.path);
   await change();
   await db.customSelect('SELECT COUNT(*) FROM sqlite_master').get();
   await safety.delete();
+}
+
+/// Throws unless [copy], made from [db] and with the same key, is whole. Also
+/// has the system write it out, which making the copy doesn't wait for.
+Future<void> _checkCopy(MeshDatabase db, File copy) async {
+  final raf = await copy.open(mode: FileMode.append);
+  try {
+    await raf.flush();
+  } finally {
+    await raf.close();
+  }
+  await db.customStatement('ATTACH DATABASE ? AS safety_copy', [copy.path]);
+  try {
+    final said = await db
+        .customSelect('PRAGMA safety_copy.quick_check(1)')
+        .get();
+    if (said.singleOrNull?.data.values.single != 'ok') {
+      throw StateError('the copy is not whole');
+    }
+  } finally {
+    await db.customStatement('DETACH DATABASE safety_copy');
+  }
 }
 
 /// Encrypts the open database [db], stored at [file], in place.
@@ -261,6 +324,11 @@ const dbEncryptionChoiceSetting = 'db_encryption_choice_v1';
 /// Secure storage that didn't answer doesn't count: it may the next time.
 const dbEncryptionDefaultFailedSetting = 'db_encryption_default_failed_v1';
 
+/// What version 0.1.0+59 and earlier noted there when secure storage didn't
+/// answer, which they counted as well. Not for show, so never translated.
+const _notedNoStorage =
+    'This device’s secure storage isn’t available, so nothing changed.';
+
 /// Whether this platform encrypts the database without being asked:
 /// phones and Macs, whose keystores dependably keep the key. Elsewhere it
 /// stays the person's choice.
@@ -302,9 +370,7 @@ Future<EncryptionDefault> applyEncryptionDefault(
   if (!file.existsSync()) return EncryptionDefault.notHere;
   if (!isPlainDatabase(file)) return EncryptionDefault.alreadyEncrypted;
   final before = await store.setting(dbEncryptionDefaultFailedSetting);
-  // Earlier versions noted that as well.
-  if (before != null &&
-      !before.contains(DbEncryptionProblem.noSecureStorage.name)) {
+  if (before != null && before != _notedNoStorage) {
     return EncryptionDefault.failedBefore;
   }
   try {

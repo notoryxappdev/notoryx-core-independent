@@ -17,6 +17,7 @@ import '../widgets/core_widgets.dart';
 import 'pin_pad.dart';
 import 'quiet_call_screen.dart';
 import 'safety_screen.dart';
+import 'storage_way_out.dart';
 import '../app/demo_mode.dart';
 import 'connection_error_help.dart' show showErrorDetails;
 import 'demo_gate.dart';
@@ -164,6 +165,9 @@ class _LockedScreen extends ConsumerStatefulWidget {
 class _LockedScreenState extends ConsumerState<_LockedScreen> {
   bool _failed = false;
 
+  /// Whether the PIN couldn't be read for a try, nor when asked once more.
+  bool _stuck = false;
+
   @override
   void initState() {
     super.initState();
@@ -175,6 +179,15 @@ class _LockedScreenState extends ConsumerState<_LockedScreen> {
   Future<void> _start() async {
     final pin = await ref.read(appLockProvider.notifier).pinInUse();
     if (mounted && !pin) await _unlock();
+  }
+
+  Future<PinAnswer> _tryPin(String pin) async {
+    final answer = await ref.read(appLockProvider.notifier).unlockWithPin(pin);
+    if (!mounted) return answer;
+    final pins = ref.read(appPinProvider.notifier);
+    final stuck = pins.unreadable && await pins.hasPinNow() == null;
+    if (mounted) setState(() => _stuck = stuck);
+    return answer;
   }
 
   Future<void> _unlock() async {
@@ -238,7 +251,7 @@ class _LockedScreenState extends ConsumerState<_LockedScreen> {
                     PinCheckPane(
                       title: l10n.pinEnter,
                       submitLabel: l10n.unlock,
-                      check: ref.read(appLockProvider.notifier).unlockWithPin,
+                      check: _tryPin,
                       // The lock has opened by then, and this screen is gone.
                       onMatch: (_) {},
                       onPhone: method == LockMethod.either ? _unlock : null,
@@ -249,6 +262,22 @@ class _LockedScreenState extends ConsumerState<_LockedScreen> {
                       label: Text(l10n.unlock),
                       onPressed: _unlock,
                     ),
+                  // Only where nothing else opens the lock. The cover shows
+                  // that the PIN could be read.
+                  if (_stuck &&
+                      method == LockMethod.pin &&
+                      !ref.watch(coverModeProvider)) ...[
+                    const SizedBox(height: 12),
+                    TextButton(
+                      key: const ValueKey('lock-way-out'),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const LockWayOutScreen(),
+                        ),
+                      ),
+                      child: Text(l10n.pdevStartOver),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.health_and_safety_outlined),
@@ -391,8 +420,9 @@ class AppLockSettingsScreen extends ConsumerWidget {
             ListTile(
               leading: Icon(Icons.warning_amber),
               title: Text(l10n.earlierChatHistoryCouldnTBe),
-              subtitle: Text(l10n.itsKeyIsGoneFromThis),
+              subtitle: Text(l10n.pdevAsideWhy),
             ),
+          const StorageResetTile(),
           const _EncryptHistoryTile(),
           Padding(
             padding: EdgeInsets.all(16),

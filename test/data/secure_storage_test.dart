@@ -7,6 +7,7 @@ import 'package:notoryx_core/app/coverage_targets.dart';
 import 'package:notoryx_core/app/fleet_radio.dart';
 import 'package:notoryx_core/app/repeater_logins.dart';
 import 'package:notoryx_core/data/data.dart';
+import 'package:notoryx_core/data/secure_storage.dart';
 import 'package:notoryx_core/screens/sarneg/sarneg_ui.dart';
 
 void main() {
@@ -34,6 +35,8 @@ void main() {
           kept[key!] = args['value']! as String;
         case 'delete':
           kept.remove(key);
+        case 'deleteAll':
+          kept.clear();
       }
       return null;
     });
@@ -52,6 +55,35 @@ void main() {
       final options = (call.arguments as Map)['options'] as Map;
       expect(options['resetOnError'], 'false', reason: '${call.arguments}');
     }
+  });
+
+  test('until the PIN is known, only what opens the app is given', () async {
+    kept.addAll({appPinName: 'pin', 'notoryx_db_key': 'key'});
+    secretsHeldBack = true;
+    addTearDown(() => secretsHeldBack = false);
+    expect(await const SecurePinVault().read(appPinName), 'pin');
+    expect(await const SecureDbKeyStore().read(), 'key');
+    for (final closed in [
+      () => const SecureLoginVault().readAll('x'),
+      () => const SecureSarnegStorage().read(),
+      () => const SecureCoverageVault().read(coverageSeedName),
+      () => const SecureCoverageVault().write(coverageSeedName, 'x'),
+      () => const SecureCoverageVault().delete(coverageSeedName),
+    ]) {
+      await expectLater(closed(), throwsA(isA<SecretHeldBack>()));
+    }
+    secretsHeldBack = false;
+    expect(await const SecureLoginVault().readAll('notoryx_db'), hasLength(1));
+  });
+
+  test('a reset forgets everything and leaves it working', () async {
+    kept.addAll({appPinName: 'pin', 'notoryx_db_key': 'key'});
+    await secureStorage.reset();
+    expect(kept, isEmpty);
+    expect(await secureStorage.works(), isTrue);
+
+    messenger.setMockMethodCallHandler(channel, (_) async => null);
+    await expectLater(secureStorage.reset(), throwsStateError);
   });
 
   test('nothing opens secure storage in a way of its own', () {

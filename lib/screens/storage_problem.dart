@@ -21,12 +21,25 @@ class AppRoot extends StatefulWidget {
 
 class _AppRootState extends State<AppRoot> {
   int _start = 0;
+  bool _between = false;
 
-  void _startOver() => setState(() => _start++);
+  /// For one frame there is nothing at all. Otherwise the new app would take
+  /// over the pages of the old one, which keep their place by a global key.
+  void _startOver() {
+    setState(() => _between = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() {
+        _between = false;
+        _start++;
+      });
+    });
+  }
 
   @override
-  Widget build(BuildContext context) =>
-      ProviderScope(key: ValueKey(_start), child: widget.child);
+  Widget build(BuildContext context) => _between
+      ? const SizedBox.shrink()
+      : ProviderScope(key: ValueKey(_start), child: widget.child);
 }
 
 /// Shows [child], or why nothing can be shown when the phone's secure
@@ -147,7 +160,9 @@ class _StorageProblemPageState extends ConsumerState<StorageProblemPage> {
                   const SizedBox(height: 8),
                   Semantics(
                     liveRegion: true,
-                    child: Text(l10n.pdevStartOverWhat),
+                    child: Text(
+                      '${l10n.pdevStartOverWhat}\n\n${l10n.pdevPinReturns}',
+                    ),
                   ),
                   if (_failed case final failed?) ...[
                     const SizedBox(height: 8),

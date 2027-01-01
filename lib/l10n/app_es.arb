@@ -4737,7 +4737,7 @@
   "msndContactsNotRead": "La radio no envió sus contactos. No se cambió nada.",
   "msndNoInternet": "Ahora no hay internet. Se conecta solo cuando vuelva.",
   "pdevStartOver": "Empezar de nuevo sin los chats guardados",
-  "pdevStartOverWhat": "Hazlo solo si reiniciar el dispositivo no ha servido. La app empezará vacía, con ajustes nuevos y sin el bloqueo de la app. El archivo antiguo se queda en este dispositivo, pero la app no volverá a abrirlo. Solo una copia de seguridad puede devolverte tus chats.",
+  "pdevStartOverWhat": "Hazlo solo si reiniciar el dispositivo no ha servido. La app empezará vacía, con ajustes nuevos. El archivo antiguo se queda en este dispositivo, pero la app no volverá a abrirlo. Solo una copia de seguridad puede devolverte tus chats.",
   "pdevStartOverYes": "Empezar de nuevo",
   "pdevNotEncrypted": "Tus chats están guardados en este dispositivo sin cifrar, porque no se pudo activar el cifrado. Puedes volver a intentarlo en los ajustes del bloqueo de la app.",
   "pdevPinUnreadable": "Ahora no se puede comprobar el PIN: el almacenamiento seguro de este dispositivo no responde. Reinicia el dispositivo e inténtalo de nuevo.",
@@ -4750,5 +4750,14 @@
   "hpinSendingNow": "Se está enviando ahora.",
   "hpinStillTrying": "Aún sin enviar a: {names}. La app sigue intentándolo hasta que cierres esta nota.",
   "msndWaitsChannel": "Esperando a que la radio diga qué canal es este",
-  "msndWaitsChannelDetail": "Desde que se conectó, la radio no ha dicho qué canal hay en este lugar. Si se enviara ahora, podría llegar a otras personas. Saldrá solo cuando la radio haya respondido."
+  "msndWaitsChannelDetail": "Desde que se conectó, la radio no ha dicho qué canal hay en este lugar. Si se enviara ahora, podría llegar a otras personas. Saldrá solo cuando la radio haya respondido.",
+  "pdevPinReturns": "Si habías puesto un PIN de la app, volverá a bloquearla en cuanto se pueda leer.",
+  "pdevStartOverLast": "Después, la app ya no podrá mostrar tus chats guardados, aunque más tarde se pueda leer el PIN. Un SOS o un viaje en curso se detiene.",
+  "pdevAsideWhy": "Se han apartado en un archivo de este dispositivo que la app no volverá a abrir. Solo una copia de seguridad puede devolvértelos.",
+  "pdevReset": "Restablecer el almacenamiento seguro",
+  "pdevResetWhy": "El almacenamiento seguro de este dispositivo sigue sin funcionar para esta app. Reinicia primero el dispositivo. Si no sirve, puedes restablecerlo.",
+  "pdevResetWhat": "Esto borra para siempre lo que la app guarda en el almacenamiento seguro: contraseñas y claves guardadas, palabras clave y PIN. También se pierde la clave de los chats apartados, así que nadie podrá abrir ya ese archivo. Los chats que ves ahora se quedan.",
+  "pdevResetYes": "Borrar y restablecer",
+  "pdevResetNotNeeded": "El almacenamiento seguro vuelve a funcionar, así que no se ha borrado nada.",
+  "pdevResetFailed": "El almacenamiento seguro sigue sin funcionar. Reinicia el dispositivo e inténtalo de nuevo."
 }

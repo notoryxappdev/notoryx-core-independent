@@ -282,6 +282,7 @@ typedef SavedOther = ({
   RadioTarget target,
   String radioKey,
   String radioName,
+  String? newKey,
   bool autoConnect,
 });
 
@@ -302,6 +303,7 @@ List<SavedOther> decodeOtherRadios(String? raw) {
         target: target,
         radioKey: key,
         radioName: json['radioName']! as String,
+        newKey: json['newKey'] as String?,
         autoConnect: json['autoConnect'] == true,
       ));
     }
@@ -317,6 +319,7 @@ String encodeOtherRadios(List<SavedOther> radios) => jsonEncode([
       'target': r.target.toJson(),
       'radioKey': r.radioKey,
       'radioName': r.radioName,
+      'newKey': ?r.newKey,
       'autoConnect': r.autoConnect,
     },
 ]);
@@ -347,6 +350,9 @@ final class _Place {
   RadioTarget target;
   String? key;
   String? name;
+
+  /// See [HeldRadio.newKey].
+  String? newKey;
   RadioConnectionState state;
 
   /// Whether it connects by itself.
@@ -374,6 +380,7 @@ final class _Place {
       target: target,
       radioKey: key,
       radioName: name,
+      newKey: newKey,
       autoConnect: auto,
     ),
     _ => null,
@@ -474,13 +481,16 @@ class RadiosController implements OtherRadios {
       if (_places.length >= maxRadios - 1) break;
       if (r.radioKey == last || _isHere(r.radioKey)) continue;
       if (r.target is UsbTarget && _usbTaken) continue;
-      final p = _Place(
-        _nextId++,
-        r.target,
-        key: r.radioKey,
-        name: r.radioName,
-        state: const Disconnected(),
-      )..auto = r.autoConnect;
+      final p =
+          _Place(
+              _nextId++,
+              r.target,
+              key: r.radioKey,
+              name: r.radioName,
+              state: const Disconnected(),
+            )
+            ..newKey = r.newKey
+            ..auto = r.autoConnect;
       _places.add(p);
       if (!r.autoConnect || !connect) continue;
       _schedule(
@@ -517,17 +527,19 @@ class RadiosController implements OtherRadios {
         _ => null,
       };
 
-  static SavedOther? _inUse(RadioConnectionState state) => switch (state) {
+  SavedOther? _inUse(RadioConnectionState state) => switch (state) {
     Connected(:final radio, :final target) => (
       target: target,
       radioKey: radio.key,
       radioName: radio.self.name,
+      newKey: _connection.newKey,
       autoConnect: true,
     ),
     Reconnecting(:final target, :final radioKey, :final radioName) => (
       target: target,
       radioKey: radioKey,
       radioName: radioName,
+      newKey: _connection.newKey,
       autoConnect: true,
     ),
     _ => null,
@@ -780,7 +792,7 @@ class RadiosController implements OtherRadios {
             _places.any((o) => o != p && o.key == key);
         if (elsewhere) throw const _SameRadio();
         if (p.key case final known?
-            when isOtherUsbRadio(p.target, {known}, key)) {
+            when isOtherUsbRadio(p.target, {known, p.newKey}, key)) {
           throw const UsbUnavailable(UsbProblem.other);
         }
         session.autoSyncMessages = true;
@@ -793,6 +805,7 @@ class RadiosController implements OtherRadios {
     if (!wanted()) return own.end();
     p.target = keep;
     p.key = radio.key;
+    p.newKey = null;
     p.name = radio.self.name;
     p.state = Connected(radio: radio, sync: sync, target: p.target);
     _log('connected to ${p.name}');
@@ -1049,6 +1062,7 @@ class RadiosController implements OtherRadios {
         target: p.target,
         radioKey: p.key!,
         radioName: p.name!,
+        newKey: p.newKey,
         attempt: p.attempt,
       );
       final hearing = p.incoming;
@@ -1113,7 +1127,7 @@ class RadiosController implements OtherRadios {
       key: given.radioKey,
       name: given.radioName,
       state: const Disconnected(),
-    );
+    )..newKey = given.newKey;
     final sync = given.attempt?.sync, radio = sync?.radio;
     if (given.attempt?.link case final link?
         when sync != null && radio != null) {
@@ -1188,12 +1202,14 @@ class RadiosController implements OtherRadios {
     // It was disconnected by hand, so it stays that way until asked for.
     _places.add(
       _Place(
-        _nextId++,
-        old.target,
-        key: old.radioKey,
-        name: old.radioName,
-        state: const Disconnected(),
-      )..auto = false,
+          _nextId++,
+          old.target,
+          key: old.radioKey,
+          name: old.radioName,
+          state: const Disconnected(),
+        )
+        ..newKey = old.newKey
+        ..auto = false,
     );
     _publish();
     await _save();

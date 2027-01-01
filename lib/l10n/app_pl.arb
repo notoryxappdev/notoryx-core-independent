@@ -4737,7 +4737,7 @@
   "msndContactsNotRead": "Radio nie przesłało kontaktów. Nic nie zmieniono.",
   "msndNoInternet": "Teraz nie ma internetu. Połączy się samo, gdy wróci.",
   "pdevStartOver": "Zacznij od nowa bez zapisanych czatów",
-  "pdevStartOverWhat": "Zrób to tylko wtedy, gdy ponowne uruchomienie urządzenia nie pomogło. Aplikacja zacznie pusta, z nowymi ustawieniami i bez blokady aplikacji. Stary plik zostanie na tym urządzeniu, ale aplikacja już go nie otworzy. Czaty może przywrócić tylko kopia zapasowa.",
+  "pdevStartOverWhat": "Zrób to tylko wtedy, gdy ponowne uruchomienie urządzenia nie pomogło. Aplikacja zacznie pusta, z nowymi ustawieniami. Stary plik zostanie na tym urządzeniu, ale aplikacja już go nie otworzy. Czaty może przywrócić tylko kopia zapasowa.",
   "pdevStartOverYes": "Zacznij od nowa",
   "pdevNotEncrypted": "Czaty są zapisane na tym urządzeniu bez szyfrowania, ponieważ nie udało się go włączyć. Możesz spróbować ponownie w ustawieniach blokady aplikacji.",
   "pdevPinUnreadable": "Nie można teraz sprawdzić kodu PIN: bezpieczna pamięć tego urządzenia nie odpowiada. Uruchom urządzenie ponownie i spróbuj jeszcze raz.",
@@ -4750,5 +4750,14 @@
   "hpinSendingNow": "Trwa wysyłanie.",
   "hpinStillTrying": "Jeszcze nie wysłano do: {names}. Aplikacja próbuje dalej, dopóki nie zamkniesz tej notatki.",
   "msndWaitsChannel": "Czeka, aż radio powie, jaki to kanał",
-  "msndWaitsChannelDetail": "Od połączenia radio nie powiedziało, jaki kanał jest w tym miejscu. Wysłane teraz mogłoby trafić do innych osób. Pójdzie samo, gdy radio odpowie."
+  "msndWaitsChannelDetail": "Od połączenia radio nie powiedziało, jaki kanał jest w tym miejscu. Wysłane teraz mogłoby trafić do innych osób. Pójdzie samo, gdy radio odpowie.",
+  "pdevPinReturns": "Jeśli był ustawiony kod PIN aplikacji, zablokuje ją ponownie, gdy tylko da się go odczytać.",
+  "pdevStartOverLast": "Potem aplikacja nie pokaże już zapisanych czatów, nawet jeśli później da się odczytać kod PIN. Trwający sygnał SOS lub podróż zostanie zatrzymana.",
+  "pdevAsideWhy": "Zostały odłożone do pliku na tym urządzeniu, którego aplikacja już nie otworzy. Może je przywrócić tylko kopia zapasowa.",
+  "pdevReset": "Zresetuj bezpieczną pamięć",
+  "pdevResetWhy": "Bezpieczna pamięć tego urządzenia nadal nie działa dla tej aplikacji. Najpierw uruchom urządzenie ponownie. Jeśli to nie pomoże, możesz ją zresetować.",
+  "pdevResetWhat": "To na zawsze usuwa to, co aplikacja trzyma w bezpiecznej pamięci: zapisane hasła i klucze, słowa kodowe i kody PIN. Przepada też klucz do odłożonych czatów, więc nikt już nie otworzy tego pliku. Czaty, które teraz widzisz, zostają.",
+  "pdevResetYes": "Usuń i zresetuj",
+  "pdevResetNotNeeded": "Bezpieczna pamięć znów działa, więc niczego nie usunięto.",
+  "pdevResetFailed": "Bezpieczna pamięć nadal nie działa. Uruchom urządzenie ponownie i spróbuj jeszcze raz."
 }

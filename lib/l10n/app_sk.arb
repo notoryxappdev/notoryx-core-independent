@@ -4737,7 +4737,7 @@
   "msndContactsNotRead": "Rádio neposlalo svoje kontakty. Nič sa nezmenilo.",
   "msndNoInternet": "Teraz nie je internet. Pripojí sa samo, keď bude.",
   "pdevStartOver": "Začať odznova bez uložených četov",
-  "pdevStartOverWhat": "Urobte to len vtedy, ak reštart zariadenia nepomohol. Aplikácia začne prázdna, s novými nastaveniami a bez zámku aplikácie. Starý súbor zostane v tomto zariadení, ale aplikácia ho už neotvorí. Čety môže vrátiť len záloha.",
+  "pdevStartOverWhat": "Urobte to len vtedy, ak reštart zariadenia nepomohol. Aplikácia začne prázdna, s novými nastaveniami. Starý súbor zostane v tomto zariadení, ale aplikácia ho už neotvorí. Čety môže vrátiť len záloha.",
   "pdevStartOverYes": "Začať odznova",
   "pdevNotEncrypted": "Vaše čety sú v tomto zariadení uložené bez šifrovania, pretože sa ho nepodarilo zapnúť. Môžete to skúsiť znova v nastaveniach zámku aplikácie.",
   "pdevPinUnreadable": "PIN sa teraz nedá overiť: zabezpečené úložisko tohto zariadenia neodpovedá. Reštartujte zariadenie a skúste to znova.",
@@ -4750,5 +4750,14 @@
   "hpinSendingNow": "Práve sa odosiela.",
   "hpinStillTrying": "Zatiaľ neodoslané pre: {names}. Aplikácia to skúša ďalej, kým túto poznámku nezavriete.",
   "msndWaitsChannel": "Čaká, kým rádio povie, ktorý je to kanál",
-  "msndWaitsChannelDetail": "Odkedy sa rádio pripojilo, nepovedalo, ktorý kanál je na tomto mieste. Keby sa to odoslalo teraz, mohlo by to prísť iným ľuďom. Odíde to samo, keď rádio odpovie."
+  "msndWaitsChannelDetail": "Odkedy sa rádio pripojilo, nepovedalo, ktorý kanál je na tomto mieste. Keby sa to odoslalo teraz, mohlo by to prísť iným ľuďom. Odíde to samo, keď rádio odpovie.",
+  "pdevPinReturns": "Ak ste mali nastavený PIN aplikácie, znova ju uzamkne, hneď ako sa bude dať prečítať.",
+  "pdevStartOverLast": "Potom už aplikácia nebude môcť zobraziť uložené čety, ani keď sa PIN neskôr bude dať prečítať. Prebiehajúci SOS alebo cesta sa zastaví.",
+  "pdevAsideWhy": "Boli odložené do súboru v tomto zariadení, ktorý aplikácia už neotvorí. Vrátiť ich môže len záloha.",
+  "pdevReset": "Obnoviť zabezpečené úložisko",
+  "pdevResetWhy": "Zabezpečené úložisko tohto zariadenia pre túto aplikáciu stále nefunguje. Najprv reštartujte zariadenie. Ak to nepomôže, môžete úložisko obnoviť do pôvodného stavu.",
+  "pdevResetWhat": "Tým sa natrvalo vymaže všetko, čo aplikácia uchováva v zabezpečenom úložisku: uložené heslá a kľúče, kódové slová a PIN. Stratí sa aj kľúč k odloženým četom, takže ten súbor už nikto neotvorí. Čety, ktoré teraz vidíte, zostanú.",
+  "pdevResetYes": "Vymazať a obnoviť",
+  "pdevResetNotNeeded": "Zabezpečené úložisko opäť funguje, preto sa nič nevymazalo.",
+  "pdevResetFailed": "Zabezpečené úložisko stále nefunguje. Reštartujte zariadenie a skúste to znova."
 }

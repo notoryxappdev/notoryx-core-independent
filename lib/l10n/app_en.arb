@@ -7383,7 +7383,7 @@
   "msndContactsNotRead": "The radio didn’t send its contacts. Nothing was changed.",
   "msndNoInternet": "No internet right now. It connects by itself when there is.",
   "pdevStartOver": "Start over without your saved chats",
-  "pdevStartOverWhat": "Only do this if restarting the device didn’t help. The app then begins empty, with new settings and without the app lock. The old file stays on this device, but the app won’t open it again. Only a backup can bring your chats back.",
+  "pdevStartOverWhat": "Only do this if restarting the device didn’t help. The app then begins empty, with new settings. The old file stays on this device, but the app won’t open it again. Only a backup can bring your chats back.",
   "pdevStartOverYes": "Start over",
   "pdevNotEncrypted": "Your chats are saved on this device without encryption, because turning it on didn’t work. You can try again in the app lock settings.",
   "pdevPinUnreadable": "The PIN can’t be checked now: this device’s secure storage doesn’t answer. Restart the device and try again.",
@@ -7397,5 +7397,14 @@
   "hpinStillTrying": "Not sent yet to: {names}. The app keeps trying until you close this note.",
   "@hpinStillTrying": {"placeholders": {"names": {"type": "String"}}},
   "msndWaitsChannel": "Waiting for the radio to say which channel this is",
-  "msndWaitsChannelDetail": "Since it connected, the radio hasn’t said which channel is in this place. Sent now, this could reach other people. It goes out by itself once the radio has answered."
+  "msndWaitsChannelDetail": "Since it connected, the radio hasn’t said which channel is in this place. Sent now, this could reach other people. It goes out by itself once the radio has answered.",
+  "pdevPinReturns": "If you had set an app PIN, it locks the app again as soon as it can be read.",
+  "pdevStartOverLast": "After this the app can’t show your saved chats again, even if the PIN can be read later. An SOS or a trip that is running stops.",
+  "pdevAsideWhy": "They were set aside in a file on this device that the app won’t open again. Only a backup can bring them back.",
+  "pdevReset": "Reset secure storage",
+  "pdevResetWhy": "This device’s secure storage still doesn’t work for this app. Restart the device first. If that doesn’t help, you can reset it.",
+  "pdevResetWhat": "This deletes for good what the app keeps in secure storage: saved passwords and keys, code words and PINs. The key to the chats that were set aside is lost as well, so nobody can open that file any more. The chats you see now stay.",
+  "pdevResetYes": "Delete and reset",
+  "pdevResetNotNeeded": "Secure storage works again, so nothing was deleted.",
+  "pdevResetFailed": "Secure storage still doesn’t work. Restart the device and try again."
 }

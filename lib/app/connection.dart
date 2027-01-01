@@ -124,12 +124,17 @@ final class HeldRadio {
     required this.target,
     required this.radioKey,
     required this.radioName,
+    this.newKey,
     this.attempt,
   });
 
   final RadioTarget target;
   final String radioKey;
   final String radioName;
+
+  /// The key it has had since it was given another identity, when what is
+  /// saved for it still stands under [radioKey].
+  final String? newKey;
 
   /// Its open connection. Null while it isn't connected.
   final RadioAttempt? attempt;
@@ -262,6 +267,8 @@ class ConnectionController extends Notifier<RadioConnectionState> {
   /// The key the radio has had since the person gave it another identity.
   /// What is saved for it stands under the earlier one until it connects.
   String? _newKey;
+  String? get newKey => _newKey;
+
   String? _lastName;
   RadioTarget? _lastTarget;
 
@@ -409,6 +416,7 @@ class ConnectionController extends Notifier<RadioConnectionState> {
           target: target,
           radioKey: radio.key,
           radioName: sync.radio?.self.name ?? radio.self.name,
+          newKey: _newKey,
           attempt: _current,
         );
         _current = null;
@@ -417,6 +425,7 @@ class ConnectionController extends Notifier<RadioConnectionState> {
           target: target,
           radioKey: radioKey,
           radioName: radioName,
+          newKey: _newKey,
         );
         unawaited(_teardown());
       case _:
@@ -424,7 +433,7 @@ class ConnectionController extends Notifier<RadioConnectionState> {
         unawaited(_teardown());
     }
     _lastKey = next.radioKey;
-    _newKey = null;
+    _newKey = next.newKey;
     _lastName = next.radioName;
     _lastTarget = next.target;
     // Everything that follows the connection sees one radio go and another
@@ -530,12 +539,14 @@ class ConnectionController extends Notifier<RadioConnectionState> {
     } finally {
       final radio = current.sync.radio;
       if (radio != null && ref.mounted && state == current) {
+        // Begun first: who hears of the new state asks for the key.
+        final noted = _noteNewKey(radio, current.target);
         state = Connected(
           radio: radio,
           sync: current.sync,
           target: current.target,
         );
-        await _noteNewKey(radio, current.target);
+        await noted;
       }
     }
   }

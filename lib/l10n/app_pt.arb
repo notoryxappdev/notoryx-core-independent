@@ -4737,7 +4737,7 @@
   "msndContactsNotRead": "O rádio não enviou os contatos. Nada foi alterado.",
   "msndNoInternet": "Sem internet neste momento. Ele se conecta sozinho quando voltar.",
   "pdevStartOver": "Recomeçar sem as conversas salvas",
-  "pdevStartOverWhat": "Faça isso só se reiniciar o dispositivo não tiver ajudado. O app começa vazio, com configurações novas e sem o bloqueio do app. O arquivo antigo fica neste dispositivo, mas o app não vai abri-lo de novo. Só um backup pode trazer suas conversas de volta.",
+  "pdevStartOverWhat": "Faça isso só se reiniciar o dispositivo não tiver ajudado. O app começa vazio, com configurações novas. O arquivo antigo fica neste dispositivo, mas o app não vai abri-lo de novo. Só um backup pode trazer suas conversas de volta.",
   "pdevStartOverYes": "Recomeçar",
   "pdevNotEncrypted": "Suas conversas estão salvas neste dispositivo sem criptografia, porque não foi possível ativá-la. Você pode tentar de novo nas configurações do bloqueio do app.",
   "pdevPinUnreadable": "Não é possível verificar o PIN agora: o armazenamento seguro deste dispositivo não responde. Reinicie o dispositivo e tente de novo.",
@@ -4750,5 +4750,14 @@
   "hpinSendingNow": "Está sendo enviado agora.",
   "hpinStillTrying": "Ainda não enviado para: {names}. O app continua tentando até você fechar esta nota.",
   "msndWaitsChannel": "Esperando o rádio dizer qual é este canal",
-  "msndWaitsChannelDetail": "Desde que se conectou, o rádio não disse qual canal está neste lugar. Enviada agora, a mensagem poderia chegar a outras pessoas. Ela sai sozinha assim que o rádio responder."
+  "msndWaitsChannelDetail": "Desde que se conectou, o rádio não disse qual canal está neste lugar. Enviada agora, a mensagem poderia chegar a outras pessoas. Ela sai sozinha assim que o rádio responder.",
+  "pdevPinReturns": "Se você tinha definido um PIN do app, ele bloqueia o app de novo assim que puder ser lido.",
+  "pdevStartOverLast": "Depois disso, o app não poderá mais mostrar suas conversas salvas, mesmo que o PIN possa ser lido mais tarde. Um SOS ou uma viagem em andamento é interrompido.",
+  "pdevAsideWhy": "Elas foram separadas em um arquivo neste dispositivo que o app não vai abrir de novo. Só um backup pode trazê-las de volta.",
+  "pdevReset": "Redefinir o armazenamento seguro",
+  "pdevResetWhy": "O armazenamento seguro deste dispositivo ainda não funciona para este app. Primeiro reinicie o dispositivo. Se não ajudar, você pode redefini-lo.",
+  "pdevResetWhat": "Isso apaga para sempre o que o app guarda no armazenamento seguro: senhas e chaves salvas, palavras-código e PINs. A chave das conversas separadas também se perde, então ninguém poderá mais abrir esse arquivo. As conversas que você vê agora ficam.",
+  "pdevResetYes": "Apagar e redefinir",
+  "pdevResetNotNeeded": "O armazenamento seguro voltou a funcionar, então nada foi apagado.",
+  "pdevResetFailed": "O armazenamento seguro ainda não funciona. Reinicie o dispositivo e tente de novo."
 }

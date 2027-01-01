@@ -92,7 +92,22 @@ const _known = <String, (int, _How)>{
     _Replaced('bluetoothSwitchProvider'),
   ),
   'app/storage_check.dart#setChatsAsideProvider': (1, _ChecksItself()),
-  'data/secure_storage.dart#secureStorage': (
+  'app/storage_check.dart#leaveLockedChatsProvider': (1, _ChecksItself()),
+  'app/storage_check.dart#resetSecretsProvider': (1, _ChecksItself()),
+  'data/secure_storage.dart#AppSecureStorage': (
+    1,
+    _Harmless('only resetSecretsProvider calls it, which refuses there'),
+  ),
+  'data/secrets_file.dart#SecretsFile': (
+    1,
+    _Harmless('only names files, for AppSecureStorage'),
+  ),
+  'data/secrets_file.dart#_Files': (
+    3,
+    _Harmless('only names files, for AppSecureStorage'),
+  ),
+  'data/db_encryption.dart#_unfinishedCopy': (1, _Replaced('databaseProvider')),
+  'data/secure_storage.dart#_plugin': (
     1,
     _Harmless('reached only by what stands here itself'),
   ),
@@ -403,7 +418,7 @@ const _known = <String, (int, _How)>{
   'data/db_encryption.dart#dbSafetyCopy': (1, _Replaced('databaseProvider')),
   'data/db_encryption.dart#setAsideDatabase': (
     1,
-    _Harmless('only setChatsAsideProvider calls it, which refuses there'),
+    _Harmless('only storage_check.dart calls it, which refuses there'),
   ),
   'presets/area_presets_provider.dart#_download': (
     1,
