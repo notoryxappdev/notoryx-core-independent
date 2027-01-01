@@ -53,9 +53,10 @@ typedef ChatChoices = ({
 final sideChatProvider = NotifierProvider<SideChats, SideChat?>(SideChats.new);
 
 class SideChats extends Notifier<SideChat?> {
-  /// What was chosen in the chats beside the list, by radio and thread. What
-  /// was typed is stored, so what goes with it mustn't be lost either when
-  /// the chat makes way for another tab, another chat or a narrow window.
+  /// What was chosen in the chats, by radio and thread, also in those that
+  /// are a page of their own. What was typed is stored, so what goes with it
+  /// mustn't be lost either when the chat is left or makes way for another
+  /// tab, another chat or a narrow window.
   final _choices = <(String, String), ChatChoices>{};
 
   Future<void>? _busy;
@@ -79,22 +80,16 @@ class SideChats extends Notifier<SideChat?> {
   void close() => state = null;
 
   /// Keeps what was chosen in [thread], for when that chat is shown again.
+  /// [id] is its [InboxEntry.id], as a slot can hold another channel later.
   void keep(
     String radioKey,
     String thread, {
     required bool inArea,
     required ({Message message, String name})? replyTo,
+    required String? id,
   }) {
     if (!ref.mounted || ref.read(coverModeProvider)) return;
-    final key = (radioKey, thread);
-    final open = state;
-    _choices[key] = (
-      inArea: inArea,
-      replyTo: replyTo,
-      id: open != null && (open.radioKey, open.thread) == key
-          ? open.id
-          : _choices[key]?.id,
-    );
+    _choices[(radioKey, thread)] = (inArea: inArea, replyTo: replyTo, id: id);
   }
 
   /// What was chosen in [thread]. Nothing while the cover is up.
