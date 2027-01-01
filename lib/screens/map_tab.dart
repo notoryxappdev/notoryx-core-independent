@@ -1283,7 +1283,7 @@ class _ToolFace extends StatelessWidget {
         ? scheme.primary
         : scheme.onSurface;
     return Container(
-      constraints: const BoxConstraints(minHeight: 48),
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
       margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
       padding: const EdgeInsets.symmetric(vertical: 4),
       decoration: selected

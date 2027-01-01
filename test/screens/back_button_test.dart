@@ -75,6 +75,53 @@ void main() {
     await app.close();
   });
 
+  testWidgets('Back first closes what a tab has open', (tester) async {
+    var away = 0;
+    final app = await ConnectedApp.open(
+      tester,
+      home: (app) => HomeScreen(radioKey: app.radioKey, radioName: 'Base'),
+      overrides: [
+        toBackgroundProvider.overrideWithValue(() async => away++),
+        deepLinkProvider.overrideWith((_) => const Stream.empty()),
+      ],
+    );
+    var open = 0;
+    void add() {
+      open++;
+      ModalRoute.of(tester.element(find.byType(CoreNavBar)))!
+          .addLocalHistoryEntry(LocalHistoryEntry(onRemove: () => open--));
+    }
+
+    // With a radio, on another tab and on Home.
+    await app.tap(tab('Chats'));
+    add();
+    add();
+    for (final left in [1, 0]) {
+      await tester.binding.handlePopRoute();
+      await app.settle();
+      expect((open, selected(tester)), (left, 1));
+    }
+    await tester.binding.handlePopRoute();
+    await app.settle();
+    expect(selected(tester), 0);
+    add();
+    await tester.binding.handlePopRoute();
+    await app.settle();
+    expect((open, away, closed), (0, 0, 0));
+    await tester.binding.handlePopRoute();
+    expect(away, 1);
+
+    // Without one, where Back closes the app in the end.
+    await app.setConnected(false);
+    add();
+    await tester.binding.handlePopRoute();
+    await app.settle();
+    expect((open, closed), (0, 0));
+    await tester.binding.handlePopRoute();
+    expect((away, closed), (1, 1));
+    await app.close();
+  });
+
   testWidgets('Back on the lock leaves the pages under it alone', (
     tester,
   ) async {

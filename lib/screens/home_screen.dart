@@ -139,9 +139,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
   }
 
-  /// Back leads to Home from the other tabs. From there it puts the app away
-  /// without closing it, when closing would end the link to a radio.
+  /// Back closes what a tab has open first, such as a search. Then it leads
+  /// to Home from the other tabs. From there it puts the app away without
+  /// closing it, when closing would end the link to a radio.
   void _back() {
+    if (ModalRoute.of(context)?.willHandlePopInternally ?? false) {
+      return Navigator.of(context).pop();
+    }
     if (_tab != HomeSection.home) return _show(HomeSection.home);
     final away = ref.read(toBackgroundProvider);
     if (away == null) return;

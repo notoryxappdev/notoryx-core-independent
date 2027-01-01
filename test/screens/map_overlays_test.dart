@@ -181,6 +181,9 @@ void main() {
     app = await open(tester, size: const Size(800, 400));
     expect(word(), findsNothing);
     expect(find.byTooltip('Choose which nodes show'), findsOneWidget);
+    for (final tool in ['map-nodes', 'map-options']) {
+      expect(tester.getSize(key(tool)).width, greaterThanOrEqualTo(48));
+    }
     await app.close();
   });
 
