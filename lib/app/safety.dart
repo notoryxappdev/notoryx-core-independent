@@ -6,7 +6,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -26,10 +26,15 @@ import 'position.dart';
 import 'post_signing.dart';
 import 'quiet_call.dart';
 import 'radios.dart';
+import 'safety_chats.dart';
 import 'safety_radios.dart';
 
 // Setting keys.
 const safetyTargetSetting = 'safety_target';
+
+/// The key and name of the main chat's channel, as JSON, with the place that
+/// [safetyTargetSetting] says. Versions before 61 didn't store it.
+const safetyTargetChannelSetting = 'safety_target_channel';
 const checkInEverySetting = 'checkin_every_min';
 const checkInDueSetting = 'checkin_due';
 const checkInAlertSetting = 'checkin_alert';
@@ -96,8 +101,22 @@ enum CheckInKind {
   };
 }
 
+/// Who gets calls for help: the main chat with its key, the name of its
+/// channel, and the keys of the trip contacts.
+typedef SafetyList = ({String? main, String? name, List<String> trip});
+
+/// Whether [a] and [b] are the same people and channels.
+bool sameList(SafetyList a, SafetyList b) =>
+    (a.main == null ? null : whoIs(a.main!)) ==
+        (b.main == null ? null : whoIs(b.main!)) &&
+    setEquals(a.trip.toSet(), b.trip.toSet());
+
+/// Every chat of [list], each once.
+List<String> chatsOf(SafetyList list) =>
+    eachOnce([?list.main, for (final key in list.trip) Threads.direct(key)]);
+
 /// One recipient of a check-in, and the stored message sent to them (null
-/// when the radio refused it).
+/// when the radio refused it). The chat is as in `safety_chats.dart`.
 typedef CheckInSend = ({String thread, int? messageId});
 
 /// The latest check-in: what it said, when, and to whom.
@@ -157,6 +176,8 @@ const checkInChoices = [
 final class SafetyState {
   const SafetyState({
     this.target,
+    this.targetKey,
+    this.targetName,
     this.every,
     this.due,
     this.lastCheckIn,
@@ -189,6 +210,25 @@ final class SafetyState {
   /// The chat SOS and check-ins go to: a thread such as `c:0` or `d:<key>`.
   final String? target;
 
+  /// The key of that channel, in hex, and its name. By the key it is found
+  /// again when the radio has it in another place. Null for a person, and
+  /// while the channel isn't known.
+  final String? targetKey;
+  final String? targetName;
+
+  /// Who gets everything, with the key of the channel.
+  SafetyList get list => (
+    main: switch (target) {
+      final thread? => pinnedChat(thread, targetKey),
+      null => null,
+    },
+    name: targetName,
+    trip: tripContacts,
+  );
+
+  /// [recipients] as a call for help needs them, see `safety_chats.dart`.
+  List<String> get chats => chatsOf(list);
+
   /// How often a check-in is expected; null when the timer is off.
   final Duration? every;
 
@@ -217,6 +257,8 @@ final class SafetyState {
 
   SafetyState copyWith({
     Object? target = _keep,
+    Object? targetKey = _keep,
+    Object? targetName = _keep,
     Object? every = _keep,
     Object? due = _keep,
     Object? lastCheckIn = _keep,
@@ -235,6 +277,8 @@ final class SafetyState {
         : lastRecord as CheckInRecord?,
     quietLimit: quietLimit == _keep ? this.quietLimit : quietLimit as Duration?,
     target: target == _keep ? this.target : target as String?,
+    targetKey: targetKey == _keep ? this.targetKey : targetKey as String?,
+    targetName: targetName == _keep ? this.targetName : targetName as String?,
     every: every == _keep ? this.every : every as Duration?,
     due: due == _keep ? this.due : due as DateTime?,
     lastCheckIn: lastCheckIn == _keep
@@ -396,8 +440,12 @@ class Safety extends AsyncNotifier<SafetyState> {
       return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
     }
 
+    final target = await store.setting(safetyTargetSetting);
+    final channel = await _savedChannel(target);
     return SafetyState(
-      target: await store.setting(safetyTargetSetting),
+      target: target,
+      targetKey: channel?.key,
+      targetName: channel?.name,
       every: minutes == null || minutes <= 0
           ? null
           : Duration(minutes: minutes),
@@ -420,6 +468,50 @@ class Safety extends AsyncNotifier<SafetyState> {
       },
     );
   }
+
+  /// The channel that [target] was chosen for. Kept without one, as by an
+  /// earlier version, it is looked up once.
+  Future<NamedChannel?> _savedChannel(String? target) async {
+    if (target == null || !target.startsWith('c:')) return null;
+    try {
+      final raw = await _store.setting(safetyTargetChannelSetting);
+      if (raw != null) {
+        final json = jsonDecode(raw) as Map<String, Object?>;
+        if (json
+            case {
+              'thread': final String thread,
+              'key': final String key,
+              'name': final String name,
+            }
+            when thread == target) {
+          return (key: key, name: name);
+        }
+      }
+    } on FormatException {
+      // As if there was none.
+    }
+    try {
+      final radioKey = await radioInUseOrLast(ref);
+      if (radioKey == null) return null;
+      final channel = await channelMeantAt(_store, radioKey, target);
+      if (channel != null) await _keepChannel(target, channel);
+      return channel;
+    } on Object catch (e) {
+      if (ref.mounted) ref.read(connectionLogProvider).add('main chat: $e');
+      return null;
+    }
+  }
+
+  Future<void> _keepChannel(String? thread, NamedChannel? channel) => _set(
+    safetyTargetChannelSetting,
+    channel == null
+        ? null
+        : jsonEncode({
+            'thread': thread,
+            'key': channel.key,
+            'name': channel.name,
+          }),
+  );
 
   SafetyState get _current => state.value ?? const SafetyState();
   CallingForHelp get _calling => ref.read(callingForHelpProvider);
@@ -447,6 +539,7 @@ class Safety extends AsyncNotifier<SafetyState> {
       _saveTrip(_current.tripContacts.where((k) => k != key).toList());
 
   Future<void> _saveTrip(List<String> keys) async {
+    _beforeChange();
     await _set(tripContactsSetting, jsonEncode(keys));
     state = AsyncData(_current.copyWith(tripContacts: List.unmodifiable(keys)));
   }
@@ -464,20 +557,86 @@ class Safety extends AsyncNotifier<SafetyState> {
           value is DateTime ? '${value.millisecondsSinceEpoch}' : '$value',
         );
 
-  /// Sets the main chat, or clears it with null (trip contacts only).
+  /// Under the cover it isn't known who changes the list. What it was before
+  /// is kept, and counts again once the cover is down.
+  void _beforeChange() {
+    if (ref.read(coverModeProvider)) {
+      ref.read(quietCallProvider.notifier).noteListBefore(_current.list);
+    }
+  }
+
+  /// Sets the main chat, or clears it with null (trip contacts only). A
+  /// channel is the one that the radio has at [thread] now.
   Future<void> setTarget(String? thread) async {
     if (!state.hasValue) await future;
-    moveTarget(thread);
+    final radioKey = ref.read(radioKeyProvider);
+    final channel = thread == null || radioKey == null || thread[0] != 'c'
+        ? null
+        : await channelAt(_store, radioKey, thread);
+    choose(thread, channel: channel);
     await keepTarget();
+  }
+
+  /// Makes [thread] the main chat at once, because the person said so.
+  /// [keepTarget] stores it.
+  void choose(String? thread, {NamedChannel? channel}) {
+    _beforeChange();
+    moveTarget(thread, channel: channel);
   }
 
   /// Sets the main chat at once, for when another radio is put in use: a
   /// slot number of one radio means nothing on the other. [keepTarget]
   /// stores it.
-  void moveTarget(String? thread) =>
-      state = AsyncData(_current.copyWith(target: thread));
+  void moveTarget(String? thread, {NamedChannel? channel}) => state = AsyncData(
+    _current.copyWith(
+      target: thread,
+      targetKey: channel?.key,
+      targetName: channel?.name,
+    ),
+  );
 
-  Future<void> keepTarget() => _set(safetyTargetSetting, _current.target);
+  Future<void> keepTarget() async {
+    final s = _current;
+    await _set(safetyTargetSetting, s.target);
+    await _keepChannel(s.target, switch ((s.targetKey, s.targetName)) {
+      (final key?, final name) => (key: key, name: name ?? ''),
+      _ => null,
+    });
+  }
+
+  /// Puts [list] in place at once, and then stores it.
+  Future<void> putList(SafetyList list) async {
+    final main = list.main;
+    state = AsyncData(
+      _current.copyWith(
+        target: main == null ? null : threadOf(main),
+        targetKey: main == null ? null : keyOf(main),
+        targetName: list.name,
+        tripContacts: List.unmodifiable(list.trip),
+      ),
+    );
+    await _set(tripContactsSetting, jsonEncode(list.trip));
+    await keepTarget();
+  }
+
+  Future<List<String>> _chosen() async => chatsOf(await chosen());
+
+  /// Who the person chose, with the channel's key. What was changed under the
+  /// cover doesn't count once it is down.
+  Future<SafetyList> chosen() async {
+    final own = ref.exists(quietCallProvider)
+        ? ref.read(quietCallProvider.notifier).listBefore
+        : null;
+    if (own != null) return own;
+    final s = _current;
+    if (s.targetKey == null && (s.target?.startsWith('c:') ?? false)) {
+      final channel = await _savedChannel(s.target);
+      if (channel != null && _current.target == s.target) {
+        moveTarget(s.target, channel: channel);
+      }
+    }
+    return _current.list;
+  }
 
   Future<void> setAlertOnMiss(bool on) async {
     await _set(checkInAlertSetting, on ? '1' : '0');
@@ -520,7 +679,7 @@ class Safety extends AsyncNotifier<SafetyState> {
 
   Future<bool> _checkIn(CheckInKind kind) async {
     final now = _now();
-    final (:at, :home) = await _ready();
+    final (:at, old: _, :home) = await _ready();
     final text = checkInText(at, kind: kind);
     final sends = await _call(SafetyCall.checkIn, text, home: home);
     final record = CheckInRecord(kind: kind, at: now, text: text, sends: sends);
@@ -543,9 +702,17 @@ class Safety extends AsyncNotifier<SafetyState> {
   ///
   /// [go] is asked at the last moment before it is sent. When it says no,
   /// nothing goes out and this throws [CallTakenBack]. With [reopen] an SOS
-  /// that someone answered starts to repeat again.
-  Future<bool> sendSos({bool Function()? go, bool reopen = false}) => _calling
-      .during(SafetyCall.sos, _now, () => _sendSos(go: go, reopen: reopen));
+  /// that someone answered starts to repeat again. Without [look] the phone
+  /// isn't asked for its position once more.
+  Future<bool> sendSos({
+    bool Function()? go,
+    bool reopen = false,
+    bool look = true,
+  }) => _calling.during(
+    SafetyCall.sos,
+    _now,
+    () => _sendSos(go: go, reopen: reopen, look: look),
+  );
 
   bool _repeating = false;
 
@@ -568,12 +735,12 @@ class Safety extends AsyncNotifier<SafetyState> {
     SafetyCall call, {
     bool answers = false,
   }) async {
-    final now = _current.recipients;
+    final now = await _chosen();
     if (!ref.exists(quietCallProvider)) return now;
     try {
       return await ref
           .read(quietCallProvider.notifier)
-          .peopleFor(now, once: call == SafetyCall.once, answers: answers);
+          .peopleFor(now, call, answers: answers);
     } on Object {
       return now;
     }
@@ -595,16 +762,22 @@ class Safety extends AsyncNotifier<SafetyState> {
     }
   }
 
-  Future<bool> _sendSos({bool Function()? go, bool reopen = false}) async {
+  Future<bool> _sendSos({
+    required bool Function()? go,
+    required bool reopen,
+    required bool look,
+  }) async {
     final now = _now();
     final s = _current;
     final ended = _calling._ended;
     bool stillOn() =>
         (!s.sosActive || ended == _calling._ended) && (go?.call() ?? true);
     // Beside finding the position: it must not hold up the SOS, or stop it.
+    // A call that is tried on and on says only once that it was refused.
+    if (!s.sosActive && go == null) ref.read(failedCallsProvider).clear();
     final cleared = s.sosActive ? null : _clearLastSos();
     final sends = s.sosActive ? s.sosSends + 1 : 1;
-    final (:at, :home) = await _ready();
+    final (:at, :old, :home) = await _ready(isCall: true, look: look);
     final people = await _peopleFor(SafetyCall.sos);
     if (!stillOn()) {
       throw CallTakenBack(ref.read(appL10nProvider).sosEnded('false'));
@@ -612,7 +785,7 @@ class Safety extends AsyncNotifier<SafetyState> {
     if (reopen) await reopenSos();
     await _callOnAll(
       SafetyCall.sos,
-      sosText(at, send: sends),
+      sosText(at, send: sends, old: old),
       home: home,
       people: people,
       noteAfter: cleared,
@@ -637,29 +810,32 @@ class Safety extends AsyncNotifier<SafetyState> {
     String? own, {
     bool Function()? go,
     bool again = false,
+    bool look = true,
   }) => _calling.during(
     SafetyCall.once,
     _now,
-    () => _sendHelpOnce(own, go: go, again: again),
+    () => _sendHelpOnce(own, go: go, again: again, look: look),
   );
 
   Future<bool> _sendHelpOnce(
     String? own, {
     required bool Function()? go,
     required bool again,
+    required bool look,
   }) async {
     if ((await _peopleFor(SafetyCall.once)).isEmpty) {
       throw SafetyException(ref.read(appL10nProvider).chooseWhoFirst);
     }
+    if (!again && go == null) ref.read(failedCallsProvider).clear();
     final cleared = again || _current.sosActive ? null : _clearLastSos();
-    final (:at, :home) = await _ready();
+    final (:at, :old, :home) = await _ready(isCall: true, look: look);
     final people = await _peopleFor(SafetyCall.once);
     if (!(go?.call() ?? true)) {
       throw CallTakenBack(ref.read(appL10nProvider).sosEnded('false'));
     }
     await _callOnAll(
       SafetyCall.once,
-      helpText(at, own),
+      helpText(at, own, old),
       home: home,
       people: people,
       noteAfter: cleared,
@@ -678,7 +854,7 @@ class Safety extends AsyncNotifier<SafetyState> {
         if (there != null) at = LatLng(there.lat, there.lon);
       }
     }
-    return (text: helpText(at, own), threads: _current.recipients);
+    return (text: helpText(at, own), threads: await _chosen());
   }
 
   /// Lets an SOS that someone answered repeat again: help is needed anew.
@@ -743,7 +919,7 @@ class Safety extends AsyncNotifier<SafetyState> {
   Future<bool> _resendCheckIn(Set<String> threads) async {
     final record = _current.lastRecord;
     if (record == null || threads.isEmpty) return true;
-    final (at: _, :home) = await _ready(position: false);
+    final (at: _, old: _, :home) = await _ready(position: false);
     await _noteSends(
       await _call(SafetyCall.checkIn, record.text, home: home, only: threads),
     );
@@ -755,12 +931,12 @@ class Safety extends AsyncNotifier<SafetyState> {
   Future<void> _noteSends(List<CheckInSend> again) async {
     final record = _current.lastRecord;
     if (record == null) return;
-    final byThread = {for (final s in again) s.thread: s};
+    final byChat = {for (final s in again) whoIs(s.thread): s};
     final next = CheckInRecord(
       kind: record.kind,
       at: record.at,
       text: record.text,
-      sends: [for (final s in record.sends) byThread[s.thread] ?? s],
+      sends: [for (final s in record.sends) byChat[whoIs(s.thread)] ?? s],
     );
     await _set(checkInRecordSetting, next.toJson());
     state = AsyncData(_current.copyWith(lastRecord: next));
@@ -784,7 +960,7 @@ class Safety extends AsyncNotifier<SafetyState> {
 
   Future<bool> _sendMissed() async {
     final due = _current.due;
-    final (:at, :home) = await _ready();
+    final (:at, old: _, :home) = await _ready();
     await _callOnAll(SafetyCall.missed, missedText(at, due: due), home: home);
     await _set(checkInDueSetting, null);
     state = AsyncData(_current.copyWith(due: null));
@@ -792,14 +968,23 @@ class Safety extends AsyncNotifier<SafetyState> {
   }
 
   /// Finds the position and meanwhile gets the radio back from a network
-  /// scan, which it gives [goHomeLimitProvider].
-  Future<({LatLng? at, bool home})> _ready({bool position = true}) async {
+  /// scan, which it gives [goHomeLimitProvider]. For [isCall] and [look] see
+  /// [_position].
+  Future<({LatLng? at, Duration? old, bool home})> _ready({
+    bool position = true,
+    bool isCall = false,
+    bool look = true,
+  }) async {
     final limit = ref.read(goHomeLimitProvider);
     final scan = ref.read(networkScanProvider.notifier);
     final coming = scan.comeHome(limit);
-    final at = position ? await _position() : null;
+    final found = position ? await _position(isCall: isCall, look: look) : null;
     // Asked twice, since a scan can start while the position is looked for.
-    return (at: at, home: await coming && await scan.comeHome(limit));
+    return (
+      at: found?.at,
+      old: found?.old,
+      home: await coming && await scan.comeHome(limit),
+    );
   }
 
   /// Makes a call on the radio in use and, when the person chose that, on
@@ -813,7 +998,7 @@ class Safety extends AsyncNotifier<SafetyState> {
     Future<void>? noteAfter,
   }) async {
     final radioKey = ref.read(radioKeyProvider);
-    final recipients = people ?? _current.recipients;
+    final recipients = people ?? await _peopleFor(call);
     final isSos = call == SafetyCall.sos || call == SafetyCall.once;
     final at = _now();
     var sends = const <CheckInSend>[];
@@ -879,16 +1064,14 @@ class Safety extends AsyncNotifier<SafetyState> {
     final carriers = await sosCarriers(ref)
       ..remove(radioKey);
     final others = sayOnRadios(ref, text, carriers);
-    final now = _current.recipients;
     final people = await _peopleFor(SafetyCall.allClear);
-    final exactly = listEquals(people, now) ? null : people;
     try {
-      await _call(SafetyCall.allClear, text, home: home, exactly: exactly);
+      await _call(SafetyCall.allClear, text, home: home, exactly: people);
     } on Object {
       final missed = await others;
       if (missed.length == carriers.length) rethrow; // nobody was told
       if (radioKey != null) {
-        await _keep(radioKey, SafetyCall.allClear, text, only: exactly);
+        await _keep(radioKey, SafetyCall.allClear, text, only: people);
       }
     }
     for (final MapEntry(key: other, value: threads) in (await others).entries) {
@@ -962,8 +1145,14 @@ class Safety extends AsyncNotifier<SafetyState> {
   }) async {
     // Read first: it can change while this goes out.
     final radioKey = ref.read(radioKeyProvider);
-    Future<List<CheckInSend>> send() =>
-        RadioSession.urgently(() => _send(text, only: only, exactly: exactly));
+    Future<List<CheckInSend>> send() => RadioSession.urgently(
+      () => _send(
+        text,
+        only: only,
+        exactly: exactly,
+        isCall: call == SafetyCall.sos || call == SafetyCall.once,
+      ),
+    );
     final sends = home ? await send() : await RadioSession.whileAway(send);
     if (radioKey == null) return sends;
     await _changeAgain(
@@ -1054,6 +1243,7 @@ class Safety extends AsyncNotifier<SafetyState> {
                   : '${again.text} (from ${_clock(when)})',
               only: exact ? null : again.only?.toSet(),
               exactly: exact ? again.only : null,
+              isCall: call == SafetyCall.once,
             ),
           ),
         );
@@ -1128,10 +1318,48 @@ class Safety extends AsyncNotifier<SafetyState> {
     }
   }
 
-  /// The phone's position, else the radio's advertised one.
-  Future<LatLng?> _position() async {
-    final here = await _phonePlace();
-    if (here != null) return here;
+  /// The phone's position, else the radio's advertised one. A call for help
+  /// that the second PIN began ([isCall]) has one from when it was entered.
+  /// That is used while it is new, and with its age when the phone says
+  /// nothing now, as it may with the screen off. Without [look] the phone
+  /// isn't asked.
+  Future<({LatLng at, Duration? old})?> _position({
+    required bool isCall,
+    required bool look,
+  }) async {
+    final quiet = isCall && ref.exists(quietCallProvider)
+        ? ref.read(quietCallProvider.notifier)
+        : null;
+    final kept = quiet?.place;
+    if (kept != null && kept.age < placeIsNew) return (at: kept.at, old: null);
+    final here = look ? await _phonePlace() : null;
+    if (here != null) {
+      quiet?.keepPlace(here, _now());
+      return (at: here, old: null);
+    }
+    if (kept != null && !await _radioFindsItself()) {
+      return (at: kept.at, old: quiet?.place?.age ?? kept.age);
+    }
+    final there = await _radioPlace();
+    if (there != null) return (at: there, old: null);
+    return kept == null ? null : (at: kept.at, old: kept.age);
+  }
+
+  /// Whether the radio in use has a position of its own that is on. Another
+  /// one only says where it was put once.
+  Future<bool> _radioFindsItself() async {
+    final state = ref.read(connectionProvider);
+    if (state is! Connected) return false;
+    try {
+      final set = await RadioSession.urgently(state.sync.customSettings)
+          .timeout(const Duration(seconds: 3));
+      return (set['gps'] ?? '0') != '0';
+    } on Object {
+      return false;
+    }
+  }
+
+  Future<LatLng?> _radioPlace() async {
     final state = ref.read(connectionProvider);
     if (state is Connected) {
       ({double lat, double lon})? there;
@@ -1149,19 +1377,23 @@ class Safety extends AsyncNotifier<SafetyState> {
     return null;
   }
 
-  /// Sends [text] to every recipient (or just those in [only]), or to the
-  /// chats [exactly]. Returns what went to each; throws only when nothing
+  /// Sends [text] to everyone chosen (or just those in [only]), or to the
+  /// chats [exactly]. With [isCall] it is a call for help that can be tried
+  /// many times. Returns what went to each; throws only when nothing
   /// could be sent at all.
   Future<List<CheckInSend>> _send(
     String text, {
     Set<String>? only,
     List<String>? exactly,
+    bool isCall = false,
   }) async {
+    final some = only?.map(whoIs).toSet();
     final targets =
         exactly ??
-        _current.recipients
-            .where((t) => only == null || only.contains(t))
-            .toList();
+        [
+          for (final chat in await _chosen())
+            if (some == null || some.contains(whoIs(chat))) chat,
+        ];
     if (targets.isEmpty) {
       throw SafetyException(ref.read(appL10nProvider).chooseWhoFirst);
     }
@@ -1172,23 +1404,15 @@ class Safety extends AsyncNotifier<SafetyState> {
     final sends = <CheckInSend>[];
     Object? firstError;
     for (final thread in targets) {
-      final id = thread.substring(2);
       try {
-        final messageId = thread.startsWith('c:')
-            ? await state.sync.sendChannel(
-                int.parse(id),
-                text,
-                signed: (await ref.read(postSigningProvider.future)).safety,
-                // Safety messages must be readable by every app.
-                compress: false,
-                safety: true,
-              )
-            : await state.sync.sendDirect(
-                PublicKey.fromHex(id),
-                text,
-                compress: false,
-                safety: true,
-              );
+        final messageId = await sayInChat(
+          ref,
+          state.sync,
+          thread,
+          text,
+          signed: (await ref.read(postSigningProvider.future)).safety,
+          isCall: isCall,
+        );
         sends.add((thread: thread, messageId: messageId));
       } on RadioRequestException catch (e) {
         firstError ??= e;
@@ -1256,22 +1480,29 @@ String _clock(DateTime t) =>
     '${t.hour.toString().padLeft(2, '0')}:'
     '${t.minute.toString().padLeft(2, '0')}';
 
-String _where(LatLng? p, {String lead = 'Position'}) => p == null
+/// With [old] it says how long ago that was, from two minutes on.
+String _where(LatLng? p, {String lead = 'Position', Duration? old}) => p == null
     ? '$lead unknown.'
     : '$lead ${p.latitude.toStringAsFixed(5)},'
-          '${p.longitude.toStringAsFixed(5)}';
+          '${p.longitude.toStringAsFixed(5)}'
+          '${switch (old?.inMinutes ?? 0) {
+            < 2 => '',
+            final m when m < 60 => ' ($m min old)',
+            final m => ' (${m ~/ 60} h old)',
+          }}';
 
 /// The SOS message. Repeats carry their number, so people can tell it's
 /// still going on and see the newest position.
-String sosText(LatLng? p, {int send = 1}) =>
-    '${send > 1 ? 'SOS ($send)' : 'SOS'} - I need help. ${_where(p)}';
+String sosText(LatLng? p, {int send = 1, Duration? old}) =>
+    '${send > 1 ? 'SOS ($send)' : 'SOS'} - I need help. '
+    '${_where(p, old: old)}';
 
 /// A call for help that is sent once: [own] words with the position, or
 /// without any what an SOS says.
-String helpText(LatLng? p, [String? own]) {
-  if (own == null || own.isEmpty) return sosText(p);
+String helpText(LatLng? p, [String? own, Duration? old]) {
+  if (own == null || own.isEmpty) return sosText(p, old: old);
   final ends = RegExp(r'[.!?…。！？]$').hasMatch(own);
-  return '$own${ends ? '' : '.'} ${_where(p)}';
+  return '$own${ends ? '' : '.'} ${_where(p, old: old)}';
 }
 
 /// The all-clear that ends an SOS.
@@ -1309,7 +1540,7 @@ final checkInWatchdogProvider = Provider<void>((ref) {
     final now = ref.read(safetyClockProvider)();
     final grace = ref.read(checkInGraceProvider);
     final notifier = ref.read(messageNotifierProvider);
-    final target = s.recipients.firstOrNull;
+    final target = s.chats.firstOrNull;
     final radioKey = ref.read(radioKeyProvider);
     if (!now.isBefore(due) && !reminded) {
       reminded = true;
@@ -1319,10 +1550,11 @@ final checkInWatchdogProvider = Provider<void>((ref) {
           // and one that was swiped away isn't shown a second time.
           !await checkInReminderShown(ref, due)) {
         await takeBackCheckInAlarm(ref);
-        final chat = await chatLinkFor(
+        final chat = await linkTo(
           ref.read(storeProvider),
           radioKey,
           target,
+          name: s.targetName,
         );
         await notifier.show(
           id: checkInReminderId,
@@ -1419,19 +1651,11 @@ final sosWatchdogProvider = Provider<void>((ref) {
         return;
       }
     }
-    // Another radio can have the same channel in another place.
-    final inUse = ref.read(radioKeyProvider);
-    final thread =
-        m.kind == MessageKind.direct || inUse == null || m.radioKey == inUse
-        ? m.thread
-        : await sameChatOn(
-            ref.read(storeProvider),
-            from: m.radioKey,
-            thread: m.thread,
-            to: inUse,
-          );
+    // By the key: a radio can have the channel in any place, and another
+    // one in the place it had.
+    final chat = await whoseChat(ref.read(storeProvider), m);
     final people = await ref.read(safetyProvider.notifier).sosPeople();
-    if (!people.contains(thread)) return;
+    if (!people.map(whoIs).contains(chat)) return;
     final state = ref.read(connectionProvider);
     final me = state is Connected ? state.radio.self.name : '';
     final names = ref.read(ownRadioNamesProvider(me));
@@ -1468,6 +1692,11 @@ final sosWatchdogProvider = Provider<void>((ref) {
     }
   }
 
+  ref.listen(othersCanCallProvider, (_, can) {
+    if (can && ref.exists(quietCallProvider)) {
+      ref.read(quietCallProvider.notifier).radioCame();
+    }
+  });
   final elsewhere = ref
       .read(otherRadiosIncomingProvider)
       .listen((m) => unawaited(heard(m)));

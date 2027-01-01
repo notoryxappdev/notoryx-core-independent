@@ -17,6 +17,7 @@ import 'connection.dart';
 import 'language.dart';
 import 'notifications.dart';
 import 'safety.dart';
+import 'safety_chats.dart';
 import 'trip.dart';
 import 'trip_ruok.dart';
 
@@ -190,11 +191,16 @@ final checkInAlarmKeeperProvider = Provider<void>((ref) {
     // from before the app closed is left alone.
     if (!due.isAfter(ref.read(safetyClockProvider)())) return;
     final l10n = ref.read(appL10nProvider);
-    final target = s.recipients.firstOrNull;
+    final target = s.chats.firstOrNull;
     final chat = target == null || radioKey == null
         // No chat to open: tapping it just brings the app up.
         ? (thread: '', title: '', isChannel: false)
-        : await chatLinkFor(ref.read(storeProvider), radioKey, target);
+        : await linkTo(
+            ref.read(storeProvider),
+            radioKey,
+            target,
+            name: s.targetName,
+          );
     // A reminder for the time before this one is out of date.
     await notifier.cancel([checkInReminderId]);
     await alarm.cancel();
@@ -221,7 +227,7 @@ final checkInAlarmKeeperProvider = Provider<void>((ref) {
     final radioKey = ref.read(radioKeyProvider);
     final now =
         '${s.due?.millisecondsSinceEpoch}|${s.every?.inMinutes}|'
-        '${s.alertOnMiss}|${s.recipients.firstOrNull}|$radioKey';
+        '${s.alertOnMiss}|${s.chats.firstOrNull}|$radioKey';
     if (!first && now == last) return;
     first = false;
     last = now;

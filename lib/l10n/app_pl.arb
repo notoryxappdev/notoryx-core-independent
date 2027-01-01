@@ -4599,7 +4599,7 @@
   "hpinRead5": "Potrzebne jest połączone radio. Bez niego czeka i wychodzi, gdy radio wróci, dopóki aplikacja działa.",
   "hpinRead6": "Tylko PIN aplikacji pokazuje, co wysłano, i pozwala powiedzieć, że nic ci nie grozi. Do tego czasu przycisk do tego niczego nie kończy.",
   "hpinRead7": "Możliwy jest fałszywy alarm. Powiedz osobom, które to dostają, co to znaczy, i najpierw poćwicz.",
-  "hpinRead8": "Kto trzyma telefon, nadal może wyłączyć radio. Zmiana na stronie Bezpieczeństwo, kto dostaje twoje SOS, nie zatrzyma rozpoczętego wezwania, ale będzie dotyczyć następnego.",
+  "hpinRead8": "Kto trzyma telefon, nadal może wyłączyć radio. Jeśli zmieni, kto dostaje twoje SOS, rozpoczęte wezwanie tego nie uwzględni. Po wpisaniu PIN aplikacji zmiana liczy się dopiero, gdy ją potwierdzisz.",
   "hpinNeverTried": "Nigdy nie sprawdzono tego w prawdziwym zagrożeniu. Nie polegaj tylko na tym.",
   "hpinStart": "Rozumiem, włącz",
   "hpinTooCloseTitle": "Oba PIN są zbyt podobne",
@@ -4748,7 +4748,16 @@
   "newsSending": "Wiadomości wychodzą po kolei, a brak odpowiedzi radia niczego już nie kasuje",
   "newsFixes": "Wstecz nie rozłącza radia, a każdy czat ma jedno powiadomienie",
   "hpinSendingNow": "Trwa wysyłanie.",
-  "hpinStillTrying": "Jeszcze nie wysłano do: {names}. Aplikacja próbuje dalej, dopóki nie zamkniesz tej notatki.",
+  "hpinStillTrying": "Jeszcze nie wysłano do: {names}. Aplikacja próbuje przez dobę albo do zamknięcia tej notatki.",
   "msndWaitsChannel": "Czeka, aż radio powie, jaki to kanał",
-  "msndWaitsChannelDetail": "Od połączenia radio nie powiedziało, jaki kanał jest w tym miejscu. Wysłane teraz mogłoby trafić do innych osób. Pójdzie samo, gdy radio odpowie."
+  "msndWaitsChannelDetail": "Od połączenia radio nie powiedziało, jaki kanał jest w tym miejscu. Wysłane teraz mogłoby trafić do innych osób. Pójdzie samo, gdy radio odpowie.",
+  "hpinNotReached": "Nie wysłano do: {names}. Aplikacja już nie próbuje.",
+  "hpinListTitle": "Zmieniono, kto dostaje twoje SOS",
+  "hpinListChanged": "Gdy używany był PIN pod przymusem, zmieniono, kto dostaje twoje SOS, na: {names}. To się nie liczy, dopóki tego nie potwierdzisz. Do tego czasu obowiązuje twoja lista.",
+  "hpinListUse": "Użyj zmienionej listy",
+  "hpinListKeep": "Zachowaj moją listę",
+  "hpinLookNow": "Twoja pozycja jest szukana zaraz po PIN pod przymusem, bo przy wyłączonym ekranie telefon często jej nie podaje. Telefon może na chwilę pokazać znak lokalizacji, chyba że już znał pozycję. Jeśli później nie znajdzie nowszej, wysyłana jest ta wraz z jej wiekiem.",
+  "hpinOnTime": "Przy wyłączonym ekranie Android może wysyłać kolejne rundy co dziewięć minut lub rzadziej. Zezwól tej aplikacji na alarmy i przypomnienia, aby wychodziły na czas.",
+  "hpinOnTimeAllow": "Zezwól na alarmy i przypomnienia",
+  "hpinMainGone": "{name} nie ma już w tym radiu, więc twoje SOS i meldunki tam nie docierają. Wybierz inny główny czat."
 }

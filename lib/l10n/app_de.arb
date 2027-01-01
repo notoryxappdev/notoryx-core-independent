@@ -4599,7 +4599,7 @@
   "hpinRead5": "Es braucht ein verbundenes Funkgerät. Ohne eines wartet es und geht raus, wenn das Funkgerät wieder da ist und die App noch läuft.",
   "hpinRead6": "Erst deine App-PIN zeigt, was gesendet wurde, und lässt dich sagen, dass es dir gut geht. Bis dahin beendet die Taste dafür nichts.",
   "hpinRead7": "Ein Fehlalarm ist möglich. Sag den Leuten, die es bekommen, was es bedeutet, und übe es vorher.",
-  "hpinRead8": "Wer das Telefon hat, kann trotzdem das Funkgerät ausschalten. Wird auf der Seite Sicherheit geändert, wer dein SOS bekommt, hält das einen begonnenen Hilferuf nicht auf, gilt aber für den nächsten.",
+  "hpinRead8": "Wer das Telefon hat, kann trotzdem das Funkgerät ausschalten. Ändert diese Person, wer dein SOS bekommt, folgt ein begonnener Hilferuf dem nicht. Nach deiner App-PIN gilt die Änderung erst, wenn du sie bestätigst.",
   "hpinNeverTried": "Das wurde nie in einem echten Notfall erprobt. Verlass dich nicht allein darauf.",
   "hpinStart": "Verstanden, einschalten",
   "hpinTooCloseTitle": "Die beiden PINs sind zu ähnlich",
@@ -4748,7 +4748,16 @@
   "newsSending": "Nachrichten gehen der Reihe nach raus, und durch eine verpasste Antwort geht nichts mehr verloren",
   "newsFixes": "Zurück lässt dein Funkgerät verbunden, und eine Benachrichtigung pro Chat",
   "hpinSendingNow": "Es wird gerade gesendet.",
-  "hpinStillTrying": "Noch nicht gesendet an: {names}. Die App versucht es weiter, bis du diesen Hinweis schließt.",
+  "hpinStillTrying": "Noch nicht gesendet an: {names}. Die App versucht es einen Tag lang weiter oder bis du diesen Hinweis schließt.",
   "msndWaitsChannel": "Wartet, bis das Funkgerät sagt, welcher Kanal das ist",
-  "msndWaitsChannelDetail": "Seit es verbunden ist, hat das Funkgerät nicht gesagt, welcher Kanal an diesem Platz ist. Jetzt gesendet, könnte das andere Leute erreichen. Es geht von selbst raus, sobald das Funkgerät geantwortet hat."
+  "msndWaitsChannelDetail": "Seit es verbunden ist, hat das Funkgerät nicht gesagt, welcher Kanal an diesem Platz ist. Jetzt gesendet, könnte das andere Leute erreichen. Es geht von selbst raus, sobald das Funkgerät geantwortet hat.",
+  "hpinNotReached": "Nicht gesendet an: {names}. Die App versucht es nicht mehr.",
+  "hpinListTitle": "Wer dein SOS bekommt, wurde geändert",
+  "hpinListChanged": "Während die Zwangs-PIN benutzt wurde, wurde geändert, wer dein SOS bekommt: {names}. Das gilt erst, wenn du es bestätigst. Bis dahin gilt deine eigene Liste.",
+  "hpinListUse": "Geänderte Liste nehmen",
+  "hpinListKeep": "Meine Liste behalten",
+  "hpinLookNow": "Dein Standort wird gleich nach der Zwangs-PIN gesucht, weil ein Telefon ihn bei ausgeschaltetem Bildschirm oft nicht hergibt. Das Telefon zeigt dabei vielleicht kurz sein Standortzeichen, außer es kannte den Standort schon. Findet es später keinen neueren, wird dieser mit seinem Alter gesendet.",
+  "hpinOnTime": "Bei ausgeschaltetem Bildschirm sendet Android die nächsten Runden vielleicht erst nach neun Minuten oder mehr. Erlaube dieser App Wecker und Erinnerungen, damit sie pünktlich kommen.",
+  "hpinOnTimeAllow": "Wecker und Erinnerungen erlauben",
+  "hpinMainGone": "{name} ist nicht mehr auf diesem Funkgerät, daher kommen dein SOS und deine Check-ins dort nicht an. Wähle einen anderen Hauptchat."
 }

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
 import '../app/safety.dart';
+import '../app/safety_chats.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
@@ -34,8 +35,8 @@ Future<bool> askToSendSos(BuildContext context, {required String who}) async =>
     ) ??
     false;
 
-/// A chat an SOS can go to.
-typedef SosRecipient = ({String thread, String name});
+/// A chat an SOS can go to, with the channel it is.
+typedef SosRecipient = ({String thread, String name, NamedChannel? channel});
 
 /// Lets someone with nobody chosen pick who gets the SOS, and asks for one
 /// more tap. Null when they gave up, and then nothing was changed.
@@ -57,7 +58,7 @@ Future<bool> sendFirstSos(
   required Future<bool> Function() send,
   required void Function(Object error) onError,
 }) {
-  safety.moveTarget(to.thread);
+  safety.choose(to.thread, channel: to.channel);
   unawaited(safety.keepTarget().catchError(onError));
   return send();
 }
@@ -103,11 +104,15 @@ class _SosChooserState extends ConsumerState<_SosChooser> {
     final choices = <SosRecipient>[
       for (final c
           in ref.watch(channelsProvider(radioKey)).value ?? const <Channel>[])
-        (thread: Threads.channel(c.slot), name: c.name),
+        (
+          thread: Threads.channel(c.slot),
+          name: c.name,
+          channel: (key: toHex(c.secret), name: c.name),
+        ),
       for (final c
           in ref.watch(contactsProvider(radioKey)).value ?? const <Contact>[])
         if (c.type == NodeType.chat.value)
-          (thread: Threads.direct(c.publicKey), name: c.name),
+          (thread: Threads.direct(c.publicKey), name: c.name, channel: null),
     ];
     final picked = _picked;
     return ListView(

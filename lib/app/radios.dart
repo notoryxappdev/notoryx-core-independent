@@ -1013,7 +1013,7 @@ class RadiosController implements OtherRadios {
       final safety = await _ref.read(safetyProvider.future);
       final moved = await safetyTargetFor(
         _store,
-        target: safety.target,
+        target: safety.list.main,
         from: from?.radioKey ?? _lastInUse?.radioKey,
         to: p.key!,
         people: safety.sosActive ? safety.tripContacts : const [],
@@ -1027,7 +1027,7 @@ class RadiosController implements OtherRadios {
       }
       await _turn();
       final changed =
-          _ref.read(safetyProvider).value?.target != safety.target ||
+          _ref.read(safetyProvider).value?.list.main != safety.list.main ||
           _inUse(_ref.read(connectionProvider))?.radioKey != from?.radioKey;
       if (changed ? RadioRefusal.notReady : no() case final refused?) {
         await early?.cancel();

@@ -4599,7 +4599,7 @@
   "hpinRead5": "Precisa de um rádio conectado. Sem ele, espera e sai quando o rádio voltar, enquanto o app estiver funcionando.",
   "hpinRead6": "Só o PIN do app mostra o que foi enviado e deixa você dizer que está seguro. Até lá, o botão para isso não encerra nada.",
   "hpinRead7": "Um alarme falso é possível. Diga a quem recebe o que isso significa, e pratique antes.",
-  "hpinRead8": "Quem está com o telefone ainda pode desligar o rádio. Mudar quem recebe seu SOS na página Segurança não interrompe um chamado já iniciado, mas vale para o próximo.",
+  "hpinRead8": "Quem está com o telefone ainda pode desligar o rádio. Se mudar quem recebe seu SOS, um chamado já iniciado não segue isso. Depois do PIN do app, a mudança só vale quando você confirmar.",
   "hpinNeverTried": "Isto nunca foi testado em uma emergência real. Não confie só nisto.",
   "hpinStart": "Entendi, ligar",
   "hpinTooCloseTitle": "Os dois PINs são parecidos demais",
@@ -4748,7 +4748,16 @@
   "newsSending": "As mensagens saem por ordem, e uma resposta perdida já não faz perder nada",
   "newsFixes": "Voltar mantém o rádio ligado, e há uma só notificação por conversa",
   "hpinSendingNow": "Está sendo enviado agora.",
-  "hpinStillTrying": "Ainda não enviado para: {names}. O app continua tentando até você fechar esta nota.",
+  "hpinStillTrying": "Ainda não enviado para: {names}. O app continua tentando por um dia, ou até você fechar esta nota.",
   "msndWaitsChannel": "Esperando o rádio dizer qual é este canal",
-  "msndWaitsChannelDetail": "Desde que se conectou, o rádio não disse qual canal está neste lugar. Enviada agora, a mensagem poderia chegar a outras pessoas. Ela sai sozinha assim que o rádio responder."
+  "msndWaitsChannelDetail": "Desde que se conectou, o rádio não disse qual canal está neste lugar. Enviada agora, a mensagem poderia chegar a outras pessoas. Ela sai sozinha assim que o rádio responder.",
+  "hpinNotReached": "Não enviado para: {names}. O app parou de tentar.",
+  "hpinListTitle": "Mudaram quem recebe seu SOS",
+  "hpinListChanged": "Enquanto o PIN de coação estava em uso, quem recebe seu SOS foi mudado para: {names}. Isso não vale até você confirmar. Até lá, vale a sua própria lista.",
+  "hpinListUse": "Usar a lista mudada",
+  "hpinListKeep": "Manter minha lista",
+  "hpinLookNow": "Sua posição é procurada logo após o PIN de coação, porque com a tela desligada um telefone muitas vezes não a informa. O telefone pode mostrar por um momento o sinal de localização, a menos que já soubesse a posição. Se depois não achar uma mais nova, esta é enviada com a idade dela.",
+  "hpinOnTime": "Com a tela desligada, o Android pode enviar as próximas rodadas a cada nove minutos ou mais. Permita alarmes e lembretes para este app para que saiam na hora.",
+  "hpinOnTimeAllow": "Permitir alarmes e lembretes",
+  "hpinMainGone": "{name} não está mais neste rádio, então seu SOS e seus avisos não chegam lá. Escolha outra conversa principal."
 }

@@ -4599,7 +4599,7 @@
   "hpinRead5": "Det behövs en ansluten radio. Utan en väntar det och går ut när radion är tillbaka, så länge appen är igång.",
   "hpinRead6": "Bara appens PIN visar vad som skickades och låter dig säga att du är i säkerhet. Fram till dess avslutar knappen för det inget.",
   "hpinRead7": "Ett falskt larm är möjligt. Berätta för dem som får det vad det betyder, och öva först.",
-  "hpinRead8": "Den som håller i telefonen kan ändå stänga av radion. Att ändra vem som får ditt SOS på sidan Säkerhet stoppar inte ett anrop som har börjat, men gäller för nästa.",
+  "hpinRead8": "Den som håller i telefonen kan ändå stänga av radion. Om den personen ändrar vem som får ditt SOS följer ett påbörjat anrop inte med. Efter appens PIN gäller ändringen först när du bekräftar den.",
   "hpinNeverTried": "Det här har aldrig prövats i en riktig nödsituation. Lita inte enbart på det.",
   "hpinStart": "Jag förstår, slå på",
   "hpinTooCloseTitle": "De två koderna är för lika",
@@ -4748,7 +4748,16 @@
   "newsSending": "Meddelanden skickas i ordning, och ett missat svar gör inte längre att något går förlorat",
   "newsFixes": "Bakåt behåller anslutningen till radion, och en avisering per chatt",
   "hpinSendingNow": "Det skickas just nu.",
-  "hpinStillTrying": "Ännu inte skickat till: {names}. Appen fortsätter att försöka tills du stänger den här notisen.",
+  "hpinStillTrying": "Ännu inte skickat till: {names}. Appen fortsätter att försöka i ett dygn, eller tills du stänger den här notisen.",
   "msndWaitsChannel": "Väntar på att radion säger vilken kanal det här är",
-  "msndWaitsChannelDetail": "Sedan den anslöts har radion inte sagt vilken kanal som finns på den här platsen. Om det skickas nu kan det nå andra personer. Det går iväg av sig självt när radion har svarat."
+  "msndWaitsChannelDetail": "Sedan den anslöts har radion inte sagt vilken kanal som finns på den här platsen. Om det skickas nu kan det nå andra personer. Det går iväg av sig självt när radion har svarat.",
+  "hpinNotReached": "Inte skickat till: {names}. Appen har slutat försöka.",
+  "hpinListTitle": "Vem som får ditt SOS har ändrats",
+  "hpinListChanged": "Medan tvångskoden användes ändrades vem som får ditt SOS till: {names}. Det gäller inte förrän du bekräftar det. Till dess används din egen lista.",
+  "hpinListUse": "Använd den ändrade listan",
+  "hpinListKeep": "Behåll min lista",
+  "hpinLookNow": "Din position söks direkt efter tvångskoden, eftersom en telefon ofta inte ger den när skärmen är av. Telefonen kan visa sitt platstecken en stund, om den inte redan visste positionen. Om den inte hittar en nyare senare skickas den här med sin ålder.",
+  "hpinOnTime": "När skärmen är av kan Android skicka de följande omgångarna med nio minuters mellanrum eller mer. Tillåt alarm och påminnelser för appen så att de går ut i tid.",
+  "hpinOnTimeAllow": "Tillåt alarm och påminnelser",
+  "hpinMainGone": "{name} finns inte längre på den här radion, så ditt SOS och dina incheckningar når inte dit. Välj en annan huvudchatt."
 }

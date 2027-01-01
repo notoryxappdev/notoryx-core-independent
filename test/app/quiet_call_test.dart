@@ -71,6 +71,12 @@ class _Awake implements StayAwake {
   void Function()? due;
 
   @override
+  Future<bool?> onTime() async => true;
+
+  @override
+  Future<void> askOnTime() async {}
+
+  @override
   void hold(Duration limit) => held = limit;
 
   @override
@@ -146,6 +152,11 @@ class _Phone {
   late ProviderContainer app;
   LatLng? here = const LatLng(35.3, -83.8);
 
+  /// What the phone knows of its place without looking, and how often it was
+  /// told to look.
+  ({LatLng at, DateTime time})? known;
+  int looks = 0;
+
   /// How long the phone looks for its place.
   Duration finding = Duration.zero;
 
@@ -191,9 +202,11 @@ class _Phone {
             return here;
           }),
           allowedPhonePositionProvider.overrideWithValue(() async {
+            looks++;
             await Future<void>.delayed(finding);
             return here;
           }),
+          knownPhonePositionProvider.overrideWithValue(() async => known),
           stayAwakeProvider.overrideWithValue(awake),
           connectionProvider.overrideWith(
             () => _Connection(withRadio ? connected : const Disconnected()),
@@ -335,6 +348,56 @@ class _Phone {
 
   Safety get calls => app.read(safetyProvider.notifier);
   QuietCalls get quiet => app.read(quietCallProvider.notifier);
+
+  /// The phone sleeps for [time], and then wakes up.
+  Future<void> sleep(Duration time) async {
+    slept += time;
+    _in(quiet.catchUp);
+    await after(const Duration(seconds: 1));
+  }
+
+  /// Another app puts #trail and #chat in each other's place, and nobody has
+  /// said yet what to do about it.
+  Future<void> swap() async {
+    final (one, two) = (radio.channels[1]!, radio.channels[2]!);
+    radio.channels
+      ..[1] = two
+      ..[2] = one;
+    await wait(() => sync.start(now: now()));
+  }
+
+  Future<List<Message>> stored() => wait(() => db.select(db.messages).get());
+
+  /// A second radio that calls for help too. It has #trail in slot 2.
+  Future<(ScriptedRadio, MeshSync)> second() async {
+    final link2 = FakeRadioLink();
+    final radio2 = ScriptedRadio(link2)
+      ..key = List.filled(32, 7)
+      ..channels[1] = ('#chat', List.filled(16, 0x22))
+      ..channels[2] = ('#trail', List.filled(16, 0x11));
+    final sync2 = _in(() => MeshSync(RadioSession(link2), store));
+    final self2 = await wait(() => sync2.start(now: now()));
+    await wait(() => store.saveSetting(sosOnAllSetting, '1'));
+    await kill();
+    await open();
+    _in(
+      () => app.read(otherRadiosProvider.notifier).show([
+        OtherRadio(
+          id: 1,
+          target: const BleTarget(deviceId: 'bb', label: 'y', rssi: -60),
+          state: Connected(
+            radio: self2,
+            sync: sync2,
+            target: const BleTarget(deviceId: 'bb', label: 'y', rssi: -60),
+          ),
+          radioKey: self2.key,
+          radioName: 'Second',
+        ),
+      ]),
+    );
+    await settle();
+    return (radio2, sync2);
+  }
 
   Future<void> hear(List<int> frame) {
     _in(() {
@@ -534,6 +597,8 @@ void main() {
       await p.enter(_real);
       expect(p.report!.phase, QuietPhase.waiting);
       p.finding = const Duration(seconds: 8);
+      // What was found at the second PIN isn't new any more.
+      p.slept = const Duration(minutes: 2);
       await p.connect(true);
       await p.after(const Duration(seconds: 2));
       expect(p.app.read(quietCallProvider).sending, QuietSending.preparing);
@@ -783,7 +848,7 @@ void main() {
     await p.wait(
       () => sendFirstSos(
         p.calls,
-        (thread: 'c:1', name: '#trail'),
+        (thread: 'c:1', name: '#trail', channel: null),
         send: p.app.read(openedSosProvider.notifier).send,
         onError: (_) {},
       ),
@@ -839,6 +904,398 @@ void main() {
     await p.settle();
   });
 
+  group('channels that another app put in each other’s place', () {
+    /// A phone whose radio has #chat in slot 2.
+    Future<void> withChat(_Phone p) async {
+      p.radio.channels[2] = ('#chat', List.filled(16, 0x22));
+      await p.wait(() => p.sync.start(now: p.now()));
+      await p.kill();
+      await p.open();
+    }
+
+    for (final (moment, before) in [('before', true), ('after', false)]) {
+      phone('$moment the second PIN: the call goes to the one that was chosen, '
+          'and only an answer there ends it', (p) async {
+        await withChat(p);
+        await p.choose(SecondPinUse.sos);
+        if (before) await p.swap();
+        await p.enter(_second);
+        await p.after(const Duration(seconds: 2));
+        if (!before) await p.swap();
+        await p.wayOut();
+        expect(p.wentTo, ['c:2']);
+        expect(p.call!.people.single.name, '#trail');
+        expect(p.call!.rounds.single.to.single.name, '#trail');
+        expect(p.call!.rounds.single.to.single.id, isNotNull);
+        await p.hear(channelMessageFrame('Kim: SOS what?', channel: 1));
+        expect(p.safety.sosRepeating, isTrue);
+        await p.hear(channelMessageFrame('Sam: SOS seen', channel: 2));
+        expect(p.safety.sosRepeating, isFalse);
+        await p.lock();
+        await p.enter(_real);
+        await p.wait(() => p.calls.endSos(allClear: true));
+        expect(p.wentTo.toSet(), {'c:2'});
+      });
+    }
+
+    phone('an ordinary SOS, a check-in and “I’m safe” go there too', (p) async {
+      await withChat(p);
+      await p.swap();
+      await p.enter(_real);
+      await p.wait(p.calls.sendSos);
+      await p.wait(p.calls.checkIn);
+      await p.hear(channelMessageFrame('Kim: SOS what?', channel: 1));
+      expect(p.safety.sosRepeating, isTrue);
+      await p.hear(channelMessageFrame('Sam: SOS seen', channel: 2));
+      expect(p.safety.sosRepeating, isFalse);
+      await p.wait(p.calls.endSos);
+      expect(p.wentTo, ['c:2', 'c:2', 'c:2']);
+    });
+
+    phone('a check-in that was missed goes there too', (p) async {
+      await withChat(p);
+      await p.wait(() => p.calls.startTimer(const Duration(minutes: 30)));
+      await p.swap();
+      await p.wait(p.calls.sendMissed);
+      expect(p.wentTo, ['c:2']);
+    });
+
+    phone('a main chat chosen since is the one that the page shows', (p) async {
+      await withChat(p);
+      await p.swap();
+      await p.enter(_real);
+      await p.wait(() => p.calls.setTarget('c:1'));
+      expect(p.safety.targetName, '#chat');
+      await p.wait(p.calls.sendSos);
+      expect(p.wentTo, ['c:1']);
+      await p.kill();
+      await p.open();
+      await p.wait(p.calls.sendSos);
+      expect(p.wentTo, ['c:1', 'c:1']);
+    });
+
+    phone('a main chat kept without its key gets it once, from before the '
+        'change', (p) async {
+      p.radio.channels[2] = ('#chat', List.filled(16, 0x22));
+      await p.wait(() => p.sync.start(now: p.now()));
+      await p.kill();
+      await p.swap();
+      await p.wait(() => p.store.removeSetting(safetyTargetChannelSetting));
+      await p.open();
+      expect(p.safety.targetName, '#trail');
+      await p.wait(p.calls.sendSos);
+      expect(p.wentTo, ['c:2']);
+    });
+
+    phone('the radio’s version kept, it still goes to the one chosen', (
+      p,
+    ) async {
+      await withChat(p);
+      await p.swap();
+      await p.wait(() => p.sync.keepRadioChannel(1));
+      await p.wait(() => p.sync.keepRadioChannel(2));
+      await p.wait(p.calls.sendSos);
+      expect(p.wentTo, ['c:2']);
+    });
+
+    phone('on no radio any more: nothing goes to who is in its place', (
+      p,
+    ) async {
+      await p.enter(_real);
+      p.radio.channels[1] = ('#other', List.filled(16, 0x33));
+      await p.wait(() => p.sync.start(now: p.now()));
+      await expectLater(p.wait(p.calls.sendSos), throwsStateError);
+      expect(p.onAir, isEmpty);
+    });
+
+    phone('a second radio, changed as well, sends to the one chosen', (
+      p,
+    ) async {
+      await withChat(p);
+      final (radio2, sync2) = await p.second();
+      // Both radios have the two swapped, and neither was looked at.
+      await p.swap();
+      radio2.channels
+        ..[1] = ('#trail', List.filled(16, 0x11))
+        ..[2] = ('#chat', List.filled(16, 0x22));
+      await p.wait(() => sync2.start(now: p.now()));
+      List<int> slots() => [
+        for (final f in (radio2.link).sent)
+          if (f[0] == CommandCode.sendChannelText) f[2],
+      ];
+      await p.choose(SecondPinUse.sos);
+      await p.enter(_second);
+      await p.wayOut();
+      expect(p.wentTo, ['c:2']);
+      expect(slots(), [1]);
+      await p.lock();
+      await p.enter(_real);
+      await p.wait(p.calls.endSos);
+      await p.after(const Duration(seconds: 2));
+      expect(p.wentTo, ['c:2', 'c:2']);
+      expect(slots(), [1, 1]);
+      p._in(() => unawaited(sync2.stop()));
+      await p.settle();
+    });
+  });
+
+  phone('one channel in two places gets it once', (p) async {
+    p.radio.channels[2] = p.radio.channels[1]!;
+    await p.wait(() => p.sync.start(now: p.now()));
+    await p.choose(SecondPinUse.sos);
+    await p.enter(_second);
+    await p.wayOut();
+    await p.lock();
+    await p.enter(_real);
+    await p.wait(() => p.calls.setTarget('c:2'));
+    p.link.sent.clear();
+    await p.wait(p.calls.sendSos);
+    expect(p.wentTo, hasLength(1));
+  });
+
+  group('a list changed under the cover', () {
+    Future<void> change(_Phone p) async {
+      await p.wait(() => p.calls.setTarget(null));
+      await p.wait(() => p.calls.addTripContact('02' * 32));
+      // The page shows it, as it would without a cover.
+      expect(p.safety.target, isNull);
+      expect(p.safety.tripContacts, ['02' * 32]);
+    }
+
+    phone('doesn’t count after the real PIN until it is confirmed', (p) async {
+      await p.choose(SecondPinUse.sos);
+      await p.enter(_second);
+      await p.after(const Duration(seconds: 2));
+      await change(p);
+      await p.wayOut();
+      expect(p.app.read(changedListProvider), isNull);
+      await p.lock();
+      await p.enter(_real);
+      expect(p.safety.target, 'c:1');
+      expect(p.safety.tripContacts, isEmpty);
+      expect(p.app.read(changedListProvider)!.trip, ['02' * 32]);
+      await p.after(const Duration(minutes: 6));
+      expect(p.wentTo, ['c:1', 'c:1']);
+      // It still asks after a restart.
+      await p.kill();
+      await p.open();
+      await p.enter(_real);
+      expect(p.safety.target, 'c:1');
+      await p.wait(() => p.quiet.decideList(use: true));
+      expect(p.app.read(changedListProvider), isNull);
+      expect(p.safety.target, isNull);
+      await p.after(const Duration(minutes: 6));
+      expect(p.wentTo, contains('d:2'));
+    });
+
+    phone('without a call it doesn’t count either, nor behind the lock after '
+        'the app was closed', (p) async {
+      await p.enter(_second);
+      await change(p);
+      await p.kill();
+      await p.open();
+      expect(p.app.read(coverModeProvider), isFalse);
+      await p.wait(p.calls.checkIn);
+      expect(p.wentTo, ['c:1']);
+      await p.enter(_real);
+      expect(p.app.read(changedListProvider), isNotNull);
+      await p.wait(() => p.quiet.decideList(use: false));
+      await p.wait(p.calls.checkIn);
+      expect(p.wentTo, ['c:1', 'c:1']);
+      expect(p.vault.values.keys, isNot(contains(quietListName)));
+    });
+
+    phone('the next use of the second PIN goes by the person’s own', (p) async {
+      await p.choose(SecondPinUse.sos);
+      await p.enter(_second);
+      await p.lock();
+      await p.enter(_real);
+      await p.lock();
+      await p.choose(SecondPinUse.nothing);
+      await p.enter(_second);
+      await change(p);
+      await p.choose(SecondPinUse.sos);
+      await p.kill();
+      await p.open();
+      await p.enter(_second);
+      await p.wayOut();
+      expect(p.wentTo, ['c:1']);
+    });
+
+    phone('put back as it was, it asks nothing', (p) async {
+      await p.enter(_second);
+      await change(p);
+      await p.wait(() => p.calls.setTarget('c:1'));
+      await p.wait(() => p.calls.removeTripContact('02' * 32));
+      await p.lock();
+      await p.enter(_real);
+      expect(p.app.read(changedListProvider), isNull);
+    });
+  });
+
+  phone('the people of one message get no later SOS', (p) async {
+    await p.choose(SecondPinUse.message);
+    await p.enter(_second);
+    await p.wayOut();
+    await p.lock();
+    await p.enter(_real);
+    expect(p.report, isNotNull);
+    await p.wait(() => p.calls.setTarget('c:0'));
+    p.link.sent.clear();
+    await p.wait(p.calls.sendSos);
+    expect(p.wentTo, ['c:0']);
+  });
+
+  group('tries without an end', () {
+    phone('nobody has it: every 15 minutes, on and on, and the chat shows '
+        'one failed message', (p) async {
+      await p.choose(SecondPinUse.message);
+      p.radio.refuseText = true;
+      await p.enter(_second);
+      await p.after(const Duration(minutes: 62));
+      final tried = p.radio.sentTexts.length + p.wentTo.length;
+      expect(tried, greaterThan(10));
+      p.link.sent.clear();
+      await p.after(const Duration(minutes: 60));
+      expect(p.wentTo.length, inInclusiveRange(3, 5));
+      await p.sleep(const Duration(hours: 30));
+      p.link.sent.clear();
+      await p.sleep(const Duration(minutes: 16));
+      expect(p.wentTo, hasLength(1));
+      expect(await p.stored(), hasLength(1));
+      // And at once with a radio that comes.
+      p.radio.refuseText = false;
+      await p.connect(false);
+      await p.connect(true);
+      await p.after(const Duration(seconds: 1));
+      expect(p.call!.phase, QuietPhase.sent);
+    });
+
+    phone('a refused SOS leaves one failed message too', (p) async {
+      await p.choose(SecondPinUse.sos);
+      p.radio.refuseText = true;
+      await p.enter(_second);
+      await p.after(const Duration(minutes: 10));
+      expect(p.wentTo.length, greaterThan(5));
+      expect(await p.stored(), hasLength(1));
+    });
+
+    Future<void> someHaveIt(_Phone p) async {
+      await p.wait(
+        () => p.store.saveSetting(tripContactsSetting, jsonEncode(['01' * 32])),
+      );
+      await p.kill();
+      await p.open();
+      await p.choose(SecondPinUse.message);
+      p.radio.refusePosts = true;
+      await p.enter(_second);
+      await p.wayOut();
+      expect(p.call!.open, ['11' * 16]);
+    }
+
+    phone('some have it: every half hour, until a day is over', (p) async {
+      await someHaveIt(p);
+      await p.sleep(const Duration(hours: 2));
+      p.link.sent.clear();
+      await p.sleep(const Duration(minutes: 20));
+      expect(p.wentTo.where((t) => t == 'c:1'), isEmpty);
+      await p.sleep(const Duration(minutes: 11));
+      expect(p.wentTo.where((t) => t == 'c:1'), hasLength(1));
+      await p.sleep(const Duration(hours: 22));
+      expect(p.call!.wanted, isFalse);
+      expect(p.call!.givenUp, ['11' * 16]);
+      p.link.sent.clear();
+      p.radio.refusePosts = false;
+      await p.connect(false);
+      await p.connect(true);
+      await p.sleep(const Duration(hours: 1));
+      expect(p.wentTo.where((t) => t == 'c:1'), isEmpty);
+    });
+
+    phone('a channel that is gone isn’t tried for', (p) async {
+      await someHaveIt(p);
+      p.radio.channels.remove(1);
+      await p.wait(() => p.sync.start(now: p.now()));
+      await p.after(const Duration(minutes: 3));
+      expect(p.call!.givenUp, ['11' * 16]);
+      expect(p.awake.wakes, isNull);
+    });
+  });
+
+  group('the position', () {
+    phone('is looked for at the second PIN, and sent with its age when the '
+        'phone says nothing later', (p) async {
+      await p.choose(SecondPinUse.sos);
+      await p.enter(_second);
+      await p.after(const Duration(seconds: 2));
+      expect(p.looks, 1);
+      // The screen goes off.
+      p.here = null;
+      await p.wayOut();
+      await p.after(const Duration(minutes: 5));
+      expect(p.radio.sentTexts, [
+        'SOS - I need help. Position 35.30000,-83.80000',
+        'SOS (2) - I need help. Position 35.30000,-83.80000 (5 min old)',
+      ]);
+    });
+
+    phone('isn’t looked for at the second PIN when the phone knows it', (
+      p,
+    ) async {
+      p.known = (
+        at: const LatLng(35.1, -83.1),
+        time: p.now().subtract(const Duration(seconds: 20)),
+      );
+      await p.choose(SecondPinUse.sos);
+      await p.enter(_second);
+      await p.wayOut();
+      expect(p.looks, 0);
+      expect(p.radio.sentTexts.single, endsWith('35.10000,-83.10000'));
+    });
+
+    phone('of a radio that finds itself goes before an old one', (p) async {
+      p.radio
+        ..customSettings['gps'] = '1'
+        ..latitude = 35.5
+        ..longitude = -83.5;
+      await p.choose(SecondPinUse.sos);
+      await p.enter(_second);
+      await p.after(const Duration(seconds: 2));
+      p.here = null;
+      await p.wayOut();
+      await p.after(const Duration(minutes: 5));
+      expect(p.radio.sentTexts.last, endsWith('35.50000,-83.50000'));
+    });
+
+    phone('is looked for seldom while nothing gets out', (p) async {
+      await p.choose(SecondPinUse.message);
+      p.radio.refuseText = true;
+      p.here = null;
+      await p.enter(_second);
+      await p.after(const Duration(minutes: 29));
+      expect(p.wentTo.length, greaterThan(10));
+      expect(p.looks, 4); // at the second PIN, and with three tries
+      await p.after(const Duration(minutes: 10));
+      expect(p.looks, 5);
+    });
+  });
+
+  phone('goes out at once when a radio beside the one in use comes', (p) async {
+    await p.choose(SecondPinUse.message);
+    final (radio2, sync2) = await p.second();
+    final others = p.app.read(otherRadiosProvider);
+    p._in(() => p.app.read(otherRadiosProvider.notifier).show([]));
+    await p.connect(false);
+    await p.enter(_second);
+    await p.after(const Duration(hours: 1, minutes: 10));
+    expect(radio2.sentTexts, isEmpty);
+    p._in(() => p.app.read(otherRadiosProvider.notifier).show(others));
+    await p.after(const Duration(seconds: 2));
+    expect(radio2.sentTexts, hasLength(1));
+    p._in(() => unawaited(sync2.stop()));
+    await p.settle();
+  });
+
   group('one message', () {
     phone('is sent again only to those the radio didn’t take it for', (
       p,
@@ -853,7 +1310,7 @@ void main() {
       await p.enter(_second);
       await p.wayOut();
       expect(p.call!.phase, QuietPhase.sent);
-      expect(p.call!.left, ['c:1']);
+      expect(p.call!.left, ['11' * 16]);
       await p.lock();
       await p.enter(_real);
       // Kept through a restart.
@@ -1304,10 +1761,11 @@ void main() {
       openedAt: DateTime(2026, 12, 30, 10),
       over: true,
       read: true,
-      left: ['c:1'],
+      left: ['11' * 16, 'd:01'],
+      givenUp: ['d:01'],
       people: [
-        (name: '#trail', thread: 'c:1', secret: '11' * 16),
-        (name: 'Sam', thread: 'd:01', secret: null),
+        (name: '#trail', chat: 'c:1@${'11' * 16}'),
+        (name: 'Sam', chat: 'd:01'),
       ],
       hadRadio: false,
       practiceUntil: DateTime(2026, 12, 30, 9, 10),

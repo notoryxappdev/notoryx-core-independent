@@ -11,6 +11,9 @@ import '../app/cover_mode.dart';
 import '../app/demo_mode.dart';
 import '../app/quiet_call.dart';
 import '../app/safety.dart';
+import '../app/safety_chats.dart';
+import '../app/safety_people.dart';
+import '../app/stay_awake.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
@@ -172,7 +175,7 @@ class QuietCallScreen extends ConsumerWidget {
     final l10n = context.l10n;
     final quiet = ref.watch(quietCallProvider);
     final works = ref.watch(secondPinWorksProvider);
-    final reached = ref.watch(shownSafetyProvider).recipients.isNotEmpty;
+    final reached = ref.watch(safetyPeopleProvider).any((p) => !p.gone);
     final sos = ref.watch(shownSafetyProvider).sosActive;
     final until = quiet.practiceUntil;
     final error = TextStyle(color: Theme.of(context).colorScheme.error);
@@ -215,6 +218,10 @@ class QuietCallScreen extends ConsumerWidget {
           if (quiet.on) ...[
             if (quiet.choice.text case final text?)
               _Line(l10n.hpinSays(helpText(null, text))),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: _OnTimeNote(),
+            ),
             SectionLabel(l10n.hpinPractice),
             if (until != null) ...[
               Semantics(
@@ -286,6 +293,55 @@ class _SafetyButton extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Says that Android may be late with the screen off, and opens the page to
+/// allow better. Shows nothing where that is allowed or not needed.
+class _OnTimeNote extends ConsumerStatefulWidget {
+  const _OnTimeNote();
+
+  @override
+  ConsumerState<_OnTimeNote> createState() => _OnTimeNoteState();
+}
+
+class _OnTimeNoteState extends ConsumerState<_OnTimeNote> {
+  bool? _onTime;
+  late final AppLifecycleListener _back;
+
+  @override
+  void initState() {
+    super.initState();
+    // Coming back from that page it can have changed.
+    _back = AppLifecycleListener(onResume: () => unawaited(_look()));
+    unawaited(_look());
+  }
+
+  @override
+  void dispose() {
+    _back.dispose();
+    super.dispose();
+  }
+
+  Future<void> _look() async {
+    final onTime = await ref.read(stayAwakeProvider).onTime();
+    if (mounted) setState(() => _onTime = onTime);
+  }
+
+  @override
+  Widget build(BuildContext context) => _onTime ?? true
+      ? const SizedBox.shrink()
+      : Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 8),
+            Text(context.l10n.hpinOnTime),
+            TextButton(
+              key: const ValueKey('hpin-on-time'),
+              onPressed: ref.read(stayAwakeProvider).askOnTime,
+              child: Text(context.l10n.hpinOnTimeAllow),
+            ),
+          ],
+        );
 }
 
 /// The one page to read before it is switched on: who is told, what they
@@ -376,20 +432,13 @@ class _QuietCallStartScreenState extends ConsumerState<QuietCallStartScreen> {
     if (ref.watch(coverModeProvider)) return const CoverGate();
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final radioKey = ref.watch(radioKeyProvider) ?? '';
-    final safety = ref.watch(shownSafetyProvider);
-    final names = {
-      for (final c in ref.watch(channelsProvider(radioKey)).value ?? const [])
-        Threads.channel(c.slot): c.name as String,
-      for (final c in ref.watch(contactsProvider(radioKey)).value ?? const [])
-        Threads.direct(c.publicKey): c.name as String,
-    };
+    final people = ref.watch(safetyPeopleProvider);
     final once = widget.use == SecondPinUse.message;
     final own = _text.text.trim();
     final says = helpText(null, once && own.isNotEmpty ? own : null);
     final ready =
         !_busy &&
-        safety.recipients.isNotEmpty &&
+        people.any((p) => !p.gone) &&
         ref.watch(secondPinWorksProvider);
     return Scaffold(
       appBar: AppBar(title: Text(_useName(l10n, widget.use))),
@@ -397,16 +446,21 @@ class _QuietCallStartScreenState extends ConsumerState<QuietCallStartScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           Text(l10n.hpinGoesTo, style: theme.textTheme.titleSmall),
-          for (final thread in safety.recipients)
+          for (final p in people)
             ListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
               leading: Icon(
-                thread.startsWith('c:') ? Icons.tag : Icons.person,
+                p.chat.startsWith('c:') ? Icons.tag : Icons.person,
                 size: 20,
               ),
               title: Text(
-                names[thread] ?? l10n.unknownThread(thread.substring(2)),
+                p.gone
+                    ? l10n.hpinMainGone(p.name ?? l10n.theChat)
+                    : p.name ?? l10n.unknownThread(p.thread.substring(2)),
+                style: p.gone
+                    ? TextStyle(color: theme.colorScheme.error)
+                    : null,
               ),
             ),
           Text(l10n.hpinGoesToNote, style: theme.textTheme.bodySmall),
@@ -436,6 +490,7 @@ class _QuietCallStartScreenState extends ConsumerState<QuietCallStartScreen> {
                 ? l10n.hpinRead3Once
                 : l10n.hpinRead3Sos(ref.watch(sosRepeatProvider).inMinutes),
             l10n.hpinRead4,
+            l10n.hpinLookNow,
             l10n.hpinRead5,
             l10n.hpinRead6,
             l10n.hpinRead7,
@@ -451,6 +506,7 @@ class _QuietCallStartScreenState extends ConsumerState<QuietCallStartScreen> {
                 ],
               ),
             ),
+          const _OnTimeNote(),
           const SizedBox(height: 16),
           Text(
             l10n.hpinNeverTried,
@@ -510,18 +566,18 @@ class _QuietReportCardState extends ConsumerState<QuietReportCard> {
   @override
   Widget build(BuildContext context) {
     final call = ref.watch(quietReportProvider);
-    if (call == null) return const SizedBox.shrink();
+    if (call == null) return const _ChangedListCard();
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final connected = ref.watch(connectionProvider) is Connected;
     final calls = ref.read(quietCallProvider.notifier);
     final waiting = call.phase == QuietPhase.waiting;
     final sending = ref.watch(quietCallProvider.select((q) => q.sending));
-    final left = [
-      if (call.wanted && !waiting)
-        for (final p in call.people)
-          if (call.left?.contains(p.thread) ?? false) p.name,
-    ];
+    final open = call.wanted && !waiting ? call.open.toSet() : const <String>{};
+    String names(Iterable<String> who) => [
+      for (final p in call.people)
+        if (who.contains(whoIs(p.chat))) p.name,
+    ].join(', ');
     String time(DateTime t) =>
         MaterialLocalizations.of(context).formatTimeOfDay(
           TimeOfDay.fromDateTime(t),
@@ -540,7 +596,7 @@ class _QuietReportCardState extends ConsumerState<QuietReportCard> {
         call.rounds.first.at.difference(call.at).inSeconds,
       ),
     };
-    return Card(
+    final card = Card(
       key: const ValueKey('hpin-report'),
       semanticContainer: false,
       margin: const EdgeInsets.only(bottom: 16),
@@ -558,10 +614,15 @@ class _QuietReportCardState extends ConsumerState<QuietReportCard> {
             if (says != null) ...[const SizedBox(height: 4), Text(says)],
             for (final round in call.rounds)
               _Round(round: round, time: time, practice: call.practice),
-            if (left.isNotEmpty)
+            if (open.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text(l10n.hpinStillTrying(left.join(', '))),
+                child: Text(l10n.hpinStillTrying(names(open))),
+              ),
+            if (call.givenUp.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(l10n.hpinNotReached(names(call.givenUp))),
               ),
             if (call.practice &&
                 call.use == SecondPinUse.sos &&
@@ -597,6 +658,72 @@ class _QuietReportCardState extends ConsumerState<QuietReportCard> {
                 waiting ? l10n.hpinStopWaiting : l10n.hpinDismiss,
                 textAlign: TextAlign.center,
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [card, const _ChangedListCard()],
+    );
+  }
+}
+
+/// Asks about a list of who gets calls for help that was changed under the
+/// cover. Until the person has answered, their own list counts.
+class _ChangedListCard extends ConsumerWidget {
+  const _ChangedListCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final list = ref.watch(changedListProvider);
+    if (list == null) return const SizedBox.shrink();
+    final l10n = context.l10n;
+    final radioKey = ref.watch(radioKeyProvider);
+    final contacts = radioKey == null
+        ? const <Contact>[]
+        : ref.watch(contactsProvider(radioKey)).value ?? const <Contact>[];
+    String nameOf(String chat) =>
+        (chat.startsWith('c:')
+            ? list.name
+            : contacts
+                  .where((c) => Threads.direct(c.publicKey) == chat)
+                  .firstOrNull
+                  ?.name) ??
+        l10n.unknownThread(
+          chat.startsWith('c:')
+              ? threadOf(chat).substring(2)
+              : chat.substring(2, 8),
+        );
+    final names = chatsOf(list).map(nameOf).join(', ');
+    void decide({required bool use}) =>
+        unawaited(ref.read(quietCallProvider.notifier).decideList(use: use));
+    return Card(
+      key: const ValueKey('hpin-list'),
+      semanticContainer: false,
+      margin: const EdgeInsets.only(bottom: 16),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              l10n.hpinListTitle,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(l10n.hpinListChanged(names.isEmpty ? l10n.whoNobody : names)),
+            const SizedBox(height: 12),
+            FilledButton(
+              key: const ValueKey('hpin-list-keep'),
+              onPressed: () => decide(use: false),
+              child: Text(l10n.hpinListKeep, textAlign: TextAlign.center),
+            ),
+            OutlinedButton(
+              key: const ValueKey('hpin-list-use'),
+              onPressed: () => decide(use: true),
+              child: Text(l10n.hpinListUse, textAlign: TextAlign.center),
             ),
           ],
         ),
@@ -665,7 +792,9 @@ class QuietReportBanner extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final call = ref.watch(quietReportProvider);
-    if (call == null) return const SizedBox.shrink();
+    if (call == null && ref.watch(changedListProvider) == null) {
+      return const SizedBox.shrink();
+    }
     final scheme = Theme.of(context).colorScheme;
     return Material(
       color: scheme.secondaryContainer,
@@ -682,7 +811,9 @@ class QuietReportBanner extends ConsumerWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  call.practice
+                  call == null
+                      ? context.l10n.hpinListTitle
+                      : call.practice
                       ? context.l10n.hpinPracticeReport
                       : context.l10n.hpinReport,
                   style: TextStyle(color: scheme.onSecondaryContainer),

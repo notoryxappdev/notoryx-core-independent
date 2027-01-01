@@ -12,6 +12,7 @@ import '../app/quiet_call.dart';
 import '../app/radio_connector.dart';
 import '../app/radio_stats.dart';
 import '../app/safety.dart';
+import '../app/safety_people.dart';
 import '../app/telemetry.dart';
 import '../app/whats_new.dart';
 import '../data/data.dart';
@@ -513,14 +514,9 @@ class _SafetyBlock extends ConsumerWidget {
     final p = CorePalette.of(context);
     final online = ref.watch(connectionProvider) is Connected;
     final safety = ref.watch(shownSafetyProvider);
-    final names = {
-      for (final c in ref.watch(channelsProvider(radioKey)).value ?? const [])
-        Threads.channel(c.slot): c.name,
-      for (final c in ref.watch(contactsProvider(radioKey)).value ?? const [])
-        Threads.direct(c.publicKey): c.name,
-    };
-    final who = safety.recipients.map((t) => names[t]).nonNulls.join(', ');
-    final ready = safety.recipients.isNotEmpty;
+    final people = ref.watch(safetyPeopleProvider).where((p) => !p.gone);
+    final who = people.map((p) => p.name).nonNulls.join(', ');
+    final ready = people.isNotEmpty;
     // With nobody chosen yet, this leads to choosing who, not to a dead end.
     void choose() => _open(context, const SafetyScreen());
     return Padding(
