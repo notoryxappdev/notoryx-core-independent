@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/channel_regions.dart';
+import '../app/node_region.dart';
 import '../app/connection.dart';
 import '../l10n/l10n.dart';
 import 'fetch_regions_screen.dart';
@@ -57,15 +58,19 @@ class _MyRegionsScreenState extends ConsumerState<MyRegionsScreen> {
   Future<void> _delete(String name) async {
     final store = ref.read(storeProvider);
     final used = await channelsUsingRegion(store, name);
+    final nodes = await nodesUsingRegion(store, name);
     if (!mounted) return;
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(context.l10n.rgnDeleteTitle(name)),
         content: Text(
-          used == 0
-              ? context.l10n.rgnDeleteBody
-              : context.l10n.rgnDeleteBodyUsed(used),
+          [
+            used == 0
+                ? context.l10n.rgnDeleteBody
+                : context.l10n.rgnDeleteBodyUsed(used),
+            if (nodes > 0) context.l10n.grepRegionDropped(nodes),
+          ].join('\n\n'),
         ),
         actions: [
           TextButton(

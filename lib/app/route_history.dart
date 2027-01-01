@@ -165,6 +165,10 @@ final routeHistoryProvider = StreamProvider.family<RouteHistory, String>(
   ),
 );
 
+/// What is remembered for [radioKey] now.
+Future<RouteHistory> readRouteHistory(MeshStore store, String radioKey) async =>
+    RouteHistory.decode(await store.setting('$_setting$radioKey'));
+
 /// Changes what is remembered for [radioKey].
 Future<void> changeRouteHistory(
   MeshStore store,
@@ -178,7 +182,7 @@ Future<void> changeRouteHistory(
 /// Works out which route each direct message was tried on and whether it got
 /// through. Feed it the messages and the contacts as they change.
 final class DeliveryCounter {
-  final _routes = <int, ({List<String>? hops, int size})>{};
+  final _routes = <int, ({List<String>? hops, int size, int tries})>{};
   final _done = <int>{};
 
   /// The results that became known, by route key.
@@ -200,10 +204,20 @@ final class DeliveryCounter {
         // The route may have changed by the time the answer comes, so note
         // the one in use as the message leaves.
         if (contact != null && m.attempts > 0) {
-          _routes.putIfAbsent(
-            m.id,
-            () => (hops: routeHops(contact), size: routeHashBytes(contact)),
-          );
+          final hops = routeHops(contact);
+          final size = routeHashBytes(contact);
+          final before = _routes[m.id];
+          if (before == null) {
+            _routes[m.id] = (hops: hops, size: size, tries: m.attempts);
+          } else if (before.hops case final old?
+              when hops != null &&
+                  m.flooded != true &&
+                  m.attempts > before.tries &&
+                  routeKey(to, old, before.size) != routeKey(to, hops, size)) {
+            // A later try took another route, so the first one failed.
+            out.add((key: routeKey(to, old, before.size), worked: false));
+            _routes[m.id] = (hops: hops, size: size, tries: m.attempts);
+          }
         }
         continue;
       }

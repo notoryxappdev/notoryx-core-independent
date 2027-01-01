@@ -9,6 +9,7 @@ import '../app/trace_card.dart';
 import '../app/typed_trace.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
+import 'node_way.dart';
 import 'path_map_screen.dart';
 import 'trace_card_view.dart';
 import 'trace_pick_screen.dart';
@@ -151,13 +152,7 @@ class _TypedTraceScreenState extends ConsumerState<TypedTraceScreen> {
     final naming = hopNamer(ref, radioKey, onlineLabel: l10n.foundOnline);
     String name(String id) => named[id] ?? naming(id);
     final trouble =
-        switch (typed.problem) {
-          TypedPathProblem.notHex => l10n.ttraceNotHex,
-          TypedPathProblem.oddLength => l10n.ttraceOddLength(idBytes * 2),
-          TypedPathProblem.mixed => l10n.ttraceMixed,
-          TypedPathProblem.tooLong => l10n.ttraceTooLong,
-          null => null,
-        } ??
+        typedPathProblemText(l10n, typed.problem, idBytes) ??
         switch (plan) {
           TypedTraceRefused(problem: TypedTraceProblem.tooLong) =>
             l10n.ttraceTooLong,

@@ -895,8 +895,12 @@ class MeshSync {
 
   /// Sends [command] to the repeater or room [node], along the route and in
   /// the region the person chose for it.
-  Future<SentReply> _toNode(PublicKey node, RadioCommand command) async {
-    final route = await _routeTo(node);
+  Future<SentReply> _toNode(
+    PublicKey node,
+    RadioCommand command, {
+    bool asItIs = false,
+  }) async {
+    final route = asItIs ? const NodeRoute.automatic() : await _routeTo(node);
     switch (route.mode) {
       // Repeaters answer these only when they come along a route.
       case RouteMode.flood when command is SendAnonRequest:
@@ -1426,10 +1430,12 @@ class MeshSync {
   ///
   /// [extraWait] is added to the wait for the answer and [maxWait] caps it.
   /// [onSent] hears how the request left the radio, by flood or along a
-  /// saved path.
+  /// saved path. With [asItIs] the radio's route is left as it is, whatever
+  /// was chosen for the server: for a caller that has just seen to it.
   Future<LoginResult> login(
     PublicKey server,
     String password, {
+    bool asItIs = false,
     Duration extraWait = Duration.zero,
     Duration? maxWait,
     void Function(SentReply sent)? onSent,
@@ -1452,6 +1458,7 @@ class MeshSync {
     final sent = await _toNode(
       server,
       SendLogin(server: server, password: password),
+      asItIs: asItIs,
     );
     onSent?.call(sent);
     var wait = _replyWait(sent) + extraWait;

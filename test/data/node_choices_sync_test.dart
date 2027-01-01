@@ -108,7 +108,12 @@ void _onFakeClock(
   void settle(Future<void> work) {
     Object? error;
     var done = false;
-    work.then((_) => done = true, onError: (Object e) => error = e);
+    work.then<void>(
+      (_) => done = true,
+      onError: (Object e) {
+        error = e;
+      },
+    );
     async.elapse(const Duration(milliseconds: 50));
     if (error != null) fail('$error');
     expect(done, isTrue);

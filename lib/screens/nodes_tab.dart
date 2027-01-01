@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
 import '../app/contact_groups.dart';
+import '../app/node_choices.dart';
 import '../app/contact_room.dart';
 import '../app/cover_mode.dart';
 import '../app/favourites_view.dart';
@@ -25,6 +26,7 @@ import 'contacts_export_screen.dart';
 import 'manage_actions.dart';
 import 'node_avatar.dart';
 import 'node_details.dart';
+import 'node_way.dart';
 import 'node_import_screen.dart';
 import 'server_screen.dart';
 
@@ -113,6 +115,7 @@ class _NodesTabState extends ConsumerState<NodesTab> {
     final heardTimes =
         ref.watch(heardTimesProvider(radioKey)).value ?? const {};
     final lookalikes = ref.watch(lookalikesProvider(radioKey));
+    final ways = ref.watch(nodeRoutesProvider(radioKey)).value ?? const {};
     if (contacts.isEmpty && allHeard.isEmpty) {
       return CentredNote(l10n.noContactsOnRadio);
     }
@@ -265,7 +268,10 @@ class _NodesTabState extends ConsumerState<NodesTab> {
               ),
               title: Text(contact.name),
               subtitle: subtitle(
-                _describe(context.l10n, contact),
+                [
+                  _describe(context.l10n, contact),
+                  ?routeModeMark(l10n, ways[contact.publicKey]),
+                ].join(' · '),
                 heardAt(contact),
                 always: sort == NodeSort.heard,
               ),

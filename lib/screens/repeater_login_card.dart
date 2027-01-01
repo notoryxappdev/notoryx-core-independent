@@ -12,6 +12,7 @@ import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
 import 'node_details.dart';
+import 'node_region_tile.dart';
 import 'repeater_login_dialog.dart';
 
 /// The login part of a repeater's or room server's page: logging in and
@@ -353,6 +354,8 @@ class _RepeaterLoginCardState extends ConsumerState<RepeaterLoginCard>
               title: Text(l10n.rclockSwitch),
               subtitle: Text(l10n.rclockSwitchHint),
             ),
+            if (radioKey != null)
+              NodeRegionTile(radioKey: radioKey, node: widget.node),
           ],
         ),
       ),

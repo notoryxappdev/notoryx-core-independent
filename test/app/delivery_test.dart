@@ -97,6 +97,20 @@ void main() {
       ]);
     });
 
+    test('automatic first when one route was fixed for them', () {
+      final tips = deliveryTips(
+        _message(),
+        l10n: en,
+        wroteBack: true,
+        now: now,
+        contact: _contact(2),
+        lastHeard: now,
+        keptRoute: true,
+      );
+      expect(tips.first.action, DeliveryAction.automaticRoute);
+      expect(tips.first.text, contains('You fixed one route for Ann'));
+    });
+
     test('says when they were last heard, if that is long ago', () {
       String all(Duration? quiet) => deliveryTips(
         _message(),
