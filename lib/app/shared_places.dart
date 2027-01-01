@@ -14,10 +14,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../data/data.dart';
+import '../radio/protocol/emergency_text.dart';
 import '../radio/radio.dart' show TextType;
 import 'calls_for_help.dart';
 import 'chat_mark.dart';
-import 'collected.dart' show callsIn;
+import 'collected.dart' show saysAllClear;
 import 'connection.dart';
 import 'cover_mode.dart';
 import 'place_post.dart';
@@ -304,6 +305,31 @@ final sharedPlacesProvider = Provider.autoDispose
 /// How long the position in a call for help stays on the map.
 const helpCallsKeep = Duration(hours: 24);
 
+/// The newest call for help of each sender in [messages], which are oldest
+/// first, unless they said later that they are safe. A signed call is only
+/// over when the same key says so.
+List<Message> openCalls(Iterable<Message> messages) {
+  final calls = <String, Message>{};
+  for (final m in messages) {
+    if (m.outgoing) continue;
+    final from =
+        '${m.thread}|${m.authorPrefix ?? ''}|${m.senderName ?? ''}';
+    if (!EmergencyText.needsHelp(m.body) && saysAllClear(m.body)) {
+      final call = calls[from];
+      if (call != null &&
+          (call.signatureValid != true ||
+              (m.signatureValid == true && m.signer == call.signer))) {
+        calls.remove(from);
+      }
+    } else if (isCallForHelp(m.body)) {
+      calls
+        ..remove(from)
+        ..[from] = m;
+    }
+  }
+  return calls.values.toList();
+}
+
 /// The most messages looked through for calls for help.
 const _maxForCalls = 3000;
 
@@ -326,7 +352,7 @@ final _callsProvider = StreamProvider.autoDispose.family<List<Message>, String>(
           ..orderBy([(m) => OrderingTerm.desc(m.id)])
           ..limit(_maxForCalls))
         .watch()
-        .map((all) => callsIn([...all.reversed], now: clock()));
+        .map((all) => openCalls(all.reversed));
   },
 );
 
@@ -334,9 +360,7 @@ final _callsProvider = StreamProvider.autoDispose.family<List<Message>, String>(
 /// No filter on the map goes for these.
 final helpCallsProvider = Provider.autoDispose.family<List<Message>, String>(
   (ref, radioKey) => [
-    ...?ref.watch(_callsProvider(radioKey)).value?.reversed.where(
-      (m) => isCallForHelp(m.body),
-    ),
+    ...?ref.watch(_callsProvider(radioKey)).value?.reversed,
   ],
 );
 
