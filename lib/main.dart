@@ -68,6 +68,7 @@ import 'widgets/notice.dart';
 import 'widgets/system_bars.dart';
 import 'app/telemetry_alerts.dart';
 import 'app/db_encryption_control.dart';
+import 'data/db_encryption.dart' show EncryptionDefault;
 import 'screens/page_ground.dart';
 
 void main() {
@@ -289,7 +290,16 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(meshAlertWatcherProvider, (_, _) {});
     ref.listen(repeaterChangeWatcherProvider, (_, _) {});
     ref.listen(silentLinkProvider, (_, _) {});
-    ref.listen(dbEncryptionDefaultProvider, (_, _) {});
+    ref.listen(dbEncryptionDefaultProvider, (_, done) {
+      if (done.value != EncryptionDefault.failed) return;
+      if (ref.read(coverModeProvider)) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.l10n.pdevNotEncrypted),
+          duration: const Duration(seconds: 8),
+        ),
+      );
+    });
     ref.listen(mqttBridgeProvider, (_, _) {});
     ref.listen(missedPostsRunnerProvider, (_, _) {});
     ref.listen(fleetSchedulerProvider, (_, _) {});

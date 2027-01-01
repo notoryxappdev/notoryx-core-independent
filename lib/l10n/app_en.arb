@@ -7381,5 +7381,12 @@
   "msndContactsRead": "Contacts read from the radio: {count}",
   "@msndContactsRead": {"placeholders": {"count": {"type": "int"}}},
   "msndContactsNotRead": "The radio didn’t send its contacts. Nothing was changed.",
-  "msndNoInternet": "No internet right now. It connects by itself when there is."
+  "msndNoInternet": "No internet right now. It connects by itself when there is.",
+  "pdevStartOver": "Start over without your saved chats",
+  "pdevStartOverWhat": "Only do this if restarting the device didn’t help. The app then begins empty, with new settings and without the app lock. The old file stays on this device, but the app won’t open it again. Only a backup can bring your chats back.",
+  "pdevStartOverYes": "Start over",
+  "pdevNotEncrypted": "Your chats are saved on this device without encryption, because turning it on didn’t work. You can try again in the app lock settings.",
+  "pdevPinUnreadable": "The PIN can’t be checked now: this device’s secure storage doesn’t answer. Restart the device and try again.",
+  "pdevWordsUnreadable": "Saved code words can’t be read now: this device’s secure storage doesn’t answer. Nothing has been deleted. Restart the device and try again. A new word would replace what is saved.",
+  "pdevUsbOther": "Another USB radio is plugged in. To use it, choose it in the list of radios."
 }

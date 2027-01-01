@@ -4735,5 +4735,12 @@
   "msndReadContacts": "Contacten opnieuw van de radio lezen",
   "msndContactsRead": "Contacten gelezen van de radio: {count}",
   "msndContactsNotRead": "De radio stuurde zijn contacten niet. Er is niets veranderd.",
-  "msndNoInternet": "Nu geen internet. Het verbindt vanzelf zodra het er weer is."
+  "msndNoInternet": "Nu geen internet. Het verbindt vanzelf zodra het er weer is.",
+  "pdevStartOver": "Opnieuw beginnen zonder je bewaarde chats",
+  "pdevStartOverWhat": "Doe dit alleen als het apparaat opnieuw opstarten niet hielp. De app begint dan leeg, met nieuwe instellingen en zonder appvergrendeling. Het oude bestand blijft op dit apparaat, maar de app opent het niet meer. Alleen een back-up kan je chats terugbrengen.",
+  "pdevStartOverYes": "Opnieuw beginnen",
+  "pdevNotEncrypted": "Je chats staan zonder versleuteling op dit apparaat, omdat het inschakelen ervan niet lukte. Je kunt het opnieuw proberen bij de instellingen van de appvergrendeling.",
+  "pdevPinUnreadable": "De pincode kan nu niet worden gecontroleerd: de beveiligde opslag van dit apparaat reageert niet. Start het apparaat opnieuw op en probeer het nog eens.",
+  "pdevWordsUnreadable": "Bewaarde codewoorden kunnen nu niet worden gelezen: de beveiligde opslag van dit apparaat reageert niet. Er is niets verwijderd. Start het apparaat opnieuw op en probeer het nog eens. Een nieuw woord zou vervangen wat er bewaard is.",
+  "pdevUsbOther": "Er is een andere USB-radio aangesloten. Kies hem in de lijst met radio’s om hem te gebruiken."
 }

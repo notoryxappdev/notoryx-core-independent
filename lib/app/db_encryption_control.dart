@@ -48,6 +48,9 @@ final dbEncryptionDefaultProvider = FutureProvider<EncryptionDefault>((
       ref.read(databaseProvider),
       await meshDatabaseFile(),
       ref.read(dbKeyStoreProvider),
+      // What was encrypted before the person started over stays so, also
+      // where that is theirs to choose.
+      byDefault: encryptsByDefault() || databaseSetAside,
     );
     if (result == EncryptionDefault.encrypted) {
       ref.invalidate(dbEncryptionProvider);

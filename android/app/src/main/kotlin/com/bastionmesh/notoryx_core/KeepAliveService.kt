@@ -1,5 +1,6 @@
 package com.bastionmesh.notoryx_core
 
+import android.app.ActivityManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -38,6 +39,30 @@ class KeepAliveService : Service() {
         return START_NOT_STICKY
     }
 
+    /**
+     * The app was swiped away. Android mostly tells the activity as well, see
+     * [closed], but it doesn't have to. Another task of the app, as when a
+     * link opened it a second time, isn't the one that holds the radio.
+     */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        if (owner != 0 && !hasTask(ownerTask)) stop(this)
+    }
+
+    private fun hasTask(id: Int): Boolean =
+        (getSystemService(ACTIVITY_SERVICE) as ActivityManager).appTasks.any {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    it.taskInfo.taskId == id
+                } else {
+                    @Suppress("DEPRECATION")
+                    it.taskInfo.id == id
+                }
+            } catch (e: IllegalArgumentException) {
+                false // it went away meanwhile
+            }
+        }
+
     override fun onDestroy() {
         running = false
         super.onDestroy()
@@ -58,10 +83,12 @@ class KeepAliveService : Service() {
 
         // Which activity's app part holds the radio. Zero once it has let go.
         @Volatile private var owner = 0
+        @Volatile private var ownerTask = 0
 
         /** Starts the service, or just updates its text when it's running. */
         fun show(activity: MainActivity, text: String, name: String?, about: String?) {
             owner = System.identityHashCode(activity)
+            ownerTask = activity.taskId
             name?.let { channelName = it }
             about?.let { channelAbout = it }
             show(activity as Context, text)

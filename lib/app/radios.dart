@@ -771,6 +771,10 @@ class RadiosController implements OtherRadios {
             _inUse(_ref.read(connectionProvider))?.radioKey == key ||
             _places.any((o) => o != p && o.key == key);
         if (elsewhere) throw const _SameRadio();
+        if (p.key case final known?
+            when isOtherUsbRadio(p.target, {known}, key)) {
+          throw const UsbUnavailable(UsbProblem.other);
+        }
         session.autoSyncMessages = true;
       },
     );

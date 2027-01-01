@@ -983,6 +983,7 @@ class _MessageAlerts {
     final earlier = isCall
         ? const <Message>[]
         : await _earlier(message, mention: mentioned);
+    final alone = earlier.isEmpty && count == null;
     await _ref
         .read(messageNotifierProvider)
         .show(
@@ -993,7 +994,7 @@ class _MessageAlerts {
                   message.thread,
                   mention: mentioned,
                 ),
-          message: earlier.isEmpty && count == null ? message.id : null,
+          message: alone ? message.id : null,
           earlier: [
             if (!silent)
               for (final m in earlier)
@@ -1029,7 +1030,10 @@ class _MessageAlerts {
               !silent &&
               canAnswer(chat) &&
               message.textType != TextType.cliData.value,
-          sender: message.senderName,
+          // Among several posts nobody can say whose is answered. A reply
+          // being typed while another post comes goes out the same way, as
+          // the notification it is sent from is then this one.
+          sender: alone ? message.senderName : null,
           offLockScreen: shows == AlertShows.offLockScreen && !isCall,
           // What the person keeps off the lock screen is not for the car.
           spoken: silent || (shows == AlertShows.offLockScreen && !isCall)

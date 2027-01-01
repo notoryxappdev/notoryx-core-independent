@@ -4735,5 +4735,12 @@
   "msndReadContacts": "Rileggi i contatti dalla radio",
   "msndContactsRead": "Contatti letti dalla radio: {count}",
   "msndContactsNotRead": "La radio non ha inviato i suoi contatti. Non è cambiato nulla.",
-  "msndNoInternet": "Ora non c’è internet. Si collega da solo quando torna."
+  "msndNoInternet": "Ora non c’è internet. Si collega da solo quando torna.",
+  "pdevStartOver": "Ricominciare senza le chat salvate",
+  "pdevStartOverWhat": "Fallo solo se riavviare il dispositivo non è servito. L’app ricomincia vuota, con nuove impostazioni e senza il blocco dell’app. Il vecchio file resta su questo dispositivo, ma l’app non lo aprirà più. Solo un backup può riportare le tue chat.",
+  "pdevStartOverYes": "Ricomincia",
+  "pdevNotEncrypted": "Le tue chat sono salvate su questo dispositivo senza cifratura, perché non è stato possibile attivarla. Puoi riprovare nelle impostazioni del blocco dell’app.",
+  "pdevPinUnreadable": "Ora non è possibile verificare il PIN: l’archivio sicuro di questo dispositivo non risponde. Riavvia il dispositivo e riprova.",
+  "pdevWordsUnreadable": "Ora non è possibile leggere le parole in codice salvate: l’archivio sicuro di questo dispositivo non risponde. Non è stato eliminato nulla. Riavvia il dispositivo e riprova. Una nuova parola sostituirebbe ciò che è salvato.",
+  "pdevUsbOther": "È collegata un’altra radio USB. Per usarla, sceglila nell’elenco delle radio."
 }

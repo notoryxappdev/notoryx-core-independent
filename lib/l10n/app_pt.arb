@@ -4735,5 +4735,12 @@
   "msndReadContacts": "Ler de novo os contatos do rádio",
   "msndContactsRead": "Contatos lidos do rádio: {count}",
   "msndContactsNotRead": "O rádio não enviou os contatos. Nada foi alterado.",
-  "msndNoInternet": "Sem internet neste momento. Ele se conecta sozinho quando voltar."
+  "msndNoInternet": "Sem internet neste momento. Ele se conecta sozinho quando voltar.",
+  "pdevStartOver": "Recomeçar sem as conversas salvas",
+  "pdevStartOverWhat": "Faça isso só se reiniciar o dispositivo não tiver ajudado. O app começa vazio, com configurações novas e sem o bloqueio do app. O arquivo antigo fica neste dispositivo, mas o app não vai abri-lo de novo. Só um backup pode trazer suas conversas de volta.",
+  "pdevStartOverYes": "Recomeçar",
+  "pdevNotEncrypted": "Suas conversas estão salvas neste dispositivo sem criptografia, porque não foi possível ativá-la. Você pode tentar de novo nas configurações do bloqueio do app.",
+  "pdevPinUnreadable": "Não é possível verificar o PIN agora: o armazenamento seguro deste dispositivo não responde. Reinicie o dispositivo e tente de novo.",
+  "pdevWordsUnreadable": "Não é possível ler agora as palavras-código salvas: o armazenamento seguro deste dispositivo não responde. Nada foi apagado. Reinicie o dispositivo e tente de novo. Uma palavra nova substituiria o que está salvo.",
+  "pdevUsbOther": "Outro rádio USB está conectado. Para usá-lo, escolha-o na lista de rádios."
 }

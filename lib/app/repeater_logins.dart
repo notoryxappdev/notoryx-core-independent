@@ -9,9 +9,9 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../data/data.dart';
+import '../data/secure_storage.dart';
 import '../radio/radio.dart';
 
 // Saved passwords
@@ -31,7 +31,7 @@ abstract interface class LoginVault {
 final class SecureLoginVault implements LoginVault {
   const SecureLoginVault();
 
-  static const _storage = FlutterSecureStorage();
+  static const _storage = secureStorage;
 
   @override
   Future<Map<String, String>> readAll(String prefix) async => {

@@ -48,6 +48,11 @@ final class UsbIdentity {
   String toString() => '$maker:$product:${serial ?? '?'}';
 }
 
+/// Whether [now], read once a device was opened, says for sure that it isn't
+/// the one remembered as [wanted].
+bool isAnotherUsb(UsbIdentity? wanted, UsbIdentity? now) =>
+    wanted?.serial != null && now?.serial != null && wanted != now;
+
 /// Where a device is, and what it is when that is known.
 typedef UsbPlace = ({String id, UsbIdentity? identity});
 

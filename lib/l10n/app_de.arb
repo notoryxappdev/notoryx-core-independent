@@ -4735,5 +4735,12 @@
   "msndReadContacts": "Kontakte neu vom Funkgerät lesen",
   "msndContactsRead": "Vom Funkgerät gelesene Kontakte: {count}",
   "msndContactsNotRead": "Das Funkgerät hat seine Kontakte nicht geschickt. Es wurde nichts geändert.",
-  "msndNoInternet": "Gerade kein Internet. Die Verbindung kommt von selbst, sobald es wieder da ist."
+  "msndNoInternet": "Gerade kein Internet. Die Verbindung kommt von selbst, sobald es wieder da ist.",
+  "pdevStartOver": "Ohne die gespeicherten Chats neu beginnen",
+  "pdevStartOverWhat": "Tu das nur, wenn ein Neustart des Geräts nicht geholfen hat. Die App beginnt dann leer, mit neuen Einstellungen und ohne App-Sperre. Die alte Datei bleibt auf diesem Gerät, aber die App öffnet sie nicht mehr. Nur ein Backup kann deine Chats zurückbringen.",
+  "pdevStartOverYes": "Neu beginnen",
+  "pdevNotEncrypted": "Deine Chats sind auf diesem Gerät unverschlüsselt gespeichert, weil das Einschalten der Verschlüsselung nicht geklappt hat. Du kannst es in den Einstellungen der App-Sperre noch einmal versuchen.",
+  "pdevPinUnreadable": "Die PIN kann gerade nicht geprüft werden: Der sichere Speicher dieses Geräts antwortet nicht. Starte das Gerät neu und versuche es noch einmal.",
+  "pdevWordsUnreadable": "Gespeicherte Codewörter können gerade nicht gelesen werden: Der sichere Speicher dieses Geräts antwortet nicht. Es wurde nichts gelöscht. Starte das Gerät neu und versuche es noch einmal. Ein neues Wort würde das Gespeicherte ersetzen.",
+  "pdevUsbOther": "Ein anderes USB-Funkgerät ist angeschlossen. Um es zu benutzen, wähle es in der Liste der Funkgeräte."
 }

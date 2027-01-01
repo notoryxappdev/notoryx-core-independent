@@ -258,6 +258,10 @@ class ConnectionController extends Notifier<RadioConnectionState> {
 
   /// The radio last connected this run, for saving the reconnect setting.
   String? _lastKey;
+
+  /// The key the radio has had since the person gave it another identity.
+  /// What is saved for it stands under the earlier one until it connects.
+  String? _newKey;
   String? _lastName;
   RadioTarget? _lastTarget;
 
@@ -420,6 +424,7 @@ class ConnectionController extends Notifier<RadioConnectionState> {
         unawaited(_teardown());
     }
     _lastKey = next.radioKey;
+    _newKey = null;
     _lastName = next.radioName;
     _lastTarget = next.target;
     // Everything that follows the connection sees one radio go and another
@@ -530,7 +535,25 @@ class ConnectionController extends Notifier<RadioConnectionState> {
           sync: current.sync,
           target: current.target,
         );
+        await _noteNewKey(radio, current.target);
       }
+    }
+  }
+
+  /// Remembers that the radio at [target] has another identity now, so that
+  /// it isn't taken for another radio the next time.
+  Future<void> _noteNewKey(ConnectedRadio radio, RadioTarget target) async {
+    final key = radio.self.publicKey.hex;
+    if (key == radio.key || key == _newKey) return;
+    _newKey = key;
+    try {
+      await _saveLast(
+        autoConnect: true,
+        target: target,
+        generation: _generation,
+      );
+    } on Object catch (error) {
+      _log.add('could not save the last radio: $error');
     }
   }
 
@@ -563,10 +586,17 @@ class ConnectionController extends Notifier<RadioConnectionState> {
       radioName: saved.radioName,
     );
     state = reconnecting;
+    _newKey = saved.newKey;
     _tryReconnect(reconnecting, generation);
   }
 
-  Future<void> _open(RadioTarget target, int generation) async {
+  /// Connects to [target]. Given [known], the key of the radio that was
+  /// there, a USB radio that turns out to be another one is let go of.
+  Future<void> _open(
+    RadioTarget target,
+    int generation, {
+    String? known,
+  }) async {
     final attempts = ref.read(radioAttemptsProvider);
     final own = _current = attempts.begin(target);
     bool stale() => own.givenUp || _stale(generation);
@@ -601,6 +631,9 @@ class ConnectionController extends Notifier<RadioConnectionState> {
       final radio = await sync.start(
         accept: (key) async {
           if (stale()) throw const RadioDisconnected();
+          if (known != null && isOtherUsbRadio(target, {known, _newKey}, key)) {
+            throw const UsbUnavailable(UsbProblem.other);
+          }
           await others?.letGoOf(key);
         },
       );
@@ -610,6 +643,7 @@ class ConnectionController extends Notifier<RadioConnectionState> {
       _lastTarget = target;
       _lastName = radio.self.name;
       _lastKey = radio.key;
+      _newKey = null;
       state = Connected(radio: radio, sync: sync, target: target);
       ref.read(collectedProvider).add(sync);
     } on Object {
@@ -678,7 +712,7 @@ class ConnectionController extends Notifier<RadioConnectionState> {
   Future<void> _tryReconnect(Reconnecting from, int generation) async {
     if (_stale(generation)) return;
     try {
-      await _open(from.target, generation);
+      await _open(from.target, generation, known: from.radioKey);
     } on Object catch (error) {
       if (!ref.mounted) return;
       _log.add('reconnect failed: $error');
@@ -721,6 +755,7 @@ class ConnectionController extends Notifier<RadioConnectionState> {
         'target': chosen.toJson(),
         'radioKey': key,
         'radioName': name,
+        'newKey': ?_newKey,
         'autoConnect': autoConnect,
       }),
     );
@@ -739,6 +774,7 @@ class ConnectionController extends Notifier<RadioConnectionState> {
         target: target,
         radioKey: json['radioKey']! as String,
         radioName: json['radioName']! as String,
+        newKey: json['newKey'] as String?,
         autoConnect: json['autoConnect'] == true,
       );
     } on Object {
@@ -790,6 +826,7 @@ String connectionErrorText(AppLocalizations l10n, String error) =>
       BluetoothUnavailable.none => l10n.pdevBtNone,
       BluetoothUnavailable.notReady => l10n.pdevBtNotReady,
       _ when error == UsbProblem.gone.text => l10n.pdevUsbGone,
+      _ when error == UsbProblem.other.text => l10n.pdevUsbOther,
       _ when error == UsbProblem.cantOpen.text => l10n.pdevUsbCantOpen,
       _ when error.startsWith(_couldNotOpenUsb) => l10n.pdevUsbCantOpen,
       _ => l10n.pdevCouldNotConnect,
@@ -893,6 +930,7 @@ typedef _SavedRadio = ({
   RadioTarget target,
   String radioKey,
   String radioName,
+  String? newKey,
   bool autoConnect,
 });
 

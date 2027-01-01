@@ -25,9 +25,14 @@ class MemoryPinVault implements PinVault {
 class FlakyPinVault extends MemoryPinVault {
   bool broken = false;
 
+  /// What can't be read while the rest can.
+  Set<String> brokenNames = {};
+
   @override
   Future<String?> read(String name) async {
-    if (broken) throw StateError('secure storage is not answering');
+    if (broken || brokenNames.contains(name)) {
+      throw StateError('secure storage is not answering');
+    }
     return super.read(name);
   }
 }

@@ -147,6 +147,17 @@ void main() {
       expect(message.canReply, isTrue);
     });
 
+    test('a reply names nobody once there are several posts', () async {
+      await posts(1);
+      expect(notifier.shown.last.sender, 'Ridge');
+      // Someone else writes while the reply to Ridge is being typed.
+      await receive([channelMessageFrame('Ann: me too', channel: 1)]);
+      final now = notifier.shown.last;
+      expect(now.body, 'Ann: me too');
+      expect(now.sender, isNull);
+      expect(now.canReply, isTrue);
+    });
+
     test('each kind has its own entry', () async {
       await posts(1);
       await direct('On my way');
@@ -383,7 +394,8 @@ void main() {
       expect(summary.body, '12 new posts\nRidge: post 11');
       expect(summary.chat.thread, trail);
       expect(summary.canReply, isTrue);
-      expect(summary.sender, 'Ridge');
+      // A reply is for nobody in particular among so many.
+      expect(summary.sender, isNull);
     });
 
     test('a new summary takes the place of the last and adds to it', () async {

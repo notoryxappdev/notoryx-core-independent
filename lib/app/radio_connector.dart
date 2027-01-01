@@ -132,6 +132,14 @@ abstract interface class TargetKeeper {
   Future<RadioTarget> toKeep(RadioTarget target);
 }
 
+/// Whether the radio with key [now] is another than the one remembered with
+/// [known] at [target]. Only asked on USB, where radios of the same make can
+/// look the same: some have no serial number, and some all the same one.
+bool isOtherUsbRadio(RadioTarget target, Set<String?> known, String now) =>
+    target is UsbTarget &&
+    (target.identity?.serial?.length ?? 0) <= 4 &&
+    !known.contains(now);
+
 /// How to find the radio at [target] again, as well as [connector] can say.
 Future<RadioTarget> targetToKeep(
   RadioConnector connector,
@@ -146,10 +154,13 @@ Future<RadioTarget> targetToKeep(
 }
 
 final class DeviceRadioConnector implements RadioConnector, TargetKeeper {
-  const DeviceRadioConnector({this.log});
+  const DeviceRadioConnector({this.log, this.usbPorts = UsbRadioPorts.list});
 
   /// Where link-level events go, for the connection log.
   final void Function(String message)? log;
+
+  /// The USB devices plugged in now. Tests replace this.
+  final Future<List<UsbRadioPort>> Function() usbPorts;
 
   @override
   bool get supportsUsb => UsbRadioPorts.isSupported;
@@ -167,7 +178,7 @@ final class DeviceRadioConnector implements RadioConnector, TargetKeeper {
 
   @override
   Future<List<UsbTarget>> listUsb() async => [
-    for (final port in await UsbRadioPorts.list()) UsbTarget(port),
+    for (final port in await usbPorts()) UsbTarget(port),
   ];
 
   @override
@@ -199,15 +210,31 @@ final class DeviceRadioConnector implements RadioConnector, TargetKeeper {
   }
 
   Future<RadioLink> _openUsb(String id, UsbIdentity? identity) async {
-    final port = await UsbRadioPorts.find(id, identity);
+    final port = await UsbRadioPorts.find(id, identity, list: usbPorts);
     if (port == null) throw const UsbUnavailable(UsbProblem.gone);
-    return UsbRadioPorts.connect(port);
+    final link = await UsbRadioPorts.connect(port);
+    if (identity?.serial == null || port.identity?.serial != null) return link;
+    // Android tells the serial number only now that the device may be used.
+    try {
+      final now = (await usbPorts()).where((p) => p.id == port.id).firstOrNull;
+      if (isAnotherUsb(identity, now?.identity)) {
+        throw const UsbUnavailable(UsbProblem.gone);
+      }
+    } on Object {
+      await link.close();
+      rethrow;
+    }
+    return link;
   }
 
   @override
   Future<RadioTarget> toKeep(RadioTarget target) async {
     if (target is! UsbTarget) return target;
-    final port = await UsbRadioPorts.find(target.id, target.identity);
+    final port = await UsbRadioPorts.find(
+      target.id,
+      target.identity,
+      list: usbPorts,
+    );
     return port?.identity == null ? target : UsbTarget(port!);
   }
 }

@@ -69,8 +69,9 @@ and stays the one to use every day. The two install side by side:
 ## What it does
 
 **Connecting**
-- Bluetooth, USB (Android and Mac) or Wi-Fi to a MeshCore companion radio;
-  firmware v1.18 is the main target.
+- Bluetooth, USB (Android, Mac and Windows) or Wi-Fi to a MeshCore companion
+  radio; firmware v1.18 is the main target. USB on Windows is new and has not
+  been tried with a radio yet.
 - Reconnects by itself, and stays connected in the background on Android.
 - Change the radio's name, position, power and LoRa settings, or pick your
   area's usual settings from local and community presets.

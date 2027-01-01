@@ -4735,5 +4735,12 @@
   "msndReadContacts": "Läs kontakterna från radion igen",
   "msndContactsRead": "Kontakter lästa från radion: {count}",
   "msndContactsNotRead": "Radion skickade inte sina kontakter. Inget ändrades.",
-  "msndNoInternet": "Inget internet just nu. Det ansluter av sig självt när det finns igen."
+  "msndNoInternet": "Inget internet just nu. Det ansluter av sig självt när det finns igen.",
+  "pdevStartOver": "Börja om utan dina sparade chattar",
+  "pdevStartOverWhat": "Gör det här bara om det inte hjälpte att starta om enheten. Appen börjar då tom, med nya inställningar och utan applås. Den gamla filen finns kvar på enheten, men appen öppnar den inte igen. Bara en säkerhetskopia kan ge dig chattarna tillbaka.",
+  "pdevStartOverYes": "Börja om",
+  "pdevNotEncrypted": "Dina chattar sparas på enheten utan kryptering, eftersom det inte gick att slå på den. Du kan försöka igen i inställningarna för applåset.",
+  "pdevPinUnreadable": "PIN-koden kan inte kontrolleras nu: enhetens säkra lagring svarar inte. Starta om enheten och försök igen.",
+  "pdevWordsUnreadable": "Sparade kodord kan inte läsas nu: enhetens säkra lagring svarar inte. Inget har raderats. Starta om enheten och försök igen. Ett nytt ord skulle ersätta det som är sparat.",
+  "pdevUsbOther": "En annan USB-radio är ansluten. Välj den i listan över radior för att använda den."
 }

@@ -6,9 +6,9 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../data/data.dart';
+import '../data/secure_storage.dart';
 import '../radio/protocol/airtime.dart';
 import '../radio/radio.dart';
 import 'connection.dart';
@@ -314,7 +314,7 @@ abstract interface class FleetSecrets {
 final class SecureFleetSecrets implements FleetSecrets {
   const SecureFleetSecrets();
 
-  static const _storage = FlutterSecureStorage();
+  static const _storage = secureStorage;
   static String _name(String key) => 'fleet_pw_$key';
 
   @override
