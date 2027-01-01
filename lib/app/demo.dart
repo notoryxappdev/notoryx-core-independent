@@ -495,6 +495,9 @@ final class _NoDbKey implements DbKeyStore {
 
   @override
   Future<void> delete() async => throw NotInDemo();
+
+  @override
+  Future<void> putAside(String at) async => throw NotInDemo();
 }
 
 final class _NoBackupFiles implements BackupFiles {

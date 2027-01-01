@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/app_lock.dart';
 import '../app/storage_check.dart';
 import '../l10n/l10n.dart';
 
@@ -45,18 +46,47 @@ class StorageGate extends ConsumerWidget {
 
 /// Explains that the saved chats can't be opened now, and what to do. Stands
 /// outside the app's pages, so it has no page to open others on.
-class StorageProblemPage extends StatefulWidget {
+class StorageProblemPage extends ConsumerStatefulWidget {
   const StorageProblemPage({required this.details, super.key});
 
   /// What the system said.
   final String details;
 
   @override
-  State<StorageProblemPage> createState() => _StorageProblemPageState();
+  ConsumerState<StorageProblemPage> createState() => _StorageProblemPageState();
 }
 
-class _StorageProblemPageState extends State<StorageProblemPage> {
+class _StorageProblemPageState extends ConsumerState<StorageProblemPage> {
   bool _showDetails = false;
+  bool _asking = false;
+  bool _working = false;
+  String? _failed;
+
+  /// Begins without the saved chats, once the phone says it is the owner who
+  /// asks. A phone with no lock can't say.
+  Future<void> _begin() async {
+    final l10n = context.l10n;
+    setState(() {
+      _working = true;
+      _failed = null;
+    });
+    String? failed;
+    try {
+      if (await ref.read(appAuthenticatorProvider)() == AuthResult.failed) {
+        failed = l10n.authFailedNothingChanged;
+      } else {
+        await ref.read(setChatsAsideProvider)();
+        if (mounted) AppRoot.startOver(context);
+      }
+    } on Object catch (e) {
+      failed = '$e';
+    }
+    if (!mounted) return;
+    setState(() {
+      _working = false;
+      _failed = failed;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -103,6 +133,49 @@ class _StorageProblemPageState extends State<StorageProblemPage> {
                 ),
                 if (_showDetails)
                   Text(widget.details, style: theme.textTheme.bodySmall),
+                const SizedBox(height: 8),
+                if (!_asking)
+                  TextButton(
+                    key: const ValueKey('storage-start-over'),
+                    onPressed: () => setState(() => _asking = true),
+                    child: Text(l10n.pdevStartOver),
+                  )
+                else ...[
+                  // No dialog: there is no page to open one on.
+                  const Divider(),
+                  Text(l10n.pdevStartOver, style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 8),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(l10n.pdevStartOverWhat),
+                  ),
+                  if (_failed case final failed?) ...[
+                    const SizedBox(height: 8),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        failed,
+                        style: TextStyle(color: theme.colorScheme.error),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  OutlinedButton(
+                    key: const ValueKey('storage-start-over-yes'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: theme.colorScheme.error,
+                    ),
+                    onPressed: _working ? null : _begin,
+                    child: Text(l10n.pdevStartOverYes),
+                  ),
+                  TextButton(
+                    key: const ValueKey('storage-start-over-no'),
+                    onPressed: _working
+                        ? null
+                        : () => setState(() => _asking = false),
+                    child: Text(l10n.cancel),
+                  ),
+                ],
               ],
             ),
           ),

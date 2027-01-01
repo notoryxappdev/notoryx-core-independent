@@ -24,6 +24,14 @@ final class _Keys implements DbKeyStore {
 
   @override
   Future<void> delete() async => value = null;
+
+  final aside = <String, String>{};
+
+  @override
+  Future<void> putAside(String at) async {
+    if (await read() case final key?) aside[at] = key;
+    value = null;
+  }
 }
 
 void main() {
@@ -107,20 +115,87 @@ void main() {
     expect(file.existsSync(), isTrue);
   });
 
-  test('a lost key sets the file aside, never deletes it', () async {
+  test('a missing or spoiled key is no reason to begin anew', () async {
     final db = open(null);
     await encryptDatabase(db, file, keys);
     await db.close();
-    keys.value = null;
-    File? aside;
-    final key = await prepareDatabase(
-      file,
-      keys,
-      onUnreadable: (f) => aside = f,
+    final bytes = await file.readAsBytes();
+    for (final said in [null, 'Data has been reset']) {
+      keys.value = said;
+      await expectLater(
+        prepareDatabase(file, keys),
+        throwsA(isA<DbKeyUnavailable>()),
+      );
+      expect(keys.value, said);
+    }
+    expect(await file.readAsBytes(), bytes);
+    expect(dir.listSync(), hasLength(1));
+  });
+
+  test('a database that needs no key opens without secure storage', () async {
+    keys.broken = true;
+    expect(await prepareDatabase(file, keys), isNull);
+    await file.delete();
+    expect(await prepareDatabase(file, keys), isNull);
+  });
+
+  test(
+    'starting over keeps the old file and, once it is read, its key',
+    () async {
+      var db = open(null);
+      await encryptDatabase(db, file, keys);
+      await db.close();
+      final old = keys.value!;
+      await File('${file.path}-journal').writeAsString('old');
+      expect(
+        await setAsideDatabase(file, keys),
+        isNull,
+        reason: 'it can be opened after all',
+      );
+      expect(file.existsSync(), isTrue);
+
+      keys.broken = true;
+      final aside = (await setAsideDatabase(
+        file,
+        keys,
+        clock: () => DateTime.fromMillisecondsSinceEpoch(77),
+      ))!;
+      expect(aside.path, endsWith('.unreadable-77'));
+      expect(File('${aside.path}-journal').existsSync(), isTrue);
+      expect(File('${file.path}-journal').existsSync(), isFalse);
+
+      // The new one isn't encrypted while the old key can't be moved away.
+      expect(await prepareDatabase(file, keys), isNull);
+      db = open(null);
+      await expectLater(
+        encryptDatabase(db, file, keys),
+        throwsA(isA<DbEncryptionException>()),
+      );
+      expect(keys.value, old);
+
+      keys.broken = false;
+      await encryptDatabase(db, file, keys);
+      await db.close();
+      expect(keys.aside, {'77': old});
+      expect(keys.value, isNot(old));
+      final again = open(await prepareDatabase(file, keys));
+      expect(await saved(again), isNull);
+      await again.close();
+      await aside.rename(file.path);
+      final before = open(old);
+      expect(await saved(before), 'kept');
+      await before.close();
+    },
+  );
+
+  test('a backup without the key is refused, not made unreadable', () async {
+    final db = open(null);
+    await encryptDatabase(db, file, keys);
+    await expectLater(
+      backupPayload(db, temp: dir, appVersion: 'test'),
+      throwsA(isA<DbKeyUnavailable>()),
     );
-    expect(key, isNull);
-    expect(file.existsSync(), isFalse);
-    expect(aside!.existsSync(), isTrue);
+    await db.close();
   });
 
   test('an interrupted conversion goes back to the safety copy', () async {
@@ -218,6 +293,10 @@ void main() {
       await applyEncryptionDefault(db, file, keys, byDefault: true),
       EncryptionDefault.failed,
     );
+    expect(isPlainDatabase(file), isTrue);
+
+    // Any other failure isn't tried again each time.
+    await MeshStore(db).saveSetting(dbEncryptionDefaultFailedSetting, 'no');
     keys.broken = false;
     expect(
       await applyEncryptionDefault(db, file, keys, byDefault: true),
@@ -225,6 +304,21 @@ void main() {
     );
     expect(isPlainDatabase(file), isTrue);
     expect(await saved(db), 'kept');
+    await db.close();
+  });
+
+  test('secure storage that answers again encrypts after all', () async {
+    final db = open(null);
+    // As an earlier version noted it.
+    await MeshStore(db).saveSetting(
+      dbEncryptionDefaultFailedSetting,
+      'DbEncryptionException(noSecureStorage)',
+    );
+    expect(
+      await applyEncryptionDefault(db, file, keys, byDefault: true),
+      EncryptionDefault.encrypted,
+    );
+    expect(await MeshStore(db).setting(dbEncryptionDefaultFailedSetting), null);
     await db.close();
   });
 }

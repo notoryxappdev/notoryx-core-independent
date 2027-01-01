@@ -764,11 +764,27 @@ class _EncryptHistoryTileState extends ConsumerState<_EncryptHistoryTile> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final encrypted = ref.watch(dbEncryptionProvider).value;
-    if (encrypted == null) return const SizedBox.shrink();
+    final failed = switch (ref.watch(dbEncryptionDefaultProvider).value) {
+      EncryptionDefault.failed || EncryptionDefault.failedBefore => true,
+      _ => false,
+    };
+    if (encrypted == null) {
+      if (!failed) return const SizedBox.shrink();
+      return ListTile(
+        leading: const Icon(Icons.warning_amber),
+        title: Text(l10n.encryptChatHistory2),
+        subtitle: Text(l10n.pdevNotEncrypted),
+      );
+    }
     return SwitchListTile(
-      title: Text(context.l10n.encryptChatHistory2),
-      subtitle: Text(context.l10n.protectsChatsStoredOnThisDevice),
+      title: Text(l10n.encryptChatHistory2),
+      subtitle: Text(
+        failed && !encrypted
+            ? l10n.pdevNotEncrypted
+            : l10n.protectsChatsStoredOnThisDevice,
+      ),
       value: encrypted,
       onChanged: _working ? null : _change,
     );

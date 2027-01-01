@@ -9,6 +9,7 @@ import 'package:notoryx_core/app/app_lock.dart';
 import 'package:notoryx_core/app/app_pin.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/cover_mode.dart';
+import 'package:notoryx_core/app/db_encryption_control.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/l10n/l10n.dart';
 import 'package:notoryx_core/screens/connection_log_screen.dart';
@@ -868,4 +869,100 @@ void main() {
       await app.close();
     });
   });
+
+  testWidgets('a PIN that can’t be checked now is not called wrong', (
+    tester,
+  ) async {
+    final flaky = FlakyPinVault();
+    vault = flaky;
+    await havePins(tester);
+    await open(tester, saved: pinLock, home: const Text('inside'));
+    flaky.broken = true;
+    await type(tester, '2580');
+    await tester.ensureVisible(padKey('submit'));
+    await tester.tap(padKey('submit'));
+    await settle(tester);
+    expect(find.textContaining('can’t be checked now'), findsOneWidget);
+    expect(find.text(wrong), findsNothing);
+
+    flaky.broken = false;
+    await type(tester, '2580');
+    await tester.ensureVisible(padKey('submit'));
+    await tester.tap(padKey('submit'));
+    await settle(tester);
+    expect(containerOf(tester).read(appLockProvider).locked, isFalse);
+    await close(tester);
+  });
+
+  testWidgets('the settings say when the chats could not be encrypted', (
+    tester,
+  ) async {
+    db = MeshDatabase.inMemory();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ...pinTestOverrides(vault),
+          databaseProvider.overrideWithValue(db),
+          dbKeyStoreProvider.overrideWithValue(const _NoKeys()),
+          dbEncryptionDefaultProvider.overrideWith(
+            (ref) async => EncryptionDefault.failed,
+          ),
+        ],
+        retry: (_, _) => null,
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: AppLockSettingsScreen(),
+        ),
+      ),
+    );
+    await settle(tester);
+    await tester.scrollUntilVisible(
+      find.textContaining('saved on this device without encryption'),
+      200,
+    );
+    await close(tester);
+  });
+
+  testWidgets('a new PIN that can’t be saved says so and can be tried again', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: NewPinScreen(
+          title: 'New PIN',
+          save: (_) async => throw StateError('keystore says no'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 2; i++) {
+      await type(tester, '2580');
+      await tester.ensureVisible(padKey('submit'));
+      await tester.tap(padKey('submit'));
+      await tester.pump();
+    }
+    await tester.pump();
+    expect(find.textContaining('nothing changed'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+}
+
+/// A phone whose secure storage doesn't answer.
+final class _NoKeys implements DbKeyStore {
+  const _NoKeys();
+
+  @override
+  Future<String?> read() => Future.error(StateError('keystore says no'));
+
+  @override
+  Future<void> write(String key) => read();
+
+  @override
+  Future<void> delete() => read();
+
+  @override
+  Future<void> putAside(String at) => read();
 }

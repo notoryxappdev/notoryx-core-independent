@@ -392,11 +392,33 @@ void main() {
         match: PinMatch.wrong,
         wait: Duration.zero,
       ));
+      expect(pin.unreadable, isTrue);
 
       // Once storage answers again, the PIN works and is known to be set.
       flaky.broken = false;
       expect((await pin.check('2580')).match, PinMatch.real);
       expect(container.read(appPinProvider).value?.hasPin, isTrue);
+      expect(pin.unreadable, isFalse);
+    });
+
+    test('a try that storage cuts short is not counted', () async {
+      final flaky = FlakyPinVault();
+      final container = ProviderContainer(
+        overrides: [
+          ...pinTestOverrides(flaky),
+          appLockClockProvider.overrideWithValue(() => now),
+        ],
+      );
+      addTearDown(container.dispose);
+      final pin = container.read(appPinProvider.notifier);
+      await pin.setPin('2580');
+      // The count can be read, the PIN can't.
+      flaky.brokenNames = {appPinName};
+      for (var i = 0; i < 12; i++) {
+        expect((await pin.check('2580')).match, PinMatch.wrong);
+      }
+      flaky.brokenNames = {};
+      expect((await pin.check('2580')).match, PinMatch.real);
     });
   });
 }

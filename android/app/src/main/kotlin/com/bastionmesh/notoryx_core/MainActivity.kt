@@ -3,6 +3,7 @@ package com.bastionmesh.notoryx_core
 import android.content.Context
 import android.content.Intent
 import android.net.wifi.WifiManager
+import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.WindowManager
@@ -48,6 +49,14 @@ class MainActivity : FlutterFragmentActivity() {
                         requestBatteryUnrestricted()
                         result.success(null)
                     }
+                    else -> result.notImplemented()
+                }
+            }
+        // Whether using Bluetooth needs the person's leave.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "notoryx/bluetooth")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "mustAsk" -> result.success(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
                     else -> result.notImplemented()
                 }
             }

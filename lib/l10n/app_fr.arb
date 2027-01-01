@@ -4735,5 +4735,12 @@
   "msndReadContacts": "Relire les contacts de la radio",
   "msndContactsRead": "Contacts lus sur la radio : {count}",
   "msndContactsNotRead": "La radio n’a pas envoyé ses contacts. Rien n’a changé.",
-  "msndNoInternet": "Pas d’internet pour le moment. La connexion se fait toute seule dès qu’il revient."
+  "msndNoInternet": "Pas d’internet pour le moment. La connexion se fait toute seule dès qu’il revient.",
+  "pdevStartOver": "Recommencer sans les discussions enregistrées",
+  "pdevStartOverWhat": "Ne faites cela que si le redémarrage de l’appareil n’a pas aidé. L’application commence alors vide, avec de nouveaux réglages et sans verrouillage. L’ancien fichier reste sur cet appareil, mais l’application ne l’ouvrira plus. Seule une sauvegarde peut rétablir vos discussions.",
+  "pdevStartOverYes": "Recommencer",
+  "pdevNotEncrypted": "Vos discussions sont enregistrées sur cet appareil sans chiffrement, car son activation n’a pas fonctionné. Vous pouvez réessayer dans les réglages du verrouillage de l’application.",
+  "pdevPinUnreadable": "Le code PIN ne peut pas être vérifié pour le moment : le stockage sécurisé de cet appareil ne répond pas. Redémarrez l’appareil et réessayez.",
+  "pdevWordsUnreadable": "Les mots de code enregistrés ne peuvent pas être lus pour le moment : le stockage sécurisé de cet appareil ne répond pas. Rien n’a été supprimé. Redémarrez l’appareil et réessayez. Un nouveau mot remplacerait ce qui est enregistré.",
+  "pdevUsbOther": "Une autre radio USB est branchée. Pour l’utiliser, choisissez-la dans la liste des radios."
 }

@@ -4735,5 +4735,12 @@
   "msndReadContacts": "重新从电台读取联系人",
   "msndContactsRead": "从电台读取的联系人：{count} 个",
   "msndContactsNotRead": "电台没有发送联系人。没有任何更改。",
-  "msndNoInternet": "现在没有互联网。恢复后会自动连接。"
+  "msndNoInternet": "现在没有互联网。恢复后会自动连接。",
+  "pdevStartOver": "不使用已保存的聊天，重新开始",
+  "pdevStartOverWhat": "只有在重启设备没有用时才这样做。应用会从空白开始，使用新的设置，并且没有应用锁。旧文件会留在本设备上，但应用不会再打开它。只有备份才能恢复你的聊天。",
+  "pdevStartOverYes": "重新开始",
+  "pdevNotEncrypted": "你的聊天以未加密的方式保存在本设备上，因为没能开启加密。你可以在应用锁设置中重试。",
+  "pdevPinUnreadable": "现在无法验证 PIN 码：本设备的安全存储没有响应。请重启设备后再试。",
+  "pdevWordsUnreadable": "现在无法读取已保存的代码词：本设备的安全存储没有响应。没有删除任何内容。请重启设备后再试。设置新的代码词会替换已保存的内容。",
+  "pdevUsbOther": "接入了另一台 USB 电台。要使用它，请在电台列表中选择。"
 }

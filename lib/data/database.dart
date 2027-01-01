@@ -19,8 +19,8 @@ Future<File> meshDatabaseFile() async {
   return File(p.join(dir.path, 'notoryx.sqlite'));
 }
 
-/// Whether this launch found an encrypted database with no key and set it
-/// aside.
+/// Whether the person started over since the app was opened, because the key
+/// to the encrypted database didn't come. The old one is set aside.
 bool databaseSetAside = false;
 
 /// The app's on-device database.
@@ -56,11 +56,7 @@ class MeshDatabase extends _$MeshDatabase {
       MeshDatabase(
         LazyDatabase(() async {
           final file = await meshDatabaseFile();
-          final key = await prepareDatabase(
-            file,
-            keys,
-            onUnreadable: (_) => databaseSetAside = true,
-          );
+          final key = await prepareDatabase(file, keys);
           return NativeDatabase.createInBackground(
             file,
             setup: key == null

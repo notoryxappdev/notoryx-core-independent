@@ -4735,5 +4735,12 @@
   "msndReadContacts": "Znova načítať kontakty z rádia",
   "msndContactsRead": "Kontakty načítané z rádia: {count}",
   "msndContactsNotRead": "Rádio neposlalo svoje kontakty. Nič sa nezmenilo.",
-  "msndNoInternet": "Teraz nie je internet. Pripojí sa samo, keď bude."
+  "msndNoInternet": "Teraz nie je internet. Pripojí sa samo, keď bude.",
+  "pdevStartOver": "Začať odznova bez uložených četov",
+  "pdevStartOverWhat": "Urobte to len vtedy, ak reštart zariadenia nepomohol. Aplikácia začne prázdna, s novými nastaveniami a bez zámku aplikácie. Starý súbor zostane v tomto zariadení, ale aplikácia ho už neotvorí. Čety môže vrátiť len záloha.",
+  "pdevStartOverYes": "Začať odznova",
+  "pdevNotEncrypted": "Vaše čety sú v tomto zariadení uložené bez šifrovania, pretože sa ho nepodarilo zapnúť. Môžete to skúsiť znova v nastaveniach zámku aplikácie.",
+  "pdevPinUnreadable": "PIN sa teraz nedá overiť: zabezpečené úložisko tohto zariadenia neodpovedá. Reštartujte zariadenie a skúste to znova.",
+  "pdevWordsUnreadable": "Uložené kódové slová sa teraz nedajú prečítať: zabezpečené úložisko tohto zariadenia neodpovedá. Nič sa nevymazalo. Reštartujte zariadenie a skúste to znova. Nové slovo by nahradilo to, čo je uložené.",
+  "pdevUsbOther": "Je pripojené iné USB rádio. Ak ho chcete použiť, vyberte ho v zozname rádií."
 }

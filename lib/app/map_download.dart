@@ -12,12 +12,12 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../data/secure_storage.dart';
 import 'capped_fetch.dart';
 import 'cover_mode.dart';
 import 'map_packs.dart';
@@ -141,7 +141,7 @@ abstract interface class MapKeyStore {
 class _SecureMapKey implements MapKeyStore {
   const _SecureMapKey();
 
-  static const _storage = FlutterSecureStorage();
+  static const _storage = secureStorage;
   static const _name = 'map_download_key';
 
   @override

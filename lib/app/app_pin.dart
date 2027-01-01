@@ -13,9 +13,9 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:pointycastle/export.dart';
 
+import '../data/secure_storage.dart';
 import 'app_lock.dart' show appLockClockProvider;
 
 const pinMinLength = 4;
@@ -139,7 +139,7 @@ abstract interface class PinVault {
 final class SecurePinVault implements PinVault {
   const SecurePinVault();
 
-  static const _storage = FlutterSecureStorage();
+  static const _storage = secureStorage;
 
   @override
   Future<String?> read(String name) => _storage.read(key: name);
@@ -274,6 +274,11 @@ class AppPin extends AsyncNotifier<PinSetup> {
   Duration? _waitUntilUptime;
 
   Completer<void>? _checking;
+  bool _unreadable = false;
+
+  /// Whether the last try was wrong only because secure storage didn't
+  /// answer.
+  bool get unreadable => _unreadable;
 
   /// Done when the try that is being worked out now has its answer. Null
   /// when there is none.
@@ -367,8 +372,11 @@ class AppPin extends AsyncNotifier<PinSetup> {
   Future<PinAnswer> check(String pin, {bool realOnly = false}) async {
     final checking = _checking = Completer<void>();
     try {
-      return await _check(pin, realOnly);
+      final answer = await _check(pin, realOnly);
+      _unreadable = false;
+      return answer;
     } on Object {
+      _unreadable = true;
       return (match: PinMatch.wrong, wait: Duration.zero);
     } finally {
       checking.complete();
@@ -383,6 +391,9 @@ class AppPin extends AsyncNotifier<PinSetup> {
     final left = _left(before);
     if (left > Duration.zero) return (match: PinMatch.waiting, wait: left);
 
+    // Read before the try is counted: storage that fails here is no try.
+    final app = PinRecord.decode(await _vault.read(appPinName));
+    final duress = PinRecord.decode(await _vault.read(duressPinName));
     final wrong = before.wrong + 1;
     final wait = pinWaitAfter(wrong);
     await _vault.write(
@@ -393,8 +404,6 @@ class AppPin extends AsyncNotifier<PinSetup> {
       ).encode(),
     );
 
-    final app = PinRecord.decode(await _vault.read(appPinName));
-    final duress = PinRecord.decode(await _vault.read(duressPinName));
     final [isReal, isDuress] = await Future.wait([
       _matches(pin, app),
       _matches(pin, duress),

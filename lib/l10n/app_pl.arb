@@ -4735,5 +4735,12 @@
   "msndReadContacts": "Odczytaj kontakty z radia ponownie",
   "msndContactsRead": "Kontakty odczytane z radia: {count}",
   "msndContactsNotRead": "Radio nie przesłało kontaktów. Nic nie zmieniono.",
-  "msndNoInternet": "Teraz nie ma internetu. Połączy się samo, gdy wróci."
+  "msndNoInternet": "Teraz nie ma internetu. Połączy się samo, gdy wróci.",
+  "pdevStartOver": "Zacznij od nowa bez zapisanych czatów",
+  "pdevStartOverWhat": "Zrób to tylko wtedy, gdy ponowne uruchomienie urządzenia nie pomogło. Aplikacja zacznie pusta, z nowymi ustawieniami i bez blokady aplikacji. Stary plik zostanie na tym urządzeniu, ale aplikacja już go nie otworzy. Czaty może przywrócić tylko kopia zapasowa.",
+  "pdevStartOverYes": "Zacznij od nowa",
+  "pdevNotEncrypted": "Czaty są zapisane na tym urządzeniu bez szyfrowania, ponieważ nie udało się go włączyć. Możesz spróbować ponownie w ustawieniach blokady aplikacji.",
+  "pdevPinUnreadable": "Nie można teraz sprawdzić kodu PIN: bezpieczna pamięć tego urządzenia nie odpowiada. Uruchom urządzenie ponownie i spróbuj jeszcze raz.",
+  "pdevWordsUnreadable": "Nie można teraz odczytać zapisanych słów kodowych: bezpieczna pamięć tego urządzenia nie odpowiada. Nic nie usunięto. Uruchom urządzenie ponownie i spróbuj jeszcze raz. Nowe słowo zastąpiłoby to, co jest zapisane.",
+  "pdevUsbOther": "Podłączono inne radio USB. Aby go użyć, wybierz je z listy radiów."
 }

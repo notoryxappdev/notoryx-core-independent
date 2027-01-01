@@ -149,8 +149,6 @@ class BackupService {
     return result;
   }
 
-  /// Replaces everything on this device with [backup]. Only while no radio
-  /// is connected, so nothing writes to the database meanwhile.
   /// The database's key. Null when it isn't encrypted, which includes
   /// devices without secure storage.
   Future<String?> _databaseKey() async {
@@ -161,6 +159,8 @@ class BackupService {
     }
   }
 
+  /// Replaces everything on this device with [backup]. Only while no radio
+  /// is connected, so nothing writes to the database meanwhile.
   Future<RestoreSummary> restore(OpenedBackup backup) async {
     refuseInDemo(_ref.read(demoModeProvider));
     final state = _ref.read(connectionProvider);

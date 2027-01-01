@@ -4735,5 +4735,12 @@
   "msndReadContacts": "Névjegyek újraolvasása a rádióról",
   "msndContactsRead": "A rádióról beolvasott névjegyek: {count}",
   "msndContactsNotRead": "A rádió nem küldte el a névjegyeit. Semmi sem változott.",
-  "msndNoInternet": "Most nincs internet. Magától csatlakozik, amint újra lesz."
+  "msndNoInternet": "Most nincs internet. Magától csatlakozik, amint újra lesz.",
+  "pdevStartOver": "Újrakezdés a mentett csevegések nélkül",
+  "pdevStartOverWhat": "Csak akkor tedd ezt, ha az eszköz újraindítása nem segített. Az alkalmazás üresen indul, új beállításokkal és alkalmazászár nélkül. A régi fájl ezen az eszközön marad, de az alkalmazás többé nem nyitja meg. A csevegéseket csak egy biztonsági mentés hozhatja vissza.",
+  "pdevStartOverYes": "Újrakezdés",
+  "pdevNotEncrypted": "A csevegéseid titkosítás nélkül vannak mentve ezen az eszközön, mert a bekapcsolása nem sikerült. Az alkalmazászár beállításaiban újra megpróbálhatod.",
+  "pdevPinUnreadable": "A PIN most nem ellenőrizhető: az eszköz biztonságos tárolója nem válaszol. Indítsd újra az eszközt, és próbáld újra.",
+  "pdevWordsUnreadable": "A mentett kódszavak most nem olvashatók: az eszköz biztonságos tárolója nem válaszol. Semmi sem törlődött. Indítsd újra az eszközt, és próbáld újra. Egy új szó felülírná a mentetteket.",
+  "pdevUsbOther": "Másik USB rádió van csatlakoztatva. A használatához válaszd ki a rádiók listájában."
 }

@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:notoryx_core/app/alert_choices.dart';
 import 'package:notoryx_core/app/app_lock.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/cover_mode.dart';
@@ -45,6 +48,15 @@ void main() {
     await pumpEventQueue();
     expect(keeper.texts.last, 'Reconnecting to Base · Unread: 3');
 
+    for (final shows in [AlertShows.offLockScreen, AlertShows.nothing]) {
+      await setAlertShows(app.read(storeProvider), shows);
+      await pumpEventQueue();
+      expect(keeper.texts.last, 'Reconnecting to Base', reason: shows.name);
+    }
+    await setAlertShows(app.read(storeProvider), AlertShows.everything);
+    await pumpEventQueue();
+    expect(keeper.texts.last, 'Reconnecting to Base · Unread: 3');
+
     (app.read(appLockProvider.notifier) as _Lock).on();
     await pumpEventQueue();
     expect(keeper.texts.last, 'Reconnecting to Base');
@@ -54,6 +66,15 @@ void main() {
     expect(keeper.texts.last, isNot(contains('3')));
     final log = app.read(connectionLogProvider).entries.join('\n');
     expect('background service: on'.allMatches(log), hasLength(1));
+  });
+
+  test('the service ends with the task that holds the radio', () {
+    final service = File(
+      'android/app/src/main/kotlin/com/bastionmesh/notoryx_core/'
+      'KeepAliveService.kt',
+    ).readAsStringSync();
+    expect(service, contains('override fun onTaskRemoved('));
+    expect(service, contains('!hasTask(ownerTask)) stop(this)'));
   });
 }
 

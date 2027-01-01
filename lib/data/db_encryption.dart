@@ -9,22 +9,26 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'database.dart';
 import 'mesh_store.dart';
+import 'secure_storage.dart';
 
 /// Where the database key is kept.
 abstract interface class DbKeyStore {
   Future<String?> read();
   Future<void> write(String key);
   Future<void> delete();
+
+  /// Moves the key out of the way, to where [read] doesn't look. It belongs
+  /// to the file set aside at [at].
+  Future<void> putAside(String at);
 }
 
 final class SecureDbKeyStore implements DbKeyStore {
   const SecureDbKeyStore();
 
-  static const _storage = FlutterSecureStorage();
+  static const _storage = secureStorage;
   static const _name = 'notoryx_db_key';
 
   @override
@@ -35,6 +39,18 @@ final class SecureDbKeyStore implements DbKeyStore {
 
   @override
   Future<void> delete() => _storage.delete(key: _name);
+
+  @override
+  Future<void> putAside(String at) async {
+    final key = await read();
+    if (key == null) return;
+    final aside = '${_name}_$at';
+    // One that is there already is the right one.
+    if (await _storage.read(key: aside) == null) {
+      await _storage.write(key: aside, value: key);
+    }
+    await delete();
+  }
 }
 
 /// Why encryption couldn't be changed.
@@ -51,9 +67,12 @@ final class DbEncryptionException implements Exception {
 }
 
 /// The database is encrypted and the phone's secure storage, which has the
-/// key, doesn't answer. Nothing has been altered.
+/// key, doesn't give it out. Nothing has been altered.
 final class DbKeyUnavailable implements Exception {
   const DbKeyUnavailable(this.reason);
+
+  /// Secure storage answers, but says it has no key.
+  const DbKeyUnavailable.missing() : reason = 'There is no key.';
 
   /// What the system said.
   final String reason;
@@ -88,38 +107,89 @@ String generateDbKey([Random? random]) {
 /// The safety copy kept only while a conversion runs.
 File dbSafetyCopy(File file) => File('${file.path}.converting');
 
+const _asideMark = '.unreadable-';
+
+/// When the newest of the files set aside from [file] was, as it stands in
+/// its name. Null when there is none.
+String? _lastSetAside(File file) {
+  final start = '${file.path}$_asideMark';
+  final found = [
+    if (file.parent.existsSync())
+      for (final e in file.parent.listSync())
+        if (e.path.startsWith(start))
+          ?int.tryParse(e.path.substring(start.length)),
+  ]..sort();
+  return found.isEmpty ? null : '${found.last}';
+}
+
+/// Takes the key in [store] away. [file] isn't encrypted, so the key is left
+/// over, or it is that of a file set aside while it couldn't be read.
+Future<void> _clearKey(File file, DbKeyStore store) async {
+  final aside = _lastSetAside(file);
+  await (aside == null ? store.delete() : store.putAside(aside));
+}
+
 /// The key to open [file] with, after repairing anything an interrupted
 /// conversion left. Null means open it without a key.
 ///
-/// An encrypted file whose key is gone can never be read. It is set aside,
-/// not deleted, and [onUnreadable] is called so a fresh database can open.
-/// If secure storage fails, this throws [DbKeyUnavailable] and leaves the
-/// file alone.
-Future<String?> prepareDatabase(
-  File file,
-  DbKeyStore store, {
-  void Function(File setAside)? onUnreadable,
-  DateTime Function() clock = DateTime.now,
-}) async {
+/// When an encrypted file's key doesn't come, whether secure storage fails or
+/// says there is none, this throws [DbKeyUnavailable] and leaves the file
+/// alone. Only the person decides to start without it: [setAsideDatabase].
+Future<String?> prepareDatabase(File file, DbKeyStore store) async {
   final safety = dbSafetyCopy(file);
   // It only outlives a conversion that didn't finish.
   if (safety.existsSync()) await safety.rename(file.path);
+  if (isPlainDatabase(file)) {
+    try {
+      if (await store.read() != null) await _clearKey(file, store);
+    } on Object {
+      // It opens without a key. Encrypting it clears this up first.
+    }
+    return null;
+  }
+  return _keyFrom(store);
+}
+
+/// The key in [store]. Throws [DbKeyUnavailable] without one.
+Future<String> _keyFrom(DbKeyStore store) async {
   final String? key;
   try {
     key = await store.read();
   } on Object catch (e) {
     throw DbKeyUnavailable('$e');
   }
-  if (isPlainDatabase(file)) {
-    if (key != null) await store.delete();
-    return null;
+  if (key == null) throw const DbKeyUnavailable.missing();
+  if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(key)) {
+    throw const DbKeyUnavailable('What is saved is not a key.');
   }
-  if (key != null) return key;
+  return key;
+}
+
+/// Sets the encrypted [file] aside, so that the app can begin with a new
+/// one. Nothing is deleted. Gives where it is now, or null when nothing was
+/// done because the file can be opened after all.
+Future<File?> setAsideDatabase(
+  File file,
+  DbKeyStore store, {
+  DateTime Function() clock = DateTime.now,
+}) async {
+  if (isPlainDatabase(file)) return null;
+  try {
+    await _keyFrom(store);
+    return null;
+  } on DbKeyUnavailable {
+    // As the person was told.
+  }
+  final path = file.path;
   final aside = await file.rename(
-    '${file.path}.unreadable-${clock().millisecondsSinceEpoch}',
+    '$path$_asideMark${clock().millisecondsSinceEpoch}',
   );
-  onUnreadable?.call(aside);
-  return null;
+  // What belongs to the old file mustn't be taken for the new one's.
+  for (final end in const ['-journal', '-wal', '-shm']) {
+    final part = File('$path$end');
+    if (part.existsSync()) await part.rename('${aside.path}$end');
+  }
+  return aside;
 }
 
 Future<void> _withSafetyCopy(
@@ -143,6 +213,9 @@ Future<void> encryptDatabase(
 ) async {
   final key = generateDbKey();
   try {
+    // One that is there may be that of a file set aside. While it can't be
+    // read it isn't written over either.
+    if (await store.read() != null) await _clearKey(file, store);
     await store.write(key);
     if (await store.read() != key) throw StateError('key did not read back');
   } on Object {
@@ -173,7 +246,11 @@ Future<void> decryptDatabase(
   if (!isPlainDatabase(file)) {
     throw const DbEncryptionException(DbEncryptionProblem.notChanged);
   }
-  await store.delete();
+  try {
+    await store.delete();
+  } on Object {
+    // It is cleared the next time the app starts.
+  }
 }
 
 /// The setting holding the person's own choice ('on' or 'off'), once they
@@ -181,6 +258,7 @@ Future<void> decryptDatabase(
 const dbEncryptionChoiceSetting = 'db_encryption_choice_v1';
 
 /// Set when encrypting by default failed, so it isn't retried every start.
+/// Secure storage that didn't answer doesn't count: it may the next time.
 const dbEncryptionDefaultFailedSetting = 'db_encryption_default_failed_v1';
 
 /// Whether this platform encrypts the database without being asked:
@@ -223,13 +301,24 @@ Future<EncryptionDefault> applyEncryptionDefault(
   }
   if (!file.existsSync()) return EncryptionDefault.notHere;
   if (!isPlainDatabase(file)) return EncryptionDefault.alreadyEncrypted;
-  if (await store.setting(dbEncryptionDefaultFailedSetting) != null) {
+  final before = await store.setting(dbEncryptionDefaultFailedSetting);
+  // Earlier versions noted that as well.
+  if (before != null &&
+      !before.contains(DbEncryptionProblem.noSecureStorage.name)) {
     return EncryptionDefault.failedBefore;
   }
   try {
     await encryptDatabase(db, file, keys);
+    if (before != null) {
+      await store.removeSetting(dbEncryptionDefaultFailedSetting);
+    }
     return EncryptionDefault.encrypted;
   } on Object catch (e) {
+    if (e case DbEncryptionException(
+      problem: DbEncryptionProblem.noSecureStorage,
+    )) {
+      return EncryptionDefault.failed;
+    }
     await store.saveSetting(dbEncryptionDefaultFailedSetting, '$e');
     return EncryptionDefault.failed;
   }

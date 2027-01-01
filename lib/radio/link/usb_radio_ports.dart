@@ -14,7 +14,7 @@ const meshCoreBaudRate = 115200;
 
 /// A USB serial device that may be a radio.
 final class UsbRadioPort {
-  const UsbRadioPort._(this.id, this.label, this._open, [this.identity]);
+  const UsbRadioPort(this.id, this.label, this._open, [this.identity]);
 
   /// Where it is now: a device path, or a COM port on Windows. It can be
   /// another one after the device was unplugged.
@@ -35,7 +35,10 @@ enum UsbProblem {
   gone('The USB radio is not plugged in.'),
 
   /// Refused by the person or the system, or in use by another program.
-  cantOpen('The USB radio could not be opened.');
+  cantOpen('The USB radio could not be opened.'),
+
+  /// Plugged in where the remembered one was, or looking like it, but not it.
+  other('Another USB radio is plugged in.');
 
   const UsbProblem(this.text);
 
@@ -76,7 +79,7 @@ abstract final class UsbRadioPorts {
 
   static List<UsbRadioPort> _comPorts() => [
     for (final name in windowsComPorts())
-      UsbRadioPort._(name, ttyLabel(name), () async {
+      UsbRadioPort(name, ttyLabel(name), () async {
         final channel = await openWindowsPort(name, meshCoreBaudRate);
         return channel ?? (throw const UsbUnavailable(UsbProblem.cantOpen));
       }),
@@ -84,7 +87,11 @@ abstract final class UsbRadioPorts {
 
   /// The one of the devices plugged in that was remembered with [id] and
   /// [identity], or null.
-  static Future<UsbRadioPort?> find(String id, UsbIdentity? identity) async {
+  static Future<UsbRadioPort?> find(
+    String id,
+    UsbIdentity? identity, {
+    Future<List<UsbRadioPort>> Function() list = list,
+  }) async {
     final ports = await list();
     final found = findUsb(
       [for (final p in ports) (id: p.id, identity: p.identity)],
@@ -109,7 +116,7 @@ abstract final class UsbRadioPorts {
         : await _ttyIdentities(names);
     return [
       for (final name in names)
-        UsbRadioPort._(
+        UsbRadioPort(
           '/dev/$name',
           ttyLabel(name),
           () => _TtyChannel.open('/dev/$name'),
@@ -149,7 +156,7 @@ abstract final class UsbRadioPorts {
     final devices = await UsbSerial.listDevices();
     return [
       for (final device in devices)
-        UsbRadioPort._(
+        UsbRadioPort(
           device.deviceName,
           _label(
             device.productName,

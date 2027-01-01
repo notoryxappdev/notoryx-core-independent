@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'alert_choices.dart';
 import 'app_lock.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
@@ -144,11 +145,14 @@ String? keepAliveTextCovered(
     (others.any((r) => r.live) ? l10n.mradioConnected : null);
 
 /// How many unread messages the notification may tell of. None under the
-/// cover or with the app lock on: it can be read on the lock screen.
+/// cover or with the app lock on: it can be read on the lock screen. None
+/// either when alerts may not show everything there, or until that is known.
 final keepAliveUnreadProvider = Provider<int>(
   (ref) =>
       ref.watch(coverModeProvider) ||
-          ref.watch(appLockProvider.select((l) => !l.loaded || l.enabled))
+          ref.watch(appLockProvider.select((l) => !l.loaded || l.enabled)) ||
+          ref.watch(alertChoicesProvider.select((c) => c.value?.shows)) !=
+              AlertShows.everything
       ? 0
       : ref.watch(allUnreadProvider),
 );

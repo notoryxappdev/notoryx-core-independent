@@ -148,6 +148,29 @@ void main() {
       SarnegKeys.instance = SarnegKeys(storage: storage, clock: () => t0);
     }
 
+    testWidgets('words that can’t be read now are not written over', (
+      tester,
+    ) async {
+      final broken = _Broken();
+      final keys = SarnegKeys.instance = SarnegKeys(
+        storage: broken,
+        clock: () => t0,
+      );
+      await tester.pumpWidget(_app(const SarnegScreen()));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('can’t be read now'), findsOneWidget);
+      expect(find.text('No code word on this phone yet.'), findsNothing);
+      await keys.expire();
+      await keys.saveOptions(const SarnegOptions());
+      expect(broken.writes, 0);
+
+      broken.broken = false;
+      await tester.tap(find.byKey(const ValueKey('sarneg-try-again')));
+      await tester.pumpAndSettle();
+      expect(keys.keys?.word, 'BLACKHORSE');
+      expect(find.textContaining('can’t be read now'), findsNothing);
+    });
+
     testWidgets('a bad word is refused, a good one is saved', (tester) async {
       useKeys(null);
       await tester.pumpWidget(_app(const SarnegScreen()));
@@ -317,4 +340,21 @@ void main() {
       expect(find.text('Set the code word'), findsOneWidget);
     });
   });
+}
+
+class _Broken extends MemorySarnegStorage {
+  _Broken() : super(jsonEncode(SarnegKeySet(word: 'BLACKHORSE').toJson()));
+
+  bool broken = true;
+  int writes = 0;
+
+  @override
+  Future<String?> read() =>
+      broken ? Future.error(StateError('keystore says no')) : super.read();
+
+  @override
+  Future<void> write(String? json) {
+    writes++;
+    return super.write(json);
+  }
 }

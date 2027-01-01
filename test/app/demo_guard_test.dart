@@ -21,6 +21,7 @@ final _reaches = RegExp(
     r'ImagePicker\(',
     // Secrets and settings kept by the phone.
     r'FlutterSecureStorage\(',
+    r'= secureStorage\b',
     'SharedPreferences',
     // The internet and the network around.
     r'\bClient\(\)',
@@ -86,6 +87,15 @@ final class _Harmless extends _How {
 /// Every place that reaches out: file#declaration, how often, and how the
 /// demo stays clear of it.
 const _known = <String, (int, _How)>{
+  'app/bluetooth_switch.dart#_channel': (
+    1,
+    _Replaced('bluetoothSwitchProvider'),
+  ),
+  'app/storage_check.dart#setChatsAsideProvider': (1, _ChecksItself()),
+  'data/secure_storage.dart#secureStorage': (
+    1,
+    _Harmless('reached only by what stands here itself'),
+  ),
   'app/bluetooth_switch.dart#bluetoothSwitchProvider': (
     2,
     _Replaced('bluetoothSwitchProvider'),
@@ -390,6 +400,10 @@ const _known = <String, (int, _How)>{
     _Replaced('dbKeyStoreProvider'),
   ),
   'data/db_encryption.dart#dbSafetyCopy': (1, _Replaced('databaseProvider')),
+  'data/db_encryption.dart#setAsideDatabase': (
+    1,
+    _Harmless('only setChatsAsideProvider calls it, which refuses there'),
+  ),
   'presets/area_presets_provider.dart#_download': (
     1,
     _Replaced('areaPresetsFetchProvider'),

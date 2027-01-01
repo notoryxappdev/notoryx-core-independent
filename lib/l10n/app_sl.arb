@@ -4735,5 +4735,12 @@
   "msndReadContacts": "Znova preberi stike z radia",
   "msndContactsRead": "Stiki, prebrani z radia: {count}",
   "msndContactsNotRead": "Radio ni poslal svojih stikov. Nič se ni spremenilo.",
-  "msndNoInternet": "Trenutno ni interneta. Poveže se samo, ko bo spet na voljo."
+  "msndNoInternet": "Trenutno ni interneta. Poveže se samo, ko bo spet na voljo.",
+  "pdevStartOver": "Začni znova brez shranjenih klepetov",
+  "pdevStartOverWhat": "To naredite samo, če ponovni zagon naprave ni pomagal. Aplikacija bo začela prazna, z novimi nastavitvami in brez zaklepa aplikacije. Stara datoteka ostane v tej napravi, vendar je aplikacija ne bo več odprla. Klepete lahko vrne samo varnostna kopija.",
+  "pdevStartOverYes": "Začni znova",
+  "pdevNotEncrypted": "Vaši klepeti so v tej napravi shranjeni brez šifriranja, ker ga ni bilo mogoče vklopiti. Znova lahko poskusite v nastavitvah zaklepa aplikacije.",
+  "pdevPinUnreadable": "Kode PIN zdaj ni mogoče preveriti: varna shramba te naprave se ne odziva. Znova zaženite napravo in poskusite še enkrat.",
+  "pdevWordsUnreadable": "Shranjenih kodnih besed zdaj ni mogoče prebrati: varna shramba te naprave se ne odziva. Nič ni bilo izbrisano. Znova zaženite napravo in poskusite še enkrat. Nova beseda bi nadomestila shranjeno.",
+  "pdevUsbOther": "Priključen je drug radio USB. Če ga želite uporabiti, ga izberite na seznamu radijev."
 }
