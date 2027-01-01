@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/deep_link_handler.dart';
 import 'package:notoryx_core/app/mesh_alerts.dart';
 import 'package:notoryx_core/radio/radio.dart';
+import 'package:notoryx_core/screens/field_stats_screen.dart';
 import 'package:notoryx_core/screens/home_screen.dart';
+import 'package:notoryx_core/screens/telemetry_screen.dart';
 import 'package:notoryx_core/widgets/core_nav_bar.dart';
 import 'package:notoryx_core/widgets/radio_hero_card.dart';
 
@@ -95,5 +97,30 @@ void main() {
       greaterThan(asked),
     );
     await app.close();
+  });
+
+  testWidgets('pulling down on the figures asks the radio for new ones', (
+    tester,
+  ) async {
+    for (final (page, command) in [
+      (
+        (ConnectedApp app) =>
+            TelemetryScreen(nodeKey: app.radioKey, name: 'Base', isSelf: true),
+        CommandCode.sendTelemetryRequest,
+      ),
+      ((ConnectedApp _) => const FieldStatsScreen(), CommandCode.getStats),
+    ]) {
+      final app = await ConnectedApp.open(tester, home: page);
+      int asked() => app.radio.link.sent.where((f) => f[0] == command).length;
+      final before = asked();
+      await tester.fling(
+        find.byType(ListView).first,
+        const Offset(0, 400),
+        1000,
+      );
+      await app.settle(20);
+      expect(asked(), greaterThan(before), reason: '$command');
+      await app.close();
+    }
   });
 }

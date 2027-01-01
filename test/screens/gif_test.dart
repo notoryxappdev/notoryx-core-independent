@@ -439,6 +439,13 @@ void main() {
         gifsOn: false,
       );
       bool on() => tester.widget<SwitchListTile>(tile).value;
+      // It comes after the themes and the background.
+      await tester.scrollUntilVisible(
+        tile,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump();
       expect(on(), isFalse);
 
       await app.tap(tile);

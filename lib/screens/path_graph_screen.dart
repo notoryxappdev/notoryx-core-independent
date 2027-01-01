@@ -84,9 +84,9 @@ class _PathGraphScreenState extends ConsumerState<PathGraphScreen> {
         ],
       ),
       body: RefreshIndicator(
-        // Everything heard is here already; the days and ages are not.
+        // Not the counts by day: those are saved only now and then, and
+        // reading them again would lose the newest.
         onRefresh: () async {
-          ref.invalidate(pathDaysProvider(radioKey));
           ref.invalidate(heardPathsProvider(radioKey));
           await ref.read(heardPathsProvider(radioKey).future);
         },
