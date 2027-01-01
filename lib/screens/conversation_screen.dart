@@ -146,6 +146,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   final _box = FocusNode();
   bool _sending = false;
 
+  /// What was in the box when Send was tapped while a message was still on
+  /// its way to the radio. It goes out after that one.
+  String? _next;
+
   /// Whether the chat can be seen. Beside the list it stays open under a
   /// page that covers it.
   bool _inSight = true;
@@ -647,24 +651,69 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   /// Sends what's in the box (as a reply, when one is chosen), or [quick]
   /// as it is, leaving the box alone. With no radio connected it's kept, to
   /// go out when that radio is back.
-  Future<void> _send([String? quick]) => _hold(_sendNow(quick));
+  Future<void> _send([String? quick]) => _hold(_sendAll(quick));
 
-  Future<void> _sendNow(String? quick) async {
-    final written = quick?.trim() ?? _outgoing(_text.text.trim());
+  Future<void> _sendAll(String? quick) async {
+    if (_sending) return;
+    await _sendNow(quick);
+    while (mounted) {
+      final next = _next;
+      _next = null;
+      // One that came back to the box goes first, when it is sent again.
+      if (next == null || !_text.text.startsWith(next)) return;
+      await _sendNow(null, typed: next);
+    }
+  }
+
+  /// Takes the sent [typed] out of the box and leaves what was added since.
+  void _takeFromBox(String typed) {
+    final rest = _text.text.substring(typed.length).trimLeft();
+    _text.value = TextEditingValue(
+      text: rest,
+      selection: TextSelection.collapsed(offset: rest.length),
+    );
+    _flushDraft();
+  }
+
+  /// Puts [typed] back in the box, before what was typed since, because it
+  /// didn't go out. When the chat is closed by now it becomes the draft.
+  Future<void> _putBack(
+    String typed,
+    ({Message message, String name})? reply,
+  ) async {
+    String before(String since) =>
+        since.trim().isEmpty ? typed : '${typed.trimRight()} $since';
+    if (mounted) {
+      final text = before(_text.text);
+      _text.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      );
+      if (_replyTo == null && reply != null) _setReply(reply);
+      return;
+    }
+    final radioKey = _draftRadio;
+    if (radioKey == null) return;
+    final since = await _store.draft(radioKey, widget.thread) ?? '';
+    await _store.saveDraft(radioKey, widget.thread, before(since));
+  }
+
+  Future<void> _sendNow(String? quick, {String? typed}) async {
+    final box = typed ?? _text.text;
+    final written = quick?.trim() ?? _outgoing(box.trim());
     final radioKey = ref.read(radioKeyProvider);
     if (written.isEmpty || radioKey == null || _sending) return;
     final state = ref.read(connectionProvider);
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
-    final replyTo = quick == null ? _replyTo?.message.id : null;
+    final reply = quick == null ? _replyTo : null;
+    final replyTo = reply?.message.id;
+    var gone = false;
     void tooLong() => messenger.showSnackBar(
       SnackBar(content: Text(l10n.thatMessageIsTooLongTo)),
     );
     void done() {
-      if (quick == null) {
-        _clearBox();
-        _replied(replyTo);
-      }
+      gone = true;
       if (!mounted) return;
       if (quick != null && parseReaction(quick) != null) {
         return; // it shows on the message, which is in view
@@ -681,6 +730,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     // What it costs to wait: the area limit would be lost, and nothing in
     // the chat would show that a reaction hasn't gone out.
     final canWait = area == null && parseReaction(written) == null;
+    // Out of the box at once, so that the next message can be typed while
+    // this one is on its way.
+    if (quick == null) {
+      _takeFromBox(box);
+      _setReply(null);
+    }
     setState(() => _sending = true);
     try {
       final text = await asSentIn(_store, radioKey, widget.thread, written);
@@ -750,6 +805,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         ),
       );
     } finally {
+      if (!gone && quick == null) await _putBack(box, reply);
       if (mounted) setState(() => _sending = false);
     }
   }
@@ -1145,8 +1201,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
 
   /// Sends what is in the box, with a small buzz.
   Future<void> _sendBox() async {
-    if (_text.text.trim().isEmpty || _sending) return;
+    if (_text.text.trim().isEmpty) return;
     unawaited(HapticFeedback.lightImpact());
+    if (_sending) {
+      _next = _text.text;
+      return;
+    }
     await _send();
   }
 
@@ -2226,7 +2286,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                       const SizedBox(width: 8),
                       _SendButton(
                         controller: _text,
-                        onSend: canWrite && !_sending ? _sendBox : null,
+                        onSend: canWrite ? _sendBox : null,
                         onSchedule: _schedule,
                       ),
                     ],

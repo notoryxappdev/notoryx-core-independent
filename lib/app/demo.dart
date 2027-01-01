@@ -268,6 +268,7 @@ List<Override> demoOverrides(
   // Where the phone is: beside the pretend radio, never the real place, and
   // without asking for permission.
   phonePositionProvider.overrideWithValue(() async => _demoPlace),
+  asksForPositionProvider.overrideWithValue(() async => false),
   allowedPhonePositionProvider.overrideWithValue(() async => _demoPlace),
   knownPhonePositionProvider.overrideWithValue(() async => null),
   gapLastKnownFixProvider.overrideWithValue(() async => null),
