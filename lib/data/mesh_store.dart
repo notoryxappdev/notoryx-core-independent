@@ -377,6 +377,7 @@ SELECT k FROM asked WHERE short IN (
   static const _workedOut = [
     'hop_names',
     'node_cleanup:',
+    'unproven_nodes:',
     AnswerTimes.settings,
   ];
 

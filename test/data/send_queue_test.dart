@@ -15,6 +15,21 @@ final _now = DateTime.utc(2027);
 
 PublicKey _who(int n) => PublicKey(List.filled(32, n));
 
+class _Store extends MeshStore {
+  _Store(super.db);
+
+  /// Runs once, just after a message is marked as about to go out.
+  Future<void> Function()? whenPending;
+
+  @override
+  Future<void> markPending(int id) async {
+    await super.markPending(id);
+    final then = whenPending;
+    whenPending = null;
+    await then?.call();
+  }
+}
+
 /// A connected radio with ten contacts, on a clock the test moves. Every try
 /// has a confirmation code of its own.
 class _Rig {
@@ -39,7 +54,7 @@ class _Rig {
       }
       return answer(frame);
     };
-    store = MeshStore(this.db);
+    store = _Store(this.db);
     sync = MeshSync(RadioSession(link), store);
     sync.errors.listen(errors.add);
     settle(sync.start(now: _now).then((r) => key = r.key));
@@ -49,7 +64,7 @@ class _Rig {
   final MeshDatabase db;
   final link = FakeRadioLink();
   late final ScriptedRadio radio;
-  late final MeshStore store;
+  late final _Store store;
   late final MeshSync sync;
   late final String key;
   final tries = <({int to, String text, int ack})>[];
@@ -201,6 +216,20 @@ void main() {
         rig.confirm('one');
         rig.wait(200);
         expect(rig.texts, ['one']);
+      });
+    });
+
+    test('one stopped while it is being taken up stays stopped', () {
+      _run((rig) {
+        final one = rig.send(1, 'one');
+        rig.settle(rig.sync.stopTrying(one));
+        final tries = rig.tries.length;
+        rig.store.whenPending = () => rig.sync.stopTrying(one);
+        rig.settle(rig.sync.resend(one));
+        rig.wait(200);
+        expect(rig.sync.retrying, isEmpty);
+        expect(rig.status(one), MessageStatus.failed);
+        expect(rig.tries.length, tries);
       });
     });
 

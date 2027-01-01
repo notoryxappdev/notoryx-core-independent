@@ -878,6 +878,11 @@ class MeshSync {
         rethrow;
       }
       if (onlyIf != null && !onlyIf()) return _leave(job);
+      if (_outbox[job.id] != job) {
+        // Given up on, or cut off, in that moment.
+        if (_stopped) throw const RadioDisconnected();
+        return;
+      }
       return _begin(job);
     }
     job.pending = !job.waitIfGone;
@@ -1027,7 +1032,12 @@ class MeshSync {
   Future<void> _begin(_DirectSend job) async {
     _outbox[job.id] = job;
     _notifyRetrying();
-    job.plan(await _tries(), await _routeTo(job.to));
+    try {
+      job.plan(await _tries(), await _routeTo(job.to));
+    } on Object {
+      await _fail(job);
+      rethrow;
+    }
     if (_outbox[job.id] != job) {
       // The radio went meanwhile, and [stop] has said so on the message. It
       // never went out, so nobody may take it for sent.

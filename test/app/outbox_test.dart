@@ -96,6 +96,29 @@ void main() {
     }
   });
 
+  test('a call for help goes before all others', () async {
+    await write('one');
+    await write('two', thread: alice);
+    await write('SOS I am hurt');
+    final (radio, _, _) = await connect();
+    expect(radio.sentTexts.first, 'SOS I am hurt');
+    expect(radio.sentTexts.toSet(), {'one', 'two', 'SOS I am hurt'});
+  });
+
+  test('one to somebody at a time, which holds up no post', () async {
+    final first = await write('one', thread: alice);
+    final second = await write('two', thread: alice);
+    await write('a post');
+    final (radio, sync, _) = await connect();
+    expect(radio.sentTexts, ['one', 'a post']);
+    expect(sync.queued, {second});
+    expect((await state(second)).status, MessageStatus.waiting);
+    await sync.stopTrying(first);
+    await pumpEventQueue(times: 200);
+    expect(radio.sentTexts, ['one', 'a post', 'two']);
+    expect(sync.queued, isEmpty);
+  });
+
   test('one written just as the radio is back goes too', () async {
     final (radio, _, _) = await connect();
     await write('late');
