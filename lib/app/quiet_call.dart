@@ -565,9 +565,13 @@ class QuietCalls extends Notifier<QuietState> {
       await ref.read(safetyProvider.future);
       final safety = ref.read(safetyProvider.notifier);
       if (call.use == SecondPinUse.sos) {
-        // One that was answered earlier would go out once and then stop.
-        await safety.reopenSos();
-        await safety.sendSos();
+        // One that already repeats goes on as it is. One that was answered
+        // earlier starts to repeat again.
+        final going = ref.read(safetyProvider).value?.sosRepeating ?? false;
+        if (!going) {
+          await safety.reopenSos();
+          await safety.sendSos();
+        }
       } else {
         await safety.sendHelpOnce(call.text);
       }
@@ -576,9 +580,8 @@ class QuietCalls extends Notifier<QuietState> {
       if (now != null && now.phase == QuietPhase.waiting) {
         _put(now.copyWith(phase: QuietPhase.sent));
       }
-    } on Object catch (e) {
-      if (!ref.mounted) return;
-      ref.read(connectionLogProvider).add('call: $e');
+    } on Object {
+      // Tried again below. It is written in no log.
     } finally {
       _sending = false;
       if (ref.mounted && state.call?.phase == QuietPhase.waiting) {

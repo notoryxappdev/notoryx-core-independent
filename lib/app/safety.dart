@@ -1079,6 +1079,11 @@ class Safety extends AsyncNotifier<SafetyState> {
       } on RadioRequestException catch (e) {
         firstError ??= e;
         sends.add((thread: thread, messageId: null));
+      } on ArgumentError catch (e) {
+        // This channel is gone, or its name leaves no room. The others must
+        // still hear it.
+        firstError ??= e;
+        sends.add((thread: thread, messageId: null));
       }
     }
     if (sends.every((s) => s.messageId == null)) throw firstError!;
