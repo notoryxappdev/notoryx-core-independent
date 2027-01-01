@@ -282,6 +282,10 @@ int fleetHistoryCap(int count) => count <= 0
 const _listSetting = 'fleet_v1:list';
 String _historySetting(String key) => 'fleet_v1:h:$key';
 
+/// Setting key prefix for what a station told about a repeater, see
+/// fleet_station.dart.
+const fleetStationPrefix = 'fleet_v1:s:';
+
 List<FleetRepeater> _decodeList(String? raw) {
   if (raw == null) return const [];
   Object? stored;
@@ -370,6 +374,7 @@ class FleetStore {
       return list.isEmpty ? null : _encodeList(list);
     });
     await _store.removeSetting(_historySetting(key));
+    await _store.removeSetting('$fleetStationPrefix$key');
   }
 
   /// Stores what [key] last reported. Does nothing once it's off the list.

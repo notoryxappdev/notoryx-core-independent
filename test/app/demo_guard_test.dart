@@ -304,6 +304,10 @@ const _known = <String, (int, _How)>{
     1,
     _Replaced('reportFileSaverProvider'),
   ),
+  'app/fleet_station.dart#stationClientProvider': (
+    1,
+    _Replaced('stationClientProvider'),
+  ),
   'app/rule_web.dart#ruleWebClientProvider': (
     1,
     _Replaced('ruleWebClientProvider'),

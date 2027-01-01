@@ -101,6 +101,12 @@ final internetUses = <InternetUse>[
     text: (l) => l.cmsgPrivAsk,
   ),
   InternetUse(
+    'fleet-station',
+    InternetWhen.onRequest,
+    title: (l) => l.grepStationTitle,
+    text: (l) => l.grepStationPrivacy,
+  ),
+  InternetUse(
     'gifs',
     InternetWhen.switchedOn,
     hosts: const ['i.giphy.com', 'giphy.com'],

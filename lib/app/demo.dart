@@ -36,6 +36,7 @@ import 'deep_link_handler.dart';
 import 'demo_mode.dart';
 import 'elevation.dart';
 import 'field_stats.dart' show statsFileSaverProvider;
+import 'fleet_station.dart' show stationClientProvider;
 import 'fleet_radio.dart';
 import 'grid.dart';
 import 'keep_alive.dart';
@@ -273,6 +274,7 @@ List<Override> demoOverrides(
   trailClientProvider.overrideWithValue(_noInternet),
   analyzerClientProvider.overrideWithValue(_noInternet),
   ruleWebClientProvider.overrideWithValue(_noInternet),
+  stationClientProvider.overrideWithValue(_noInternet),
   mapAreaClientProvider.overrideWithValue(_noInternet),
   coveragePostProvider.overrideWithValue(
     (_, _, _) async => (status: 503, body: ''),
