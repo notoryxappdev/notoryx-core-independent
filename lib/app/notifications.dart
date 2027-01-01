@@ -436,7 +436,8 @@ String _withEarlier(
 
 /// How Android lays a notification out. With [spoken] it is a conversation,
 /// the only kind a car takes; without, it is plain text that stays on the
-/// phone. Both show the [earlier] messages too. In a group the [title] names the chat, and otherwise the sender.
+/// phone. Both show the [earlier] messages too. In a group the [title] names
+/// the chat, and otherwise the sender.
 StyleInformation androidStyle({
   required String title,
   required String body,
@@ -856,13 +857,18 @@ class _MessageAlerts {
     final unread = await _store.stillUnread(ids);
     if (unread.isEmpty) return;
     _busy.told(channel, unread.map((m) => m.id));
+    // One that came since may have alerted by itself, and stays the newest.
+    final told = _ref
+        .read(chatNoticesProvider)
+        .add(channel, unread.map((m) => m.id), mention: false);
+    final newest = (await _store.stillUnread(told)).lastOrNull;
+    if (newest == null) return;
     final all = await _store.watchUnreadCounts(channel.radioKey).first;
     await _show(
-      unread.last,
+      newest,
       shows: choices.shows,
       // The chat has one notification, so it speaks for all that is unread.
       count: all[channel.thread] ?? unread.length,
-      counted: unread.map((m) => m.id),
     );
   }
 
@@ -873,18 +879,43 @@ class _MessageAlerts {
       _ref.read(openThreadProvider) == chat.thread &&
       _ref.read(radioKeyProvider) == chat.radioKey;
 
+  /// The last notification of an ordinary post.
+  Future<void> _turn = Future.value();
+
+  /// Shows [message] as [_tell] does. Posts go one after the other, so that
+  /// a chat's notification ends up with the newest. A call for help waits
+  /// for none of them.
+  Future<void> _show(
+    Message message, {
+    required AlertShows shows,
+    bool mentioned = false,
+    int? count,
+    String? note,
+  }) {
+    Future<void> tell() => _tell(
+      message,
+      shows: shows,
+      mentioned: mentioned,
+      count: count,
+      note: note,
+    );
+    if (isCallForHelp(message.body)) return tell();
+    final mine = _turn.then((_) => tell());
+    _turn = mine.catchError((Object _) {});
+    return mine;
+  }
+
   /// What the chat's notification told about before [message] and is still
-  /// unread, oldest first. Adds it, or the posts [counted], to that.
+  /// unread, oldest first. Adds it to that.
   Future<List<Message>> _earlier(
-    Message message,
-    Iterable<int>? counted, {
+    Message message, {
     required bool mention,
   }) async {
     final told = _ref
         .read(chatNoticesProvider)
         .add(
           (radioKey: message.radioKey, thread: message.thread),
-          counted ?? [message.id],
+          [message.id],
           mention: mention,
         );
     final unread = await _store.stillUnread(told);
@@ -895,16 +926,14 @@ class _MessageAlerts {
   }
 
   /// Shows [message] or, given a [count], that many posts of which it's the
-  /// newest and [counted] are new here. It takes the place of the chat's last
-  /// notification and lists what that said, but a call for help always has
-  /// one of its own. A [note] goes on a line of its own. It [shows] what the person
-  /// chose, but a call for help always says what it needs.
-  Future<void> _show(
+  /// newest. It takes the place of the chat's last notification and lists
+  /// what that said, but a call for help always has one of its own. A [note] goes on a line of its own. It [shows] what the
+  /// person chose, but a call for help always says what it needs.
+  Future<void> _tell(
     Message message, {
     required AlertShows shows,
-    bool mentioned = false,
+    required bool mentioned,
     int? count,
-    Iterable<int>? counted,
     String? note,
   }) async {
     final chat = await chatLinkFor(_store, message.radioKey, message.thread);
@@ -923,7 +952,7 @@ class _MessageAlerts {
         : text;
     final earlier = isCall
         ? const <Message>[]
-        : await _earlier(message, counted, mention: mentioned);
+        : await _earlier(message, mention: mentioned);
     await _ref
         .read(messageNotifierProvider)
         .show(

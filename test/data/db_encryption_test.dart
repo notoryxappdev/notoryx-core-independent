@@ -100,7 +100,10 @@ void main() {
     await encryptDatabase(db, file, keys);
     await db.close();
     keys.broken = true;
-    await expectLater(prepareDatabase(file, keys), throwsA(anything));
+    await expectLater(
+      prepareDatabase(file, keys),
+      throwsA(isA<DbKeyUnavailable>()),
+    );
     expect(file.existsSync(), isTrue);
   });
 

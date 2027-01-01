@@ -86,6 +86,14 @@ final class _Harmless extends _How {
 /// Every place that reaches out: file#declaration, how often, and how the
 /// demo stays clear of it.
 const _known = <String, (int, _How)>{
+  'app/bluetooth_switch.dart#bluetoothSwitchProvider': (
+    2,
+    _Replaced('bluetoothSwitchProvider'),
+  ),
+  'app/icon_badge.dart#iconBadgeSetterProvider': (
+    1,
+    _Replaced('iconBadgeSetterProvider'),
+  ),
   'app/analyzer_server.dart#analyzerClientProvider': (
     1,
     _Replaced('analyzerClientProvider'),
@@ -294,6 +302,10 @@ const _known = <String, (int, _How)>{
     1,
     _Harmless('only looks whether notifications are allowed'),
   ),
+  'app/notifications.dart#notificationSettingsProvider': (
+    1,
+    _Replaced('notificationSettingsProvider'),
+  ),
   'app/observer_reach.dart#ReachNotifier': (1, _ChecksItself()),
   'app/places_io.dart#placesFilePickerProvider': (
     1,
@@ -399,7 +411,11 @@ const _known = <String, (int, _How)>{
     _Replaced('radioConnectorProvider'),
   ),
   'radio/link/usb_radio_ports.dart#UsbRadioPorts': (
-    2,
+    3,
+    _Replaced('radioConnectorProvider'),
+  ),
+  'radio/link/usb_radio_ports.dart#linuxUsbIdentity': (
+    3,
     _Replaced('radioConnectorProvider'),
   ),
   'radio/link/usb_radio_ports.dart#_AndroidUsbChannel': (

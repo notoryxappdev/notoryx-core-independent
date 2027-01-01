@@ -70,9 +70,9 @@ void main() {
         () => openBackup(List.filled(100, 0), 'x'),
         throwsA(
           isA<BackupException>().having(
-            (e) => e.message,
-            'message',
-            contains('isn’t a NOTORYX backup'),
+            (e) => e.problem,
+            'problem',
+            BackupProblem.notBackup,
           ),
         ),
       );
@@ -294,9 +294,9 @@ void main() {
         () => readPayload(payload, currentSchema: 1),
         throwsA(
           isA<BackupException>().having(
-            (e) => e.message,
-            'message',
-            contains('newer version'),
+            (e) => e.problem,
+            'problem',
+            BackupProblem.newerVersion,
           ),
         ),
       );

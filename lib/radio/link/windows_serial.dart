@@ -125,15 +125,27 @@ List<String> windowsComPorts() {
   );
 }
 
-/// A COM port on Windows, looked after in an isolate of its own so that a
-/// slow port never holds up the app. Null when it can't be opened: it is
-/// gone, or another program has it.
-Future<SerialByteChannel?> openWindowsPort(String name, int baudRate) async {
+/// Where an isolate that looks after a port tells of it, the port's name and
+/// how fast it is.
+typedef PortStart = (SendPort app, String name, int baudRate);
+
+/// A COM port on Windows. Null when it can't be opened: it is gone, or
+/// another program has it.
+Future<SerialByteChannel?> openWindowsPort(String name, int baudRate) =>
+    openInIsolate(_work, name, baudRate);
+
+/// Opens a port by [work], in an isolate of its own so that a slow port
+/// never holds up the app. Null when [work] ends without a port.
+Future<SerialByteChannel?> openInIsolate(
+  void Function(PortStart start) work,
+  String name,
+  int baudRate,
+) async {
   final messages = ReceivePort();
   final events = messages.asBroadcastStream();
   final first = events.first;
   try {
-    await Isolate.spawn(_work, (
+    await Isolate.spawn(work, (
       messages.sendPort,
       name,
       baudRate,
@@ -218,7 +230,7 @@ final class SerialWriteFailed implements Exception {
   String toString() => 'The serial port did not take the data';
 }
 
-void _work((SendPort, String, int) start) {
+void _work(PortStart start) {
   final (app, name, baudRate) = start;
   final OpenSerialPort? port;
   try {

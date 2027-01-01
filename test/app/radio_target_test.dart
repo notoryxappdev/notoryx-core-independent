@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/radio_connector.dart';
+import 'package:notoryx_core/app/radios.dart';
+import 'package:notoryx_core/radio/radio.dart';
 
 void main() {
   test('targets round-trip through JSON', () {
@@ -19,6 +21,31 @@ void main() {
     expect(
       (usb.id, usb.label, usb.port),
       ('/dev/bus/usb/001/002', 'RAK', null),
+    );
+  });
+
+  test('a USB radio is remembered by what it is', () {
+    const identity = UsbIdentity(maker: 9114, product: 32809, serial: 'AB');
+    const saved = UsbTarget.saved(id: 'a', label: 'RAK', identity: identity);
+    final usb = RadioTarget.fromJson(saved.toJson()) as UsbTarget;
+    expect(usb.identity, identity);
+    expect(
+      sameTarget(
+        usb,
+        const UsbTarget.saved(id: 'b', label: 'RAK', identity: identity),
+      ),
+      isTrue,
+    );
+    expect(
+      sameTarget(
+        usb,
+        const UsbTarget.saved(
+          id: 'a',
+          label: 'RAK',
+          identity: UsbIdentity(maker: 9114, product: 32809, serial: 'CD'),
+        ),
+      ),
+      isFalse,
     );
   });
 

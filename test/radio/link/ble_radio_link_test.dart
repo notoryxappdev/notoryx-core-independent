@@ -311,7 +311,7 @@ void main() {
       );
       await pumpEventQueue();
       expect(errors.single, isA<BluetoothUnavailable>());
-      expect('${errors.single}', contains('Privacy & Security'));
+      expect('${errors.single}', BluetoothUnavailable.notAllowed);
       expect(done, isTrue);
       expect(ble.lastScanFilter, isNull, reason: 'no scan was started');
     },
