@@ -14,6 +14,7 @@ import '../l10n/l10n.dart';
 import '../radio/radio.dart';
 import '../theme/core_palette.dart';
 import 'flood_confirm.dart';
+import 'manage_actions.dart' show sendAdvertAcrossMesh;
 import 'passed_on_view.dart';
 import 'path_map_screen.dart' show MessagePathScreen;
 import 'route_screen.dart';
@@ -132,25 +133,19 @@ Future<void> showDeliveryHelp(
     messenger.showSnackBar(SnackBar(content: Text(l10n.grepNowAutomatic)));
     return;
   }
-  final reset = choice == _Choice.resetRoute;
-  if (reset && !await confirmFlood(context, contact!.name)) return;
+  if (choice == _Choice.advertise) return sendAdvertAcrossMesh(context, ref);
+  if (!await confirmFlood(context, contact!.name)) return;
   final state = ref.read(connectionProvider);
   if (state is! Connected) return;
   String said;
   try {
-    if (reset) {
-      await state.sync.resetRoute(
-        PublicKey.fromHex(contact!.publicKey),
-        letGo: true,
-      );
-    } else {
-      await state.sync.sendAdvert(flood: true);
-    }
-    said = reset
-        ? l10n.routeResetTheNextMessageFloods
-        : l10n.advertSentAcrossMesh;
+    await state.sync.resetRoute(
+      PublicKey.fromHex(contact.publicKey),
+      letGo: true,
+    );
+    said = l10n.routeResetTheNextMessageFloods;
   } on RadioRequestException {
-    said = reset ? l10n.theRadioCouldNotResetThe : l10n.theRadioCouldNotSendIt;
+    said = l10n.theRadioCouldNotResetThe;
   }
   messenger.showSnackBar(SnackBar(content: Text(said)));
 }
