@@ -425,10 +425,6 @@ class QuietCalls extends Notifier<QuietState> {
       _follow(now);
     });
     _follow(ref.read(connectionProvider));
-    // When the next round of an SOS is due.
-    ref.listen(safetyProvider, (_, _) {
-      if (state.call != null) _plan();
-    });
     // Without the second PIN there is nothing it could do.
     ref.listen(appPinProvider, (_, pins) {
       if (pins is AsyncData<PinSetup> &&
@@ -564,6 +560,12 @@ class QuietCalls extends Notifier<QuietState> {
         // the timers slept through.
         ? connection.sync.session.received.listen((_) => catchUp())
         : null;
+  }
+
+  /// Something about the SOS changed, such as when its next round is due.
+  /// [sosWatchdogProvider] says so: listening from here would go in circles.
+  void sosChanged() {
+    if (state.call != null) _plan();
   }
 
   /// Does now what was due while the phone slept and no timer ran.

@@ -1485,7 +1485,12 @@ final sosWatchdogProvider = Provider<void>((ref) {
   followConnection(ref.read(connectionProvider));
   ref.listen(connectionProvider, (_, next) => followConnection(next));
   followSafety(ref.read(safetyProvider).value);
-  ref.listen(safetyProvider, (_, next) => followSafety(next.value));
+  ref.listen(safetyProvider, (_, next) {
+    followSafety(next.value);
+    if (ref.exists(quietCallProvider)) {
+      ref.read(quietCallProvider.notifier).sosChanged();
+    }
+  });
 });
 
 /// When someone last wrote in [thread] themself, or null for never. Leaves

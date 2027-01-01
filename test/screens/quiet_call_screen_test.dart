@@ -479,6 +479,56 @@ void main() {
       await app.close();
     });
 
+    testWidgets('the report says when it is being sent, and who is left', (
+      tester,
+    ) async {
+      final app = await open(
+        tester,
+        home: const Card(child: QuietReportCard()),
+      );
+      final quiet = containerOf(tester).read(quietCallProvider.notifier);
+      Future<void> show(
+        QuietSending sending, {
+        QuietPhase phase = QuietPhase.waiting,
+        List<String>? left,
+      }) async {
+        quiet.state = QuietState(
+          loaded: true,
+          sending: sending,
+          call: QuietCall(
+            use: SecondPinUse.message,
+            at: app.now,
+            openedAt: app.now,
+            phase: phase,
+            left: left,
+            people: const [
+              (name: '#trail', thread: 'c:1', secret: null),
+              (name: 'Sam', thread: 'd:01', secret: null),
+            ],
+          ),
+        );
+        await app.settle();
+      }
+
+      bool canStop() =>
+          tester.widget<OutlinedButton>(k('hpin-dismiss')).onPressed != null;
+
+      await show(QuietSending.no);
+      expect(find.text('It is being sent now.'), findsNothing);
+      await show(QuietSending.preparing);
+      expect(find.text('It is being sent now.'), findsOneWidget);
+      expect(canStop(), isTrue);
+      await show(QuietSending.out);
+      expect(find.text('It is being sent now.'), findsOneWidget);
+      expect(canStop(), isFalse);
+      await show(QuietSending.no, phase: QuietPhase.sent, left: ['d:01']);
+      expect(find.textContaining('Not sent yet to: Sam.'), findsOneWidget);
+      expect(canStop(), isTrue);
+      await show(QuietSending.no, phase: QuietPhase.sent, left: []);
+      expect(find.textContaining('Not sent yet to'), findsNothing);
+      await app.close();
+    });
+
     testWidgets('practice says until when, and can be ended', (tester) async {
       final app = await open(tester, home: const QuietCallScreen());
       await app.run(
