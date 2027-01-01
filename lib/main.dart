@@ -37,6 +37,7 @@ import 'app/network_stats_sharing.dart';
 import 'app/network_scan.dart';
 import 'app/weather_warnings.dart';
 import 'app/repeater_changes.dart';
+import 'app/repeater_clock.dart';
 import 'app/updates.dart';
 import 'app/zone_alerts.dart';
 import 'app/mesh_alerts.dart';
@@ -224,6 +225,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(keepAliveWatcherProvider, (_, _) {});
     ref.listen(radiosProvider, (_, _) {});
     ref.listen(packetLogProvider, (_, _) {});
+    ref.listen(repeaterClocksProvider, (_, _) {});
     ref.listen(signalStatsProvider, (_, _) {});
     ref.listen(selfTelemetrySamplerProvider, (_, _) {});
     ref.listen(radioStatsSamplerProvider, (_, _) {});

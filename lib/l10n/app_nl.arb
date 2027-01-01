@@ -4558,5 +4558,11 @@
   "newsRoutes": "Een vaste route per contact, een regio per repeater en een beter pakketlogboek",
   "newsWeather": "Meer botopdrachten, en weerwaarschuwingen voor de VS als je ze aanzet",
   "gshrTrackPausedLost": "Gepauzeerd tot deze radio weer verbonden is.",
-  "gshrTrackPausedGps": "Gepauzeerd tot de gps van de radio weer aan staat."
+  "gshrTrackPausedGps": "Gepauzeerd tot de gps van de radio weer aan staat.",
+  "tclkClock": "Klok",
+  "tclkNotKnown": "Niet bekend",
+  "tclkAsking": "Wordt opgevraagd…",
+  "tclkAsk": "Tijd opvragen",
+  "tclkAhead": "Loopt {time} voor",
+  "tclkBehind": "Loopt {time} achter"
 }

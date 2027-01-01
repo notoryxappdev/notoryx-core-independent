@@ -4558,5 +4558,11 @@
   "newsRoutes": "Une route fixe par contact, une région par répéteur et un meilleur journal des paquets",
   "newsWeather": "Plus de commandes de bot et les alertes météo des États-Unis si vous les activez",
   "gshrTrackPausedLost": "En pause jusqu’à ce que cette radio soit de nouveau connectée.",
-  "gshrTrackPausedGps": "En pause jusqu’à ce que le GPS de la radio soit rallumé."
+  "gshrTrackPausedGps": "En pause jusqu’à ce que le GPS de la radio soit rallumé.",
+  "tclkClock": "Horloge",
+  "tclkNotKnown": "Inconnue",
+  "tclkAsking": "Demande en cours…",
+  "tclkAsk": "Demander l’heure",
+  "tclkAhead": "En avance de {time}",
+  "tclkBehind": "En retard de {time}"
 }

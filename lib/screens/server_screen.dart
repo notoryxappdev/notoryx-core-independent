@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,6 +8,7 @@ import 'repeater_region_switches_card.dart';
 
 import '../app/connection.dart';
 import '../app/console_help.dart';
+import '../app/repeater_clock.dart';
 import '../app/repeater_command_line.dart';
 import '../app/repeater_logins.dart';
 import '../app/repeater_report.dart';
@@ -21,6 +24,7 @@ import 'node_details.dart';
 import 'path_filter_sheet.dart';
 import 'ping_card.dart';
 import 'repeater_settings_screen.dart';
+import 'repeater_clock_row.dart';
 import 'repeater_login_card.dart';
 import 'repeater_report_card.dart';
 import 'repeater_tools.dart';
@@ -52,6 +56,20 @@ class _ServerScreenState extends ConsumerState<ServerScreen> {
 
   PublicKey get _key => PublicKey.fromHex(widget.node.publicKey);
   bool get _isRoom => widget.node.type == NodeType.room;
+
+  @override
+  void initState() {
+    super.initState();
+    // Once for each time the page opens, and only when the time isn't known.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        ref
+            .read(clockWorkProvider(widget.node.publicKey).notifier)
+            .askOnOpening(),
+      );
+    });
+  }
 
   @override
   void dispose() {
@@ -234,6 +252,11 @@ class _ServerScreenState extends ConsumerState<ServerScreen> {
                     onAction: _refreshStatus,
                   ),
                   if (_statusNote case final note?) Text(note),
+                  if (radioKey != null)
+                    RepeaterClockRow(
+                      radioKey: radioKey,
+                      publicKey: widget.node.publicKey,
+                    ),
                   if (_status case final s?) ..._statusRows(s),
                 ],
               ),

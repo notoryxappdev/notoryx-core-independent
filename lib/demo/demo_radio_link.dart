@@ -1241,7 +1241,7 @@ final class DemoRadioLink implements RadioLink {
       if (command.startsWith('time ')) return 'OK - clock set';
       return switch (command) {
         'ver' => _firmware,
-        'clock' => _now().toUtc().toIso8601String(),
+        'clock' => _clockText(_now().toUtc()),
         'advert' || 'advert.zerohop' => 'OK - Advert sent',
         'region' => '* F\n demo^ F',
         'region list allowed' => '*,demo',
@@ -1253,4 +1253,10 @@ final class DemoRadioLink implements RadioLink {
     if (command == 'reboot') return null;
     return '$mark${answer()}';
   }
+}
+
+/// [time] the way a repeater writes it.
+String _clockText(DateTime time) {
+  final clock = [time.hour, time.minute].map((n) => '$n'.padLeft(2, '0'));
+  return '${clock.join(':')} - ${time.day}/${time.month}/${time.year} UTC';
 }

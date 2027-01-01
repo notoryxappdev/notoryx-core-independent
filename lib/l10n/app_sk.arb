@@ -4558,5 +4558,11 @@
   "newsRoutes": "Stála trasa pre kontakt, región pre každý opakovač a lepší záznam paketov",
   "newsWeather": "Viac príkazov bota a výstrahy počasia pre USA, ak ich zapnete",
   "gshrTrackPausedLost": "Pozastavené, kým sa toto rádio znova nepripojí.",
-  "gshrTrackPausedGps": "Pozastavené, kým sa GPS rádia znova nezapne."
+  "gshrTrackPausedGps": "Pozastavené, kým sa GPS rádia znova nezapne.",
+  "tclkClock": "Hodiny",
+  "tclkNotKnown": "Neznáme",
+  "tclkAsking": "Zisťuje sa…",
+  "tclkAsk": "Zistiť čas",
+  "tclkAhead": "Idú dopredu o {time}",
+  "tclkBehind": "Meškajú o {time}"
 }

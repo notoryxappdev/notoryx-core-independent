@@ -4558,5 +4558,11 @@
   "newsRoutes": "为联系人固定路线、为每个中继器设置区域，数据包日志也更好用",
   "newsWeather": "更多机器人命令，开启后还有美国天气警报",
   "gshrTrackPausedLost": "已暂停，直到这台电台重新连接。",
-  "gshrTrackPausedGps": "已暂停，直到电台的 GPS 再次打开。"
+  "gshrTrackPausedGps": "已暂停，直到电台的 GPS 再次打开。",
+  "tclkClock": "时钟",
+  "tclkNotKnown": "未知",
+  "tclkAsking": "正在询问…",
+  "tclkAsk": "询问时间",
+  "tclkAhead": "快 {time}",
+  "tclkBehind": "慢 {time}"
 }
