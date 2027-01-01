@@ -269,7 +269,8 @@ Future<Map<String, List<String>>> sosCarriers(
 }
 
 /// Remembers that the radio [radioKey] sends the SOS to its chats [threads],
-/// or without [repeats] only that they have to hear when it is over. Never throws, as the SOS itself matters more.
+/// or without [repeats] only that they have to hear when it is over. Never
+/// throws, as the SOS itself matters more.
 Future<void> noteSosCarrier(
   Ref ref,
   String radioKey,

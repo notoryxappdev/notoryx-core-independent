@@ -119,22 +119,15 @@ void main() {
   testWidgets('what matters is at the top, and the star is one tap', (
     tester,
   ) async {
-    String? copied;
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async {
-        if (call.method == 'Clipboard.setData') {
-          copied = (call.arguments as Map)['text'] as String;
-        }
-        return null;
-      },
-    );
-    addTearDown(
-      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        null,
-      ),
-    );
+    final asked = <MethodCall>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    void listen(Future<Object?>? Function(MethodCall)? to) =>
+        messenger.setMockMethodCallHandler(SystemChannels.platform, to);
+    listen((call) async {
+      asked.add(call);
+      return null;
+    });
+    addTearDown(() => listen(null));
     final app = await open(tester);
     expect(find.text('Bo'), findsOneWidget);
     expect(find.text('Person · No route yet (messages flood)'), findsOneWidget);
@@ -144,7 +137,8 @@ void main() {
     expect(find.text('Trace route'), findsNothing, reason: 'no route yet');
 
     await app.tap(keyed('node-copy-key'));
-    expect(copied, _key(2));
+    final copies = asked.where((c) => c.method == 'Clipboard.setData');
+    expect(copies.single.arguments, {'text': _key(2)});
     await app.tap(keyed('node-star'));
     expect(await flags(app), 1);
     expect(
