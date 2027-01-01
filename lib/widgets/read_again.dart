@@ -25,6 +25,7 @@ class ReadAgain extends ConsumerWidget {
     final sos = ref.watch(
       safetyProvider.select((s) => s.value?.sosActive ?? false),
     );
+    final scrolling = ScrollConfiguration.of(context);
     return RefreshIndicator(
       // Always there, so what the list was showing isn't lost when the
       // radio comes and goes.
@@ -42,7 +43,15 @@ class ReadAgain extends ConsumerWidget {
           }
         }
       },
-      child: child,
+      // A list shorter than the page has to give way to the pull too.
+      child: ScrollConfiguration(
+        behavior: scrolling.copyWith(
+          physics: AlwaysScrollableScrollPhysics(
+            parent: scrolling.getScrollPhysics(context),
+          ),
+        ),
+        child: child,
+      ),
     );
   }
 }

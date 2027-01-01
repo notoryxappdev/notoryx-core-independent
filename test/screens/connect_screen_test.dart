@@ -62,6 +62,12 @@ void main() {
       _radio('11223344', 'Base', DateTime(2026, 11, 26)),
       _radio('55667788', 'Field', DateTime(2026, 11, 2)),
     ]);
+    await tester.scrollUntilVisible(
+      find.text('Read chats, contacts and the map, no radio'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump();
     expect(
       find.text('Radio aabbccdd · last connected Dec 15, 2026'),
       findsOneWidget,

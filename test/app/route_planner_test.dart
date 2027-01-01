@@ -78,7 +78,7 @@ void main() {
       c,
       you: 'You',
       name: name,
-      trace: trace([5, -3, -2], 6),
+      trace: trace([5, -7, -2], 6),
     );
     expect(
       [for (final l in legs) '${l.from}>${l.to}'],
@@ -86,7 +86,7 @@ void main() {
     );
     expect(
       [for (final l in legs) (l.out, l.back)],
-      [(5.0, 6.0), (-3.0, -2.0), (null, null)],
+      [(5.0, 6.0), (-7.0, -2.0), (null, null)],
     );
     expect(legs[1].quality, LinkQuality.fair);
     expect(legs[2].quality, LinkQuality.unknown);

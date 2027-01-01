@@ -297,6 +297,15 @@ class _MapTabState extends ConsumerState<MapTab> {
     );
   }
 
+  /// Keeps the nodes clear of the chips and the count over the map, where
+  /// it is high enough for that.
+  static EdgeInsets _fitPadding(double height) => EdgeInsets.fromLTRB(
+    48,
+    math.min(128, height / 4),
+    96,
+    math.min(56, height / 8),
+  );
+
   void _fitAll(List<LatLng> points) {
     if (points.length == 1) {
       _map.move(points.single, 13);
@@ -305,7 +314,7 @@ class _MapTabState extends ConsumerState<MapTab> {
     _map.fitCamera(
       CameraFit.coordinates(
         coordinates: points,
-        padding: const EdgeInsets.fromLTRB(48, 48, 96, 48),
+        padding: _fitPadding(_map.camera.nonRotatedSize.height),
         maxZoom: 15,
       ),
     );
@@ -566,7 +575,11 @@ class _MapTabState extends ConsumerState<MapTab> {
     }
 
     final left = _place.last;
-    final picked = _picked;
+    // With what is known now, as the card can stay open for long.
+    final picked = _picked == null
+        ? null
+        : nodes.where((n) => n.publicKey == _picked!.publicKey).firstOrNull ??
+              _picked;
     // Above the traffic card, once it is known how tall that is.
     final zoomBottom = traffic.on
         ? _trafficCardMargin + (_trafficCardHeight ?? _trafficCardGuess) + 8
@@ -587,7 +600,7 @@ class _MapTabState extends ConsumerState<MapTab> {
               initialCameraFit: left == null && points.length > 1
                   ? CameraFit.coordinates(
                       coordinates: points,
-                      padding: const EdgeInsets.all(48),
+                      padding: _fitPadding(room.maxHeight),
                       maxZoom: 13,
                     )
                   : null,
@@ -623,7 +636,8 @@ class _MapTabState extends ConsumerState<MapTab> {
                   // the bottom, when it's on) sit over the map.
                   covered: EdgeInsets.fromLTRB(
                     8,
-                    8,
+                    // The chips, where the map is high enough to spare it.
+                    room.maxHeight < 400 ? 8 : 56,
                     _toolbarRoom,
                     traffic.on
                         ? _trafficCardMargin +
@@ -1251,7 +1265,7 @@ class _ToolFace extends StatelessWidget {
     this.words = true,
   });
 
-  /// Whether the label stands under the icon. It is always the tooltip.
+  /// Whether the label stands under the icon. The tooltip says it either way.
   final bool words;
 
   final IconData icon;

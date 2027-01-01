@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/connection.dart';
+import 'package:notoryx_core/app/tools_shown.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/l10n/l10n.dart';
 import 'package:notoryx_core/screens/tools_screen.dart';
@@ -49,6 +50,11 @@ void main() {
     expect(update.needsRadio, isTrue);
   });
 
+  test('every common tool exists', () {
+    final ids = {for (final t in allTools) t.id};
+    expect(commonTools.difference(ids), isEmpty);
+  });
+
   testWidgets('searches, and greys out radio tools with no radio', (
     tester,
   ) async {
@@ -79,6 +85,47 @@ void main() {
     await settle();
 
     expect(find.text('All tools'), findsOneWidget);
+    expect(find.text('Messages'), findsOneWidget);
+    final settings = find.byKey(const ValueKey('tool-settings'));
+    expect(
+      tester.getTopLeft(settings).dy,
+      lessThan(tester.getTopLeft(find.text('Messages')).dy),
+      reason: 'the settings come first',
+    );
+
+    // Rare tools are behind a button, and stay out once asked for.
+    final more = find.byKey(const ValueKey('tools-show-all'));
+    await tester.scrollUntilVisible(
+      more,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump();
+    expect(
+      await tester.runAsync(() => MeshStore(db).setting('tools_show_all')),
+      isNull,
+    );
+    expect(find.textContaining('More tools ('), findsOneWidget);
+    await tester.tap(more);
+    await settle();
+    expect(
+      await tester.runAsync(() => MeshStore(db).setting('tools_show_all')),
+      '1',
+    );
+    expect(find.textContaining('More tools ('), findsNothing);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 9000));
+    await settle();
+
+    // The same field finds the settings.
+    await tester.enterText(
+      find.byKey(const ValueKey('tools-search')),
+      'hide repeated',
+    );
+    await settle();
+    expect(find.text('Hide repeated channel posts'), findsWidgets);
+    expect(find.text('No tools match'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('search-clear')));
+    await settle();
     expect(find.text('Messages'), findsOneWidget);
 
     await tester.enterText(

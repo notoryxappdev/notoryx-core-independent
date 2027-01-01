@@ -329,7 +329,8 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                   _ble.isEmpty &&
                   _scanError == null &&
                   !connecting)
-                const _SearchTips(),
+                // An error above has the way to the checks already.
+                _SearchTips(checks: error == null),
               if (_scanned || live)
                 SwitchListTile(
                   title: Text(l10n.showAllBluetoothDevices),
@@ -380,7 +381,10 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
 
 /// What to try when no radio was found.
 class _SearchTips extends StatelessWidget {
-  const _SearchTips();
+  const _SearchTips({required this.checks});
+
+  /// Whether to offer the checks for a radio that won't connect.
+  final bool checks;
 
   @override
   Widget build(BuildContext context) {
@@ -406,11 +410,12 @@ class _SearchTips extends StatelessWidget {
                 ],
               ),
             ),
-          TextButton(
-            key: const ValueKey('connect-trouble'),
-            onPressed: () => openTrouble(context, Trouble.cannotConnect),
-            child: Text(l10n.trblTitle),
-          ),
+          if (checks)
+            TextButton(
+              key: const ValueKey('connect-trouble'),
+              onPressed: () => openTrouble(context, Trouble.cannotConnect),
+              child: Text(l10n.trblTitle),
+            ),
         ],
       ),
     );
