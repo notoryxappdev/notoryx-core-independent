@@ -18,6 +18,15 @@ bool mapHolds(List<double>? bounds, LatLng at) =>
         at.longitude <= bounds[2] &&
         at.latitude <= bounds[3]);
 
+/// The least share of its tiles an area must have to count. A few missing
+/// ones don't matter.
+const _enoughOfArea = 0.9;
+
+/// Whether [area] was downloaded far enough to rely on.
+bool mostlyThere(MapArea area) =>
+    area.pack.tileCount > 0 &&
+    area.pack.tileCount >= area.wanted * _enoughOfArea;
+
 /// Tells whether a downloaded area or the map pack in use has a place, or
 /// without a place, whether there is any. Null when that can't be told.
 final offlineMapProvider = Provider<Future<bool?> Function(LatLng? at)>(
@@ -31,7 +40,8 @@ final offlineMapProvider = Provider<Future<bool?> Function(LatLng? at)>(
           ? const <MapPackInfo>[]
           : await ref.read(mapPacksProvider.future);
       final bounds = [
-        for (final a in areas) a.pack.bounds,
+        for (final a in areas)
+          if (mostlyThere(a)) a.pack.bounds,
         for (final p in packs)
           if (p.fileName == active) p.bounds,
       ];

@@ -8,6 +8,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -303,12 +304,69 @@ String warningPost(WeatherWarning w, DateTime now) => cutToBytes(
   maxWarningBytes,
 );
 
-/// Whether [body] is a post about [w] made by somebody's app or program.
-bool tellsOf(String body, WeatherWarning w, DateTime now) {
+/// Words that may stand before the name of a warning without being part of a
+/// longer name, as "Flash" is in "Flash Flood Warning".
+const _leadIns = {'a', 'an', 'the', 'new', 'nws', 'alert'};
+
+/// Whether [text], in lower case, names [event] itself and not a warning with
+/// a longer name that ends the same.
+bool _names(String text, String event) {
+  for (final found in RegExp(
+    '(?<![\\p{L}\\p{N}])${RegExp.escape(event)}(?![\\p{L}\\p{N}])',
+    unicode: true,
+  ).allMatches(text)) {
+    final word = RegExp(
+      r'([\p{L}\p{N}]+)[\s/-]+$',
+      unicode: true,
+    ).firstMatch(text.substring(0, found.start));
+    if (word == null || _leadIns.contains(word[1])) return true;
+  }
+  return false;
+}
+
+final _untilWord = RegExp(r'\b(?:until|till?|through|thru|expires?|ends?)\b');
+final _clockTime = RegExp(
+  r'\b(\d{1,2}):(\d{2})(?:\s*([ap])\.?m\b)?|\b(\d{1,2})\s*([ap])\.?m\b',
+);
+final _dayOfMonth = RegExp(
+  '\\b(${_months.join('|').toLowerCase()})[a-z]*\\.? (\\d{1,2})\\b',
+);
+
+/// Whether [text], in lower case and posted at [posted], gives the time
+/// [ends]. Null when it says no time it lasts until.
+bool? _endsAt(String text, DateTime ends, DateTime posted) {
+  final word = _untilWord.firstMatch(text);
+  if (word == null) return null;
+  final rest = text.substring(word.end);
+  final time = _clockTime.firstMatch(
+    rest.length > 40 ? rest.substring(0, 40) : rest,
+  );
+  if (time == null) return null;
+  final end = ends.toLocal();
+  final hour = int.parse(time[1] ?? time[4]!);
+  final half = time[3] ?? time[5];
+  if (int.parse(time[2] ?? '0') != end.minute) return false;
+  if (half == null
+      ? hour != end.hour
+      : hour % 12 + (half == 'p' ? 12 : 0) != end.hour) {
+    return false;
+  }
+  final day = _dayOfMonth.firstMatch(rest.substring(0, time.start));
+  if (day != null) {
+    return day[1] == _months[end.month - 1].toLowerCase() &&
+        int.parse(day[2]!) == end.day;
+  }
+  // Without a day it is the next time the clock says so.
+  return ends.difference(posted) <= const Duration(hours: 24);
+}
+
+/// Whether [body], posted at [posted], is a post about [w] made by somebody's
+/// app or program. One without a time counts only since [w] was given out.
+bool tellsOf(String body, WeatherWarning w, DateTime posted) {
   final text = body.toLowerCase();
-  return text.contains(w.event.toLowerCase()) &&
-      (isAutomated(body) ||
-          text.contains(warningTime(w.ends, now).toLowerCase()));
+  if (!_names(text, w.event.toLowerCase())) return false;
+  return _endsAt(text, w.ends, posted) ??
+      (isAutomated(body) && !posted.isBefore(w.sent));
 }
 
 /// What was told about one warning.
@@ -415,6 +473,10 @@ class WeatherWarnings extends Notifier<WarningStatus> {
 
   /// Whether the person asked for a look before it is time.
   bool _asked = false;
+
+  /// The posts the radio refused, by channel and warning: how often in a row,
+  /// and when to try again.
+  final _refused = <String, ({int times, DateTime again})>{};
 
   @override
   WarningStatus build() {
@@ -639,11 +701,22 @@ class WeatherWarnings extends Notifier<WarningStatus> {
     final told = await _told();
     final budget = ref.read(autoSendBudgetProvider);
     await budget.loaded;
+    // What failed is forgotten once its warning is over.
+    final current = {for (final w in warnings) _refusedId(picked.mark, w)};
+    _refused.removeWhere((id, _) => !current.contains(id));
     var posted = 0;
+    WarningPostProblem? problem;
     for (final w in warnings) {
       if (posted >= maxWarningsPerLook) break;
       if (told[warningKey(w)]?.posted.contains(picked.mark) ?? false) continue;
       final now = ref.read(safetyClockProvider)();
+      final id = _refusedId(picked.mark, w);
+      final refused = _refused[id];
+      if (refused != null && now.isBefore(refused.again)) {
+        // The others still get their turn.
+        problem = WarningPostProblem.notSent;
+        continue;
+      }
       // It can have moved, or gone, since the last one went out.
       final channel = await find();
       if (channel == null) return WarningPostProblem.channelGone;
@@ -652,9 +725,18 @@ class WeatherWarnings extends Notifier<WarningStatus> {
         await _remember(w, posted: picked.mark);
         continue;
       }
-      final text = warningPost(w, now);
+      // A long radio name leaves less room in a channel.
+      final text = await shortenedToFit(
+        store,
+        thread,
+        warningPost(w, now),
+        (text) => text,
+        radioKey: radioKey,
+        // As it is called now.
+        radioName: (connection.sync.radio ?? connection.radio).self.name,
+      );
       // Nothing from a server may pass for a person in trouble.
-      if (isCallForHelp(text)) continue;
+      if (text == null || isCallForHelp(text)) continue;
       if (await _held() || connection.sync.session.isClosed) return null;
       if (ref.read(chatLimitedProvider(thread))) {
         return WarningPostProblem.limited;
@@ -665,18 +747,30 @@ class WeatherWarnings extends Notifier<WarningStatus> {
       try {
         await sendToThread(connection, store, thread, text);
       } on Object catch (e) {
-        // Not remembered, so the next look tries it again.
+        // Not remembered, so a later look tries it again: the next one, and
+        // then less and less often, as each try takes one from the budget.
+        final times = (refused?.times ?? 0) + 1;
+        _refused[id] = (
+          times: times,
+          again: now.add(weatherLookEvery * (1 << math.min(times - 1, 5))),
+        );
+        problem = WarningPostProblem.notSent;
         if (ref.mounted) {
           ref.read(connectionLogProvider).add('weather warnings: $e');
         }
         await _removeFailed(radioKey, thread, text);
-        return WarningPostProblem.notSent;
+        if (!ref.mounted) return null;
+        continue;
       }
+      _refused.remove(id);
       await _remember(w, posted: picked.mark);
       if (!ref.mounted) return null;
     }
-    return null;
+    return problem;
   }
+
+  static String _refusedId(String mark, WeatherWarning w) =>
+      '$mark|${warningKey(w)}';
 
   /// Takes a post the radio refused out of the chat, as it is tried again.
   Future<void> _removeFailed(
@@ -694,24 +788,25 @@ class WeatherWarnings extends Notifier<WarningStatus> {
     ]);
   }
 
-  /// Whether somebody else posted [w] on [thread] since it was given out.
+  /// Whether somebody else posted [w] on [thread] lately. That may have been
+  /// before the service gave it out again, with the same end.
   Future<bool> _isKnown(
     String radioKey,
     String thread,
     WeatherWarning w,
     DateTime now,
   ) async {
-    final earliest = now.subtract(const Duration(hours: 12));
     final posts = await ref
         .read(storeProvider)
         .channelPosts(
           radioKey: radioKey,
           thread: thread,
-          since: w.sent.isAfter(earliest) && w.sent.isBefore(now)
-              ? w.sent
-              : earliest,
+          since: now.subtract(const Duration(hours: 12)),
           limit: 500,
         );
-    return posts.any((m) => tellsOf(m.body, w, now));
+    return posts.any(
+      (m) =>
+          tellsOf(m.body, w, DateTime.fromMillisecondsSinceEpoch(m.storedAt)),
+    );
   }
 }

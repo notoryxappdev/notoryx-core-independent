@@ -4425,7 +4425,7 @@
   "gautFhssRules": "Pravidlá USA v rádiu",
   "gautFhssRulesHelp": "Prepínač vo firmvéri rádia pre pravidlá USA. To, čo aplikácia ukazuje nižšie, je len rada.",
   "gautGpsAdvert": "Ohlásenie, keď sa rádio pohne",
-  "gautGpsAdvertHelp": "Povie blízkym uzlom, aj cudzím, kde ste, po každých 100 m alebo viac, najviac raz za minútu a 10 ráz za hodinu. Len kým aplikácia beží.",
+  "gautGpsAdvertHelp": "Povie blízkym uzlom, aj cudzím, kde ste, po každých {distance} alebo viac, najviac raz za minútu a 10 ráz za hodinu. Len kým aplikácia beží.",
   "gautGpsAdvertNeeds": "Najprv zapnite zdieľanie polohy v ohláseniach",
   "grepWayTitle": "Ako putujú správy",
   "grepWaySafety": "SOS, hlásenie a odpovede na ne idú po prvom pokuse celou sieťou, nech tu vyberiete čokoľvek.",

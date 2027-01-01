@@ -208,7 +208,7 @@ final class BotFacts {
     this.about = '',
     this.checkIn = '',
     this.commands = const {},
-    this.unit = DistanceUnit.metric,
+    this.bothDegrees = false,
     this.random,
   });
 
@@ -231,7 +231,9 @@ final class BotFacts {
 
   /// What `!help` lists.
   final Set<BotCommand> commands;
-  final DistanceUnit unit;
+
+  /// Whether the message has room for the temperature in °F as well.
+  final bool bothDegrees;
   final math.Random? random;
 }
 
@@ -272,7 +274,7 @@ String? botCommandAnswer(
           ? l10n.gautBotNoPosition
           : f.weather == null
           ? l10n.gautBotNoWeather
-          : weatherText(f.weather!, f.now, f.unit, l10n),
+          : weatherText(f.weather!, f.now, l10n, both: f.bothDegrees),
     BotCommand.sun =>
       at == null
           ? l10n.gautBotNoPosition
@@ -288,7 +290,8 @@ String? botCommandAnswer(
       at == null ? l10n.gautBotNoPosition : l10n.gautBotWhere(decimalText(at)),
     BotCommand.distance => switch (f.askerPosition) {
       final there? when at != null => l10n.gautBotDistance(
-        shownDistance(metresBetween(at, there), f.unit),
+        // What goes over the air is metric, whatever this phone shows.
+        shownDistance(metresBetween(at, there), DistanceUnit.metric),
         l10n.compassPoints.split(',')[compassPointIndex(
           bearingDegrees(at, there),
         )],

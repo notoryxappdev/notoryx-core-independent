@@ -4425,7 +4425,7 @@
   "gautFhssRules": "Pravila ZDA v radiu",
   "gautFhssRulesHelp": "Stikalo v strojni programski opremi radia za pravila ZDA. Kar aplikacija pokaže spodaj, je le namig.",
   "gautGpsAdvert": "Oglas, ko se radio premakne",
-  "gautGpsAdvertHelp": "Bližnjim vozliščem, tudi neznancem, pove, kje ste, po vsakih 100 m ali več, največ enkrat na minuto in desetkrat na uro. Samo dokler aplikacija teče.",
+  "gautGpsAdvertHelp": "Bližnjim vozliščem, tudi neznancem, pove, kje ste, po vsakih {distance} ali več, največ enkrat na minuto in desetkrat na uro. Samo dokler aplikacija teče.",
   "gautGpsAdvertNeeds": "Najprej vklopite deljenje položaja v oglasih",
   "grepWayTitle": "Kako potujejo sporočila",
   "grepWaySafety": "SOS, javljanje in odgovori nanju gredo po prvem poskusu po celotnem omrežju, ne glede na izbiro tukaj.",

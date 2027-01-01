@@ -13,7 +13,6 @@ import 'package:latlong2/latlong.dart';
 
 import '../l10n/l10n.dart';
 import 'capped_fetch.dart';
-import 'range_rings.dart' show DistanceUnit, metresPerMile;
 import 'safety.dart' show safetyClockProvider;
 
 /// How long one answer is used again.
@@ -102,24 +101,19 @@ String skyText(int code, AppLocalizations l10n) => switch (code) {
   _ => l10n.gautSkyCloudy,
 };
 
-/// [w] as the bot says it at [now].
+/// [w] as the bot says it at [now]: in °C and km/h whatever this phone shows,
+/// as others read it. With [both] it says °F too.
 String weatherText(
   BotWeather w,
   DateTime now,
-  DistanceUnit unit,
-  AppLocalizations l10n,
-) {
-  final imperial = unit == DistanceUnit.imperial;
-  final degrees = imperial
-      ? '${(w.celsius * 9 / 5 + 32).round()} °F'
-      : '${w.celsius.round()} °C';
-  final wind = imperial
-      ? '${(w.windKmh * 1000 / metresPerMile).round()} mph'
-      : '${w.windKmh.round()} km/h';
+  AppLocalizations l10n, {
+  bool both = false,
+}) {
+  final celsius = '${w.celsius.round()} °C';
   final text = l10n.gautBotWeather(
-    degrees,
+    both ? '$celsius / ${(w.celsius * 9 / 5 + 32).round()} °F' : celsius,
     skyText(w.code, l10n),
-    wind,
+    '${w.windKmh.round()} km/h',
     w.humidity,
   );
   final age = now.difference(w.at);

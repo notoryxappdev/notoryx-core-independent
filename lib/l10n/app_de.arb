@@ -4425,7 +4425,7 @@
   "gautFhssRules": "USA-Regeln im Funkgerät",
   "gautFhssRulesHelp": "Ein Schalter in der Firmware des Funkgeräts für die Sprungregeln der USA. Was die App unten zeigt, ist nur ein Hinweis.",
   "gautGpsAdvert": "Ankündigen, wenn sich das Funkgerät bewegt",
-  "gautGpsAdvertHelp": "Sagt Knoten in der Nähe, auch Fremden, nach jeweils mindestens 100 m, wo du bist, höchstens einmal pro Minute und 10 Mal pro Stunde. Nur solange die App läuft.",
+  "gautGpsAdvertHelp": "Sagt Knoten in der Nähe, auch Fremden, nach jeweils mindestens {distance}, wo du bist, höchstens einmal pro Minute und 10 Mal pro Stunde. Nur solange die App läuft.",
   "gautGpsAdvertNeeds": "Schalte zuerst das Teilen der Position in Ankündigungen ein",
   "grepWayTitle": "Wie Nachrichten laufen",
   "grepWaySafety": "Ein SOS, eine Meldung und die Antworten darauf gehen nach dem ersten Versuch durch das ganze Netz, egal was du hier wählst.",

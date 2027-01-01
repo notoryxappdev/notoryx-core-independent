@@ -24,12 +24,10 @@ import 'calls_for_help.dart';
 import 'chat_send.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
-import 'distance_text.dart' show distanceUnitProvider;
 import 'language.dart' show appL10nProvider;
 import 'message_filters.dart';
 import 'message_paths.dart' show keyOfMessage, pathInPacket;
 import 'notifications.dart';
-import 'range_rings.dart' show DistanceUnit;
 import 'region_tag.dart' show channelMark;
 import 'safety.dart';
 import 'slot_settings.dart';
@@ -435,6 +433,12 @@ final class BotEngine {
     }
 
     final asked = settings.commands ? readBotCommand(m.body) : null;
+    // Meant as a command, so it is nothing for the rules or an away message.
+    if (settings.commands &&
+        asked == null &&
+        m.body.trimLeft().startsWith('!')) {
+      return null;
+    }
     if (asked != null) {
       final command = asked.command;
       if (!settings.answered.contains(command)) return null;
@@ -575,6 +579,38 @@ class Bots extends AsyncNotifier<BotSettings> {
     );
   });
 
+  /// Binds the slots ticked without a mark to the channels in them now, and
+  /// forgets those with none. [channels] are all that [radioKey] has. After
+  /// that no other channel can come into a slot and get answers.
+  Future<void> bindOldTicks(String radioKey, List<Channel> channels) async {
+    if (channels.isEmpty) return;
+    bool isOld(BotSettings s, int slot) =>
+        !s.channelMarks.containsKey(BotSettings._slotId(radioKey, slot));
+    final now = await future;
+    final ticked = now.commandChannels[radioKey] ?? const {};
+    if (!ticked.any((slot) => isOld(now, slot))) return;
+    final marks = {for (final c in channels) c.slot: channelMark(c.secret)};
+    await change((s) {
+      final slots = s.commandChannels[radioKey] ?? const {};
+      final kept = {
+        for (final slot in slots)
+          if (!isOld(s, slot) || marks.containsKey(slot)) slot,
+      };
+      return s.copyWith(
+        commandChannels: {
+          for (final MapEntry(:key, :value) in s.commandChannels.entries)
+            if (key != radioKey) key: value,
+          if (kept.isNotEmpty) radioKey: kept,
+        },
+        channelMarks: {
+          for (final slot in kept)
+            BotSettings._slotId(radioKey, slot): ?marks[slot],
+          ...s.channelMarks,
+        },
+      );
+    });
+  }
+
   /// Lets [person] ask, or not any more.
   Future<void> setPerson(BotPerson person, bool on) => change((s) {
     final others = [
@@ -660,6 +696,9 @@ final botRunnerProvider = Provider<void>((ref) {
   StreamSubscription<RxLog>? packets;
   var heard = <RxLog>[];
 
+  /// Done once the channels ticked long ago are tied to this radio's.
+  Future<void> bound = Future.value();
+
   /// The repeaters a channel message came through, if its packet was heard.
   List<String> wayOf(Message m, List<Channel> channels) {
     final key = keyOfMessage(m, radioName: '');
@@ -722,6 +761,27 @@ final botRunnerProvider = Provider<void>((ref) {
         .where((c) => Threads.direct(c.publicKey) == m.thread)
         .firstOrNull;
     final isChannel = m.kind == MessageKind.channel;
+    final weather = command == BotCommand.weather && here != null
+        ? await ref.read(botWeatherProvider).now(here)
+        : null;
+    var bothDegrees = false;
+    if (weather != null) {
+      final text = weatherText(
+        weather,
+        now,
+        settings.ownLanguage ? ref.read(appL10nProvider) : englishTexts,
+        both: true,
+      );
+      bothDegrees =
+          utf8.encode(text).length <= maxBotAnswerBytes &&
+          await fitsOneMessage(
+            store,
+            m.thread,
+            taggedAutomatic(text),
+            radioKey: radioKey,
+            radioName: (state.sync.radio ?? state.radio).self.name,
+          );
+    }
     return BotFacts(
       now: now,
       pathLength: m.pathLength,
@@ -742,22 +802,32 @@ final botRunnerProvider = Provider<void>((ref) {
       batteryPercent: percent,
       people: count(NodeType.chat),
       repeaters: count(NodeType.repeater),
-      weather: command == BotCommand.weather && here != null
-          ? await ref.read(botWeatherProvider).now(here)
-          : null,
+      weather: weather,
+      bothDegrees: bothDegrees,
       about: settings.about,
       checkIn: settings.checkIn,
       commands: {
         for (final c in settings.answered)
           if (!c.tellsPlace || (!isChannel && m.authorPrefix == null)) c,
       },
-      unit: command == BotCommand.weather || command == BotCommand.distance
-          ? ref.read(distanceUnitProvider)
-          : DistanceUnit.metric,
     );
   }
 
+  Future<void> bind(String radioKey) async {
+    try {
+      await ref
+          .read(botsProvider.notifier)
+          .bindOldTicks(
+            radioKey,
+            await ref.read(storeProvider).watchChannels(radioKey).first,
+          );
+    } on Object catch (e) {
+      if (ref.mounted) ref.read(connectionLogProvider).add('auto-reply: $e');
+    }
+  }
+
   Future<void> handle(Connected state, Message m) async {
+    await bound;
     final settings = await ref.read(botsProvider.future);
     // Under the cover the app sends nothing by itself.
     if (!settings.enabled || ref.read(coverModeProvider)) return;
@@ -829,7 +899,7 @@ final botRunnerProvider = Provider<void>((ref) {
         reply,
         taggedAutomatic,
         radioKey: state.radio.key,
-        radioName: state.radio.self.name,
+        radioName: (state.sync.radio ?? state.radio).self.name,
       );
       if (marked == null) return await note(BotOutcome.failed);
       if (await stopped() case final why?) return await note(why);
@@ -849,6 +919,7 @@ final botRunnerProvider = Provider<void>((ref) {
     incoming = null;
     packets = null;
     if (state is! Connected) return;
+    bound = bind(state.radio.key);
     incoming = state.sync.incoming.listen(
       (m) => unawaited(
         handle(state, m).catchError((Object e) {

@@ -163,9 +163,12 @@ List<RadioStatsSample> _recent(List<RadioStatsSample> samples, DateTime now) =>
           s,
     ]..sort((a, b) => a.at.compareTo(b.at));
 
-/// The newest background noise in [samples], unless it is too long ago.
-int? recentNoise(List<RadioStatsSample> samples, DateTime now) =>
-    _recent(samples, now).lastOrNull?.noiseFloor;
+/// The newest background noise in [samples], unless it is too long ago. A
+/// radio that hasn't measured it yet says 0, which is no reading.
+int? recentNoise(List<RadioStatsSample> samples, DateTime now) {
+  final noise = _recent(samples, now).lastOrNull?.noiseFloor;
+  return noise == null || noise >= 0 ? null : noise;
+}
 
 /// How much of the time the radio was sending or receiving between its last
 /// two figures, in percent. Null without two, or when it restarted between

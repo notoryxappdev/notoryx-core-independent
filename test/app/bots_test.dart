@@ -224,6 +224,25 @@ void main() {
     expect(ask(BotEngine(), post, s: s, mark: 'bbbb'), isNull);
   });
 
+  test('an unknown command is not for the rules or the away message', () {
+    const s = BotSettings(
+      enabled: true,
+      commands: true,
+      rules: [
+        BotRule(id: 1, trigger: 'help me', reply: 'rule'),
+        BotRule(id: 2, trigger: '', reply: 'away'),
+      ],
+    );
+    expect(ask(BotEngine(), message('!nope help me'), s: s), isNull);
+    expect(ask(BotEngine(), message(' !nope'), s: s), isNull);
+    expect(ask(BotEngine(), message('hello'), s: s), 'away');
+    // With commands off it is a message like any other.
+    expect(
+      ask(BotEngine(), message('!nope'), s: s.copyWith(commands: false)),
+      'away',
+    );
+  });
+
   test('a command that is off gets no answer', () {
     const s = BotSettings(
       enabled: true,

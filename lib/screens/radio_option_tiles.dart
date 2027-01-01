@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
 import '../app/cover_mode.dart';
+import '../app/distance_text.dart';
 import '../app/gps_advert.dart';
 import '../app/repeating.dart';
 import '../data/data.dart';
@@ -368,7 +369,16 @@ class _GpsAdvertTile extends ConsumerWidget {
       key: const ValueKey('settings-radio-gps-advert'),
       contentPadding: const EdgeInsetsDirectional.only(start: 56, end: 24),
       title: Text(l10n.gautGpsAdvert),
-      subtitle: Text(shares ? l10n.gautGpsAdvertHelp : l10n.gautGpsAdvertNeeds),
+      subtitle: Text(
+        shares
+            ? l10n.gautGpsAdvertHelp(
+                shownAccuracy(
+                  gpsAdvertDistance,
+                  ref.watch(distanceUnitProvider),
+                ),
+              )
+            : l10n.gautGpsAdvertNeeds,
+      ),
       value: on && shares,
       onChanged: shares
           ? (on) => setGpsAdvert(ref.read(storeProvider), radioKey, on: on)
