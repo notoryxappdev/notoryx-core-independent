@@ -1643,21 +1643,14 @@ class MeshSync {
   /// it: then it goes to where that channel is now, and with none this throws
   /// [RadioChannelMoved].
   Future<int> _slotForCall(int slot) async {
-    try {
-      final key = _requireKey();
-      final moved = decodeMismatches(await _store.setting(mismatchKey(key)))
-          .where((m) => m.mine.slot == slot && m.radio != null)
-          .firstOrNull;
-      if (moved == null || _sameBytes(moved.mine.secret, moved.radio!.secret)) {
-        return slot;
-      }
-      for (final c in await _store.channels(key)) {
-        if (_sameBytes(c.secret, moved.mine.secret)) return c.slot;
-      }
-    } on Object catch (e) {
-      // Not knowing is no reason to keep a call for help back.
-      if (!_errors.isClosed) _errors.add(e);
+    final moved = _mismatches
+        .where((m) => m.mine.slot == slot && m.radio != null)
+        .firstOrNull;
+    if (moved == null || _sameBytes(moved.mine.secret, moved.radio!.secret)) {
       return slot;
+    }
+    for (final c in await _store.channels(_requireKey())) {
+      if (_sameBytes(c.secret, moved.mine.secret)) return c.slot;
     }
     throw RadioChannelMoved(slot);
   }
@@ -1804,6 +1797,7 @@ class MeshSync {
       count: count,
       waiting: [for (final w in waiting) w.mine],
     );
+    _mismatches = found;
     if (found.isEmpty) {
       if (stored != null) await _store.removeSetting(mismatchKey(key));
       return;
@@ -1834,7 +1828,16 @@ class MeshSync {
     }
   }
 
+  /// The slots in which the radio has something else than was saved here, for
+  /// which the person hasn't said yet what to do. As stored, but at hand for
+  /// a call for help, which doesn't wait for the store.
+  List<SlotMismatch> _mismatches = const [];
+
   Future<void> _dropMismatch(String key, int slot) async {
+    _mismatches = [
+      for (final m in _mismatches)
+        if (m.mine.slot != slot) m,
+    ];
     final list = decodeMismatches(await _store.setting(mismatchKey(key)));
     final rest = [
       for (final m in list)
@@ -2398,7 +2401,7 @@ class MeshSync {
   }) async {
     final urgent = safety || isSafetyText(text);
     // What is typed into a chat is meant for the channel it shows.
-    if (safety) slot = await _slotForCall(slot);
+    if (safety && _mismatches.isNotEmpty) slot = await _slotForCall(slot);
     final sentAt = _seconds(now);
     final inArea = area != null;
     // Signed posts go out as written, so any app can check them.
