@@ -120,6 +120,17 @@ class NodePage extends ConsumerWidget {
         ? null
         : LatLng(latitude, longitude);
 
+    final place = [
+      SectionLabel(l10n.positionLabel),
+      _Position(
+        node: now,
+        position: position,
+        from: from,
+        guessed: position == null ? guessed : null,
+      ),
+    ];
+    // Someone who comes from the map wants to know where it is first.
+    final fromMap = from != null || guessed != null;
     final blocks = [
       _Header(node: now, radioKey: radioKey),
       if (note case final note?)
@@ -133,17 +144,12 @@ class NodePage extends ConsumerWidget {
         _MainActions(contact: contact, node: now, chat: !fromTheirChat)
       else if (radioKey != null && contacts != null)
         _AddThem(node: now, radioKey: radioKey, heard: heard),
+      if (fromMap) ...place,
       SectionLabel(l10n.uindHeard),
       _Facts(node: now, radioKey: radioKey, contact: contact),
+      if (!fromMap) ...place,
       if (contact != null && now.type == NodeType.chat)
         _MayRead(contact: contact),
-      SectionLabel(l10n.positionLabel),
-      _Position(
-        node: now,
-        position: position,
-        from: from,
-        guessed: position == null ? guessed : null,
-      ),
       SectionLabel(l10n.more),
       if (radioKey != null)
         ActionRow(
@@ -817,7 +823,8 @@ class _Position extends ConsumerWidget {
       return _Card([_Fact(l10n.positionLabel, guessed ?? l10n.notShared)]);
     }
     final radio = ref.watch(radioPositionProvider);
-    final start = from ?? (radio == null ? null : LatLng(radio.lat, radio.lon));
+    final atRadio = radio == null ? null : LatLng(radio.lat, radio.lon);
+    final start = from ?? atRadio;
     void openCompass() =>
         _push(context, NodeCompassScreen(name: node.name, target: position));
     return Column(
@@ -827,7 +834,10 @@ class _Position extends ConsumerWidget {
           _Fact(l10n.positionLabel, positionTextFor(ref, position)),
           if (start != null)
             _Fact(
-              l10n.sensorDistance,
+              // A list may measure from the phone instead.
+              start == atRadio
+                  ? l10n.distanceFromYourRadio
+                  : l10n.sensorDistance,
               distanceText(start, position, ref.watch(distanceUnitProvider)),
             ),
         ]),

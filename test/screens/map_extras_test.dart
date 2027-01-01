@@ -14,6 +14,7 @@ import 'package:notoryx_core/app/safety.dart';
 import 'package:notoryx_core/app/zone_alerts.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/radio/radio.dart';
+import 'package:notoryx_core/screens/node_page.dart';
 import 'package:notoryx_core/screens/conversation_screen.dart';
 import 'package:notoryx_core/screens/map_list_screen.dart';
 import 'package:notoryx_core/screens/map_look.dart';
@@ -198,7 +199,7 @@ void main() {
       await app.tap(find.text('Ridge Relay'));
       expect(find.text('Hidden by a filter'), findsOneWidget);
       expect(find.text('35.25000, -80.75000'), findsOneWidget);
-      await tester.tapAt(const Offset(10, 10));
+      await app.tap(find.byTooltip('Back'));
       await app.settle();
       expect(relay(), findsOneWidget);
       await app.close();
@@ -260,7 +261,7 @@ void main() {
       await app.tap(find.text('Kim'));
       expect(find.text('Hidden by a filter'), findsOneWidget);
       expect(find.textContaining('Guess ~35.2'), findsOneWidget);
-      await tester.tapAt(const Offset(10, 10));
+      await app.tap(find.byTooltip('Back'));
       await app.settle();
       expect(find.bySemanticsLabel('Kim, Guess'), findsOneWidget);
       await app.close();
@@ -549,7 +550,8 @@ void main() {
     expect(find.textContaining('Guess ~35.2'), findsOneWidget);
     expect(find.textContaining('Seen near Ridge Relay'), findsOneWidget);
     await app.tap(find.text('Kim'));
-    expect(find.textContaining('Guess ~35.2'), findsNWidgets(2));
+    expect(find.byType(NodePage), findsOneWidget);
+    expect(find.textContaining('Guess ~35.2'), findsOneWidget);
     expect(find.byIcon(Icons.navigation_outlined), findsNothing);
     await app.close();
   });
