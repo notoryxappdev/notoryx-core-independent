@@ -4720,5 +4720,20 @@
   "uishGroundTitle": "A téma hátterét használja?",
   "uishGroundBody": "A saját háttere be van kapcsolva, és eltakarja a témáét.",
   "uishGroundKeep": "Maradjon a sajátom",
-  "uishGroundUse": "A témáé legyen"
+  "uishGroundUse": "A témáé legyen",
+  "msndWaitsTurn": "Várja, hogy sorra kerüljön",
+  "msndWaitsTurnDetail": "Az üzenetek egymás után mennek ki, hogy sorrendben érkezzenek, és a rádió bírja az iramot. Ez magától kimegy, ha az előtte lévők végeztek.",
+  "msndHeldDetail": "Leállítottad, túl sokáig várt, vagy ez a csevegés megváltozott a rádión, ezért nem ment ki. Küldd el most, ha még fontos.",
+  "msndSlotsUnread": "{count, plural, =1{A rádió 1 csatornáról nem válaszolt.} other{A rádió {count} csatornáról nem válaszolt.}} Semmi sem veszett el. Ami itt el volt mentve, megmarad, és az app újra megkérdezi.",
+  "msndForgetRoutes": "Minden útvonal elfelejtése",
+  "msndForgetRoutesTitle": "Elfelejtsem az összes névjegyhez vezető útvonalat?",
+  "msndForgetRoutesBody": "Hasznos, ha a rádió máshová került. A következő üzenet minden névjegynek az egész hálózaton átmegy, és új útvonalat talál.",
+  "msndForgetKeptToo": "A megtartásra kiválasztott útvonalakat is felejtse el ({count})",
+  "msndForget": "Elfelejtés",
+  "msndRoutesForgotten": "{count, plural, =0{Nem volt elfelejthető útvonal} =1{1 útvonal elfelejtve} other{{count} útvonal elfelejtve}}",
+  "msndRoutesStopped": "A rádió már nem válaszol. Eddig elfelejtett útvonalak: {count}.",
+  "msndReadContacts": "Névjegyek újraolvasása a rádióról",
+  "msndContactsRead": "A rádióról beolvasott névjegyek: {count}",
+  "msndContactsNotRead": "A rádió nem küldte el a névjegyeit. Semmi sem változott.",
+  "msndNoInternet": "Most nincs internet. Magától csatlakozik, amint újra lesz."
 }

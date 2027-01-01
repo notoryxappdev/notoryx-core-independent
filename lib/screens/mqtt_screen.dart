@@ -203,7 +203,13 @@ class _ServerCard extends ConsumerWidget {
                     .setEnabled(server.id, on: on);
               },
             ),
-            if (status.problem case final problem?)
+            if (status.phase == MqttPhase.retrying &&
+                ref.watch(mqttOfflineProvider))
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Text(l10n.msndNoInternet),
+              )
+            else if (status.problem case final problem?)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: Text(

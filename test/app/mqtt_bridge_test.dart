@@ -308,6 +308,47 @@ void main() {
     });
   });
 
+  test('a network that comes back is used at once', () {
+    _run(_shares, (rig) {
+      rig.start();
+      rig.broker.problem = MqttProblem.unreachable;
+      rig.broker.drop();
+      // By now it only tries every five minutes.
+      rig.pass(const Duration(minutes: 9));
+      expect(rig.status.phase, MqttPhase.retrying);
+      final tries = rig.broker.dials.length;
+      rig.broker.problem = null;
+      rig.pass(const Duration(seconds: 5));
+      expect(rig.broker.dials, hasLength(tries));
+      rig.session.networkBack(cutOff: false);
+      rig.pass();
+      expect(rig.status.phase, MqttPhase.connected);
+
+      // One more network changes nothing for a connection that holds; when
+      // the one it used is gone, it is made anew.
+      final dials = rig.broker.dials.length;
+      rig.session.networkBack(cutOff: false);
+      rig.pass();
+      expect(rig.broker.dials, hasLength(dials));
+      rig.session.networkBack(cutOff: true);
+      rig.pass();
+      expect(rig.broker.dials, hasLength(dials + 1));
+      expect(rig.broker.open, 1);
+      expect(rig.status.phase, MqttPhase.connected);
+    });
+  });
+
+  test('a network that comes back does not undo a refused sign-in', () {
+    _run(_shares, (rig) {
+      rig.broker.problem = MqttProblem.signIn;
+      rig.start();
+      rig.session.networkBack(cutOff: true);
+      rig.pass(const Duration(hours: 1));
+      expect(rig.broker.dials, hasLength(1));
+      expect(rig.status.phase, MqttPhase.failed);
+    });
+  });
+
   test('a refused sign-in or certificate isn’t tried again by itself', () {
     for (final problem in [MqttProblem.signIn, MqttProblem.certificate]) {
       _run(_shares, (rig) {

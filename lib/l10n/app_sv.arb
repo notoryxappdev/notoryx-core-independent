@@ -4720,5 +4720,20 @@
   "uishGroundTitle": "Använda temats bakgrund?",
   "uishGroundBody": "Din egen bakgrund är på och täcker temats.",
   "uishGroundKeep": "Behåll min",
-  "uishGroundUse": "Använd temats"
+  "uishGroundUse": "Använd temats",
+  "msndWaitsTurn": "Väntar på sin tur",
+  "msndWaitsTurnDetail": "Meddelanden skickas ett i taget, så att de kommer fram i ordning och radion hinner med. Det här skickas av sig självt när de före är klara.",
+  "msndHeldDetail": "Du stoppade det, det väntade för länge eller så ändrades chatten på radion. Därför skickades det inte. Skicka det nu om det fortfarande är viktigt.",
+  "msndSlotsUnread": "{count, plural, =1{Radion svarade inte om 1 kanal.} other{Radion svarade inte om {count} kanaler.}} Inget gick förlorat. Det som var sparat här finns kvar, och appen frågar igen.",
+  "msndForgetRoutes": "Glöm alla rutter",
+  "msndForgetRoutesTitle": "Glömma rutterna till alla kontakter?",
+  "msndForgetRoutesBody": "Bra när radion har flyttats. Nästa meddelande till varje kontakt går genom hela nätet och hittar en ny rutt.",
+  "msndForgetKeptToo": "Glöm också rutterna du valde att behålla ({count})",
+  "msndForget": "Glöm",
+  "msndRoutesForgotten": "{count, plural, =0{Det fanns inga rutter att glömma} =1{1 rutt glömd} other{{count} rutter glömda}}",
+  "msndRoutesStopped": "Radion slutade svara. Rutter glömda hittills: {count}.",
+  "msndReadContacts": "Läs kontakterna från radion igen",
+  "msndContactsRead": "Kontakter lästa från radion: {count}",
+  "msndContactsNotRead": "Radion skickade inte sina kontakter. Inget ändrades.",
+  "msndNoInternet": "Inget internet just nu. Det ansluter av sig självt när det finns igen."
 }

@@ -4720,5 +4720,20 @@
   "uishGroundTitle": "테마의 배경을 사용할까요?",
   "uishGroundBody": "직접 고른 배경이 켜져 있어 이 테마의 배경을 가립니다.",
   "uishGroundKeep": "내 배경 유지",
-  "uishGroundUse": "테마 배경 사용"
+  "uishGroundUse": "테마 배경 사용",
+  "msndWaitsTurn": "차례를 기다리는 중",
+  "msndWaitsTurnDetail": "메시지는 하나씩 차례로 나갑니다. 그래야 순서대로 도착하고 무전기도 따라갈 수 있습니다. 이 메시지는 앞의 것이 끝나면 저절로 나갑니다.",
+  "msndHeldDetail": "직접 멈췄거나, 너무 오래 기다렸거나, 무전기에서 이 채팅이 바뀌어 보내지 않았습니다. 아직 필요하면 지금 보내세요.",
+  "msndSlotsUnread": "{count, plural, other{무전기가 채널 {count}개에 대해 답하지 않았습니다.}} 잃은 것은 없습니다. 여기에 저장된 내용은 그대로 있고, 앱이 다시 물어봅니다.",
+  "msndForgetRoutes": "모든 경로 지우기",
+  "msndForgetRoutesTitle": "모든 연락처로 가는 경로를 지울까요?",
+  "msndForgetRoutesBody": "무전기를 옮긴 뒤에 쓸모가 있습니다. 각 연락처에 보내는 다음 메시지는 메시 전체로 퍼져 새 경로를 찾습니다.",
+  "msndForgetKeptToo": "계속 쓰기로 고른 경로도 지우기 ({count}개)",
+  "msndForget": "지우기",
+  "msndRoutesForgotten": "{count, plural, =0{지울 경로가 없었습니다} other{경로 {count}개를 지웠습니다}}",
+  "msndRoutesStopped": "무전기가 더 이상 답하지 않습니다. 지금까지 지운 경로: {count}개.",
+  "msndReadContacts": "무전기에서 연락처 다시 읽기",
+  "msndContactsRead": "무전기에서 읽은 연락처: {count}개",
+  "msndContactsNotRead": "무전기가 연락처를 보내지 않았습니다. 바뀐 것은 없습니다.",
+  "msndNoInternet": "지금은 인터넷이 없습니다. 다시 연결되면 저절로 접속합니다."
 }

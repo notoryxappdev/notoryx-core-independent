@@ -4,12 +4,14 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/about.dart';
 import 'package:notoryx_core/app/cover_mode.dart';
 import 'package:notoryx_core/app/internet_posts.dart';
 import 'package:notoryx_core/app/message_filters.dart';
 import 'package:notoryx_core/app/mqtt_bridge.dart';
+import 'package:notoryx_core/app/network_look.dart';
 import 'package:notoryx_core/app/repeater_logins.dart' show loginVaultProvider;
 import 'package:notoryx_core/app/spam_filter.dart' show spamFilterSetting;
 import 'package:notoryx_core/radio/radio.dart';
@@ -39,11 +41,14 @@ void main() {
     double textScale = 1,
     Size size = const Size(800, 4000),
     Future<void> Function(ConnectedApp app)? before,
+    void Function(FakeBroker broker)? prepare,
+    List<Override> overrides = const [],
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     broker = FakeBroker();
+    prepare?.call(broker);
     vault = MemoryLoginVault();
     final app = await ConnectedApp.open(
       tester,
@@ -57,6 +62,7 @@ void main() {
           (_) async => (name: 'app', version: '1.2.3', build: '1'),
         ),
         loginVaultProvider.overrideWithValue(vault),
+        ...overrides,
       ],
     );
     ProviderScope.containerOf(tester.element(find.byType(MaterialApp)))
@@ -442,6 +448,41 @@ void main() {
     );
     await app.settle();
     expect(find.textContaining('Heard by Ridge Relay'), findsOneWidget);
+    await close(tester, app);
+  });
+
+  testWidgets('says so when there is no network, and goes on by itself', (
+    tester,
+  ) async {
+    var addresses = <String>{};
+    final app = await open(
+      tester,
+      overrides: [
+        networkAddressesProvider.overrideWithValue(() async => addresses),
+      ],
+      before: (app) => app.store.saveSetting(
+        mqttServersSetting,
+        jsonEncode([
+          const MqttServer(
+            id: 'main',
+            name: 'Home',
+            enabled: true,
+            host: 'mqtt.example.org',
+            region: 'XYZ',
+            share: true,
+          ).toJson(),
+        ]),
+      ),
+      prepare: (b) => b.problem = MqttProblem.unreachable,
+    );
+    expect(find.textContaining('No internet right now'), findsOneWidget);
+
+    broker.problem = null;
+    addresses = {'192.0.2.7'};
+    await tester.pump(networkLookEvery);
+    await app.settle();
+    expect(find.textContaining('No internet right now'), findsNothing);
+    expect(find.text('Connected'), findsOneWidget);
     await close(tester, app);
   });
 }

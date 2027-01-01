@@ -43,8 +43,11 @@ Future<bool> clearChat(
   final notifier = ref.read(messageNotifierProvider);
   final clock = ref.read(safetyClockProvider);
   if (ref.read(connectionProvider) case Connected(:final sync)) {
-    for (final id in await store.messagesIn(radioKey, thread, sync.retrying)) {
-      await sync.stopTrying(id);
+    // Those that wait first, or stopping one would let the next go out.
+    for (final ids in [sync.queued, sync.retrying]) {
+      for (final id in await store.messagesIn(radioKey, thread, ids)) {
+        await sync.stopTrying(id);
+      }
     }
   }
   // Their notifications go too, which needs the messages to still be there.

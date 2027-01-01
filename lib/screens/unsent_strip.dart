@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/connection.dart';
 import '../app/outbox.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
@@ -19,7 +20,13 @@ class UnsentStrip extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final waiting = ref.watch(waitingMessagesProvider(radioKey)).value;
+    // Those that only wait for their turn say so in their chat.
+    final queued = ref.watch(queuedProvider).value ?? const <int>{};
+    final waiting = ref
+        .watch(waitingMessagesProvider(radioKey))
+        .value
+        ?.where((m) => !queued.contains(m.id))
+        .toList();
     final held = ref.watch(heldMessagesProvider(radioKey)).value;
     Widget row(List<Message> messages, IconData icon, String title) =>
         ActionRow(

@@ -4720,5 +4720,20 @@
   "uishGroundTitle": "Uporabim ozadje teme?",
   "uishGroundBody": "Vaše lastno ozadje je vklopljeno in zakriva ozadje teme.",
   "uishGroundKeep": "Obdrži moje",
-  "uishGroundUse": "Uporabi iz teme"
+  "uishGroundUse": "Uporabi iz teme",
+  "msndWaitsTurn": "Čaka, da pride na vrsto",
+  "msndWaitsTurnDetail": "Sporočila gredo ven eno za drugim, da pridejo po vrsti in da jih radio dohaja. To gre samo, ko so prejšnja končana.",
+  "msndHeldDetail": "Ustavili ste ga, predolgo je čakalo ali pa se je ta klepet na radiu spremenil, zato ni bilo poslano. Pošljite ga zdaj, če je še pomembno.",
+  "msndSlotsUnread": "{count, plural, one{Radio ni odgovoril za {count} kanal.} two{Radio ni odgovoril za {count} kanala.} few{Radio ni odgovoril za {count} kanale.} other{Radio ni odgovoril za {count} kanalov.}} Nič ni izgubljeno. Kar je bilo tu shranjeno, ostane, aplikacija pa vpraša znova.",
+  "msndForgetRoutes": "Pozabi vse poti",
+  "msndForgetRoutesTitle": "Pozabim poti do vseh stikov?",
+  "msndForgetRoutesBody": "Uporabno, ko ste radio premaknili. Naslednje sporočilo vsakemu stiku gre po vsem omrežju in najde novo pot.",
+  "msndForgetKeptToo": "Pozabi tudi poti, ki ste jih želeli obdržati ({count})",
+  "msndForget": "Pozabi",
+  "msndRoutesForgotten": "{count, plural, =0{Ni bilo poti za pozabiti} one{Pozabljena {count} pot} two{Pozabljeni {count} poti} few{Pozabljene {count} poti} other{Pozabljenih {count} poti}}",
+  "msndRoutesStopped": "Radio ne odgovarja več. Doslej pozabljenih poti: {count}.",
+  "msndReadContacts": "Znova preberi stike z radia",
+  "msndContactsRead": "Stiki, prebrani z radia: {count}",
+  "msndContactsNotRead": "Radio ni poslal svojih stikov. Nič se ni spremenilo.",
+  "msndNoInternet": "Trenutno ni interneta. Poveže se samo, ko bo spet na voljo."
 }

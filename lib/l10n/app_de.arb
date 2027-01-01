@@ -4720,5 +4720,20 @@
   "uishGroundTitle": "Hintergrund des Designs verwenden?",
   "uishGroundBody": "Dein eigener Hintergrund ist an und verdeckt den dieses Designs.",
   "uishGroundKeep": "Meinen behalten",
-  "uishGroundUse": "Den des Designs"
+  "uishGroundUse": "Den des Designs",
+  "msndWaitsTurn": "Wartet, bis sie dran ist",
+  "msndWaitsTurnDetail": "Nachrichten gehen nacheinander raus, damit sie in der richtigen Reihenfolge ankommen und das Funkgerät mitkommt. Diese geht von selbst raus, sobald die davor erledigt sind.",
+  "msndHeldDetail": "Du hast sie gestoppt, sie hat zu lange gewartet oder dieser Chat hat sich auf dem Funkgerät geändert. Deshalb wurde sie nicht gesendet. Sende sie jetzt, wenn sie noch wichtig ist.",
+  "msndSlotsUnread": "{count, plural, =1{Das Funkgerät hat zu 1 Kanal nicht geantwortet.} other{Das Funkgerät hat zu {count} Kanälen nicht geantwortet.}} Es ging nichts verloren. Was hier gespeichert war, bleibt, und die App fragt noch einmal.",
+  "msndForgetRoutes": "Alle Routen vergessen",
+  "msndForgetRoutesTitle": "Die Routen zu allen Kontakten vergessen?",
+  "msndForgetRoutesBody": "Hilfreich, wenn dein Funkgerät jetzt woanders steht. Die nächste Nachricht an jeden Kontakt geht durch das ganze Mesh und findet eine neue Route.",
+  "msndForgetKeptToo": "Auch die Routen vergessen, die du behalten wolltest ({count})",
+  "msndForget": "Vergessen",
+  "msndRoutesForgotten": "{count, plural, =0{Es gab keine Routen zu vergessen} =1{1 Route vergessen} other{{count} Routen vergessen}}",
+  "msndRoutesStopped": "Das Funkgerät antwortet nicht mehr. Bisher vergessene Routen: {count}.",
+  "msndReadContacts": "Kontakte neu vom Funkgerät lesen",
+  "msndContactsRead": "Vom Funkgerät gelesene Kontakte: {count}",
+  "msndContactsNotRead": "Das Funkgerät hat seine Kontakte nicht geschickt. Es wurde nichts geändert.",
+  "msndNoInternet": "Gerade kein Internet. Die Verbindung kommt von selbst, sobald es wieder da ist."
 }

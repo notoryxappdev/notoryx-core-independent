@@ -4720,5 +4720,20 @@
   "uishGroundTitle": "Použiť pozadie motívu?",
   "uishGroundBody": "Vaše vlastné pozadie je zapnuté a zakrýva pozadie motívu.",
   "uishGroundKeep": "Ponechať moje",
-  "uishGroundUse": "Použiť z motívu"
+  "uishGroundUse": "Použiť z motívu",
+  "msndWaitsTurn": "Čaká, kým príde na rad",
+  "msndWaitsTurnDetail": "Správy odchádzajú jedna po druhej, aby prišli v poradí a rádio stíhalo. Táto odíde sama, keď sa dokončia tie pred ňou.",
+  "msndHeldDetail": "Zastavili ste ju, čakala príliš dlho alebo sa tento čet v rádiu zmenil, preto sa neodoslala. Odošlite ju teraz, ak je ešte dôležitá.",
+  "msndSlotsUnread": "{count, plural, one{Rádio neodpovedalo na {count} kanál.} few{Rádio neodpovedalo na {count} kanály.} many{Rádio neodpovedalo na {count} kanála.} other{Rádio neodpovedalo na {count} kanálov.}} Nič sa nestratilo. Čo tu bolo uložené, zostáva a aplikácia sa spýta znova.",
+  "msndForgetRoutes": "Zabudnúť všetky trasy",
+  "msndForgetRoutesTitle": "Zabudnúť trasy ku všetkým kontaktom?",
+  "msndForgetRoutesBody": "Hodí sa, keď je rádio na inom mieste. Ďalšia správa každému kontaktu prejde celou sieťou a nájde novú trasu.",
+  "msndForgetKeptToo": "Zabudnúť aj trasy, ktoré ste si chceli nechať ({count})",
+  "msndForget": "Zabudnúť",
+  "msndRoutesForgotten": "{count, plural, =0{Neboli žiadne trasy na zabudnutie} one{Zabudnutá {count} trasa} few{Zabudnuté {count} trasy} many{Zabudnutých {count} trasy} other{Zabudnutých {count} trás}}",
+  "msndRoutesStopped": "Rádio prestalo odpovedať. Doteraz zabudnuté trasy: {count}.",
+  "msndReadContacts": "Znova načítať kontakty z rádia",
+  "msndContactsRead": "Kontakty načítané z rádia: {count}",
+  "msndContactsNotRead": "Rádio neposlalo svoje kontakty. Nič sa nezmenilo.",
+  "msndNoInternet": "Teraz nie je internet. Pripojí sa samo, keď bude."
 }

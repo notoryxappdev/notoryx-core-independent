@@ -4720,5 +4720,20 @@
   "uishGroundTitle": "¿Usar el fondo del tema?",
   "uishGroundBody": "Tu propio fondo está activo y tapa el de este tema.",
   "uishGroundKeep": "Conservar el mío",
-  "uishGroundUse": "Usar el del tema"
+  "uishGroundUse": "Usar el del tema",
+  "msndWaitsTurn": "Esperando su turno",
+  "msndWaitsTurnDetail": "Los mensajes salen uno tras otro para que lleguen en orden y la radio pueda seguir el ritmo. Este sale solo cuando terminen los anteriores.",
+  "msndHeldDetail": "Lo detuviste, esperó demasiado o este chat cambió en la radio, así que no se envió. Envíalo ahora si todavía importa.",
+  "msndSlotsUnread": "{count, plural, =1{La radio no respondió sobre 1 canal.} other{La radio no respondió sobre {count} canales.}} No se perdió nada. Lo guardado aquí se queda y la app vuelve a preguntar.",
+  "msndForgetRoutes": "Olvidar todas las rutas",
+  "msndForgetRoutesTitle": "¿Olvidar las rutas a todos los contactos?",
+  "msndForgetRoutesBody": "Útil después de mover tu radio. El próximo mensaje a cada contacto recorre toda la malla y encuentra una ruta nueva.",
+  "msndForgetKeptToo": "Olvidar también las rutas que elegiste conservar ({count})",
+  "msndForget": "Olvidar",
+  "msndRoutesForgotten": "{count, plural, =0{No había rutas que olvidar} =1{1 ruta olvidada} other{{count} rutas olvidadas}}",
+  "msndRoutesStopped": "La radio dejó de responder. Rutas olvidadas hasta ahora: {count}.",
+  "msndReadContacts": "Volver a leer los contactos de la radio",
+  "msndContactsRead": "Contactos leídos de la radio: {count}",
+  "msndContactsNotRead": "La radio no envió sus contactos. No se cambió nada.",
+  "msndNoInternet": "Ahora no hay internet. Se conecta solo cuando vuelva."
 }
