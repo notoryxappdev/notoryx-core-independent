@@ -370,8 +370,9 @@ class AppPin extends AsyncNotifier<PinSetup> {
   /// wait would show itself to be the duress PIN.
   ///
   /// Secure storage that can't be read opens nothing: the try comes back
-  /// as wrong, without being counted. Only a spoiled count doesn't keep the
-  /// owner out: see [_triesSoFar].
+  /// as wrong, without being counted. Only a spoiled count or a
+  /// spoiled duress PIN doesn't keep the owner out: see [_triesSoFar] and
+  /// [_duressRecord].
   Future<PinAnswer> check(String pin, {bool realOnly = false}) async {
     final checking = _checking = Completer<void>();
     try {
@@ -401,6 +402,20 @@ class AppPin extends AsyncNotifier<PinSetup> {
     }
   }
 
+  /// The duress PIN's record, asked for twice. One that still can't be read
+  /// counts as none: the app PIN must open the app all the same, and any
+  /// other PIN is a wrong try that is counted, so this gives no free tries.
+  Future<PinRecord?> _duressRecord() async {
+    for (var i = 0; i < 2; i++) {
+      try {
+        return PinRecord.decode(await _vault.read(duressPinName));
+      } on Object {
+        continue;
+      }
+    }
+    return null;
+  }
+
   /// Whether there is an app PIN, asked anew. Null when that can't be read.
   Future<bool?> hasPinNow() async {
     final bool has;
@@ -420,7 +435,7 @@ class AppPin extends AsyncNotifier<PinSetup> {
 
     // Read before the try is counted: storage that fails here is no try.
     final app = PinRecord.decode(await _vault.read(appPinName));
-    final duress = PinRecord.decode(await _vault.read(duressPinName));
+    final duress = await _duressRecord();
     final wrong = before.wrong + 1;
     final wait = pinWaitAfter(wrong);
     await _vault.write(

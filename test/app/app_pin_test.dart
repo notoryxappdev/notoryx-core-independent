@@ -420,5 +420,27 @@ void main() {
       flaky.brokenNames = {};
       expect((await pin.check('2580')).match, PinMatch.real);
     });
+
+    test('a duress PIN that can not be read does not shut the owner out, '
+        'and gives no free tries', () async {
+      final flaky = FlakyPinVault();
+      final container = ProviderContainer(
+        overrides: [
+          ...pinTestOverrides(flaky),
+          appLockClockProvider.overrideWithValue(() => now),
+        ],
+      );
+      addTearDown(container.dispose);
+      final pin = container.read(appPinProvider.notifier);
+      await pin.setPin('2580');
+      await pin.setDuress('1470');
+      flaky.brokenNames = {duressPinName};
+      expect((await pin.check('2580')).match, PinMatch.real);
+      expect((await pin.check('1470')).match, PinMatch.wrong);
+      expect(PinTries.decode(flaky.values[pinTriesName]).wrong, 1);
+
+      flaky.brokenNames = {};
+      expect((await pin.check('1470')).match, PinMatch.duress);
+    });
   });
 }
