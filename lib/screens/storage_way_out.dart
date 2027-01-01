@@ -39,9 +39,9 @@ Future<bool> _sure(
     ) ??
     false;
 
-/// The way past a lock that only the PIN opens, once the PIN can't be read
-/// any more: the app begins empty. Opened on top of the lock, and shows
-/// nothing that is saved.
+/// The way past a lock with a PIN, once the PIN can't be read any more: the
+/// app begins empty. Opened on top of the lock, and shows nothing that is
+/// saved.
 class LockWayOutScreen extends ConsumerStatefulWidget {
   const LockWayOutScreen({super.key});
 

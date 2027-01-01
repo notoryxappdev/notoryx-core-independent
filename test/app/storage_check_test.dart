@@ -7,6 +7,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notoryx_core/app/app_lock.dart';
+import 'package:notoryx_core/app/app_pin.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/cover_mode.dart';
 import 'package:notoryx_core/app/db_encryption_control.dart';
@@ -54,7 +56,7 @@ void main() {
   Future<String?> marker() => app.read(storeProvider).setting('marker');
   List<File> aside() => [
     for (final f in dir.listSync().whereType<File>())
-      if (f.path.contains('.unreadable-')) f,
+      if (f.path.contains('.set-aside-')) f,
   ];
 
   setUp(() async {
@@ -111,6 +113,36 @@ void main() {
     await launch();
     expect(await marker(), isNull);
   });
+
+  for (final (end, locks) in [
+    ('.unreadable-1', false),
+    ('.set-aside-1', true),
+  ]) {
+    test('a PIN from before ${locks ? 'locks' : 'doesn’t lock'} the app with '
+        'a file $end', () async {
+      await app.read(appPinProvider.notifier).setPin('2580');
+      app.dispose();
+      await file.rename('${file.path}$end');
+      addTearDown(() => startedOverBefore = chatsAsideBefore = false);
+      app = ProviderContainer(
+        overrides: [
+          ...pinTestOverrides(pins),
+          databaseProvider.overrideWith((ref) {
+            final db = MeshDatabase.open();
+            ref.onDispose(db.close);
+            return db;
+          }),
+        ],
+      );
+      app.read(appLockProvider);
+      for (var i = 0; i < 100 && !app.read(appLockProvider).locked; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      expect(await marker(), isNull);
+      expect(chatsAsideBefore, isTrue);
+      expect(app.read(appLockProvider).locked, locks);
+    });
+  }
 
   test('so does it with chats that are encrypted and have their key', () async {
     await app.read(dbEncryptionProvider.notifier).set(true);

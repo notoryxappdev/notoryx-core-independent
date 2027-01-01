@@ -27,6 +27,14 @@ final storageProblemProvider = FutureProvider<DbKeyUnavailable?>((ref) async {
   return null;
 }, retry: (_, _) => null);
 
+/// Done when the database was spoiled while it was being encrypted or
+/// decrypted, and was closed. Starting the app over opens it from the copy
+/// made before.
+final databaseGivenUpProvider = FutureProvider<bool>((ref) async {
+  await ref.watch(databaseProvider).givenUp;
+  return true;
+});
+
 /// Sets the saved chats that can't be opened aside, so that the app can begin
 /// empty. The file is kept. When their key comes after all, nothing is done
 /// and the app opens them. Tests replace this.
@@ -40,9 +48,9 @@ final setChatsAsideProvider = Provider<Future<void> Function()>(
   },
 );
 
-/// The way out when only the PIN opens the lock and it can't be read: sets
-/// the saved chats aside, so that the app can begin empty. Gives whether the
-/// app has to be started over now. Nothing is done when the PIN can be read
+/// The way out when the lock has a PIN and that can't be read: sets the saved
+/// chats aside, so that the app can begin empty. Gives whether the app has to
+/// be started over now. Nothing is done when the PIN can be read
 /// after all, or under the cover, which shows that it could be.
 ///
 /// The database is closed first, as the files of one in use can't be moved
@@ -68,10 +76,10 @@ final leaveLockedChatsProvider = Provider<Future<bool> Function()>(
   },
 );
 
-/// Whether to offer [resetSecretsProvider]: the person has started over, and
-/// secure storage still doesn't work.
+/// Whether to offer [resetSecretsProvider]: chats were set aside, and secure
+/// storage still doesn't work.
 final offersResetProvider = Provider<bool>((ref) {
-  if (!startedOverBefore) return false;
+  if (!chatsAsideBefore) return false;
   final pins = ref.watch(appPinProvider);
   if (pins.hasError) return true;
   final encrypted = ref.watch(dbEncryptionDefaultProvider).value;

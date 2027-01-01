@@ -36,6 +36,7 @@ void main() {
 
   const pinLock = '{"enabled":true,"seconds":60,"method":"pin"}';
   const eitherLock = '{"enabled":true,"seconds":60,"method":"either"}';
+  const phoneLock = '{"enabled":true,"seconds":60}';
   const locked = 'NOTORYX Independent is locked';
   const wrong = 'That PIN didn’t work.';
 
@@ -981,13 +982,24 @@ void main() {
       await close(tester);
     });
 
-    testWidgets('none where the phone opens it, nor under the cover', (
+    testWidgets('one also where the phone may open the lock too', (
+      tester,
+    ) async {
+      await havePins(tester);
+      flaky.broken = true;
+      await launch(tester, lock: eitherLock);
+      await enter(tester, '2580');
+      expect(wayOut, findsOneWidget);
+      await close(tester);
+    });
+
+    testWidgets('none where only the phone opens it, nor under the cover', (
       tester,
     ) async {
       await havePins(tester, duress: '9137');
-      await launch(tester, lock: eitherLock);
       flaky.broken = true;
-      await enter(tester, '2580');
+      answers.add(AuthResult.failed);
+      await launch(tester, lock: phoneLock);
       expect(wayOut, findsNothing);
       await close(tester);
 
@@ -1010,10 +1022,10 @@ void main() {
 
     setUp(() {
       vault = flaky = FlakyPinVault();
-      startedOverBefore = true;
+      startedOverBefore = chatsAsideBefore = true;
     });
     tearDown(() {
-      startedOverBefore = false;
+      startedOverBefore = chatsAsideBefore = false;
       secretsHeldBack = false;
     });
 

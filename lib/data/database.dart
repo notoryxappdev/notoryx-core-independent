@@ -28,6 +28,10 @@ bool databaseSetAside = false;
 /// were set aside. Known once the database was opened.
 bool startedOverBefore = false;
 
+/// Whether chats were ever set aside on this device, also by an earlier
+/// version, which didn't ask. Known once the database was opened.
+bool chatsAsideBefore = false;
+
 /// The app's on-device database.
 @DriftDatabase(
   tables: [
@@ -61,7 +65,8 @@ class MeshDatabase extends _$MeshDatabase {
       MeshDatabase(
         LazyDatabase(() async {
           final file = await meshDatabaseFile();
-          startedOverBefore = chatsWereSetAside(file);
+          startedOverBefore = personStartedOver(file);
+          chatsAsideBefore = chatsWereSetAside(file);
           final key = await prepareDatabase(file, keys);
           return NativeDatabase.createInBackground(
             file,
@@ -74,6 +79,24 @@ class MeshDatabase extends _$MeshDatabase {
 
   /// An empty database in memory, for tests.
   factory MeshDatabase.inMemory() => MeshDatabase(NativeDatabase.memory());
+
+  final _gaveUp = Completer<void>();
+
+  /// Whether this was closed because its file was spoiled. See [givenUp].
+  bool get gaveUp => _gaveUp.isCompleted;
+
+  /// Done when [giveUp] was called. The app then has to open it anew, which
+  /// repairs the file.
+  Future<void> get givenUp => _gaveUp.future;
+
+  /// Closes this, so that nothing more is written to a spoiled file.
+  Future<void> giveUp() async {
+    try {
+      await close();
+    } finally {
+      if (!gaveUp) _gaveUp.complete();
+    }
+  }
 
   Future<void>? _last;
 

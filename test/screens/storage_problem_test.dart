@@ -77,6 +77,42 @@ void main() {
     expect(find.text('the app'), findsOneWidget);
   });
 
+  test('a database that gives up is noticed', () async {
+    final db = database(broken: false);
+    final app = ProviderContainer(
+      overrides: [databaseProvider.overrideWith((ref) => db)],
+    );
+    final given = app.read(databaseGivenUpProvider.future);
+    expect(app.read(databaseGivenUpProvider).hasValue, isFalse);
+    await db.giveUp();
+    expect(await given, isTrue);
+    app.dispose();
+  });
+
+  testWidgets('then the app starts over', (tester) async {
+    final starts = <Completer<bool>>[];
+    await tester.pumpWidget(
+      AppRoot(
+        child: ProviderScope(
+          overrides: [
+            storageProblemProvider.overrideWith((ref) async => null),
+            databaseGivenUpProvider.overrideWith((ref) {
+              starts.add(Completer());
+              return starts.last.future;
+            }),
+          ],
+          child: const MaterialApp(home: StorageGate(child: Text('the app'))),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(starts, hasLength(1));
+    starts.single.complete(true);
+    await tester.pumpAndSettle();
+    expect(starts, hasLength(2));
+    expect(find.text('the app'), findsOneWidget);
+  });
+
   testWidgets('starting over leaves no page of the old app open', (
     tester,
   ) async {

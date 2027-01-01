@@ -56,6 +56,26 @@ final class _HalfCopies extends QueryInterceptor {
   }
 }
 
+/// Lets encrypting fail, with [spoil] done to the file at that moment.
+final class _FailedRekey extends QueryInterceptor {
+  _FailedRekey([this.spoil]);
+
+  final void Function()? spoil;
+
+  @override
+  Future<void> runCustom(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) async {
+    if (!statement.startsWith('PRAGMA rekey')) {
+      return super.runCustom(executor, statement, args);
+    }
+    spoil?.call();
+    throw StateError('disk I/O error');
+  }
+}
+
 void main() {
   late Directory dir;
   late File file;
@@ -169,6 +189,9 @@ void main() {
       await db.close();
       final old = keys.value!;
       await File('${file.path}-journal').writeAsString('old');
+      for (final end in ['.converting', '.converting-part']) {
+        await File('${file.path}$end').writeAsString('old');
+      }
       expect(
         await setAsideDatabase(file, keys),
         isNull,
@@ -182,9 +205,13 @@ void main() {
         keys,
         clock: () => DateTime.fromMillisecondsSinceEpoch(77),
       ))!;
-      expect(aside.path, endsWith('.unreadable-77'));
+      expect(aside.path, endsWith('.set-aside-77'));
       expect(File('${aside.path}-journal').existsSync(), isTrue);
       expect(File('${file.path}-journal').existsSync(), isFalse);
+      for (final end in ['.converting', '.converting-part']) {
+        expect(File('${file.path}$end').existsSync(), isFalse);
+        expect(File('${aside.path}$end').existsSync(), isTrue);
+      }
 
       // The new one isn't encrypted while the old key can't be moved away.
       expect(await prepareDatabase(file, keys), isNull);
@@ -228,6 +255,104 @@ void main() {
     final db = open(null);
     expect(await saved(db), 'kept');
     await db.close();
+  });
+
+  test('what comes in after encrypting failed is there next time', () async {
+    final db = MeshDatabase(NativeDatabase(file).interceptWith(_FailedRekey()));
+    expect(
+      await applyEncryptionDefault(db, file, keys, byDefault: true),
+      EncryptionDefault.failed,
+    );
+    expect(db.gaveUp, isFalse);
+    expect(dbSafetyCopy(file).existsSync(), isFalse);
+    await MeshStore(db).saveSetting('marker', 'later');
+    await db.close();
+
+    expect(await prepareDatabase(file, keys), isNull);
+    expect(dir.listSync(), hasLength(1));
+    final again = open(null);
+    expect(await saved(again), 'later');
+    expect(
+      await applyEncryptionDefault(again, file, keys, byDefault: true),
+      EncryptionDefault.failedBefore,
+    );
+    await again.close();
+  });
+
+  test('a database that was spoiled takes nothing more, and comes back from '
+      'the copy', () async {
+    void spoil() =>
+        file.writeAsBytesSync(List.filled(file.lengthSync(), 7), flush: true);
+    // It is tried once more, not at every start.
+    for (var i = 0; i < 2; i++) {
+      final db = MeshDatabase(
+        NativeDatabase(file).interceptWith(_FailedRekey(spoil)),
+      );
+      expect(
+        await applyEncryptionDefault(db, file, keys, byDefault: true),
+        EncryptionDefault.failed,
+      );
+      expect(db.gaveUp, isTrue);
+      await expectLater(
+        MeshStore(db).saveSetting('marker', 'lost'),
+        throwsA(anything),
+      );
+      expect(dbSafetyCopy(file).existsSync(), isTrue);
+      expect(await prepareDatabase(file, keys), isNull);
+    }
+    final again = open(null);
+    expect(await saved(again), 'kept');
+    expect(
+      await applyEncryptionDefault(again, file, keys, byDefault: true),
+      EncryptionDefault.failedBefore,
+    );
+    await again.close();
+  });
+
+  test('what a stopped conversion left isn’t played into the copy', () async {
+    final journal = File('${file.path}-journal');
+    final db = open(null);
+    // The copy is laid out anew, so the old pages belong elsewhere in it.
+    await db.customStatement('CREATE TABLE filler (id INTEGER, t TEXT)');
+    await db.customStatement(
+      'WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n '
+      'WHERE i < 2000) INSERT INTO filler SELECT i, hex(randomblob(200)) '
+      'FROM n',
+    );
+    await db.customStatement('DELETE FROM filler WHERE id % 3 = 0');
+    await db.customStatement('CREATE INDEX by_text ON filler (t)');
+    await db.customStatement('VACUUM INTO ?', [dbSafetyCopy(file).path]);
+    await db.customStatement('PRAGMA cache_size = 5');
+    final half = File('${dir.path}/half'), hot = File('${dir.path}/hot');
+    await db.transaction(() async {
+      await db.customStatement('UPDATE filler SET t = hex(randomblob(200))');
+      await file.copy(half.path);
+      await journal.copy(hot.path);
+    });
+    await db.close();
+    await half.rename(file.path);
+    await hot.rename(journal.path);
+    for (final end in ['-wal', '-shm']) {
+      await File('${file.path}$end').writeAsString('old');
+    }
+
+    expect(await prepareDatabase(file, keys), isNull);
+    final again = open(null);
+    final said = await again.customSelect('PRAGMA integrity_check').get();
+    expect([for (final row in said) row.data.values.single], ['ok']);
+    expect(await saved(again), 'kept');
+    await again.close();
+    expect(dir.listSync(), hasLength(1));
+  });
+
+  test('chats an earlier version set aside are no start over', () async {
+    // As version 0.1.0+59 named them, without asking anyone.
+    await File('${file.path}.unreadable-3').writeAsBytes(List.filled(4096, 7));
+    expect(chatsWereSetAside(file), isTrue);
+    expect(encryptedChatsWereSetAside(file), isTrue);
+    expect(personStartedOver(file), isFalse);
+    await setAsideDatabase(file, keys, evenIfOpen: true);
+    expect(personStartedOver(file), isTrue);
   });
 
   test('half a safety copy never takes the place of the database', () async {

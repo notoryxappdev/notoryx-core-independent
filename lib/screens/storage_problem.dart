@@ -50,11 +50,15 @@ class StorageGate extends ConsumerWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) =>
-      switch (ref.watch(storageProblemProvider).value) {
-        final problem? => StorageProblemPage(details: problem.reason),
-        null => child,
-      };
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(databaseGivenUpProvider, (_, gone) {
+      if (gone.value ?? false) AppRoot.startOver(context);
+    });
+    return switch (ref.watch(storageProblemProvider).value) {
+      final problem? => StorageProblemPage(details: problem.reason),
+      null => child,
+    };
+  }
 }
 
 /// Explains that the saved chats can't be opened now, and what to do. Stands

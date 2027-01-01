@@ -262,10 +262,11 @@ class _LockedScreenState extends ConsumerState<_LockedScreen> {
                       label: Text(l10n.unlock),
                       onPressed: _unlock,
                     ),
-                  // Only where nothing else opens the lock. The cover shows
-                  // that the PIN could be read.
+                  // Also where the phone may open it: one that has no lock
+                  // of its own any more can't. The cover shows that the PIN
+                  // could be read.
                   if (_stuck &&
-                      method == LockMethod.pin &&
+                      method != LockMethod.phone &&
                       !ref.watch(coverModeProvider)) ...[
                     const SizedBox(height: 12),
                     TextButton(

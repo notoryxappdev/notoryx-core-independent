@@ -420,6 +420,7 @@ const _known = <String, (int, _How)>{
     _Replaced('dbKeyStoreProvider'),
   ),
   'data/db_encryption.dart#dbSafetyCopy': (1, _Replaced('databaseProvider')),
+  'data/db_encryption.dart#prepareDatabase': (1, _Replaced('databaseProvider')),
   'data/db_encryption.dart#setAsideDatabase': (
     1,
     _Harmless('only storage_check.dart calls it, which refuses there'),
