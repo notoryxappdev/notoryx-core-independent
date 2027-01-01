@@ -60,6 +60,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _shortcutsSet = false;
 
   @override
+  void initState() {
+    super.initState();
+    // A link that opened the app can be here before this page is.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _offerLink();
+    });
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Titles need the app's language, which isn't known until now.

@@ -183,12 +183,8 @@ void main() {
       final app = await open(tester);
       await app.tap(find.byKey(const ValueKey('track-share')));
       expect(sheet.files, isEmpty);
-      await tester.runAsync(() async {
-        await tester.tap(find.byKey(const ValueKey('track-rounded')));
-        await tester.pump();
-        await Future<void>.delayed(const Duration(milliseconds: 400));
-      });
-      await app.settle();
+      await app.tap(find.byKey(const ValueKey('track-rounded')));
+      await app.settle(25);
       expect(sheet.files.single.name, 'Walk.gpx');
       expect(
         utf8.decode(sheet.files.single.bytes),

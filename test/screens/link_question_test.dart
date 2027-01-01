@@ -11,6 +11,7 @@ import 'package:notoryx_core/app/cover_mode.dart';
 import 'package:notoryx_core/app/deep_link_handler.dart';
 import 'package:notoryx_core/app/incoming_link.dart';
 import 'package:notoryx_core/app/mesh_links.dart';
+import 'package:notoryx_core/screens/home_screen.dart';
 import 'package:notoryx_core/screens/link_question.dart';
 
 import '../support/connected_app.dart';
@@ -76,6 +77,44 @@ void main() {
       expect(c.read(incomingLinkProvider.notifier).take(), isNull);
     });
   });
+
+  for (final early in [true, false]) {
+    testWidgets('home asks about a link that came ${early ? 'before' : 'after'}'
+        ' it was there', (tester) async {
+      final links = StreamController<MeshLink?>();
+      if (early) links.add(_link);
+      var home = false;
+      late StateSetter change;
+      final app = await ConnectedApp.open(
+        tester,
+        overrides: [deepLinkProvider.overrideWith((ref) => links.stream)],
+        home: (app) => StatefulBuilder(
+          builder: (context, setState) {
+            change = setState;
+            return Consumer(
+              builder: (context, ref, _) {
+                ref.listen(incomingLinkProvider, (_, _) {});
+                return home
+                    ? HomeScreen(radioKey: app.radioKey, radioName: 'Base')
+                    : const SizedBox();
+              },
+            );
+          },
+        ),
+      );
+      expect(find.text('Add this?'), findsNothing);
+      change(() => home = true);
+      await app.settle();
+      if (!early) {
+        expect(find.text('Add this?'), findsNothing);
+        links.add(_link);
+        await app.settle();
+      }
+      expect(find.text('Add this?'), findsOneWidget);
+      await app.tap(find.text('Cancel'));
+      await app.close();
+    });
+  }
 
   testWidgets('nothing is added before the person says so', (tester) async {
     final app = await ConnectedApp.open(
