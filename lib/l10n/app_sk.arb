@@ -4556,5 +4556,7 @@
   "newsMapNodes": "Filtrujte mapu, podržte ju pre ďalšie možnosti a pozrite si zdieľané miesta",
   "newsShare": "Zdieľajte súbory s inými aplikáciami, zvoľte míle alebo °F a počúvajte správy v aute",
   "newsRoutes": "Stála trasa pre kontakt, región pre každý opakovač a lepší záznam paketov",
-  "newsWeather": "Viac príkazov bota a výstrahy počasia pre USA, ak ich zapnete"
+  "newsWeather": "Viac príkazov bota a výstrahy počasia pre USA, ak ich zapnete",
+  "gshrTrackPausedLost": "Pozastavené, kým sa toto rádio znova nepripojí.",
+  "gshrTrackPausedGps": "Pozastavené, kým sa GPS rádia znova nezapne."
 }

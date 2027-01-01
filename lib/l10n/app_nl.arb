@@ -4556,5 +4556,7 @@
   "newsMapNodes": "Filter de kaart, houd hem ingedrukt voor meer en zie gedeelde plekken",
   "newsShare": "Deel bestanden met andere apps, kies mijlen of °F en hoor berichten in de auto",
   "newsRoutes": "Een vaste route per contact, een regio per repeater en een beter pakketlogboek",
-  "newsWeather": "Meer botopdrachten, en weerwaarschuwingen voor de VS als je ze aanzet"
+  "newsWeather": "Meer botopdrachten, en weerwaarschuwingen voor de VS als je ze aanzet",
+  "gshrTrackPausedLost": "Gepauzeerd tot deze radio weer verbonden is.",
+  "gshrTrackPausedGps": "Gepauzeerd tot de gps van de radio weer aan staat."
 }

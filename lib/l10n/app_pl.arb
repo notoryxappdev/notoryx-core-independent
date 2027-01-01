@@ -4556,5 +4556,7 @@
   "newsMapNodes": "Filtruj mapę, przytrzymaj ją, by zobaczyć więcej, i oglądaj udostępnione miejsca",
   "newsShare": "Udostępniaj pliki innym aplikacjom, wybierz mile lub °F i słuchaj wiadomości w aucie",
   "newsRoutes": "Stała trasa dla kontaktu, region dla każdego przekaźnika i lepszy dziennik pakietów",
-  "newsWeather": "Więcej poleceń bota i ostrzeżenia pogodowe dla USA, jeśli je włączysz"
+  "newsWeather": "Więcej poleceń bota i ostrzeżenia pogodowe dla USA, jeśli je włączysz",
+  "gshrTrackPausedLost": "Wstrzymano, dopóki to radio znów się nie połączy.",
+  "gshrTrackPausedGps": "Wstrzymano, dopóki GPS w radiu znów się nie włączy."
 }

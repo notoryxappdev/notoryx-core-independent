@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:notoryx_core/app/range_rings.dart' show metresBetween;
 import 'package:notoryx_core/app/telemetry.dart';
 import 'package:notoryx_core/app/track_log.dart';
+import 'package:notoryx_core/app/track_source.dart';
 import 'package:notoryx_core/data/data.dart';
 
 void main() {
@@ -51,6 +52,43 @@ void main() {
     final track = (await store.watchTracks().first).single;
     expect(track.endedAt, isNotNull);
     expect(container.read(trackRecorderProvider), isNull);
+  });
+
+  test('two quick taps start one recording', () async {
+    final recorder = container.read(trackRecorderProvider.notifier);
+    await Future.wait([recorder.start('Walk'), recorder.start('Walk')]);
+    final store = container.read(storeProvider);
+    expect(await store.watchTracks().first, hasLength(1));
+    fixes.add((latitude: 35.0, longitude: -80.0, altitude: null));
+    await pumpEventQueue();
+    final id = container.read(trackRecorderProvider)!;
+    expect(await store.watchTrackPoints(id).first, hasLength(1));
+    // And it can be started again afterwards.
+    await recorder.stop();
+    expect(fixes.hasListener, isFalse);
+  });
+
+  test('a start that fails does not block the next one', () async {
+    var fail = true;
+    final c = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        radioTrackFixesProvider.overrideWithValue(
+          () async => fail
+              ? throw const TrackRadioException(TrackRadioProblem.noGps)
+              : const Stream.empty(),
+        ),
+      ],
+    );
+    addTearDown(c.dispose);
+    final recorder = c.read(trackRecorderProvider.notifier);
+    await expectLater(
+      recorder.start('Walk', source: TrackSource.radio),
+      throwsA(isA<TrackRadioException>()),
+    );
+    fail = false;
+    await recorder.start('Walk', source: TrackSource.radio);
+    expect(c.read(trackRecorderProvider), isNotNull);
   });
 
   test('a refused location removes the empty track', () async {

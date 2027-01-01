@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../widgets/share_button.dart';
-import '../app/units.dart';
+import '../app/distance_text.dart';
 import '../app/connection.dart';
 import '../app/cover_mode.dart';
 import '../app/range_rings.dart';
@@ -518,7 +518,12 @@ class _ViewChips extends ConsumerWidget {
         children: [
           ActionChip(
             avatar: const Icon(Icons.grid_on),
-            label: Text('${settings.square} m'),
+            label: Text(
+              shownLimit(
+                settings.square.toDouble(),
+                ref.watch(distanceUnitProvider),
+              ),
+            ),
             tooltip: l10n.wdSquareSize,
             onPressed: () => ref
                 .read(wardriveSettingsProvider.notifier)

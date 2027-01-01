@@ -72,6 +72,13 @@ class TrackLogScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final active = ref.watch(trackRecorderProvider);
     final source = ref.watch(trackSourceProvider);
+    final paused = active == null
+        ? null
+        : switch (ref.watch(trackPausedProvider)) {
+            TrackRadioProblem.notConnected => context.l10n.gshrTrackPausedLost,
+            TrackRadioProblem.noGps => context.l10n.gshrTrackPausedGps,
+            null => null,
+          };
     final tracks = ref.watch(tracksProvider).value ?? const <Track>[];
     return Scaffold(
       appBar: AppBar(title: Text(context.l10n.trackLog)),
@@ -93,6 +100,20 @@ class TrackLogScreen extends ConsumerWidget {
                         : context.l10n.stopRecording,
                   ),
                 ),
+                if (paused != null) ...[
+                  const SizedBox(height: 12),
+                  Semantics(
+                    liveRegion: true,
+                    child: Row(
+                      key: const ValueKey('track-paused'),
+                      children: [
+                        const Icon(Icons.pause_circle_outline),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(paused)),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 SegmentedButton<TrackSource>(
                   key: const ValueKey('track-source'),
@@ -130,12 +151,16 @@ class TrackLogScreen extends ConsumerWidget {
           for (final t in tracks)
             ListTile(
               leading: Icon(
-                t.id == active ? Icons.radio_button_on : Icons.route,
+                t.id != active
+                    ? Icons.route
+                    : paused == null
+                    ? Icons.radio_button_on
+                    : Icons.pause_circle_outline,
               ),
               title: Text(t.name),
               subtitle: Text(
                 t.id == active
-                    ? context.l10n.recordingNow
+                    ? paused ?? context.l10n.recordingNow
                     : _dateText(t.startedAt),
               ),
               trailing: const Icon(Icons.chevron_right),

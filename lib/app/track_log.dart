@@ -83,6 +83,10 @@ final trackRecorderProvider = NotifierProvider<TrackRecorder, int?>(
 class TrackRecorder extends Notifier<int?> {
   StreamSubscription<TrackFix>? _fixes;
 
+  /// Set from the tap until the track is there, so that a second tap in
+  /// between doesn't start another one.
+  bool _starting = false;
+
   @override
   int? build() {
     ref.onDispose(() => unawaited(_fixes?.cancel()));
@@ -95,16 +99,22 @@ class TrackRecorder extends Notifier<int?> {
     String name, {
     TrackSource source = TrackSource.device,
   }) async {
-    if (state != null) return;
+    if (_starting || state != null) return;
+    _starting = true;
     final store = ref.read(storeProvider);
-    // The radio is asked first whether it can, which takes a moment.
-    final fixes = source == TrackSource.radio
-        ? await ref.read(radioTrackFixesProvider)()
-        : ref.read(trackFixesProvider)();
-    if (state != null) return;
-    await store.endOpenTracks();
-    final id = await store.startTrack(name);
-    state = id;
+    final Stream<TrackFix> fixes;
+    final int id;
+    try {
+      // The radio is asked first whether it can, which takes a moment.
+      fixes = source == TrackSource.radio
+          ? await ref.read(radioTrackFixesProvider)()
+          : ref.read(trackFixesProvider)();
+      await store.endOpenTracks();
+      id = await store.startTrack(name);
+      state = id;
+    } finally {
+      _starting = false;
+    }
     final failed = Completer<void>();
     TrackFix? last;
     _fixes = fixes.listen(
