@@ -60,6 +60,29 @@ void main() {
     expect(label, isNot(contains('\n')));
   });
 
+  test('words for help are never left out', () {
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    for (final body in [
+      'm:46.5,8.25|Camp|SOS broken leg',
+      'm:46.5,8.25|${'x' * 70} SOS|poi',
+      'm:46.5,8.25|Sam|t SOS',
+      'm:46.5,8.25|Sam|mayday at the lake',
+    ]) {
+      expect(helpInPlace(body), body);
+      expect(previewText(body), body);
+      expect(placeWrittenOut(body), body);
+      expect(
+        spokenBody(body, l10n).replaceAll(' ', ''),
+        anyOf(contains('SOS'), contains('S.O.S'), contains('mayday')),
+        reason: body,
+      );
+      expect(parsePlacePost(body), isNotNull);
+    }
+    expect(placeWords('m:46.5,8.25|a\u202e|SOS'), isNot(contains('\u202e')));
+    expect(helpInPlace('m:46.5,8.25|Camp|poi'), isNull);
+    expect(helpInPlace('SOS'), isNull);
+  });
+
   test('it reads as words everywhere', () {
     const body = 'm:46.500000,8.250000|Ridge camp|poi';
     const bare = 'm:46.500000,8.250000||poi';

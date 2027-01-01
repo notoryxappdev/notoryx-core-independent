@@ -306,25 +306,36 @@ final sharedPlacesProvider = Provider.autoDispose
 /// How long the position in a call for help stays on the map.
 const helpCallsKeep = Duration(hours: 24);
 
-/// The newest call for help of each sender in [messages], which are oldest
-/// first, unless they said later that they are safe. A signed call is only
-/// over when the same key says so.
-List<Message> openCalls(Iterable<Message> messages) {
-  final calls = <String, Message>{};
+/// A call for help that isn't over. [message] is the newest one of its
+/// sender, [placed] the newest that said where they are, which can be an
+/// earlier one.
+typedef HelpCall = ({Message message, Message? placed});
+
+/// The open call for help of each sender in [messages], which are oldest
+/// first, unless they said later that they are safe.
+///
+/// On a channel anyone can use a name. So calls with a good signature are
+/// kept by their signer, apart from calls under the same name without one,
+/// and nobody else can replace or end them. A signed all clear also ends the
+/// calls under that name without a signature.
+List<HelpCall> openCalls(Iterable<Message> messages) {
+  final calls = <String, HelpCall>{};
   for (final m in messages) {
     if (m.outgoing) continue;
-    final from = '${m.thread}|${m.authorPrefix ?? ''}|${m.senderName ?? ''}';
+    final name = jsonEncode([m.thread, m.authorPrefix, m.senderName]);
+    final signed = m.signatureValid == true && m.signer != null
+        ? jsonEncode([m.thread, m.signer])
+        : null;
     if (!EmergencyText.needsHelp(m.body) && saysAllClear(m.body)) {
-      final call = calls[from];
-      if (call != null &&
-          (call.signatureValid != true ||
-              (m.signatureValid == true && m.signer == call.signer))) {
-        calls.remove(from);
-      }
-    } else if (isCallForHelp(m.body)) {
       calls
-        ..remove(from)
-        ..[from] = m;
+        ..remove(name)
+        ..remove(signed);
+    } else if (isCallForHelp(m.body)) {
+      final before = calls.remove(signed ?? name);
+      calls[signed ?? name] = (
+        message: m,
+        placed: helpPosition(m) == null ? before?.placed : m,
+      );
     }
   }
   return calls.values.toList();
@@ -333,32 +344,33 @@ List<Message> openCalls(Iterable<Message> messages) {
 /// The most messages looked through for calls for help.
 const _maxForCalls = 3000;
 
-final _callsProvider = StreamProvider.autoDispose.family<List<Message>, String>(
-  (ref, radioKey) {
-    if (ref.watch(coverModeProvider)) return Stream.value(const []);
-    ref.watch(_blockListsProvider);
-    final db = ref.watch(databaseProvider);
-    final clock = ref.read(safetyClockProvider);
-    final since = clock().subtract(helpCallsKeep);
-    return (db.select(db.messages)
-          ..where(
-            (m) =>
-                m.radioKey.equals(radioKey) &
-                m.outgoing.equals(false) &
-                m.textType.equals(TextType.cliData.value).not() &
-                m.storedAt.isBiggerOrEqualValue(since.millisecondsSinceEpoch) &
-                CustomExpression<bool>(MeshStore.shownSql('')),
-          )
-          ..orderBy([(m) => OrderingTerm.desc(m.id)])
-          ..limit(_maxForCalls))
-        .watch()
-        .map((all) => openCalls(all.reversed));
-  },
-);
+final _callsProvider = StreamProvider.autoDispose
+    .family<List<HelpCall>, String>((ref, radioKey) {
+      if (ref.watch(coverModeProvider)) return Stream.value(const []);
+      ref.watch(_blockListsProvider);
+      final db = ref.watch(databaseProvider);
+      final clock = ref.read(safetyClockProvider);
+      final since = clock().subtract(helpCallsKeep);
+      return (db.select(db.messages)
+            ..where(
+              (m) =>
+                  m.radioKey.equals(radioKey) &
+                  m.outgoing.equals(false) &
+                  m.textType.equals(TextType.cliData.value).not() &
+                  m.storedAt.isBiggerOrEqualValue(
+                    since.millisecondsSinceEpoch,
+                  ) &
+                  CustomExpression<bool>(MeshStore.shownSql('')),
+            )
+            ..orderBy([(m) => OrderingTerm.desc(m.id)])
+            ..limit(_maxForCalls))
+          .watch()
+          .map((all) => openCalls(all.reversed));
+    });
 
 /// The calls for help heard in the last day that aren't over, newest first.
 /// No filter on the map goes for these.
-final helpCallsProvider = Provider.autoDispose.family<List<Message>, String>(
+final helpCallsProvider = Provider.autoDispose.family<List<HelpCall>, String>(
   (ref, radioKey) => [...?ref.watch(_callsProvider(radioKey)).value?.reversed],
 );
 
@@ -366,15 +378,19 @@ final helpCallsProvider = Provider.autoDispose.family<List<Message>, String>(
 /// [calls]. A channel post only has a name to go by, and in doubt the node
 /// is shown.
 bool calledForHelp(
-  Iterable<Message> calls, {
+  Iterable<HelpCall> calls, {
   required String publicKey,
   required String name,
 }) => calls.any(
-  (m) => m.kind == MessageKind.direct
-      ? publicKey.startsWith(m.thread.substring(2)) ||
-            (m.authorPrefix != null && publicKey.startsWith(m.authorPrefix!))
-      : m.senderName?.trim() == name.trim() ||
-            (m.signatureValid == true && m.signer == publicKey),
+  (c) => switch (c.message) {
+    final m =>
+      m.kind == MessageKind.direct
+          ? publicKey.startsWith(m.thread.substring(2)) ||
+                (m.authorPrefix != null &&
+                    publicKey.startsWith(m.authorPrefix!))
+          : m.senderName?.trim() == name.trim() ||
+                (m.signatureValid == true && m.signer == publicKey),
+  },
 );
 
 /// Where the sender of the call for help [m] said they are.

@@ -288,7 +288,11 @@ class _MapTabState extends ConsumerState<MapTab> {
     if (picked == null || !context.mounted) return;
     if (picked.guess case final guess?) {
       _map.move(guess.about, 14);
-      await showGuessedNode(context, ref, (node: picked.node, guess: guess));
+      if (picked.hidden) setState(() => _revealed = picked.node.publicKey);
+      await showGuessedNode(context, ref, (
+        node: picked.node,
+        guess: guess,
+      ), note: picked.hidden ? context.l10n.gmapHiddenByFilter : null);
       return;
     }
     final node = picked.node;
@@ -577,7 +581,11 @@ class _MapTabState extends ConsumerState<MapTab> {
             const TrafficLayer(),
             TeamLayer(radioKey: widget.radioKey),
             GuessesLayer(
-              guesses: sorted.guesses,
+              guesses: [
+                ...sorted.guesses,
+                for (final g in sorted.hiddenGuesses)
+                  if (g.node.publicKey == _revealed) g,
+              ],
               onTap: (g) => showGuessedNode(context, ref, g),
             ),
             MarkerLayer(
@@ -675,7 +683,7 @@ class _MapTabState extends ConsumerState<MapTab> {
             ),
           ],
         ),
-        if (nodes.isEmpty && sorted.hidden.isEmpty && radio == null)
+        if (nodes.isEmpty && sorted.hiddenCount == 0 && radio == null)
           Center(
             child: Card(
               child: Padding(
@@ -684,7 +692,7 @@ class _MapTabState extends ConsumerState<MapTab> {
               ),
             ),
           ),
-        if (sorted.hidden.isNotEmpty)
+        if (sorted.hiddenCount > 0)
           Positioned(
             left: 12,
             right: _toolbarRoom,
@@ -1237,6 +1245,8 @@ class _NodeSearchSheetState extends State<_NodeSearchSheet> {
       for (final n in widget.nodes.hidden) (node: n, hidden: true, guess: null),
       for (final g in widget.nodes.guesses)
         (node: g.node, hidden: false, guess: g.guess),
+      for (final g in widget.nodes.hiddenGuesses)
+        (node: g.node, hidden: true, guess: g.guess),
     ];
     final matches =
         [

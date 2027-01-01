@@ -116,7 +116,7 @@ void main() {
     final all = [post(1, call), post(2, call, sender: 'Kim')];
     expect(openCalls(all), hasLength(2));
     expect(
-      openCalls([...all, post(3, 'I’m safe now')]).single.senderName,
+      openCalls([...all, post(3, 'I’m safe now')]).single.message.senderName,
       'Kim',
     );
     // Nobody else can end a signed call.
@@ -127,6 +127,52 @@ void main() {
       isEmpty,
     );
     expect(openCalls([post(1, 'see you later')]), isEmpty);
+  });
+
+  test('a later call without a position keeps the last one given', () {
+    const there = 'MECP/0/M01 46.50000,8.25000';
+    final open = openCalls([post(1, there), post(2, 'SOS Position unknown.')])
+        .single;
+    expect((open.message.id, open.placed?.id), (2, 1));
+    final moved = openCalls([
+      post(1, there),
+      post(2, 'SOS'),
+      post(3, 'SOS 46.60000,8.25000'),
+    ]).single;
+    expect(moved.placed?.id, 3);
+    // Over means over: a new call doesn't bring the old position back.
+    final again = openCalls([
+      post(1, there),
+      post(2, 'I’m safe now'),
+      post(3, 'SOS'),
+    ]).single;
+    expect((again.message.id, again.placed), (3, null));
+  });
+
+  test('a name alone neither replaces nor ends a signed call', () {
+    final signed = post(1, 'SOS 46.50000,8.25000', signer: 'aa', valid: true);
+    final fake = post(2, 'SOS 10.00000,10.00000');
+    List<int> ids(List<Message> all) => [
+      for (final c in openCalls(all)) c.message.id,
+    ];
+    expect(ids([signed, fake]), [1, 2]);
+    expect(ids([signed, fake, post(3, 'I’m safe now')]), [1]);
+    expect(
+      ids([signed, fake, post(3, 'I’m safe now', signer: 'bb', valid: true)]),
+      [1],
+    );
+    expect(
+      ids([signed, fake, post(3, 'I’m safe now', signer: 'aa', valid: true)]),
+      isEmpty,
+    );
+    final renamed = post(
+      3,
+      'I’m safe now',
+      sender: 'Sam 2',
+      signer: 'aa',
+      valid: true,
+    );
+    expect(ids([signed, renamed]), isEmpty, reason: 'the key counts');
   });
 
   group('from the chats of a radio', () {
@@ -180,7 +226,7 @@ void main() {
       rig.container.listen(helpCallsProvider(rig.key), (_, _) {});
       await pumpEventQueue(times: 200);
       final call = rig.container.read(helpCallsProvider(rig.key)).single;
-      expect(helpPosition(call), const LatLng(46.5, 8.25));
+      expect(helpPosition(call.placed!), const LatLng(46.5, 8.25));
       expect(calledForHelp([call], publicKey: 'ff' * 32, name: 'Sam'), isTrue);
       expect(calledForHelp([call], publicKey: 'ff' * 32, name: 'Kim'), isFalse);
     });

@@ -2132,6 +2132,8 @@ class _Bubble extends StatelessWidget {
                           )
                         else if (gifIdIn(body) case final id?)
                           GifView(id: id)
+                        else if (helpInPlace(body) case final whole?)
+                          LinkedText(whole)
                         else if (parseTeamPost(body) != null)
                           TeamPositionLine(body: body)
                         else if (parsePlacePost(body) case final place?)

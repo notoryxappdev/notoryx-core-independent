@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../app/connection.dart';
 import '../app/gifs.dart' show previewText;
+import '../app/place_post.dart' show helpInPlace;
 import '../app/shared_places.dart';
 import '../app/time_ago.dart';
 import '../data/data.dart';
@@ -92,8 +93,10 @@ class HelpCallsLayer extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final calls = [
-      for (final m in ref.watch(helpCallsProvider(radioKey)))
-        if (helpPosition(m) case final at?) (message: m, at: at),
+      for (final (:message, :placed) in ref.watch(helpCallsProvider(radioKey)))
+        if (placed != null)
+          if (helpPosition(placed) case final at?)
+            (message: message, placed: placed, at: at),
     ];
     if (calls.isEmpty) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
@@ -118,7 +121,8 @@ class HelpCallsLayer extends ConsumerWidget {
                 context: context,
                 isScrollControlled: true,
                 showDragHandle: true,
-                builder: (_) => _HelpCard(message: c.message, at: c.at),
+                builder: (_) =>
+                    _HelpCard(message: c.message, placed: c.placed, at: c.at),
               ),
             ),
           ),
@@ -244,6 +248,7 @@ class _PlaceCard extends ConsumerWidget {
       title: name,
       message: place.message,
       at: place.at,
+      text: helpInPlace(place.message.body),
       actions: [
         ListTile(
           key: const Key('shared-place-save'),
@@ -272,9 +277,16 @@ class _PlaceCard extends ConsumerWidget {
 }
 
 class _HelpCard extends ConsumerWidget {
-  const _HelpCard({required this.message, required this.at});
+  const _HelpCard({
+    required this.message,
+    required this.placed,
+    required this.at,
+  });
 
   final Message message;
+
+  /// The call that gave the position, [message] or an earlier one.
+  final Message placed;
   final LatLng at;
 
   @override
@@ -287,6 +299,7 @@ class _HelpCard extends ConsumerWidget {
       message: message,
       at: at,
       text: previewText(message.body),
+      placedAt: placed.id == message.id ? null : placed.storedAt,
     );
   }
 }
@@ -298,6 +311,7 @@ class _Card extends ConsumerWidget {
     required this.message,
     required this.at,
     this.text,
+    this.placedAt,
     this.actions = const [],
   });
 
@@ -305,6 +319,9 @@ class _Card extends ConsumerWidget {
   final Message message;
   final LatLng at;
   final String? text;
+
+  /// When the position was given, if not with [message].
+  final int? placedAt;
   final List<Widget> actions;
 
   /// Whether the sender's name is proven: always in a direct chat, by a
@@ -363,6 +380,12 @@ class _Card extends ConsumerWidget {
                   },
                   const SizedBox(height: 4),
                   PositionLine(at, selectable: true),
+                  if (placedAt case final given?)
+                    Text(
+                      l10n.followLastFix(
+                        timeAgo(given ~/ 1000, DateTime.now(), l10n),
+                      ),
+                    ),
                 ],
               ),
             ),

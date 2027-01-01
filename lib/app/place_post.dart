@@ -11,6 +11,7 @@ library;
 
 import 'package:latlong2/latlong.dart';
 
+import 'calls_for_help.dart' show neverHidden;
 import 'mqtt_packets.dart' show tidyStranger;
 
 /// The longest name of a shared place that is kept.
@@ -79,9 +80,19 @@ String placePostText(LatLng at, String name) {
       '${at.longitude.toStringAsFixed(6)}|$label|poi';
 }
 
+/// The whole of [body], a place or tracked position, when it could hold a
+/// call for help: then nobody may see only its name. Unseen characters are
+/// left out. Null for anything else.
+String? helpInPlace(String body) =>
+    body.trimLeft().startsWith('m:') && neverHidden(body)
+    ? tidyStranger(body, body.length)
+    : null;
+
 /// A shared place as plain words: its name, or its position without one.
-/// Null when [body] isn't a place.
+/// One that could hold a call for help comes whole, see [helpInPlace]. Null
+/// when [body] isn't a place.
 String? placeWords(String body) {
+  if (helpInPlace(body) case final whole?) return whole;
   final place = parsePlacePost(body);
   if (place == null) return null;
   return place.label.isNotEmpty
@@ -94,8 +105,10 @@ String placeDigits(LatLng at) =>
     '${at.latitude.toStringAsFixed(5)},${at.longitude.toStringAsFixed(5)}';
 
 /// [body] with a shared place written out, for where the format would only
-/// be read by people. Anything else as it is.
+/// be read by people. One that could hold a call for help comes whole.
+/// Anything else as it is.
 String placeWrittenOut(String body) {
+  if (helpInPlace(body) case final whole?) return whole;
   final place = parsePlacePost(body);
   return place == null
       ? body

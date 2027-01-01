@@ -127,8 +127,10 @@ void main() {
 
   test('needs position sharing, the GPS and a position', () async {
     await open();
-    radio.locationPolicy = 0;
-    await move(200);
+    for (final policy in [0, 2]) {
+      radio.locationPolicy = policy;
+      await move(200);
+    }
     radio
       ..locationPolicy = 1
       ..customSettings['gps'] = '0';
