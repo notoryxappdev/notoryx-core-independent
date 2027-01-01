@@ -23,6 +23,7 @@ import 'message_filters.dart';
 import 'notifications.dart';
 import 'safety.dart';
 import 'slot_settings.dart';
+import 'text_folding.dart';
 import 'trip_ruok.dart' show ruokQuestion;
 
 const botSetting = 'bot_settings';
@@ -244,8 +245,7 @@ final class BotEngine {
 
     for (final rule in settings.rules) {
       if (rule.isAway ? isChannel : isChannel && !rule.onChannels) continue;
-      final trigger = rule.trigger.trim().toLowerCase();
-      if (!rule.isAway && !m.body.toLowerCase().contains(trigger)) continue;
+      if (!rule.isAway && !hasWords(m.body, rule.trigger)) continue;
       final key = '${rule.id}:${m.thread}';
       final wait = rule.isAway
           ? botAwayCooldown

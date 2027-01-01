@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/bots.dart';
+import 'package:notoryx_core/app/short_letters.dart';
 import 'package:notoryx_core/data/data.dart';
 
 void main() {
@@ -41,6 +42,17 @@ void main() {
   test('answers a match, ignoring case, and fills in the name', () {
     expect(ask(BotEngine(), message('PING?')), 'pong Sam');
     expect(ask(BotEngine(), message('hello')), isNull);
+  });
+
+  test('answers words written with letters that look the same', () {
+    const bridge = BotSettings(
+      enabled: true,
+      rules: [BotRule(id: 1, trigger: 'Мост', reply: 'closed')],
+    );
+    for (final text in ['где мост?', withShortLetters('где мост?')]) {
+      expect(ask(BotEngine(), message(text), s: bridge), 'closed');
+    }
+    expect(ask(BotEngine(), message('где река?'), s: bridge), isNull);
   });
 
   test('stays silent when off, blocked, outgoing, old or console', () {

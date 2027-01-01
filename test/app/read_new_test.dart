@@ -169,6 +169,20 @@ void main() {
       expect(voice.speaking, isFalse);
     });
 
+    test(
+      'a stop reaches the voice even when nothing seems to be read',
+      () async {
+        await open();
+        await reading().stop();
+        expect(voice.stops, 0, reason: 'never asked to speak');
+        await reading().now('One');
+        expect(rig.container.read(readingAloudProvider), isFalse);
+        final before = voice.stops;
+        await reading().stop();
+        expect(voice.stops, before + 1);
+      },
+    );
+
     test('reading by hand goes first and ends the queue', () async {
       await open();
       voice.holds = true;

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -308,6 +309,46 @@ void main() {
         expect(radio.textAttempts, hasLength(16));
       });
     });
+
+    for (final (waits, moment) in [
+      (false, 'after'),
+      (true, 'after'),
+      (false, 'during'),
+      (true, 'during'),
+    ]) {
+      test('read slowly while the radio goes ($moment, waits: $waits): it is '
+          'never said to be sent', () async {
+        final reading = Completer<RetryPolicy>();
+        final link = FakeRadioLink();
+        final radio = ScriptedRadio(link);
+        final db = MeshDatabase.inMemory();
+        addTearDown(db.close);
+        final store = MeshStore(db);
+        final sync = MeshSync(
+          RadioSession(link),
+          store,
+          readRetry: () => reading.future,
+        );
+        final key = (await sync.start(now: _now)).key;
+        final sending = expectLater(
+          sync.sendDirect(_alice, 'SOS', now: _now, waitIfGone: waits),
+          throwsA(isA<RadioDisconnected>()),
+        );
+        await pumpEventQueue();
+        expect(sync.retrying, hasLength(1));
+        final stopping = sync.stop();
+        if (moment == 'after') await stopping;
+        reading.complete(chosen);
+        await sending;
+        await stopping;
+        expect(radio.textAttempts, isEmpty);
+        final thread = Threads.direct(_alice.hex);
+        expect(
+          (await store.threadSnapshot(key, thread)).single.status,
+          waits ? MessageStatus.waiting : MessageStatus.failed,
+        );
+      });
+    }
 
     test('that cannot be read is the usual one', () {
       _withRadio(readRetry: () async => throw StateError('closed'), (
