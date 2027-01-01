@@ -226,7 +226,9 @@ class NotificationReplies {
       chat.thread,
       _asSent(payload, text),
     );
-    if (_ref.read(chatLimitedProvider(chat.thread))) {
+    if (_ref.read(
+      chatLimitedProvider((radioKey: radioKey, thread: chat.thread)),
+    )) {
       // From here it would go to everyone. In the chat it can be limited.
       await _ref.read(chatDraftsProvider).add(radioKey, chat.thread, body);
       return _notice(

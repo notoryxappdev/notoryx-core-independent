@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notoryx_core/app/cover_mode.dart';
 import 'package:notoryx_core/app/area_messages.dart';
 import 'package:notoryx_core/app/scheduled_messages.dart';
 import 'package:notoryx_core/app/troubleshooting.dart' show Trouble;
+import 'package:notoryx_core/app/side_chat.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/radio/radio.dart';
 import 'package:notoryx_core/screens/chats_tab.dart';
@@ -410,16 +412,55 @@ void main() {
       await app.close();
     });
 
-    testWidgets('others can ask, until the chat is left', (tester) async {
+    testWidgets('nothing is forwarded to another chat that keeps a limit', (
+      tester,
+    ) async {
+      final app = await limited(tester, texts: ['hi']);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ConversationScreen)),
+      );
+      final id = await app.run(() => chatIdNow(app.store, app.radioKey, 'c:0'));
+      container
+          .read(sideChatProvider.notifier)
+          .keep(app.radioKey, 'c:0', inArea: true, replyTo: null, id: id);
+      await hold(tester, app, 'hi');
+      await pick(tester, app, 'Forward');
+      await app.tap(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.widgetWithText(ListTile, 'Public'),
+        ),
+      );
+      expect(refused, findsOneWidget);
+      expect(app.radio.sentTexts, isEmpty);
+      await app.close();
+    });
+
+    testWidgets('others can ask, also once the chat is left', (tester) async {
       final app = await limited(tester);
       final container = ProviderScope.containerOf(
         tester.element(find.byType(ConversationScreen)),
       );
-      expect(container.read(chatLimitedProvider(trail)), isTrue);
-      expect(container.read(chatLimitedProvider('c:0')), isFalse);
+      bool limits(String thread, [String? radioKey]) => container.read(
+        chatLimitedProvider((
+          radioKey: radioKey ?? app.radioKey,
+          thread: thread,
+        )),
+      );
+      expect(limits(trail), isTrue);
+      expect(limits('c:0'), isFalse);
       Navigator.of(tester.element(find.byType(ConversationScreen))).pop();
       await app.settle(12);
-      expect(container.read(chatLimitedProvider(trail)), isFalse);
+      // It is still on when the chat is opened again.
+      expect(container.read(limitedChatsProvider), isEmpty);
+      expect(limits(trail), isTrue);
+      expect(limits('c:0'), isFalse);
+      expect(limits(trail, 'another radio'), isFalse);
+      // Under the cover nothing tells of it.
+      container.read(coverModeProvider.notifier).raise();
+      expect(limits(trail), isFalse);
+      container.read(coverModeProvider.notifier).drop();
+      expect(limits(trail), isTrue);
       await app.close();
     });
 

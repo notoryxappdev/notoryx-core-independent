@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -573,6 +574,27 @@ void main() {
     await sync.stopTrying(mine);
     await settle();
     expect(radio.sentTexts, ['mine']);
+  });
+
+  test('what a rule sends waits for its turn only so long', () async {
+    final timers = <Duration>[];
+    await runZoned(
+      () async {
+        await begin([
+          rule([SendAction(to: toAlice, text: 'Heard: {text}')]),
+        ]);
+        await sync.sendDirect(PublicKey.fromHex(alice), 'mine');
+        await direct('where');
+      },
+      zoneSpecification: ZoneSpecification(
+        createTimer: (self, parent, zone, duration, f) {
+          timers.add(duration);
+          return parent.createTimer(zone, duration, f);
+        },
+      ),
+    );
+    expect(sync.queued, hasLength(1));
+    expect(timers, contains(ruleSendWait));
   });
 
   test('a rule for trips waits for one', () async {

@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/data.dart';
+import 'area_messages.dart' show keptLimitsProvider;
 import 'cover_mode.dart';
 import 'inbox.dart';
 import 'radios.dart';
@@ -90,6 +91,10 @@ class SideChats extends Notifier<SideChat?> {
   }) {
     if (!ref.mounted || ref.read(coverModeProvider)) return;
     _choices[(radioKey, thread)] = (inArea: inArea, replyTo: replyTo, id: id);
+    // For what posts there from elsewhere.
+    ref
+        .read(keptLimitsProvider.notifier)
+        .set((radioKey: radioKey, thread: thread), limited: inArea, id: id);
   }
 
   /// What was chosen in [thread]. Nothing while the cover is up.
@@ -98,8 +103,14 @@ class SideChats extends Notifier<SideChat?> {
       ? null
       : _choices[(radioKey, thread)];
 
-  void forgetChoices(String radioKey, String thread) =>
-      _choices.remove((radioKey, thread));
+  void forgetChoices(String radioKey, String thread) {
+    _choices.remove((radioKey, thread));
+    if (!ref.mounted) return;
+    ref.read(keptLimitsProvider.notifier).set((
+      radioKey: radioKey,
+      thread: thread,
+    ), limited: false);
+  }
 
   /// Keeps the open chat from being turned into a page until [work], which
   /// still needs it, is done.

@@ -926,6 +926,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   /// page is closed, so it doesn't lean on the page.
   PhotoHold _photoHold(String thread) {
     final app = ProviderScope.containerOf(context, listen: false);
+    final chat = (radioKey: ref.read(radioKeyProvider) ?? '', thread: thread);
     return () {
       if ((app.read(safetyProvider).value?.sosActive ?? false) ||
           app
@@ -933,7 +934,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
               .isOn(app.read(safetyClockProvider)())) {
         return PhotoStop.calling;
       }
-      return app.read(chatLimitedProvider(thread)) ? PhotoStop.limited : null;
+      return app.read(chatLimitedProvider(chat)) ? PhotoStop.limited : null;
     };
   }
 
@@ -993,6 +994,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     if (picked == null || !mounted) return;
     final (thread, title) = picked;
     if (thread == widget.thread && _refusedByLimit()) return;
+    if (thread != widget.thread &&
+        ref.read(chatLimitedProvider((radioKey: key, thread: thread)))) {
+      // The limit chosen in that chat is still on, and can't be kept here.
+      showNotice(context, l10n.areaCantLimit);
+      return;
+    }
     // A GIF is only one when nothing else is in the message.
     final text = gifIdIn(message.body) != null
         ? message.body

@@ -41,6 +41,10 @@ import 'safety.dart';
 import 'telemetry.dart' show selfTelemetryIntervalProvider;
 import 'trip.dart';
 
+/// How long a rule's message may wait for its turn. Later it would tell of
+/// something long past.
+const ruleSendWait = Duration(minutes: 10);
+
 /// How long a rule leaves the radio alone after using it.
 const ruleRest = Duration(minutes: 15);
 
@@ -620,7 +624,9 @@ class RuleRunner {
           state.radio.key,
         );
         if (thread == null) return held(noChat!);
-        if (_ref.read(chatLimitedProvider(thread))) {
+        if (_ref.read(
+          chatLimitedProvider((radioKey: state.radio.key, thread: thread)),
+        )) {
           return held(RuleOutcome.areaLimit);
         }
         final fitting = await shortenedToFit(
@@ -678,7 +684,8 @@ class RuleRunner {
       return RuleOutcome.notConnected;
     }
     if (plan.thread case final thread?) {
-      if (_ref.read(chatLimitedProvider(thread))) return RuleOutcome.areaLimit;
+      final chat = (radioKey: radioKey, thread: thread);
+      if (_ref.read(chatLimitedProvider(chat))) return RuleOutcome.areaLimit;
       if (!_hasRoom()) return RuleOutcome.limit;
     }
     return null;
@@ -741,6 +748,7 @@ class RuleRunner {
             plan.thread!,
             plan.text!,
             automatic: true,
+            usefulFor: ruleSendWait,
           );
         case JoinAction(:final name):
           final state = _ref.read(connectionProvider);

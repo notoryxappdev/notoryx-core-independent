@@ -315,7 +315,7 @@ class RadioSession {
 
   /// Runs [step], a part of setting up that the connection can do without.
   /// When the answer doesn't come it is asked for twice more, and then this
-  /// gives false. A radio that answers nothing else either isn't there any
+  /// gives false, as it does when the radio is too busy for it. A radio that answers nothing else either isn't there any
   /// more: then this throws [RadioTimeout] all the same.
   Future<bool> orWithout(Future<void> Function() step) async {
     for (var ask = 1; ; ask++) {
@@ -326,7 +326,10 @@ class RadioSession {
         if (ask < _asks) continue;
         await request<DeviceInfo>(const DeviceQuery());
         return false;
-      } on RadioRejected {
+      } on RadioRejected catch (e) {
+        // Busy with an older contact list, however long that was waited for.
+        // It is there, so the rest goes on without this.
+        if (e.code == RadioErrorCode.badState) return false;
         // It can be the answer to what was asked before.
         if (!_lateAnswers || ask >= _asks) rethrow;
       }
