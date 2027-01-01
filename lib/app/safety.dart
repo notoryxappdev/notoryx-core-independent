@@ -23,6 +23,7 @@ import 'network_scan.dart' show networkScanProvider;
 import 'notifications.dart';
 import 'position.dart';
 import 'post_signing.dart';
+import 'quiet_call.dart';
 import 'radios.dart';
 import 'safety_radios.dart';
 
@@ -45,7 +46,15 @@ const quietLimitSetting = 'trip_quiet_min';
 String safetyAgainSetting(String radioKey) => 'safety_again:$radioKey';
 
 /// What can't wait for a network scan to put the radio back.
-enum SafetyCall { missed, checkIn, sos, allClear }
+enum SafetyCall {
+  missed,
+  checkIn,
+  sos,
+
+  /// A call for help that isn't repeated.
+  once,
+  allClear,
+}
 
 /// How long to wait for that before sending anyway.
 final goHomeLimitProvider = Provider<Duration>(
@@ -550,6 +559,45 @@ class Safety extends AsyncNotifier<SafetyState> {
     return home;
   }
 
+  /// Calls for help once, with a position, the same way as an SOS. [own] are
+  /// the person's own words; without any it says what an SOS says. False
+  /// when it may have gone out on another network.
+  Future<bool> sendHelpOnce(String? own) =>
+      _calling.during(SafetyCall.once, _now, () => _sendHelpOnce(own));
+
+  Future<bool> _sendHelpOnce(String? own) async {
+    final cleared = _current.sosActive ? null : _clearLastSos();
+    final (:at, :home) = await _ready();
+    await _callOnAll(
+      SafetyCall.once,
+      helpText(at, own),
+      home: home,
+      noteAfter: cleared,
+    );
+    return home;
+  }
+
+  /// What the first call for help would say now, and the chats it would go
+  /// to. It only reads what the phone knows already and sends the radio
+  /// nothing, not even a question.
+  Future<({String text, List<String> threads})> rehearse({String? own}) async {
+    var at = await _phonePlace();
+    if (at == null) {
+      if (ref.read(connectionProvider) case Connected(:final radio)) {
+        final there = MeshSync.positionOf(radio.self);
+        if (there != null) at = LatLng(there.lat, there.lon);
+      }
+    }
+    return (text: helpText(at, own), threads: _current.recipients);
+  }
+
+  /// Lets an SOS that someone answered repeat again: help is needed anew.
+  Future<void> reopenSos() async {
+    if (!_current.sosActive || _current.sosRepeating) return;
+    await _set(sosAnsweredSetting, null);
+    state = AsyncData(_current.copyWith(sosAnsweredBy: null));
+  }
+
   /// Someone answered the SOS: it stops repeating, but stays on until
   /// [endSos].
   Future<void> markSosAnswered(String who) async {
@@ -582,6 +630,9 @@ class Safety extends AsyncNotifier<SafetyState> {
       await _set(key, null);
     }
     _calling.end();
+    if (ref.exists(quietCallProvider)) {
+      ref.read(quietCallProvider.notifier).noteEnded();
+    }
     state = AsyncData(
       _current.copyWith(
         sosSince: null,
@@ -671,7 +722,9 @@ class Safety extends AsyncNotifier<SafetyState> {
   }) async {
     final radioKey = ref.read(radioKeyProvider);
     final recipients = _current.recipients;
-    final isSos = call == SafetyCall.sos;
+    final isSos = call == SafetyCall.sos || call == SafetyCall.once;
+    final at = _now();
+    var sends = const <CheckInSend>[];
     final noted = isSos && radioKey != null
         ? (noteAfter ?? Future.value()).then(
             (_) => noteSosCarrier(ref, radioKey, recipients),
@@ -685,13 +738,27 @@ class Safety extends AsyncNotifier<SafetyState> {
       noteAfter: noteAfter,
     );
     try {
-      await _call(call, text, home: home);
+      sends = await _call(call, text, home: home);
     } on Object {
       if (await others == 0) {
         await noted;
         rethrow;
       }
       if (radioKey != null) await _keep(radioKey, call, text);
+    }
+    if (isSos && ref.exists(quietCallProvider)) {
+      final quiet = ref.read(quietCallProvider.notifier);
+      unawaited(
+        others.then(
+          (n) => quiet.noteRound(
+            at: at,
+            radioKey: radioKey,
+            text: text,
+            sends: sends,
+            elsewhere: n,
+          ),
+        ),
+      );
     }
     await noted;
   }
@@ -760,8 +827,14 @@ class Safety extends AsyncNotifier<SafetyState> {
     _Again? again,
   ) {
     if (call == SafetyCall.checkIn) calls.remove(SafetyCall.missed);
-    if (call == SafetyCall.allClear) calls.remove(SafetyCall.sos);
-    if (call == SafetyCall.sos) calls.remove(SafetyCall.allClear);
+    if (call == SafetyCall.allClear) {
+      calls
+        ..remove(SafetyCall.sos)
+        ..remove(SafetyCall.once);
+    }
+    if (call == SafetyCall.sos || call == SafetyCall.once) {
+      calls.remove(SafetyCall.allClear);
+    }
     again == null ? calls.remove(call) : calls[call] = again;
   }
 
@@ -929,16 +1002,23 @@ class Safety extends AsyncNotifier<SafetyState> {
     await sendAgain();
   }
 
+  /// The phone's position, or null. Under the cover it never asks to be
+  /// allowed to look: that would show that something is going on.
+  Future<LatLng?> _phonePlace() async {
+    try {
+      final find = ref.read(coverModeProvider)
+          ? allowedPhonePositionProvider
+          : phonePositionProvider;
+      return await ref.read(find)().timeout(const Duration(seconds: 15));
+    } on Object {
+      return null;
+    }
+  }
+
   /// The phone's position, else the radio's advertised one.
   Future<LatLng?> _position() async {
-    try {
-      final here = await ref
-          .read(phonePositionProvider)()
-          .timeout(const Duration(seconds: 15));
-      if (here != null) return here;
-    } on Object {
-      // Fall back to the radio's position below.
-    }
+    final here = await _phonePlace();
+    if (here != null) return here;
     final state = ref.read(connectionProvider);
     if (state is Connected) {
       ({double lat, double lon})? there;
@@ -1066,6 +1146,14 @@ String _where(LatLng? p, {String lead = 'Position'}) => p == null
 /// still going on and see the newest position.
 String sosText(LatLng? p, {int send = 1}) =>
     '${send > 1 ? 'SOS ($send)' : 'SOS'} - I need help. ${_where(p)}';
+
+/// A call for help that is sent once: [own] words with the position, or
+/// without any what an SOS says.
+String helpText(LatLng? p, [String? own]) {
+  if (own == null || own.isEmpty) return sosText(p);
+  final ends = RegExp(r'[.!?…。！？]$').hasMatch(own);
+  return '$own${ends ? '' : '.'} ${_where(p)}';
+}
 
 /// The all-clear that ends an SOS.
 String safeText(LatLng? p) => "I'm safe now - SOS over. ${_where(p)}";

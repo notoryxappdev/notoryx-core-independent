@@ -360,6 +360,9 @@ class _DemoSafety extends Safety {
   Future<bool> sendSos() async => _refuse();
 
   @override
+  Future<bool> sendHelpOnce(String? own) async => _refuse();
+
+  @override
   Future<bool> checkIn([CheckInKind kind = CheckInKind.ok]) async => _refuse();
 
   @override

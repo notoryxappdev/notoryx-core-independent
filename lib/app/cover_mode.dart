@@ -2,8 +2,11 @@
 ///
 /// It looks like the app with nothing in it. Chats, contacts, bookmarks,
 /// trips and map history are held back from the screen, and nothing is
-/// deleted or sent. The radio stays connected and keeps storing what comes
-/// in, so everything is there again once the real PIN is entered.
+/// deleted. The radio stays connected and keeps storing what comes in, so
+/// everything is there again once the real PIN is entered.
+///
+/// Nothing is sent either, with one exception the person has to choose: a
+/// call for help, see quiet_call.dart. Nothing on the phone shows that.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';

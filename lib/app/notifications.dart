@@ -22,6 +22,7 @@ import 'calls_for_help.dart';
 import 'collected.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
+import 'quiet_call.dart';
 import 'emergency_words.dart';
 import 'gifs.dart';
 import 'heard_twice.dart';
@@ -454,8 +455,17 @@ final phoneNotifierProvider = Provider<MessageNotifier>(
 /// still sounds like one. But it carries no name, no text and no chat to
 /// open: only the line a locked app shows for a new message. Nothing can
 /// be answered from it, and tapping it just brings the app up.
+///
+/// While the cover hides a call for help nothing comes at all: it could be
+/// the answer. Every message is there, unread, once the real PIN is used.
 final class CoverNotifier implements MessageNotifier {
-  CoverNotifier(this._phone, {required this.covered, required this.l10n});
+  CoverNotifier(
+    this._phone, {
+    required this.covered,
+    required this.l10n,
+    this.hush,
+    this.ready,
+  });
 
   final MessageNotifier _phone;
 
@@ -464,6 +474,12 @@ final class CoverNotifier implements MessageNotifier {
 
   /// The app's texts in its current language.
   final AppLocalizations Function() l10n;
+
+  /// Whether nothing may be announced now.
+  final bool Function()? hush;
+
+  /// Done once that is known, after the app started. Null when it is.
+  final Future<void>? Function()? ready;
 
   @override
   Future<void> init(void Function(NotificationPayload tapped) onOpen) =>
@@ -482,27 +498,32 @@ final class CoverNotifier implements MessageNotifier {
     String? draft,
     bool offLockScreen = false,
     SpokenMessage? spoken,
-  }) => covered()
-      ? _phone.show(
-          id: id,
-          title: 'NOTORYX Independent',
-          body: l10n().newMessageHidden,
-          chat: (thread: '', title: '', isChannel: false),
-          kind: kind,
-        )
-      : _phone.show(
-          id: id,
-          title: title,
-          body: body,
-          chat: chat,
-          kind: kind,
-          radioKey: radioKey,
-          canReply: canReply,
-          sender: sender,
-          draft: draft,
-          offLockScreen: offLockScreen,
-          spoken: spoken,
-        );
+  }) async {
+    if (ready?.call() case final known?) await known;
+    if (hush?.call() ?? false) return;
+    if (covered()) {
+      return _phone.show(
+        id: id,
+        title: 'NOTORYX Independent',
+        body: l10n().newMessageHidden,
+        chat: (thread: '', title: '', isChannel: false),
+        kind: kind,
+      );
+    }
+    await _phone.show(
+      id: id,
+      title: title,
+      body: body,
+      chat: chat,
+      kind: kind,
+      radioKey: radioKey,
+      canReply: canReply,
+      sender: sender,
+      draft: draft,
+      offLockScreen: offLockScreen,
+      spoken: spoken,
+    );
+  }
 
   @override
   Future<Set<int>> showing() => _phone.showing();
@@ -528,6 +549,15 @@ final messageNotifierProvider = Provider<MessageNotifier>((ref) {
     phone,
     covered: () => ref.read(coverModeProvider),
     l10n: () => ref.read(appL10nProvider),
+    // Only the whole app has it from the start, and only there it counts.
+    hush: () => ref.exists(quietCallProvider) && ref.read(quietHushProvider),
+    ready: () =>
+        !ref.exists(quietCallProvider) || ref.read(quietCallProvider).loaded
+        ? null
+        : ref
+              .read(quietCallProvider.notifier)
+              .loaded
+              .timeout(const Duration(seconds: 5), onTimeout: () {}),
   );
 });
 

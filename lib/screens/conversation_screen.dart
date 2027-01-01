@@ -740,6 +740,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       return;
     }
     _lastPhoto = DateTime.now();
+    final app = ProviderScope.containerOf(context, listen: false);
     messenger.showSnackBar(SnackBar(content: Text(l10n.sendingPhoto)));
     try {
       final slot = int.parse(widget.thread.substring(2));
@@ -759,6 +760,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         SnackBar(content: Text(l10n.theRadioCouldNotSendIt)),
       );
     } on Object catch (e) {
+      // Over the covered app it would tell of the photo, or of a call for
+      // help.
+      if (app.read(coverModeProvider)) return;
       final why = e is PhotoStopped && e.why == PhotoStop.calling
           ? '${l10n.cphotoCalling} '
           : '';

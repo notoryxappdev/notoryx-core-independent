@@ -473,6 +473,7 @@ String pinProblemText(AppLocalizations l10n, PinProblem problem) =>
       PinProblem.allSame => l10n.pinProblemAllSame,
       PinProblem.run => l10n.pinProblemRun,
       PinProblem.sameAsOther => l10n.pinProblemSameAsOther,
+      PinProblem.tooClose => l10n.hpinTooClose,
     };
 
 class _NewPinScreenState extends State<NewPinScreen> {

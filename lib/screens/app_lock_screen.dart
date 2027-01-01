@@ -5,10 +5,12 @@ import '../app/app_lock.dart';
 import '../app/app_pin.dart';
 import '../app/cover_mode.dart';
 import '../app/db_encryption_control.dart';
+import '../app/quiet_call.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../widgets/core_widgets.dart';
 import 'pin_pad.dart';
+import 'quiet_call_screen.dart';
 import 'safety_screen.dart';
 import '../app/demo_mode.dart';
 import 'demo_gate.dart';
@@ -394,11 +396,18 @@ class _PinTiles extends ConsumerWidget {
     final l10n = context.l10n;
     final nav = Navigator.of(context);
     if (await confirmOwner(context, ref) == null) return;
+    // While the second PIN calls for help, the two must stay far apart. That
+    // can only be seen with both of them typed.
+    String? other;
+    if (setup.hasDuress && ref.read(quietCallProvider).on) {
+      other = await nav.push<String>(askPinRoute(PinMatch.duress));
+      if (other == null) return;
+    }
     final saved = await nav.push<bool>(
       MaterialPageRoute(
         builder: (_) => NewPinScreen(
           title: setup.hasPin ? l10n.pinChange : l10n.pinSet,
-          save: ref.read(appPinProvider.notifier).setPin,
+          save: farFrom(other, ref.read(appPinProvider.notifier).setPin),
         ),
       ),
     );
@@ -483,12 +492,18 @@ class _DuressTiles extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     final nav = Navigator.of(context);
-    if (await confirmOwner(context, ref) == null) return;
+    String? other;
+    if (setup.hasDuress && ref.read(quietCallProvider).on) {
+      other = await nav.push<String>(askPinRoute(PinMatch.real));
+      if (other == null) return;
+    } else if (await confirmOwner(context, ref) == null) {
+      return;
+    }
     final saved = await nav.push<bool>(
       MaterialPageRoute(
         builder: (_) => NewPinScreen(
           title: setup.hasDuress ? l10n.pinDuressChange : l10n.pinDuressSet,
-          save: ref.read(appPinProvider.notifier).setDuress,
+          save: farFrom(other, ref.read(appPinProvider.notifier).setDuress),
         ),
       ),
     );
@@ -539,6 +554,7 @@ class _DuressTiles extends ConsumerWidget {
             title: Text(l10n.pinDuressRemove),
             onTap: () => _remove(context, ref),
           ),
+        if (setup.hasDuress) const QuietCallTile(),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
           child: Text(
@@ -553,6 +569,7 @@ class _DuressTiles extends ConsumerWidget {
           l10n.pinCoverHides4,
           l10n.pinCoverHides5,
           l10n.pinCoverHides6,
+          l10n.hpinCoverHidesSos,
         ])
           _Bullet(line),
         Padding(

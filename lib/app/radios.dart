@@ -50,6 +50,7 @@ import 'node_choices.dart';
 import 'network_scan.dart' show networkScanProvider;
 import 'notifications.dart';
 import 'outbox.dart';
+import 'quiet_call.dart';
 import 'radio_connector.dart';
 import 'remote_busy.dart';
 import 'safety.dart';
@@ -933,7 +934,7 @@ class RadiosController implements OtherRadios {
     if (takeOver) return null;
     // With the radio in use out of reach, another one is what an SOS needs.
     if (state is Connected) {
-      if (_ref.read(safetyProvider).value?.sosActive ?? false) {
+      if (_ref.read(shownSafetyProvider).sosActive) {
         return RadioRefusal.sos;
       }
       if (_ref.read(callingForHelpProvider).underWay) {

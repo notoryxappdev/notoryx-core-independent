@@ -14,6 +14,7 @@ import 'trip_brief_screen.dart';
 import '../app/app_lock.dart';
 import '../app/connection.dart';
 import '../app/cover_mode.dart';
+import '../app/quiet_call.dart';
 import '../app/safety.dart';
 import '../app/safety_radios.dart';
 import '../data/data.dart';
@@ -23,6 +24,7 @@ import '../theme/core_palette.dart';
 import '../app/sos_relay.dart';
 import '../app/post_signing.dart';
 import '../app/radios.dart';
+import 'quiet_call_screen.dart';
 import 'radios_screen.dart';
 
 /// SOS, "I'm OK" check-ins, and the check-in timer.
@@ -66,7 +68,7 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
   }
 
   Future<void> _startSos(String who) => _run(
-    () => ref.read(safetyProvider.notifier).sendSos(),
+    () => ref.read(openedSosProvider.notifier).send(),
     context.l10n.sosSentTo(who, ref.read(sosRepeatProvider).inMinutes),
   );
 
@@ -92,7 +94,7 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
       if (stop != true || !mounted) return;
     }
     await _run(
-      () => ref.read(safetyProvider.notifier).endSos(allClear: allClear),
+      () => ref.read(openedSosProvider.notifier).end(allClear: allClear),
       context.l10n.sosEnded('$allClear'),
     );
   }
@@ -137,7 +139,7 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
     final theme = Theme.of(context);
     final radioKey = ref.watch(radioKeyProvider);
     final connected = ref.watch(connectionProvider) is Connected;
-    final safety = ref.watch(safetyProvider).value ?? const SafetyState();
+    final safety = ref.watch(shownSafetyProvider);
     // While the app is locked, the only copy of this page that can be seen
     // is the one opened from the lock screen.
     final shut = ref.watch(
@@ -182,6 +184,7 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (!shut) const QuietReportCard(),
             DropdownButtonFormField<String?>(
               initialValue: target,
               isExpanded: true,
@@ -260,8 +263,10 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
                 time: _time,
                 busy: _busy,
                 canSend: canCall,
-                onSendAgain: () =>
-                    _run(notifier.sendSos, context.l10n.sosSentAgain),
+                onSendAgain: () => _run(
+                  ref.read(openedSosProvider.notifier).send,
+                  context.l10n.sosSentAgain,
+                ),
                 onSafe: () => _endSos(allClear: true),
                 onStop: () => _endSos(allClear: false),
               )
@@ -750,8 +755,8 @@ class SosBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.watch(safetyProvider).value;
-    if (s == null || !s.sosActive) return const SizedBox.shrink();
+    final s = ref.watch(shownSafetyProvider);
+    if (!s.sosActive) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
     final answered = s.sosAnsweredBy;
     return Material(
