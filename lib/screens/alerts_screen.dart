@@ -14,6 +14,7 @@ import '../widgets/core_widgets.dart';
 import 'background_layer.dart';
 import 'battery_watch_screen.dart';
 import 'busy_channel_tile.dart';
+import 'message_alert_tiles.dart';
 import 'repeater_changes_screen.dart';
 import 'safety_screen.dart';
 import 'telemetry_screen.dart';
@@ -89,6 +90,10 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                   child: Text(l10n.onlyWhileTheAppIsRunning, style: small),
                 ),
                 SectionLabel(l10n.toolsSectionMessages),
+                const GlassCard(
+                  margin: _cardMargin,
+                  child: MessageAlertTiles(),
+                ),
                 const GlassCard(margin: _cardMargin, child: BusyChannelTile()),
                 SectionLabel(l10n.alertsMesh),
                 if (settings != null) ...[

@@ -94,6 +94,13 @@ final internetUses = <InternetUse>[
     text: (l) => l.privUpdates,
   ),
   InternetUse(
+    'who-heard',
+    InternetWhen.onRequest,
+    hosts: const ['analyzer.on8ar.eu'],
+    title: (l) => l.cmsgAskTitle,
+    text: (l) => l.cmsgPrivAsk,
+  ),
+  InternetUse(
     'gifs',
     InternetWhen.switchedOn,
     hosts: const ['i.giphy.com', 'giphy.com'],
@@ -113,6 +120,13 @@ final internetUses = <InternetUse>[
     hosts: const ['analyzer.on8ar.eu'],
     title: (l) => l.observerReach,
     text: (l) => l.privReach,
+  ),
+  InternetUse(
+    'missed-posts',
+    InternetWhen.switchedOn,
+    hosts: const ['analyzer.on8ar.eu'],
+    title: (l) => l.cmsgMissedTitle,
+    text: (l) => l.cmsgPrivMissed,
   ),
   InternetUse(
     'moderation',

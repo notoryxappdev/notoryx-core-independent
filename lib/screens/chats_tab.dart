@@ -1,20 +1,26 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/chat_order.dart';
 import '../app/cover_mode.dart';
 import '../app/gifs.dart';
 import '../app/inbox.dart';
 import '../app/internet_posts.dart';
+import '../app/missed_posts.dart' show noteChannelCleared;
+import '../app/safety.dart' show safetyClockProvider;
 import '../app/notifications.dart';
 import '../app/quick_messages.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
 import '../theme/core_palette.dart';
+import '../widgets/choice_tile.dart';
 import '../widgets/core_nav_bar.dart';
+import '../widgets/notice.dart';
 import 'background_layer.dart';
 import 'channel_mismatch_banner.dart';
 import 'chat_alerts.dart';
@@ -38,8 +44,43 @@ void openThread(
   ),
 );
 
+/// The chats of the radio [key], in no order. None while the cover is up.
+List<InboxEntry> watchInbox(WidgetRef ref, AppLocalizations l10n, String key) {
+  if (ref.watch(coverModeProvider)) return const [];
+  final latest = ref.watch(conversationsProvider(key)).value ?? const [];
+  final contacts = ref.watch(contactsProvider(key)).value ?? const [];
+  final unread = ref.watch(unreadCountsProvider(key)).value ?? const {};
+  final alerts = ref.watch(chatAlertsProvider(key)).value ?? const {};
+  final drafts = ref.watch(draftsProvider(key)).value ?? const {};
+  final pinned = ref.watch(pinnedChatsProvider(key)).value ?? const {};
+  final names = {for (final c in contacts) c.publicKey: c.name};
+  final newest = {for (final m in latest) m.thread: m};
+  InboxEntry entry(String thread, String title, [Channel? channel]) =>
+      InboxEntry(
+        thread: thread,
+        title: title,
+        channel: channel,
+        latest: newest[thread],
+        unread: unread[thread] ?? 0,
+        alerts: alerts[thread] ?? ChatAlerts.all,
+        pinned: pinned.contains(chatId(thread, channel)),
+        draft: drafts[thread],
+      );
+  String nameOf(String thread) {
+    final person = thread.substring(2);
+    return names[person] ?? l10n.unknownThread(person.substring(0, 6));
+  }
+
+  return [
+    for (final ch in ref.watch(channelsProvider(key)).value ?? const [])
+      entry(Threads.channel(ch.slot), ch.name, ch),
+    for (final m in latest)
+      if (m.kind == MessageKind.direct) entry(m.thread, nameOf(m.thread)),
+  ];
+}
+
 /// Every chat on the radio, channels and people together: pinned ones
-/// first, then the newest.
+/// first, then in the order the person picked.
 class ChatsTab extends ConsumerStatefulWidget {
   const ChatsTab({super.key, required this.radioKey});
 
@@ -57,8 +98,20 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
   bool _wentToUnread = false;
   InboxFilter _filter = InboxFilter.all;
 
+  /// Every chat, as last shown.
+  List<InboxEntry> _everything = const [];
+
+  /// The own order after a move, until it's stored.
+  List<String>? _moved;
+
+  /// What the list shows while a chat is dragged, so that nothing that comes
+  /// in moves the rows under the finger.
+  List<InboxEntry>? _held;
+  Timer? _letGo;
+
   @override
   void dispose() {
+    _letGo?.cancel();
     _scroll.dispose();
     super.dispose();
   }
@@ -80,97 +133,211 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
     });
   }
 
-  List<InboxEntry> _entries() {
-    if (ref.watch(coverModeProvider)) return const [];
-    final key = widget.radioKey;
-    final latest = ref.watch(conversationsProvider(key)).value ?? const [];
-    final contacts = ref.watch(contactsProvider(key)).value ?? const [];
-    final unread = ref.watch(unreadCountsProvider(key)).value ?? const {};
-    final alerts = ref.watch(chatAlertsProvider(key)).value ?? const {};
-    final drafts = ref.watch(draftsProvider(key)).value ?? const {};
-    final pinned = ref.watch(pinnedThreadsProvider(key)).value ?? const {};
-    final names = {for (final c in contacts) c.publicKey: c.name};
-    final newest = {for (final m in latest) m.thread: m};
-    InboxEntry entry(String thread, String title, [Channel? channel]) =>
-        InboxEntry(
-          thread: thread,
-          title: title,
-          channel: channel,
-          latest: newest[thread],
-          unread: unread[thread] ?? 0,
-          alerts: alerts[thread] ?? ChatAlerts.all,
-          pinned: pinned.contains(thread),
-          draft: drafts[thread],
-        );
-    String nameOf(String thread) {
-      final person = thread.substring(2);
-      return names[person] ??
-          context.l10n.unknownThread(person.substring(0, 6));
-    }
-
-    return [
-      for (final ch in ref.watch(channelsProvider(key)).value ?? const [])
-        entry(Threads.channel(ch.slot), ch.name, ch),
-      for (final m in latest)
-        if (m.kind == MessageKind.direct) entry(m.thread, nameOf(m.thread)),
-    ];
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final everything = _entries();
+    final key = widget.radioKey;
+    final everything = _everything = watchInbox(ref, l10n, key);
     final mismatches =
         ref.watch(channelMismatchesProvider(widget.radioKey)).value ?? const [];
     if (everything.isEmpty && mismatches.isEmpty) {
       return CentredNote(l10n.noChatsYet);
     }
-    final shown = arrangeInbox(everything, filter: _filter);
-    final oldestUnread = shown.lastWhere(
-      (e) => e.unread > 0,
-      orElse: () => const InboxEntry(thread: '', title: ''),
+    ref.listen(chatOrderProvider(key), (_, _) => _moved = null);
+    final sort = ref.watch(chatSortProvider(key)).value ?? ChatSort.newest;
+    final own = ref.watch(chatOrderProvider(key)).value ?? const [];
+    final shown =
+        _held ??
+        arrangeInbox(
+          everything,
+          filter: _filter,
+          sort: sort,
+          own: _moved ?? own,
+        );
+    final oldestUnread = shown
+        .where((e) => e.unread > 0)
+        .fold<InboxEntry?>(
+          null,
+          (a, b) =>
+              a == null || (b.latest?.sentAt ?? 0) < (a.latest?.sentAt ?? 0)
+              ? b
+              : a,
+        );
+    // Hidden rows would make it unclear where a chat was dropped.
+    final canDrag = sort == ChatSort.own && _filter == InboxFilter.all;
+    if (oldestUnread != null && !canDrag) _goToOldestUnread();
+    final notes = [
+      ChannelMismatchBanner(radioKey: widget.radioKey),
+      const ScheduledStrip(),
+      UnsentStrip(radioKey: widget.radioKey, onOpen: _openByThread),
+      if (shown.isEmpty)
+        Padding(
+          padding: const EdgeInsets.all(Gap.xl),
+          child: Text(
+            _filter == InboxFilter.unread
+                ? l10n.nothingUnread
+                : l10n.noChatsYet,
+            textAlign: TextAlign.center,
+          ),
+        ),
+    ];
+    final pins = shown.where((e) => e.pinned).length;
+    final padding = EdgeInsets.only(
+      top: Gap.xs,
+      bottom: roomUnderList(context, button: true),
     );
-    if (oldestUnread.thread.isNotEmpty) _goToOldestUnread();
     return Column(
       children: [
-        _FilterBar(
-          selected: _filter,
-          unread: everything.where((e) => e.wantsReading).length,
-          onSelected: (f) => setState(() => _filter = f),
+        Row(
+          children: [
+            Expanded(
+              child: _FilterBar(
+                selected: _filter,
+                unread: everything.where((e) => e.wantsReading).length,
+                onSelected: (f) => setState(() => _filter = f),
+              ),
+            ),
+            IconButton(
+              key: const ValueKey('chats-sort'),
+              tooltip: '${l10n.cviewSort}: ${_sortLabel(l10n, sort)}',
+              icon: const Icon(Icons.sort),
+              onPressed: () => _pickSort(sort, everything),
+            ),
+          ],
         ),
         Expanded(
-          child: ListView(
-            controller: _scroll,
-            padding: EdgeInsets.only(
-              top: Gap.xs,
-              bottom: roomUnderList(context, button: true),
-            ),
-            children: [
-              ChannelMismatchBanner(radioKey: widget.radioKey),
-              const ScheduledStrip(),
-              UnsentStrip(radioKey: widget.radioKey, onOpen: _openByThread),
-              if (shown.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(Gap.xl),
-                  child: Text(
-                    _filter == InboxFilter.unread
-                        ? l10n.nothingUnread
-                        : l10n.noChatsYet,
-                    textAlign: TextAlign.center,
+          child: canDrag
+              ? Listener(
+                  onPointerUp: (_) => _dropped(),
+                  onPointerCancel: (_) => _dropped(),
+                  child: ReorderableListView.builder(
+                    scrollController: _scroll,
+                    padding: padding,
+                    buildDefaultDragHandles: false,
+                    dragBoundaryProvider: (list) =>
+                        _PinBorder.of(list, _scroll, pins: pins),
+                    header: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: notes,
+                    ),
+                    itemCount: shown.length,
+                    onReorderStart: (_) {
+                      _letGo?.cancel();
+                      setState(() => _held = shown);
+                    },
+                    onReorderItem: (from, to) => _move(shown, from, to),
+                    itemBuilder: (context, i) => _DragRow(
+                      key: ValueKey('own-${shown[i].thread}'),
+                      index: i,
+                      title: shown[i].title,
+                      child: _swipe(shown[i], _row(shown[i])),
+                    ),
                   ),
+                )
+              : ListView(
+                  controller: _scroll,
+                  padding: padding,
+                  children: [
+                    ...notes,
+                    for (final e in shown)
+                      KeyedSubtree(
+                        key: e.thread == oldestUnread?.thread
+                            ? _oldestUnreadKey
+                            : null,
+                        child: _swipe(e, _row(e)),
+                      ),
+                  ],
                 ),
-              for (final e in shown)
-                KeyedSubtree(
-                  key: e.thread == oldestUnread.thread
-                      ? _oldestUnreadKey
-                      : null,
-                  child: _swipe(e, _row(e)),
-                ),
-            ],
-          ),
         ),
       ],
     );
+  }
+
+  static String _sortLabel(AppLocalizations l10n, ChatSort sort) =>
+      switch (sort) {
+        ChatSort.newest => l10n.cviewSortNewest,
+        ChatSort.unread => l10n.cviewSortUnread,
+        ChatSort.name => l10n.cviewSortName,
+        ChatSort.own => l10n.cviewSortOwn,
+      };
+
+  Future<void> _pickSort(ChatSort sort, List<InboxEntry> everything) async {
+    final l10n = context.l10n;
+    final picked = await pickChoice(
+      context,
+      title: l10n.cviewSort,
+      value: sort,
+      choices: {for (final s in ChatSort.values) s: _sortLabel(l10n, s)},
+    );
+    if (picked == null || picked == sort) return;
+    await setChatSort(
+      ref.read(storeProvider),
+      widget.radioKey,
+      picked,
+      now: [for (final e in arrangeInbox(everything, sort: sort)) e.id],
+    );
+    if (picked == ChatSort.own && mounted) {
+      showNotice(context, l10n.cviewOwnNote);
+    }
+  }
+
+  /// Lets new messages move the rows again, once a dropped one has settled.
+  void _dropped() {
+    if (_held == null) return;
+    _letGo?.cancel();
+    _letGo = Timer(const Duration(milliseconds: 600), () {
+      if (mounted) setState(() => _held = null);
+    });
+  }
+
+  /// Moves the chat at [from] in [shown] to [to], both as the list is with
+  /// it gone. A pinned chat stays among the pinned ones, and the others
+  /// below them.
+  Future<void> _move(List<InboxEntry> shown, int from, int to) async {
+    final order = [for (final e in shown) e.id];
+    final pins = shown.where((e) => e.pinned).length;
+    final place = shown[from].pinned
+        ? math.min(to, pins - 1)
+        : math.max(to, pins);
+    order.insert(place, order.removeAt(from));
+    setState(() {
+      _held = null;
+      _moved = order;
+    });
+    await saveChatOrder(ref.read(storeProvider), widget.radioKey, order);
+  }
+
+  /// The same with buttons, for the chat [e], [by] one place. Says where it
+  /// is then.
+  Future<void> _moveBy(InboxEntry e, int by) async {
+    final (:at, :among) = _placeOf(e);
+    final to = at + by;
+    if (at < 0 || to < 0 || to >= among.length) return;
+    final all = _ownOrder();
+    final from = all.indexWhere((x) => x.thread == e.thread);
+    await _move(all, from, from + by);
+    if (mounted) {
+      showNotice(
+        context,
+        context.l10n.cviewMoved(e.title, to + 1, among.length),
+      );
+    }
+  }
+
+  /// The whole list in the person's own order.
+  List<InboxEntry> _ownOrder() => arrangeInbox(
+    _everything,
+    sort: ChatSort.own,
+    own: _moved ?? ref.read(chatOrderProvider(widget.radioKey)).value ?? [],
+  );
+
+  /// Where [e] is among the chats it can change places with.
+  ({int at, List<InboxEntry> among}) _placeOf(InboxEntry e) {
+    final among = [
+      for (final x in _ownOrder())
+        if (x.pinned == e.pinned) x,
+    ];
+    return (at: among.indexWhere((x) => x.thread == e.thread), among: among);
   }
 
   Widget _row(InboxEntry e) => GlassCard(
@@ -205,7 +372,7 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
   }
 
   Future<void> _togglePin(InboxEntry e) =>
-      setPinned(ref.read(storeProvider), widget.radioKey, e.thread, !e.pinned);
+      setPinned(ref.read(storeProvider), widget.radioKey, e.id, !e.pinned);
 
   Future<void> _markRead(InboxEntry e) => readChat(
     ref.read(storeProvider),
@@ -247,9 +414,11 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
     }
     // Their notifications go too, which needs the messages to still be there.
     await _markRead(e);
+    final clearedAt = ref.read(safetyClockProvider)();
     await store.clearThread(widget.radioKey, e.thread);
     if (e.channel case final channel?) {
       final mark = channelMark(channel.secret);
+      await noteChannelCleared(store, widget.radioKey, mark, clearedAt);
       await forgetInternetPosts(
         store,
         widget.radioKey,
@@ -293,6 +462,11 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
         e.unread == 0 &&
         await store.lastIncomingAt(widget.radioKey, e.thread) != null;
     if (!mounted) return;
+    final own =
+        ref.read(chatSortProvider(widget.radioKey)).value == ChatSort.own;
+    final (:at, :among) = own
+        ? _placeOf(e)
+        : (at: -1, among: const <InboxEntry>[]);
     final picked = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -320,6 +494,9 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
                 e.pinned ? Icons.push_pin_outlined : Icons.push_pin,
                 e.pinned ? l10n.unpinChat : l10n.pinChat,
               ),
+              if (at > 0) action('up', Icons.arrow_upward, l10n.cviewMoveUp),
+              if (at >= 0 && at < among.length - 1)
+                action('down', Icons.arrow_downward, l10n.cviewMoveDown),
               if (e.unread > 0) action('read', Icons.done_all, l10n.markAsRead),
               if (canUnread)
                 action(
@@ -345,6 +522,10 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
     switch (picked) {
       case 'pin':
         await _togglePin(e);
+      case 'up':
+        await _moveBy(e, -1);
+      case 'down':
+        await _moveBy(e, 1);
       case 'read':
         await _markRead(e);
       case 'unread':
@@ -361,6 +542,90 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
       case 'channel':
         await showChannelActions(context, ref, channel: e.channel!);
     }
+  }
+}
+
+/// A chat in the person's own order, with a handle to drag it by. The
+/// handle is outside [child], so dragging never starts a swipe.
+class _DragRow extends StatelessWidget {
+  const _DragRow({
+    required this.index,
+    required this.title,
+    required this.child,
+    super.key,
+  });
+
+  final int index;
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(child: child),
+      ReorderableDragStartListener(
+        index: index,
+        child: SizedBox.square(
+          dimension: 48,
+          child: Icon(
+            Icons.drag_handle,
+            semanticLabel: context.l10n.cviewDrag(title),
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+/// Keeps a dragged chat on its side of the border between the pinned chats
+/// and the others.
+class _PinBorder extends DragBoundaryDelegate<Rect> {
+  _PinBorder(this._scroll, this._start) : _from = _scroll.offset;
+
+  /// The border below the first [pins] rows of [list], as it is when a drag
+  /// starts. Null when no row next to it is built.
+  static _PinBorder? of(
+    BuildContext list,
+    ScrollController scroll, {
+    required int pins,
+  }) {
+    double? border;
+    void look(Element at) {
+      final widget = at.widget;
+      if (widget is! _DragRow) return at.visitChildElements(look);
+      if (pins == 0 || widget.index != pins && widget.index != pins - 1) {
+        return;
+      }
+      final box = at.renderObject! as RenderBox;
+      border = box
+          .localToGlobal(Offset(0, widget.index == pins ? 0 : box.size.height))
+          .dy;
+    }
+
+    list.visitChildElements(look);
+    return border == null ? null : _PinBorder(scroll, border!);
+  }
+
+  final ScrollController _scroll;
+  final double _start, _from;
+
+  /// Whether the dragged chat is a pinned one, from where it was at first.
+  bool? _pinned;
+
+  @override
+  bool isWithinBoundary(Rect dragged) =>
+      nearestPositionWithinBoundary(dragged) == dragged;
+
+  @override
+  Rect nearestPositionWithinBoundary(Rect dragged) {
+    // The list can scroll under the finger.
+    final border = _start + _from - _scroll.offset;
+    final pinned = _pinned ??= dragged.center.dy < border;
+    // A bit away from it, so the list doesn't count the row as past it.
+    final top = pinned
+        ? math.min(dragged.top, border - 0.5 - dragged.height)
+        : math.max(dragged.top, border + 0.5);
+    return Rect.fromLTWH(dragged.left, top, dragged.width, dragged.height);
   }
 }
 

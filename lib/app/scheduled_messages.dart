@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'chat_send.dart';
 import 'connection.dart';
 import 'safety.dart';
+import 'short_letters.dart';
 
 const scheduledMessagesSetting = 'scheduled_messages';
 
@@ -25,6 +26,7 @@ final class ScheduledMessage {
     required this.title,
     required this.text,
     required this.at,
+    this.replyTo,
   });
 
   factory ScheduledMessage.fromJson(Map<String, Object?> json) =>
@@ -35,6 +37,7 @@ final class ScheduledMessage {
         title: json['title']! as String,
         text: json['text']! as String,
         at: DateTime.fromMillisecondsSinceEpoch(json['at']! as int),
+        replyTo: json['re'] as int?,
       );
 
   final int id;
@@ -43,6 +46,9 @@ final class ScheduledMessage {
   final String title;
   final String text;
   final DateTime at;
+
+  /// The message it answers, by its id on this phone.
+  final int? replyTo;
 
   bool isDue(DateTime now) => !at.isAfter(now);
 
@@ -55,6 +61,7 @@ final class ScheduledMessage {
     'title': title,
     'text': text,
     'at': at.millisecondsSinceEpoch,
+    're': ?replyTo,
   };
 }
 
@@ -89,7 +96,15 @@ class ScheduledMessages extends AsyncNotifier<List<ScheduledMessage>> {
     required String title,
     required String text,
     required DateTime at,
+    int? replyTo,
   }) async {
+    // As it was checked to fit, whatever the chat's settings are by then.
+    final checked = await asSentIn(
+      ref.read(storeProvider),
+      radioKey,
+      thread,
+      text,
+    );
     final list = await future;
     await _save([
       ...list,
@@ -98,8 +113,9 @@ class ScheduledMessages extends AsyncNotifier<List<ScheduledMessage>> {
         radioKey: radioKey,
         thread: thread,
         title: title,
-        text: text,
+        text: checked,
         at: at,
+        replyTo: replyTo,
       ),
     ]);
   }
@@ -136,7 +152,20 @@ class ScheduledMessages extends AsyncNotifier<List<ScheduledMessage>> {
             ref.read(storeProvider),
             m.thread,
             m.text,
+            replyTo: m.replyTo,
           );
+        } on ArgumentError catch (e) {
+          // It doesn't fit any more, such as when the chat stopped being
+          // compressed. The chat keeps it, for the person to decide.
+          await ref
+              .read(storeProvider)
+              .saveHeld(
+                m.radioKey,
+                thread: m.thread,
+                body: m.text,
+                replyTo: m.replyTo,
+              );
+          ref.read(connectionLogProvider).add('scheduled message: $e');
         } on Object catch (e) {
           ref.read(connectionLogProvider).add('scheduled message: $e');
         }

@@ -53,6 +53,7 @@ import 'radio_connector.dart';
 import 'remote_busy.dart';
 import 'safety.dart';
 import 'safety_radios.dart';
+import 'try_counts.dart';
 import 'wardrive.dart';
 
 /// How many radios can be connected at once, with the one in use.
@@ -751,6 +752,7 @@ class RadiosController implements OtherRadios {
       session,
       _store,
       judge: _ref.read(messageFiltersProvider).judge,
+      readRetry: () => readTries(_store),
       isOwnPing: _ref.read(heardTwiceProvider).isPing,
     );
     final radio = await sync.start(

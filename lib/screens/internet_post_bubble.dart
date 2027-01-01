@@ -4,7 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
 import '../app/internet_posts.dart';
+import '../app/missed_posts.dart' show notePostDeleted;
+import '../app/safety.dart' show safetyClockProvider;
 import '../l10n/l10n.dart';
+import 'emergency_label.dart';
 
 /// A post from an MQTT server among a channel's messages. It is plain text
 /// only: no links, pictures or places from someone nobody has checked.
@@ -23,11 +26,14 @@ class InternetPostBubble extends ConsumerWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final quiet = theme.textTheme.bodySmall;
-    final time = MaterialLocalizations.of(context).formatTimeOfDay(
-      TimeOfDay.fromDateTime(
-        DateTime.fromMillisecondsSinceEpoch(post.gotAt * 1000),
-      ),
-    );
+    final at = DateTime.fromMillisecondsSinceEpoch(post.gotAt * 1000);
+    final local = MaterialLocalizations.of(context);
+    // It can be from days ago, and it can be a call for help.
+    final time = [
+      if (!DateUtils.isSameDay(at, ref.read(safetyClockProvider)()))
+        local.formatShortMonthDay(at),
+      local.formatTimeOfDay(TimeOfDay.fromDateTime(at)),
+    ].join(' ');
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: Container(
@@ -61,6 +67,7 @@ class InternetPostBubble extends ConsumerWidget {
                       ),
                       Text(post.sender, style: theme.textTheme.labelLarge),
                       Text(post.body),
+                      EmergencyLabel(post.body),
                       Text(time, style: quiet),
                     ],
                   ),
@@ -81,8 +88,20 @@ class InternetPostBubble extends ConsumerWidget {
                     child: Text(l10n.copyText),
                   ),
                   PopupMenuItem(
-                    onTap: () =>
-                        forgetInternetPosts(store, radioKey, which: post.same),
+                    onTap: () async {
+                      await notePostDeleted(
+                        store,
+                        radioKey,
+                        channel: post.channel,
+                        sentAt: post.sentAt,
+                        body: post.body,
+                      );
+                      await forgetInternetPosts(
+                        store,
+                        radioKey,
+                        which: post.same,
+                      );
+                    },
                     child: Text(l10n.delete),
                   ),
                 ];

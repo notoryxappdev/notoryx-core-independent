@@ -86,6 +86,10 @@ final class _Harmless extends _How {
 /// Every place that reaches out: file#declaration, how often, and how the
 /// demo stays clear of it.
 const _known = <String, (int, _How)>{
+  'app/analyzer_server.dart#analyzerClientProvider': (
+    1,
+    _Replaced('analyzerClientProvider'),
+  ),
   'app/field_stats.dart#statsFileSaverProvider': (
     1,
     _Replaced('statsFileSaverProvider'),
@@ -288,7 +292,7 @@ const _known = <String, (int, _How)>{
     3,
     _Replaced('allowedPhonePositionProvider'),
   ),
-  'app/read_aloud.dart#speakerProvider': (
+  'app/read_aloud.dart#DeviceVoice': (
     1,
     _Harmless('speaks on the phone itself'),
   ),

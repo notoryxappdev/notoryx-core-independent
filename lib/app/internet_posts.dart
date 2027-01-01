@@ -24,6 +24,7 @@ import 'message_filters.dart' show FilterSetup, filterSetupProvider;
 import 'mqtt_packets.dart' show tidyStranger;
 import 'network_stats_share.dart' show HeardPacket;
 import 'reactions.dart' show ChatItem;
+import 'spam_crowd.dart';
 import 'spam_filter.dart' show RepeatFinder;
 
 /// The most of these kept for one radio, and for how long.
@@ -31,6 +32,17 @@ const internetPostsMax = 300;
 const internetPostsKeep = Duration(days: 14);
 
 String _setting(String radioKey) => 'inetposts:$radioKey';
+
+/// The most a packet can carry, in bytes. A server can claim anything.
+const _maxPayload = 255;
+
+/// The most a compressed post may come to, in bytes.
+const _maxExpanded = 1024;
+
+/// What a post says, from [raw] as it was on the air: expanded when it was
+/// compressed, as the radio's own copy is, and only then tidied and cut.
+String _bodyOf(String raw) =>
+    tidyStranger(smazUnwrap(raw, maxBytes: _maxExpanded) ?? raw, 200);
 
 /// A channel post heard over the internet.
 final class InternetPost {
@@ -73,7 +85,8 @@ final class InternetPost {
       InternetPost(
         channel: channel,
         sender: sender,
-        body: body,
+        // Earlier versions kept a compressed post as it came.
+        body: _bodyOf(body),
         sentAt: sentAt,
         gotAt: gotAt,
       ),
@@ -105,6 +118,7 @@ String channelMark(List<int> secret) =>
   // Channel ID, a 2 byte check, then whole blocks.
   final size = payload.length - 3;
   if (secret.length < 16 || size < 16 || size % 16 != 0) return null;
+  if (payload.length > _maxPayload) return null;
   if (payload[0] != sha256.convert(secret).bytes.first) return null;
   final cipher = Uint8List.sublistView(payload, 3);
   final check = Hmac(sha256, secret).convert(cipher).bytes;
@@ -129,7 +143,7 @@ String channelMark(List<int> secret) =>
   final colon = text.indexOf(': ');
   if (colon < 1) return null;
   final sender = tidyStranger(text.substring(0, colon), 32);
-  final body = tidyStranger(text.substring(colon + 2), 200);
+  final body = _bodyOf(text.substring(colon + 2));
   if (sender.isEmpty || body.isEmpty) return null;
   return (
     sender: sender,
@@ -185,13 +199,24 @@ List<InternetPost> internetPostsPassing(
   String? myName,
 }) {
   if (filters.hidesNothing) return posts;
-  final seen = RepeatFinder(myName: myName);
+  final seen = RepeatFinder(myName: myName, copies: filters.copies);
+  final crowd = CrowdFinder(myName: myName);
   return [
     for (final p in posts)
       if (filters.verdictOn(
             p.body,
             sender: p.sender,
             myName: myName,
+            channel: p.channel,
+            isCrowd:
+                filters.crowds &&
+                crowd.isCrowdPost(
+                  thread: p.channel,
+                  sender: p.sender,
+                  body: p.body,
+                  storedAt: p.gotAt * 1000,
+                  sentAt: p.sentAt,
+                ),
             isRepeat:
                 filters.repeats &&
                 seen.isRepeatPost(
@@ -242,6 +267,29 @@ Future<void> forgetOldInternetPosts(MeshStore store, DateTime now) async {
   }
 }
 
+/// [all] by the time they came, without the oldest when there are too many.
+/// The channel with the most gives them up, so a busy one can't push out
+/// the others.
+List<InternetPost> _thinned(List<InternetPost> all) {
+  // Equal times keep their order.
+  final sorted = all.indexed.toList()
+    ..sort((a, b) {
+      final byTime = a.$2.gotAt.compareTo(b.$2.gotAt);
+      return byTime != 0 ? byTime : a.$1.compareTo(b.$1);
+    });
+  final left = [for (final (_, p) in sorted) p];
+  final count = <String, int>{};
+  for (final p in left) {
+    count[p.channel] = (count[p.channel] ?? 0) + 1;
+  }
+  while (left.length > internetPostsMax) {
+    final fullest = count.entries.reduce((a, b) => b.value > a.value ? b : a);
+    left.removeAt(left.indexWhere((p) => p.channel == fullest.key));
+    count[fullest.key] = fullest.value - 1;
+  }
+  return left;
+}
+
 /// Takes in channel posts from a server and keeps the ones this radio has
 /// the key for.
 final class InternetPostKeeper {
@@ -250,6 +298,7 @@ final class InternetPostKeeper {
     required this.radioKey,
     required this.clock,
     this.saveAfter = const Duration(seconds: 2),
+    this.leaveOut,
   });
 
   final MeshStore store;
@@ -259,58 +308,75 @@ final class InternetPostKeeper {
   /// Posts are saved together this long after the first of them.
   final Duration saveAfter;
 
+  /// The settings that say which posts must not be kept, and how to tell
+  /// from what they hold. Asked while saving, so that nothing the person
+  /// removed a moment ago comes back.
+  final ({
+    List<String> settings,
+    bool Function(InternetPost post) Function(List<String?> values) reads,
+  })?
+  leaveOut;
+
   /// The radio's channels.
   List<Channel> channels = const [];
   final _new = <InternetPost>[];
   Timer? _timer;
 
   /// Notes [packet] if it is a post in one of the channels. Says whether it
-  /// was.
-  bool heard(HeardPacket packet) {
+  /// was. [at] is when it was heard, for one from a while ago. One that
+  /// [skip] says yes to isn't kept.
+  bool heard(
+    HeardPacket packet, {
+    DateTime? at,
+    bool Function(InternetPost post)? skip,
+  }) {
     if (packet.kind != PayloadKind.groupText) return false;
     for (final c in channels) {
-      final post = openInternetPost(packet.payload, c.secret);
-      if (post == null) continue;
-      _new.add(
-        InternetPost(
-          channel: channelMark(c.secret),
-          sender: post.sender,
-          body: post.body,
-          sentAt: post.sentAt,
-          gotAt: clock().millisecondsSinceEpoch ~/ 1000,
-        ),
+      final opened = openInternetPost(packet.payload, c.secret);
+      if (opened == null) continue;
+      final post = InternetPost(
+        channel: channelMark(c.secret),
+        sender: opened.sender,
+        body: opened.body,
+        sentAt: opened.sentAt,
+        gotAt: (at ?? clock()).millisecondsSinceEpoch ~/ 1000,
       );
+      if (skip?.call(post) ?? false) return true;
+      _new.add(post);
       if (_new.length > internetPostsMax) _new.removeAt(0);
-      _timer ??= Timer(saveAfter, () => unawaited(_save()));
+      _timer ??= Timer(saveAfter, () => unawaited(save()));
       return true;
     }
     return false;
   }
 
-  Future<void> _save() async {
+  /// Saves what is waiting.
+  Future<void> save() async {
     _timer?.cancel();
     _timer = null;
     if (_new.isEmpty) return;
     final fresh = [..._new];
     _new.clear();
     final from = await _oldest(store, clock());
-    await store.changeSetting(_setting(radioKey), (now) {
+    await store.changeSettingBy(_setting(radioKey), [...?leaveOut?.settings], (
+      now,
+      values,
+    ) {
+      final gone = leaveOut?.reads(values);
       final all = [
         for (final p in _decode(now))
           if (p.gotAt >= from) p,
       ];
       for (final p in fresh) {
+        if (gone?.call(p) ?? false) continue;
         if (!all.any(p.same)) all.add(p);
       }
-      final over = all.length - internetPostsMax;
-      return jsonEncode([
-        for (final p in over > 0 ? all.sublist(over) : all) p.toJson(),
-      ]);
+      return jsonEncode([for (final p in _thinned(all)) p.toJson()]);
     });
   }
 
   /// Saves what is waiting and stops.
-  Future<void> close() => _save();
+  Future<void> close() => save();
 }
 
 /// The [posts] of one channel to show among [messages], the oldest first.

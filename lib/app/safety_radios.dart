@@ -135,7 +135,12 @@ Future<List<String>> sayOn(
                   signed: signed,
                   compress: false,
                 )
-              : sync.sendDirect(PublicKey.fromHex(id), text, compress: false),
+              : sync.sendDirect(
+                  PublicKey.fromHex(id),
+                  text,
+                  compress: false,
+                  safety: true,
+                ),
         ),
       );
     } on Object catch (e) {

@@ -11,18 +11,21 @@ import '../radio/radio.dart';
 import 'channel_regions.dart';
 import 'connection.dart';
 import 'post_signing.dart';
+import 'short_letters.dart';
 
-/// Sends [text] to [thread] (`c:slot` or `d:key`). A channel post uses your
+/// Sends what was [written] to [thread] (`c:slot` or `d:key`). A channel post uses your
 /// region setting, as a typed post does. With [waitIfGone] it waits in the
 /// chat if the radio disconnects first, instead of failing; either way this
-/// throws.
+/// throws. [replyTo] is the message it answers, if one was picked.
 Future<void> sendToThread(
   Connected connection,
   MeshStore store,
   String thread,
-  String text, {
+  String written, {
   bool waitIfGone = false,
+  int? replyTo,
 }) async {
+  final text = await asSentIn(store, connection.radio.key, thread, written);
   final target = thread.substring(2);
   if (thread.startsWith('c:')) {
     final region = await sendRegionForThread(
@@ -35,25 +38,28 @@ Future<void> sendToThread(
       text,
       region: region,
       waitIfGone: waitIfGone,
+      replyTo: replyTo,
     );
   } else {
     await connection.sync.sendDirect(
       PublicKey.fromHex(target),
       text,
       waitIfGone: waitIfGone,
+      replyTo: replyTo,
     );
   }
 }
 
-/// Whether [text] fits in one message to [thread] from the radio [radioKey],
+/// Whether what was [written] fits in one message to [thread] from the radio [radioKey],
 /// called [radioName], connected or not.
 Future<bool> fitsOneMessage(
   MeshStore store,
   String thread,
-  String text, {
+  String written, {
   required String radioKey,
   required String radioName,
 }) async {
+  final text = await asSentIn(store, radioKey, thread, written);
   if (!thread.startsWith('c:')) {
     return utf8.encode(text).length <= maxDirectTextBytes;
   }

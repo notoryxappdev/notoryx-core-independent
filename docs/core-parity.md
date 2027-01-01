@@ -161,6 +161,51 @@ air, the Android widget and tile, and the Linux app all need real devices.
 - [x] A separate theme for the phone's dark mode, chat zoom
 - [x] Linux build
 
+## Batch 8: chat extras
+
+Tested against scripted radios and made up servers, not yet on a real radio or
+phone.
+
+- [x] Whether a repeater passed on your channel message, how often and by whom
+- [x] Asking the online analyzer who heard one message
+- [x] Channel messages your radio missed, from the internet, for a chosen area
+- [x] Calls for help in the open emergency format raise the alarm
+- [x] Tapping a quote goes to the message, and a chat opens at the first new one
+- [x] More emoji to react with
+- [x] A person's details, route, readings and commands from their chat
+- [x] Searching chats by name, your own order and other sort orders
+- [x] Switches for direct and channel alerts, and how much an alert shows
+- [x] Spam filter: skip a channel, several names, long runs, number of copies
+- [x] Reading new messages aloud by themselves
+- [x] Translating new messages by themselves, and your own before sending
+- [x] Shorter Cyrillic messages with letters that look the same
+- [x] Number of tries for a direct message
+
+## Batch 9: what a fresh comparison found
+
+- [ ] Map: filters, press and hold, shared places as a layer, guessed places,
+      a choice of map look, names beside markers, which reading is shown
+- [ ] Sharing files and text to other apps, opening a place in the map app
+- [ ] Choosing units, with Fahrenheit
+- [ ] Messages read out and answered by voice in the car
+- [ ] App links on iPhone and Mac, finding Wi-Fi radios on iPhone
+- [ ] A region for one repeater or room
+- [ ] More bot commands, and choosing who and where they answer
+- [ ] Weather warnings posted to a channel
+- [ ] Always flood, or always one route, for one contact
+- [ ] Notices when radio settings look wrong or a route looks old
+- [ ] Packet log filters, details and CSV
+- [ ] Zone alerts around waypoints and along routes
+- [ ] Repeater console help and history, ping with several tries
+- [ ] Path graph with periods, fleet history from an Ops station
+- [ ] Channels by typed key, hopping rules in the firmware, adverts when moving
+- [ ] Tracks from the radio's GPS, and rounded for privacy
+- [ ] More trip checks, health score with noise, bookmarks for one chat
+- [ ] Copying your own signed advert, undoing an added node
+
+Waiting on a decision: a duress PIN that quietly calls for help, a version for
+the web browser, and updating repeaters over LoRa through a second radio.
+
 ## Already ahead of Core
 
 Radio firmware updates in the app, offline map packs from a file, High

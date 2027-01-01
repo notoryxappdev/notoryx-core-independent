@@ -111,7 +111,9 @@ Future<TranslationPlan> planTranslation(
   }
   if (from == to) return const AlreadyInLanguage();
   final missing = [
-    for (final code in {from, to})
+    // Between two other languages it goes by way of English. The translator
+    // fetches what it lacks without a word, so that has to be asked too.
+    for (final code in {from, to, 'en'})
       if (!await t.hasModel(code)) code,
   ];
   return missing.isEmpty ? const Ready() : NeedsModels(missing);

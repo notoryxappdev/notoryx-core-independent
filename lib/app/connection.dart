@@ -15,6 +15,7 @@ import 'message_filters.dart';
 import 'radio_connector.dart';
 import 'channel_conflicts.dart';
 import 'slot_settings.dart';
+import 'try_counts.dart';
 
 /// Where the app is with its radio.
 sealed class RadioConnectionState {
@@ -591,6 +592,7 @@ class ConnectionController extends Notifier<RadioConnectionState> {
         session,
         ref.read(storeProvider),
         judge: ref.read(messageFiltersProvider).judge,
+        readRetry: () => readTries(ref.read(storeProvider)),
         isOwnPing: ref.read(heardTwiceProvider).isPing,
       );
       final radio = await sync.start(

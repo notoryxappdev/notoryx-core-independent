@@ -12,11 +12,11 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/data.dart';
-import '../radio/protocol/open_check_in.dart';
+import '../radio/protocol/emergency_text.dart';
 import '../radio/radio.dart';
+import 'calls_for_help.dart';
 import 'connection.dart';
 import 'notifications.dart';
-import 'spam_filter.dart';
 
 /// How old something may be and still be worth an alert.
 const collectedMaxAge = Duration(hours: 24);
@@ -96,12 +96,14 @@ List<Message> callsIn(
   for (final m in messages) {
     if (m.outgoing) continue;
     final from = _sender(m);
-    if (saysAllClear(m.body)) {
+    // One in the emergency format is a call whatever else it says.
+    final emergency = EmergencyText.needsHelp(m.body);
+    if (!emergency && saysAllClear(m.body)) {
       final call = calls[from];
       if (call != null && m.sentAt >= call.sentAt) calls.remove(from);
       continue;
     }
-    if (!mentionsSos(m.body) && !openCheckInNeedsHelp(m.body)) continue;
+    if (!isCallForHelp(m.body)) continue;
     if (sentWhen(m, now: now, before: before) == SentWhen.longAgo) continue;
     calls[from] = m;
   }

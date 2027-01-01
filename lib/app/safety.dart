@@ -993,6 +993,7 @@ class Safety extends AsyncNotifier<SafetyState> {
                 PublicKey.fromHex(id),
                 text,
                 compress: false,
+                safety: true,
               );
         sends.add((thread: thread, messageId: messageId));
       } on RadioRequestException catch (e) {

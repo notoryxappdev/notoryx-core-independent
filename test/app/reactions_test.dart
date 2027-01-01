@@ -109,6 +109,50 @@ void main() {
       expect(items[3].replyText, isNull);
     });
 
+    test('a reply written here links to the message that was picked', () {
+      final first = _msg('first', from: 'Ridge');
+      final second = _msg('second', from: 'Ridge');
+      final mine = _msg('@[Ridge] yes please', outgoing: true);
+      final theirs = _msg('@[Ridge] me too', from: 'Ann');
+      final picked = {mine.id: first.id, theirs.id: first.id};
+      final items = chatItems(
+        [first, second, mine, theirs],
+        senderOf: _sender,
+        picked: picked,
+      );
+      expect(items[2].replyTo!.body, 'first');
+      expect(items[2].replyText, 'yes please');
+      expect(items[3].replyTo!.body, 'second', reason: 'still a best guess');
+
+      final notLoaded = chatItems(
+        [second, mine],
+        senderOf: _sender,
+        picked: picked,
+        older: {first.id: first},
+      );
+      expect(notLoaded[1].replyTo!.body, 'first');
+
+      final deleted = chatItems(
+        [second, mine],
+        senderOf: _sender,
+        picked: picked,
+      );
+      expect(deleted[1].replyTo, isNull, reason: 'not another message');
+      expect(deleted[1].replyText, isNull);
+    });
+
+    test('a picked message is quoted whatever its writer is called', () {
+      final odd = _msg('hello', from: 'A]b');
+      final mine = _msg(replyText('A]b', 'hi'), outgoing: true);
+      final item = chatItems(
+        [odd, mine],
+        senderOf: _sender,
+        picked: {mine.id: odd.id},
+      ).last;
+      expect(item.replyTo!.body, 'hello');
+      expect(item.replyText, 'hi');
+    });
+
     test('a reaction can quote a reply as other apps show it', () {
       final items = chatItems([
         _msg('lunch?', from: 'Ridge'),

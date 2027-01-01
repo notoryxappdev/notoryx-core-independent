@@ -23,7 +23,11 @@ import 'whats_new_screen.dart';
 /// All of them go by this.
 final hiddenSettingsProvider = Provider.autoDispose<Set<String>>(
   (ref) => {
-    if (ref.watch(coverModeProvider)) ...coverHiddenTools,
+    if (ref.watch(coverModeProvider)) ...{
+      ...coverHiddenTools,
+      // Says which area the person asks about.
+      'missed-posts',
+    },
     if (ref.watch(demoModeProvider)) ...demoHiddenSettings,
   },
 );

@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/channel_cleanup.dart'
     show channelKeepDaysSetting;
 import 'package:notoryx_core/app/internet_posts.dart';
+import 'package:notoryx_core/app/message_filters.dart';
 import 'package:notoryx_core/app/mqtt_backlog.dart';
 import 'package:notoryx_core/app/mqtt_packets.dart';
 import 'package:notoryx_core/app/mqtt_servers.dart';
@@ -43,6 +44,21 @@ String _message([Map<String, Object?> change = const {}]) => jsonEncode({
 
 MqttHeard? _read(String message, {String topic = 'meshcore/XYZ/CD/packets'}) =>
     readMqttMessage(topic, Uint8List.fromList(utf8.encode(message)), _at);
+
+Message _heard(String body) => Message(
+  id: 1,
+  radioKey: 'k',
+  kind: MessageKind.channel,
+  thread: Threads.channel(1),
+  outgoing: false,
+  body: body,
+  senderName: 'Sam',
+  sentAt: 1000,
+  storedAt: 1000000,
+  status: MessageStatus.received,
+  attempts: 0,
+  textType: 0,
+);
 
 void main() {
   test('topics', () {
@@ -311,6 +327,47 @@ void main() {
       expect(openInternetPost(Uint8List(2), _secret), isNull);
       final nameless = postPacket('no name', secret: _secret, at: 1);
       expect(openInternetPost(readHeard(nameless)!.payload, _secret), isNull);
+    });
+
+    test('are expanded before anything looks at them', () {
+      final long = 'the weather at the hut is good and ' * 7;
+      for (final text in ['the weather at the hut is good', long.trim()]) {
+        final wire = smazWrap(text);
+        expect(wire, startsWith('s:'));
+        final packet = postPacket('Sam: $wire', secret: _secret, at: 1000);
+        final post = openInternetPost(readHeard(packet)!.payload, _secret)!;
+        expect(post.body, tidyStranger(text, 200));
+        // The copy the radio heard, stored in full, is the same post.
+        final kept = InternetPost(
+          channel: 'a',
+          sender: post.sender,
+          body: post.body,
+          sentAt: post.sentAt,
+          gotAt: 9,
+        );
+        expect(
+          internetPostsToShow([kept], [_heard(text)], channel: 'a'),
+          isEmpty,
+        );
+        expect(kept.isCopyOf(_heard(text)), isTrue);
+        // One an earlier version kept as it came is read right too.
+        expect(
+          InternetPost.fromJson({...kept.toJson(), 'b': wire})!.body,
+          post.body,
+        );
+      }
+      // Filters see the words.
+      final wire = smazWrap('the cheap offer of the day');
+      final packet = postPacket('Sam: $wire', secret: _secret, at: 1000);
+      final post = openInternetPost(readHeard(packet)!.payload, _secret)!;
+      expect(
+        FilterSetup(rules: [FilterRule(id: 1, words: 'cheap')])
+            .verdictOn(post.body),
+        isNotNull,
+      );
+      // More than any packet can hold is refused.
+      final huge = postPacket('Sam: ${'x' * 400}', secret: _secret, at: 1);
+      expect(openInternetPost(readHeard(huge)!.payload, _secret), isNull);
     });
 
     late MeshDatabase db;

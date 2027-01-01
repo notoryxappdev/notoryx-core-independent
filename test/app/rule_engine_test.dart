@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/rule_engine.dart';
 import 'package:notoryx_core/app/rules.dart';
+import 'package:notoryx_core/app/short_letters.dart';
 
 void main() {
   const sam = RuleTarget(isChannel: false, key: 'aa', name: 'Sam');
@@ -196,6 +197,17 @@ void main() {
       expect(hits(const MessageCondition(contains: 'the hut'), direct), 1);
       expect(hits(const MessageCondition(contains: 'food'), direct), 0);
       expect(hits(const MessageCondition(), direct), 1);
+    });
+
+    test('by words with letters that look the same', () {
+      final sent = RuleMessage(
+        text: withShortLetters('Встреча у моста'),
+        senderKey: 'aa',
+      );
+      expect(hits(const MessageCondition(contains: 'встреча у'), sent), 1);
+      expect(hits(const MessageCondition(contains: 'река'), sent), 0);
+      // One made of nothing visible doesn't match everything.
+      expect(hits(const MessageCondition(contains: '\u200B'), sent), 0);
     });
 
     test('by where', () {

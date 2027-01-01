@@ -53,6 +53,17 @@ extension on ConnectedApp {
 }
 
 void main() {
+  /// Tall enough for the spam filter's choices and the rules below them.
+  void tall() {
+    final view = TestWidgetsFlutterBinding.ensureInitialized()
+        .platformDispatcher
+        .views
+        .first;
+    view.physicalSize = const Size(800, 1000);
+    view.devicePixelRatio = 1;
+    addTearDown(view.reset);
+  }
+
   /// What stored message [id] is hidden for.
   Future<String?> hiddenBy(WidgetTester tester, ConnectedApp app, int id) =>
       tester.runAsync<String?>(
@@ -69,6 +80,8 @@ void main() {
   }
 
   group('message filters', () {
+    setUp(tall);
+
     testWidgets('starts with nothing hidden, and hides repeats when asked', (
       tester,
     ) async {
@@ -313,6 +326,8 @@ void main() {
   });
 
   group('writing a rule', () {
+    setUp(tall);
+
     final save = find.widgetWithText(FilledButton, 'Save');
     bool canSave(WidgetTester tester) =>
         tester.widget<FilledButton>(save).onPressed != null;
@@ -695,6 +710,8 @@ void main() {
   });
 
   group('getting there', () {
+    setUp(tall);
+
     testWidgets('from Tools, also by searching for blocked senders', (
       tester,
     ) async {
@@ -767,7 +784,7 @@ void main() {
 
   group('large text on a narrow phone', () {
     Future<void> scrollThrough(WidgetTester tester) async {
-      for (var i = 0; i < 14; i++) {
+      for (var i = 0; i < 20; i++) {
         expect(tester.takeException(), isNull);
         await tester.drag(find.byType(Scrollable).first, const Offset(0, -350));
         await tester.pump(const Duration(milliseconds: 100));

@@ -27,6 +27,7 @@ import 'app/team_tracking.dart';
 import 'app/telemetry.dart';
 import 'app/connection.dart';
 import 'app/fleet_poll.dart';
+import 'app/missed_posts.dart';
 import 'app/mqtt_bridge.dart';
 import 'app/tak_feed.dart';
 import 'app/network_stats_sharing.dart';
@@ -50,6 +51,7 @@ import 'screens/conversation_screen.dart';
 import 'screens/demo_layer.dart';
 import 'screens/home_screen.dart';
 import 'screens/radios_screen.dart' show radioRefusalText;
+import 'screens/reading_bar.dart';
 import 'screens/safety_screen.dart';
 import 'widgets/notice.dart';
 import 'app/telemetry_alerts.dart';
@@ -78,7 +80,7 @@ final _navigator = GlobalKey<NavigatorState>();
 /// Lets the cover take away notices that are still showing.
 final _messenger = GlobalKey<ScaffoldMessengerState>();
 
-/// Root widget for NOTORYX Core.
+/// Root widget of the app.
 class NotoryxApp extends ConsumerWidget {
   const NotoryxApp({super.key});
 
@@ -113,7 +115,7 @@ class NotoryxApp extends ConsumerWidget {
       }
     });
     return MaterialApp(
-      title: 'NOTORYX Core',
+      title: 'NOTORYX Independent',
       navigatorKey: _navigator,
       scaffoldMessengerKey: _messenger,
       theme: themes.light,
@@ -122,7 +124,9 @@ class NotoryxApp extends ConsumerWidget {
       locale: ref.watch(languageProvider).value,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      builder: (_, child) => AppLockGate(child: DemoLayer(child: child!)),
+      builder: (_, child) => AppLockGate(
+        child: DemoLayer(child: ReadingBar(child: child!)),
+      ),
       home: const _RadioGate(),
     );
   }
@@ -238,6 +242,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(silentLinkProvider, (_, _) {});
     ref.listen(dbEncryptionDefaultProvider, (_, _) {});
     ref.listen(mqttBridgeProvider, (_, _) {});
+    ref.listen(missedPostsRunnerProvider, (_, _) {});
     ref.listen(fleetSchedulerProvider, (_, _) {});
     ref.listen(takRunnerProvider, (_, _) {});
     ref.listen(homeWidgetSyncProvider, (_, _) {});
@@ -298,7 +303,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
             .read(connectionProvider.notifier)
             .viewSaved(
               radioKey: radio?.publicKey ?? '',
-              radioName: radio?.name ?? 'NOTORYX Core',
+              radioName: radio?.name ?? 'NOTORYX Independent',
               error: error,
             );
       });

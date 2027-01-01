@@ -15,6 +15,7 @@ import 'package:notoryx_core/app/notifications.dart';
 import 'package:notoryx_core/app/outbox.dart';
 import 'package:notoryx_core/app/radio_connector.dart';
 import 'package:notoryx_core/app/safety.dart';
+import 'package:notoryx_core/app/short_letters.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/l10n/l10n.dart';
 import 'package:notoryx_core/radio/radio.dart';
@@ -245,6 +246,14 @@ void main() {
       expect(await written(trail), isEmpty);
     });
 
+    test('a reply goes out in short letters where the chat has them', () async {
+      await setShortLetters(store, alice, on: true);
+      start();
+      await press(fromAlice(), text: 'она');
+      expect(radio.sentTexts, ['oнa']);
+      expect((await written(alice)).single.body, 'oнa');
+    });
+
     test('a reply the radio refuses says so', () async {
       radio.refuseText = true;
       start();
@@ -287,6 +296,22 @@ void main() {
       (container.read(connectionProvider.notifier) as _Fixed).lose();
       await pumpEventQueue(times: 50);
       expect(notifier.shown.single.title, '#trail: waiting for the radio');
+    });
+
+    test('a reply links to the message on the notification', () async {
+      Future<int> post(int at) async => (await store.saveIncoming(
+        key,
+        channelPost('Ridge: post $at', 1700000000 + at, slot: 1),
+      ))!.id;
+      final first = await post(1);
+      await post(2);
+      start();
+      await press(payload(id: first), text: 'On my way');
+      final reply = (await written(trail)).single.id;
+      expect(await store.watchReplyLinks().first, {reply: first});
+      // A notification about several posts isn't about one of them.
+      await press(payload(id: 0x8000001), text: 'Me too');
+      expect(await store.watchReplyLinks().first, hasLength(1));
     });
 
     test('a direct reply nobody confirms says so in the end', () async {

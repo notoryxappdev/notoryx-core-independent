@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
 import '../app/contact_room.dart';
+import '../app/internet_posts.dart' show channelMark;
 import '../app/mesh_links.dart';
+import '../app/message_filters.dart';
 import '../data/data.dart';
 import '../radio/radio.dart';
 import 'trusted_console_screen.dart';
@@ -265,13 +267,24 @@ Future<void> showChannelActions(
   WidgetRef ref, {
   required Channel channel,
 }) async {
+  final filters = ref.read(messageFiltersProvider);
+  final filtered = !(await filters.setup()).unfiltered.contains(
+    channelMark(channel.secret),
+  );
+  if (!context.mounted) return;
   final choice = await _pick(context, [
     (Icons.share_outlined, context.l10n.shareChannelLink, 'share'),
     (Icons.edit_outlined, context.l10n.renameAction, 'rename'),
+    if (filtered)
+      (Icons.filter_alt_off_outlined, context.l10n.clangFilterOff, 'filter')
+    else
+      (Icons.filter_alt_outlined, context.l10n.clangFilterOn, 'filter'),
     (Icons.logout, context.l10n.leaveChannel, 'leave'),
   ]);
   if (choice == null || !context.mounted) return;
   switch (choice) {
+    case 'filter':
+      await filters.setFiltered(channel.secret, on: !filtered);
     case 'share':
       await _shareChannel(
         context,

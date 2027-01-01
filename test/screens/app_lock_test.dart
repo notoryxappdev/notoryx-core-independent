@@ -62,18 +62,18 @@ void main() {
   testWidgets('locked at launch; a good unlock opens it', (tester) async {
     answers = [AuthResult.failed, AuthResult.success];
     await open(tester, saved: on);
-    expect(find.text('NOTORYX Core is locked'), findsOneWidget);
+    expect(find.text('NOTORYX Independent is locked'), findsOneWidget);
     expect(find.textContaining('didn’t unlock'), findsOneWidget);
     await tester.tap(find.text('Unlock'));
     await settle(tester);
-    expect(find.text('NOTORYX Core is locked'), findsNothing);
+    expect(find.text('NOTORYX Independent is locked'), findsNothing);
     await close(tester);
   });
 
   testWidgets('a phone with no lock set does not shut you out', (tester) async {
     answers = [AuthResult.unavailable];
     await open(tester, saved: on);
-    expect(find.text('NOTORYX Core is locked'), findsNothing);
+    expect(find.text('NOTORYX Independent is locked'), findsNothing);
     await close(tester);
   });
 
@@ -85,13 +85,13 @@ void main() {
     now = now.add(const Duration(seconds: 30));
     lifecycle(tester, AppLifecycleState.resumed);
     await settle(tester);
-    expect(find.text('NOTORYX Core is locked'), findsNothing);
+    expect(find.text('NOTORYX Independent is locked'), findsNothing);
 
     lifecycle(tester, AppLifecycleState.hidden);
     now = now.add(const Duration(minutes: 2));
     lifecycle(tester, AppLifecycleState.resumed);
     await settle(tester);
-    expect(find.text('NOTORYX Core is locked'), findsOneWidget);
+    expect(find.text('NOTORYX Independent is locked'), findsOneWidget);
     await close(tester);
   });
 

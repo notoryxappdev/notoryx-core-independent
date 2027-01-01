@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app/channel_cleanup.dart';
+import '../app/open_at_new.dart';
 import '../app/refresh_rate.dart';
 import '../l10n/l10n.dart';
 import 'alerts_screen.dart';
@@ -10,7 +11,9 @@ import 'coordinates_view.dart';
 import 'coverage_share_screen.dart';
 import 'filters_screen.dart';
 import 'gif_view.dart';
+import 'message_options_screen.dart';
 import 'network_stats_tile.dart';
+import 'missed_posts_screen.dart';
 import 'radio_settings_screen.dart';
 import 'region_tag_tile.dart';
 import 'safety_screen.dart';
@@ -226,11 +229,74 @@ final List<SettingEntry> allSettings = [
     (l) => l.hideRepeatedChannelPosts,
     () => const FiltersScreen(),
   ),
+  SettingEntry.row(
+    'filter-crowds',
+    SettingGroup.chats,
+    Icons.groups_outlined,
+    (l) => l.clangCrowds,
+    () => const FiltersScreen(),
+  ),
+  SettingEntry.row(
+    'filter-runs',
+    SettingGroup.chats,
+    Icons.repeat_on_outlined,
+    (l) => l.clangRuns,
+    () => const FiltersScreen(),
+  ),
+  SettingEntry.page(
+    'message-options',
+    SettingGroup.chats,
+    Icons.forward_to_inbox_outlined,
+    (l) => l.clangMsgOptions,
+    () => const MessageOptionsScreen(),
+    subtitle: (l) => l.clangMsgOptionsDetail,
+  ),
+  SettingEntry.row(
+    'tries-route',
+    SettingGroup.chats,
+    Icons.route_outlined,
+    (l) => l.clangTriesRoute,
+    () => const MessageOptionsScreen(),
+  ),
+  SettingEntry.row(
+    'tries-flood',
+    SettingGroup.chats,
+    Icons.cell_tower,
+    (l) => l.clangTriesFlood,
+    () => const MessageOptionsScreen(),
+  ),
+  SettingEntry.row(
+    'read-new',
+    SettingGroup.chats,
+    Icons.record_voice_over_outlined,
+    (l) => l.clangRead,
+    () => const MessageOptionsScreen(),
+  ),
+  SettingEntry.row(
+    'translate-read',
+    SettingGroup.chats,
+    Icons.translate,
+    (l) => l.clangTrRead,
+    () => const MessageOptionsScreen(),
+  ),
+  SettingEntry.row(
+    'translate-write',
+    SettingGroup.chats,
+    Icons.edit_note,
+    (l) => l.clangTrWrite,
+    () => const MessageOptionsScreen(),
+  ),
   SettingEntry.tile(
     'channel-cleanup',
     SettingGroup.chats,
     (l) => l.keepChannelMessages,
     const ChannelCleanupTile(),
+  ),
+  SettingEntry.tile(
+    'open-at-new',
+    SettingGroup.chats,
+    (l) => l.cviewOpenAtNew,
+    const OpenAtNewTile(),
   ),
   SettingEntry.tile(
     'region-tag',
@@ -331,6 +397,13 @@ final List<SettingEntry> allSettings = [
     _radioPage,
     needsRadio: true,
   ),
+  SettingEntry.page(
+    'missed-posts',
+    SettingGroup.location,
+    Icons.cloud_download_outlined,
+    (l) => l.cmsgMissedTitle,
+    () => const MissedPostsScreen(),
+  ),
   SettingEntry.row(
     'moderation',
     SettingGroup.location,
@@ -344,6 +417,27 @@ final List<SettingEntry> allSettings = [
   SettingEntry.tool('privacy', SettingGroup.location),
   // Notifications and battery
   SettingEntry.tool('alerts', SettingGroup.alerts),
+  SettingEntry.row(
+    'alerts-direct',
+    SettingGroup.alerts,
+    Icons.chat_bubble_outline,
+    (l) => l.clangAlertDirect,
+    () => const AlertsScreen(),
+  ),
+  SettingEntry.row(
+    'alerts-channels',
+    SettingGroup.alerts,
+    Icons.tag,
+    (l) => l.clangAlertChannels,
+    () => const AlertsScreen(),
+  ),
+  SettingEntry.row(
+    'alerts-shows',
+    SettingGroup.alerts,
+    Icons.visibility_outlined,
+    (l) => l.clangShows,
+    () => const AlertsScreen(),
+  ),
   SettingEntry.row(
     'busy-channels',
     SettingGroup.alerts,

@@ -34,6 +34,7 @@ import 'package:notoryx_core/app/area_messages.dart' show areaMessagesSetting;
 
 import '../support/fake_notifier.dart';
 import '../support/fake_radio_link.dart';
+import '../support/fake_voice.dart';
 import '../support/open_settings.dart';
 import '../support/radio_frames.dart';
 import '../support/scripted_radio.dart';
@@ -153,7 +154,7 @@ void main() {
           radioConnectorProvider.overrideWithValue(connector),
           messageNotifierProvider.overrideWithValue(notifier),
           foregroundCheckProvider.overrideWithValue(() => inFront),
-          speakerProvider.overrideWithValue((text) async => spoken.add(text)),
+          voiceProvider.overrideWithValue(FakeVoice(spoken)),
           reconnectDelaysProvider.overrideWithValue(const [
             Duration(milliseconds: 100),
           ]),

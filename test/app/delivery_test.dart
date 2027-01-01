@@ -12,6 +12,7 @@ Message _message({
   int attempts = 8,
   bool? flooded,
   MessageKind kind = MessageKind.direct,
+  int? pathLength,
 }) => Message(
   id: 1,
   radioKey: 'r',
@@ -24,6 +25,7 @@ Message _message({
   status: status,
   attempts: attempts,
   flooded: flooded,
+  pathLength: pathLength,
   textType: 0,
 );
 
@@ -130,6 +132,18 @@ void main() {
     expect(r.headline, 'The radio didn’t send it');
   });
 
+  test('the route a message took is said in words', () {
+    List<String> details(int? pathLength) => deliveryReport(
+      l10n: en,
+      _message(status: MessageStatus.delivered, pathLength: pathLength),
+      retrying: false,
+    ).details;
+    const said = 'Sent along a known route. Repeaters on the way: 3.';
+    expect(details(0x43), contains(said));
+    expect(details(0).join(), isNot(contains('known route')));
+    expect(details(pathUnknown).join(), isNot(contains('known route')));
+  });
+
   test('a flooded delivery explains the route was found again', () {
     final r = deliveryReport(
       l10n: en,
@@ -142,13 +156,14 @@ void main() {
     expect(r.details.last, contains('No known route'));
   });
 
-  test('a retrying message shows progress out of the policy total', () {
+  test('a retrying message shows how many tries it can come to', () {
     final r = deliveryReport(
       l10n: en,
       _message(status: MessageStatus.sent, attempts: 2),
       retrying: true,
+      mostTries: 5,
     );
-    expect(r.headline, 'Not confirmed yet: 2 tries so far, up to 8');
+    expect(r.headline, 'Not confirmed yet: 2 tries so far, up to 5');
   });
 
   test('channel messages have no confirmation', () {

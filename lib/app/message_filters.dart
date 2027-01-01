@@ -19,7 +19,9 @@ import 'blocking.dart';
 import 'bots.dart' show isSafetyTraffic;
 import 'connection.dart';
 import 'cover_mode.dart';
+import 'internet_posts.dart' show channelMark;
 import 'shared_items.dart';
+import 'spam_crowd.dart';
 import 'spam_filter.dart';
 import 'text_folding.dart';
 
@@ -135,6 +137,12 @@ enum HiddenKind {
 
   /// It's close to one they marked.
   alike,
+
+  /// Several names posted the same.
+  crowd,
+
+  /// It has one character many times in a row.
+  run,
 }
 
 typedef HiddenReason = ({HiddenKind kind, String? words});
@@ -205,6 +213,10 @@ final class FilterSetup {
     this.rules = const [],
     this.spam = const [],
     this.fine = const [],
+    this.copies = spamCopiesShown,
+    this.crowds = false,
+    this.runs = false,
+    this.unfiltered = const {},
   });
 
   /// Hide what someone keeps repeating.
@@ -215,20 +227,42 @@ final class FilterSetup {
   final List<String> spam;
   final List<String> fine;
 
+  /// How many copies of a repeated post stay visible.
+  final int copies;
+
+  /// Hide the same sentence from several names.
+  final bool crowds;
+
+  /// Hide a post with one character many times in a row.
+  final bool runs;
+
+  /// The channels where nothing is hidden, by [channelMark].
+  final Set<String> unfiltered;
+
   late final _spam = [for (final s in spam) _shingles(s)];
   late final _fine = [for (final s in fine) _shingles(s)];
 
-  bool get hidesNothing => !repeats && spam.isEmpty && !rules.any((r) => r.on);
+  bool get hidesNothing =>
+      !repeats && !crowds && !runs && spam.isEmpty && !rules.any((r) => r.on);
 
   /// Why to hide [m], or null to show it. [isRepeat] says whether its
-  /// sender already posted the same often enough.
-  String? verdict(Message m, {String? myName, bool isRepeat = false}) {
+  /// sender already posted the same often enough, [isCrowd] whether enough
+  /// other names did. [channel] is the [channelMark] of its channel.
+  String? verdict(
+    Message m, {
+    String? myName,
+    bool isRepeat = false,
+    bool isCrowd = false,
+    String? channel,
+  }) {
     if (!canHide(m)) return null;
     return verdictOn(
       m.body,
       sender: m.senderName,
       myName: myName,
       isRepeat: isRepeat,
+      isCrowd: isCrowd,
+      channel: channel,
     );
   }
 
@@ -239,8 +273,10 @@ final class FilterSetup {
     String? sender,
     String? myName,
     bool isRepeat = false,
+    bool isCrowd = false,
+    String? channel,
   }) {
-    if (neverHidden(body)) return null;
+    if (neverHidden(body) || unfiltered.contains(channel)) return null;
     final post = _Folded(body, sender);
     for (final rule in rules) {
       if (rule.on && rule._matches(post)) {
@@ -249,6 +285,8 @@ final class FilterSetup {
     }
     if (mentions(body, myName)) return null;
     if (repeats && isRepeat) return HiddenKind.repeat.name;
+    if (crowds && isCrowd) return HiddenKind.crowd.name;
+    if (runs && hasLongRun(body)) return HiddenKind.run.name;
     // Everyone's check-ins read the same.
     if (_spam.isEmpty || isSafetyTraffic(body)) return null;
     final it = _shingles(body);
@@ -261,16 +299,26 @@ final class FilterSetup {
   }
 
   /// Why to hide each of [posts], for those whose reason changes. What the
-  /// person decided about a post stays. [seen] knows the posts before these.
+  /// person decided about a post stays. [seen] and [crowd] know the posts
+  /// before these, and [channels] the [channelMark] of each chat.
   Future<Map<int, String?>> changes(
     List<Message> posts,
-    RepeatFinder seen,
-  ) async {
+    RepeatFinder seen, {
+    CrowdFinder? crowd,
+    Map<String, String> channels = const {},
+  }) async {
     final changed = <int, String?>{};
     await _inSlices(posts, (m) {
       final isRepeat = repeats && seen.isRepeat(m);
+      final isCrowd = crowds && (crowd?.isCrowd(m) ?? false);
       if (_decided.contains(m.hiddenBy)) return;
-      final reason = verdict(m, myName: seen.myName, isRepeat: isRepeat);
+      final reason = verdict(
+        m,
+        myName: seen.myName,
+        isRepeat: isRepeat,
+        isCrowd: isCrowd,
+        channel: channels[m.thread],
+      );
       if (reason != m.hiddenBy) changed[m.id] = reason;
     });
     return changed;
@@ -320,6 +368,13 @@ class PostsToTry {
 
 const filterRulesSetting = 'filter_rules';
 const filterExamplesSetting = 'filter_examples';
+
+/// How many copies stay, the other signs of spam, and the channels left
+/// alone, in one entry.
+const filterMoreSetting = 'filter_more';
+
+/// How many channels can be left alone.
+const _unfilteredKept = 200;
 
 /// The setup stored posts were last gone through with.
 const _appliedSetting = 'filters_applied';
@@ -386,7 +441,12 @@ class _InTurn {
 }
 
 /// The filter settings as they are stored.
-typedef _Stored = ({String? repeats, String? rules, String? examples});
+typedef _Stored = ({
+  String? repeats,
+  String? rules,
+  String? examples,
+  String? more,
+});
 
 /// How many stored posts are gone through at once.
 const _atOnce = 500;
@@ -422,6 +482,10 @@ class MessageFilters {
     ];
     final said = decode(from.examples);
     final list = decode(from.rules);
+    final more = switch (decode(from.more)) {
+      final Map<String, Object?> m => m,
+      _ => const <String, Object?>{},
+    };
     final setup = FilterSetup(
       repeats: from.repeats == '1',
       rules: [
@@ -429,6 +493,13 @@ class MessageFilters {
       ],
       spam: texts(said is Map ? said['spam'] : null),
       fine: texts(said is Map ? said['fine'] : null),
+      copies: switch (more['copies']) {
+        final int n when spamCopyChoices.contains(n) => n,
+        _ => spamCopiesShown,
+      },
+      crowds: more['crowds'] == true,
+      runs: more['runs'] == true,
+      unfiltered: texts(more['unfiltered']).toSet(),
     );
     _latest = (from: from, setup: setup);
     return setup;
@@ -438,6 +509,7 @@ class MessageFilters {
     repeats: await _store.setting(spamFilterSetting),
     rules: await _store.setting(filterRulesSetting),
     examples: await _store.setting(filterExamplesSetting),
+    more: await _store.setting(filterMoreSetting),
   ));
 
   Stream<FilterSetup> watchSetup() => _store
@@ -448,6 +520,7 @@ class MessageFilters {
             repeats: s[spamFilterSetting],
             rules: s[filterRulesSetting],
             examples: s[filterExamplesSetting],
+            more: s[filterMoreSetting],
           ),
           // Says when posts came in that were never gone through.
           s[_appliedSetting],
@@ -462,7 +535,9 @@ class MessageFilters {
     final setup = await this.setup();
     if (setup.hidesNothing) return null;
     final myName = (await _store.radio(m.radioKey))?.name;
-    final lately = !setup.repeats
+    final channel = (await _marks(m.radioKey))[m.thread];
+    if (setup.unfiltered.contains(channel)) return null;
+    final lately = !setup.repeats && !setup.crowds
         ? const <Message>[]
         : await _store.channelPosts(
             radioKey: m.radioKey,
@@ -473,8 +548,77 @@ class MessageFilters {
     return setup.verdict(
       m,
       myName: myName,
-      isRepeat: spamRepeats(lately, myName: myName).contains(m.id),
+      isRepeat:
+          setup.repeats &&
+          spamRepeats(
+            lately,
+            myName: myName,
+            copies: setup.copies,
+          ).contains(m.id),
+      isCrowd: setup.crowds && _inCrowd(lately, m, myName),
+      channel: channel,
     );
+  }
+
+  static bool _inCrowd(List<Message> lately, Message m, String? myName) {
+    final crowd = CrowdFinder(myName: myName);
+    var found = false;
+    for (final post in lately) {
+      final isCrowd = crowd.isCrowd(post);
+      if (post.id == m.id) found = isCrowd;
+    }
+    return found;
+  }
+
+  /// Which channel is in each of the chats of a radio now.
+  Future<Map<String, String>> _marks(String radioKey) async => {
+    for (final c in await _store.channels(radioKey))
+      Threads.channel(c.slot): channelMark(c.secret),
+  };
+
+  /// Changes one part of [filterMoreSetting]. Null, false and an empty list
+  /// remove it.
+  Future<void> _saveMore(String name, Object? Function(Object? now) change) =>
+      _edits.run(
+        () => _store.changeSetting(filterMoreSetting, (raw) {
+          Map<String, Object?> more;
+          try {
+            more = {...jsonDecode(raw ?? '{}') as Map<String, Object?>};
+          } on Object {
+            more = {};
+          }
+          final next = change(more[name]);
+          if (next == null || next == false || next is List && next.isEmpty) {
+            more.remove(name);
+          } else {
+            more[name] = next;
+          }
+          return more.isEmpty ? null : jsonEncode(more);
+        }),
+      );
+
+  /// Sets how many copies of a repeated post stay visible.
+  Future<void> setCopies(int copies) =>
+      _saveMore('copies', (_) => copies == spamCopiesShown ? null : copies);
+
+  /// Hides the same sentence from several names, or doesn't.
+  Future<void> setCrowds({required bool on}) => _saveMore('crowds', (_) => on);
+
+  /// Hides posts with one character many times in a row, or doesn't.
+  Future<void> setRuns({required bool on}) => _saveMore('runs', (_) => on);
+
+  /// Filters the channel with this [secret], or leaves all its posts
+  /// visible. What the person decided about a post themself stays.
+  Future<void> setFiltered(List<int> secret, {required bool on}) {
+    final mark = channelMark(secret);
+    return _saveMore('unfiltered', (now) {
+      final others = [
+        for (final m in now is List ? now : const [])
+          if (m is String && m != mark) m,
+      ];
+      final kept = [...others, if (!on) mark];
+      return kept.sublist(math.max(0, kept.length - _unfilteredKept));
+    });
   }
 
   /// Goes through every stored post, unless nothing changed since the last
@@ -486,11 +630,24 @@ class MessageFilters {
       setup.rules,
       setup.spam,
       setup.fine,
+      // Left out while none is in use, so an update alone doesn't have
+      // every stored post gone through again.
+      if (setup.copies != spamCopiesShown ||
+          setup.crowds ||
+          setup.runs ||
+          setup.unfiltered.isNotEmpty) ...[
+        setup.copies,
+        setup.crowds,
+        setup.runs,
+        [...setup.unfiltered]..sort(),
+      ],
     ]);
     final before = await _store.setting(_appliedSetting);
     if (before == mark || (before == null && setup.hidesNothing)) return;
     for (final radio in await _store.watchRadios().first) {
-      final seen = RepeatFinder(myName: radio.name);
+      final seen = RepeatFinder(myName: radio.name, copies: setup.copies);
+      final crowd = CrowdFinder(myName: radio.name);
+      final channels = await _marks(radio.publicKey);
       var posts = const <Message>[];
       do {
         posts = await _store.channelPosts(
@@ -498,7 +655,12 @@ class MessageFilters {
           after: posts.lastOrNull?.id,
           limit: _atOnce,
         );
-        final changed = await setup.changes(posts, seen);
+        final changed = await setup.changes(
+          posts,
+          seen,
+          crowd: crowd,
+          channels: channels,
+        );
         if (changed.isNotEmpty) {
           // The person may have decided about one meanwhile.
           await _store.setHiddenBy(changed, keep: _decided);
@@ -528,8 +690,19 @@ class MessageFilters {
   );
 
   /// The newest posts from people who aren't blocked, on any radio.
-  Future<PostsToTry> postsToTry() async =>
-      PostsToTry(await _store.newestChannelPosts(_triedOn));
+  /// Those in channels that aren't filtered are left out.
+  Future<PostsToTry> postsToTry() async {
+    final posts = await _store.newestChannelPosts(_triedOn);
+    final unfiltered = (await setup()).unfiltered;
+    if (unfiltered.isEmpty) return PostsToTry(posts);
+    final marks = {
+      for (final key in {for (final m in posts) m.radioKey})
+        key: await _marks(key),
+    };
+    return PostsToTry(
+      posts.where((m) => !unfiltered.contains(marks[m.radioKey]?[m.thread])),
+    );
+  }
 
   Future<void> _saveExamples({
     required Iterable<String> spam,

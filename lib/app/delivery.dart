@@ -8,13 +8,14 @@ typedef DeliveryReport = ({String headline, List<String> details});
 
 /// Explains [message]'s delivery from what the app recorded: its status,
 /// how many tries it took or used, whether the last one flooded, and the
-/// route the radio knows to [contact].
+/// route the radio knows to [contact]. [mostTries] is how many tries it can
+/// come to, for one still being tried.
 DeliveryReport deliveryReport(
   Message message, {
   required AppLocalizations l10n,
   required bool retrying,
   Contact? contact,
-  RetryPolicy policy = const RetryPolicy(),
+  int? mostTries,
 }) {
   if (message.status == MessageStatus.waiting) {
     return (
@@ -43,8 +44,12 @@ DeliveryReport deliveryReport(
     pathUnknown => l10n.deliveryNoKnownRoute(contact!.name),
     final len => l10n.deliveryKnownRoute(contact!.name, len & 0x3F),
   };
-  final total = policy.directAttempts + policy.floodAttempts;
-
+  // Only messages brought over from another app keep the route they took.
+  final went = switch (message.pathLength) {
+    null || pathUnknown => null,
+    final len when len & 0x3F == 0 => null,
+    final len => l10n.cviewWentByRoute(len & 0x3F),
+  };
   switch (message.status) {
     case MessageStatus.delivered:
       return (
@@ -54,6 +59,7 @@ DeliveryReport deliveryReport(
             l10n.deliveryLastTryFlooded
           else if (tries > 1)
             l10n.deliveryLaterTryGotThrough,
+          ?went,
           ?route,
         ],
       );
@@ -61,7 +67,7 @@ DeliveryReport deliveryReport(
       return (headline: l10n.deliveryWaitingForRadio, details: [?route]);
     case MessageStatus.sent when retrying:
       return (
-        headline: l10n.deliveryNotConfirmedYet(triesText, total),
+        headline: l10n.deliveryNotConfirmedYet(triesText, mostTries ?? tries),
         details: [
           message.flooded == true
               ? l10n.deliveryNowFlooding
@@ -72,7 +78,7 @@ DeliveryReport deliveryReport(
     case MessageStatus.sent:
       return (
         headline: l10n.deliverySentNeverConfirmed,
-        details: [l10n.deliveryStoppedWatching, ?route],
+        details: [l10n.deliveryStoppedWatching, ?went, ?route],
       );
     case MessageStatus.failed when tries == 0:
       return (
@@ -82,7 +88,7 @@ DeliveryReport deliveryReport(
     case MessageStatus.failed:
       return (
         headline: l10n.deliveryNoConfirmationAfter(triesText),
-        details: [?route],
+        details: [?went, ?route],
       );
     case MessageStatus.received || MessageStatus.waiting || MessageStatus.held:
       return (headline: l10n.receivedStatus, details: const []);

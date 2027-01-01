@@ -327,11 +327,13 @@ Uint8List smazCompress(List<int> input) {
   return out.takeBytes();
 }
 
-/// Expands SMAZ [input] bytes, or null if they aren't valid SMAZ.
-Uint8List? smazDecompress(List<int> input) {
+/// Expands SMAZ [input] bytes, or null if they aren't valid SMAZ or come to
+/// more than [maxBytes].
+Uint8List? smazDecompress(List<int> input, {int? maxBytes}) {
   final out = BytesBuilder(copy: false);
   var at = 0;
   while (at < input.length) {
+    if (maxBytes != null && out.length > maxBytes) return null;
     final code = input[at];
     if (code == _oneLiteral) {
       if (at + 1 >= input.length) return null;
@@ -348,6 +350,7 @@ Uint8List? smazDecompress(List<int> input) {
       at++;
     }
   }
+  if (maxBytes != null && out.length > maxBytes) return null;
   return out.takeBytes();
 }
 
@@ -363,8 +366,9 @@ String smazWrap(String text) {
 /// The plain text of a compressed message, or null when [text] isn't one.
 ///
 /// Only well-formed base64 that expands to readable text counts, so an
-/// ordinary message that happens to start with "s:" is left alone.
-String? smazUnwrap(String text) {
+/// ordinary message that happens to start with "s:" is left alone. So is one
+/// that would come to more than [maxBytes].
+String? smazUnwrap(String text, {int? maxBytes}) {
   final trimmed = text.trimLeft();
   if (!trimmed.startsWith(smazMarker)) return null;
   var body = trimmed
@@ -383,7 +387,7 @@ String? smazUnwrap(String text) {
   }
   // Reject text that only decodes because of the padding we added.
   if (base64Encode(packed).replaceAll('=', '') != unpadded) return null;
-  final expanded = smazDecompress(packed);
+  final expanded = smazDecompress(packed, maxBytes: maxBytes);
   if (expanded == null || expanded.isEmpty) return null;
   final String plain;
   try {

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 
+import '../app/text_folding.dart';
 import '../radio/protocol/colour_photo.dart';
 import '../radio/protocol/mesh_photo.dart';
 import '../radio/protocol/photo_sets.dart';
@@ -96,6 +97,17 @@ class MeshStore {
   ) => _db.transaction(() async {
     final next = change(await setting(key));
     await (next == null ? removeSetting(key) : saveSetting(key, next));
+  });
+
+  /// Like [changeSetting], for a change that also depends on what the
+  /// settings [others] hold at that moment.
+  Future<void> changeSettingBy(
+    String key,
+    List<String> others,
+    String? Function(String? now, List<String?> others) change,
+  ) => _db.transaction(() async {
+    final known = [for (final other in others) await setting(other)];
+    await changeSetting(key, (now) => change(now, known));
   });
 
   /// Settings whose key starts with [prefix], keyed by the rest of the key.
@@ -740,7 +752,8 @@ SELECT k FROM asked WHERE short IN (
 
   /// Stores a message about to be sent, as pending. Returns its id. The
   /// circles in [area], if it is limited to any, are kept until it is sent
-  /// ([areaOf]).
+  /// ([areaOf]). [replyTo] is the message it answers, if one was picked; it
+  /// stays on this phone ([watchReplyLinks]).
   Future<int> saveOutgoing(
     String radioKey, {
     required String thread,
@@ -749,6 +762,7 @@ SELECT k FROM asked WHERE short IN (
     int textType = 0,
     MessageStatus status = MessageStatus.pending,
     List<AreaCircle>? area,
+    int? replyTo,
   }) => _db.transaction(() async {
     final id = await _insertOutgoing(
       radioKey,
@@ -759,8 +773,67 @@ SELECT k FROM asked WHERE short IN (
       status: status,
     );
     if (area != null) await _rememberArea(id, area);
+    if (replyTo != null) await _rememberReply(id, replyTo);
     return id;
   });
+
+  /// Which message each reply written here answers, by message id. On the
+  /// air a reply only names a person.
+  static const _replyLinks = 'reply_links';
+
+  /// How many replies keep it. Older ones are a best guess, like the replies
+  /// of others.
+  static const _replyLinksKept = 1000;
+
+  static Map<int, int> _readReplyLinks(String? raw) {
+    if (raw == null) return {};
+    try {
+      return {
+        if (jsonDecode(raw) case final Map<String, Object?> all)
+          for (final MapEntry(:key, :value) in all.entries)
+            if ((int.tryParse(key), value) case (final id?, final int to))
+              id: to,
+      };
+    } on FormatException {
+      return {};
+    }
+  }
+
+  Future<void> _rememberReply(int id, int replyTo) =>
+      changeSetting(_replyLinks, (now) {
+        final all = _readReplyLinks(now)..[id] = replyTo;
+        final over = all.length - _replyLinksKept;
+        if (over > 0) all.keys.take(over).toList().forEach(all.remove);
+        return jsonEncode({
+          for (final MapEntry(:key, :value) in all.entries) '$key': value,
+        });
+      });
+
+  /// The message picked for each reply written on this phone: the reply's id
+  /// and the id of what it answers, which may be deleted since.
+  Stream<Map<int, int>> watchReplyLinks() =>
+      watchSettingsWithPrefix(_replyLinks)
+          .map((s) => s[''])
+          .distinct()
+          .map(_readReplyLinks);
+
+  /// How many of [thread]'s messages are as new as message [id], or newer:
+  /// what has to be loaded for it to be there. 0 when it isn't in there.
+  Future<int> countSince(String radioKey, String thread, int id) async {
+    if ((await messagesIn(radioKey, thread, [id])).isEmpty) return 0;
+    final count = _db.messages.id.count();
+    final row =
+        await (_db.selectOnly(_db.messages)
+              ..addColumns([count])
+              ..where(
+                _db.messages.radioKey.equals(radioKey) &
+                    _db.messages.thread.equals(thread) &
+                    _db.messages.textType.equals(TextType.cliData.value).not() &
+                    _db.messages.id.isBiggerOrEqualValue(id),
+              ))
+            .getSingle();
+    return row.read(count) ?? 0;
+  }
 
   Future<int> _insertOutgoing(
     String radioKey, {
@@ -856,12 +929,30 @@ SELECT k FROM asked WHERE short IN (
     String radioKey, {
     required String thread,
     required String body,
+    int? replyTo,
   }) => saveOutgoing(
     radioKey,
     thread: thread,
     body: body,
     sentAt: _clock().millisecondsSinceEpoch ~/ 1000,
     status: MessageStatus.waiting,
+    replyTo: replyTo,
+  );
+
+  /// Stores [body] in [thread] without sending it, for the person to decide
+  /// about.
+  Future<int> saveHeld(
+    String radioKey, {
+    required String thread,
+    required String body,
+    int? replyTo,
+  }) => saveOutgoing(
+    radioKey,
+    thread: thread,
+    body: body,
+    sentAt: _clock().millisecondsSinceEpoch ~/ 1000,
+    status: MessageStatus.held,
+    replyTo: replyTo,
   );
 
   /// What's waiting to go out from [radioKey], oldest first.
@@ -1207,6 +1298,17 @@ SELECT k FROM asked WHERE short IN (
             )
             ..limit(1))
           .getSingleOrNull();
+
+  /// The posts of your own in [slot] that carry the time [sentAt].
+  Future<List<Message>> ownPostsAt(String radioKey, int slot, int sentAt) =>
+      (_db.select(_db.messages)..where(
+            (m) =>
+                m.radioKey.equals(radioKey) &
+                m.thread.equals(Threads.channel(slot)) &
+                m.sentAt.equals(sentAt) &
+                m.outgoing.equals(true),
+          ))
+          .get();
 
   /// Records who signed message [id], and whether it checked out.
   Future<void> setSignature(int id, String signer, {required bool valid}) =>
@@ -1561,30 +1663,67 @@ SELECT k FROM asked WHERE short IN (
           .map((rows) => {for (final r in rows) r.thread: _alerts(r)});
 
   /// Chat messages containing [query] (case-insensitive), newest first.
-  /// Console text is left out.
+  /// Console text is left out. A query in another alphabet also finds words
+  /// whose letters were swapped for Latin ones that look the same. That
+  /// takes a while in a long history, so it ends early once [stillWanted]
+  /// says no.
   Future<List<Message>> searchMessages(
     String radioKey,
     String query, {
     int limit = 100,
-  }) {
+    bool Function()? stillWanted,
+  }) async {
     final words = query.trim();
-    if (words.isEmpty) return Future.value(const []);
+    if (words.isEmpty) return const [];
+    // SQLite only knows capitals of plain letters, and no look-alikes. So
+    // letters can be anything at first, and are compared here after that.
+    final folds = _otherLetter.hasMatch(words);
     // Escape LIKE wildcards so "50%" matches literally.
-    final pattern =
-        '%${words.replaceAll(r'\', r'\\').replaceAll('%', r'\%').replaceAll('_', r'\_')}%';
-    return (_db.select(_db.messages)
-          ..where(
-            (m) =>
-                m.radioKey.equals(radioKey) &
-                m.textType.equals(TextType.cliData.value).not() &
-                CustomExpression<bool>(shownSql('')) &
-                (m.body.like(pattern, escapeChar: r'\') |
-                    m.senderName.like(pattern, escapeChar: r'\')),
-          )
-          ..orderBy([(m) => OrderingTerm.desc(m.id)])
-          ..limit(limit))
-        .get();
+    final pattern = folds
+        ? '%${words.replaceAll(_anyLetter, '_')}%'
+        : '%${words.replaceAll(r'\', r'\\').replaceAll('%', r'\%').replaceAll('_', r'\_')}%';
+    Future<List<Message>> page(int most, {int? before}) =>
+        (_db.select(_db.messages)
+              ..where(
+                (m) =>
+                    m.radioKey.equals(radioKey) &
+                    m.textType.equals(TextType.cliData.value).not() &
+                    CustomExpression<bool>(shownSql('')) &
+                    (before == null
+                        ? const Constant(true)
+                        : m.id.isSmallerThanValue(before)) &
+                    (m.body.like(pattern, escapeChar: r'\') |
+                        m.senderName.like(pattern, escapeChar: r'\')),
+              )
+              ..orderBy([(m) => OrderingTerm.desc(m.id)])
+              ..limit(most))
+            .get();
+    if (!folds) return page(limit);
+    final wanted = foldText(words);
+    final found = <Message>[];
+    int? before;
+    while (stillWanted?.call() ?? true) {
+      final some = await page(_searchedAtOnce, before: before);
+      for (final m in some) {
+        if (foldText(m.body).contains(wanted) ||
+            foldText(m.senderName ?? '').contains(wanted)) {
+          found.add(m);
+          if (found.length == limit) return found;
+        }
+      }
+      if (some.length < _searchedAtOnce) break;
+      before = some.last.id;
+      // Let the screen draw in between.
+      await Future<void>.delayed(Duration.zero);
+    }
+    return found;
   }
+
+  static final _otherLetter = RegExp(r'[^\x00-\x7F]');
+  static final _anyLetter = RegExp(r'[^0-9\s]', unicode: true);
+
+  /// How many messages a search in another alphabet compares in one go.
+  static const _searchedAtOnce = 500;
 
   /// Every chat message since [since], newest first, leaving out blocked
   /// senders and command-line traffic. Capped at [limit].

@@ -9,43 +9,22 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/data.dart';
-import '../radio/protocol/open_check_in.dart';
 import 'blocking.dart';
+import 'calls_for_help.dart';
 import 'connection.dart';
-import 'text_folding.dart';
+
+export 'calls_for_help.dart'
+    show isCallForHelp, mentionsSos, neverHidden, raisesSosAlarm;
 
 const spamFilterSetting = 'spam_filter';
 
 /// How far back a post counts as a repeat.
 const spamWindow = Duration(minutes: 30);
 
-/// How many copies of a post stay visible within [spamWindow].
+/// How many copies of a post stay visible within [spamWindow], unless the
+/// person chose another of [spamCopyChoices].
 const spamCopiesShown = 2;
-
-/// SOS as a word of its own, also with dots or spaces between the letters or
-/// said several times in a row.
-final _sos = RegExp(
-  r'(?<![a-z])(?:s+[^\p{L}\p{N}]{0,3}o+[^\p{L}\p{N}]{0,3})+s+(?![a-z])',
-  unicode: true,
-);
-
-/// The Cyrillic letter SOS starts and ends with there. It looks like a C.
-final _cyrillicS = RegExp('[сС]');
-
-/// Whether [body] could be a call for help, which no filter may hide: an
-/// SOS however it's written, or word that someone missed their check-in.
-bool mentionsSos(String body) =>
-    body.contains('🆘') ||
-    body.startsWith('Missed check-in') ||
-    _sos.hasMatch(foldText(body.replaceAll(_cyrillicS, 's')));
-
-/// Whether [body] is safety traffic that no filter may hide: a call for
-/// help, this app's own check-ins, and a check-in from another app that
-/// says its sender needs help.
-bool neverHidden(String body) =>
-    mentionsSos(body) ||
-    body.startsWith('Check-in:') ||
-    openCheckInNeedsHelp(body);
+const spamCopyChoices = [1, 2, 3, 4];
 
 /// Whether the filter is on.
 final spamFilterProvider = StreamProvider<bool>(
@@ -61,8 +40,12 @@ Future<void> setSpamFilter(MeshStore store, {required bool on}) => on
     : store.removeSetting(spamFilterSetting);
 
 /// The ids of the posts in [oldestFirst] to hide as repeats.
-Set<int> spamRepeats(Iterable<Message> oldestFirst, {String? myName}) {
-  final repeats = RepeatFinder(myName: myName);
+Set<int> spamRepeats(
+  Iterable<Message> oldestFirst, {
+  String? myName,
+  int copies = spamCopiesShown,
+}) {
+  final repeats = RepeatFinder(myName: myName, copies: copies);
   return {
     for (final m in oldestFirst)
       if (repeats.isRepeat(m)) m.id,
@@ -72,9 +55,12 @@ Set<int> spamRepeats(Iterable<Message> oldestFirst, {String? myName}) {
 /// Notices when someone keeps posting the same thing. Give it every post in
 /// the order they arrived.
 class RepeatFinder {
-  RepeatFinder({this.myName});
+  RepeatFinder({this.myName, this.copies = spamCopiesShown});
 
   final String? myName;
+
+  /// How many copies stay visible.
+  final int copies;
 
   /// When each text was stored and sent, by chat, sender and text.
   final _seen = <String, List<({int storedAt, int sentAt})>>{};
@@ -110,10 +96,10 @@ class RepeatFinder {
       ..removeWhere((o) => storedAt - o.storedAt > spamWindow.inMilliseconds);
     // A radio hands over everything it kept at once, so when they were sent
     // counts too.
-    final copies = before.where(
+    final earlier = before.where(
       (o) => (sentAt - o.sentAt).abs() <= spamWindow.inSeconds,
     );
-    final repeat = copies.length >= spamCopiesShown;
+    final repeat = earlier.length >= copies;
     before.add((storedAt: storedAt, sentAt: sentAt));
     return repeat;
   }
