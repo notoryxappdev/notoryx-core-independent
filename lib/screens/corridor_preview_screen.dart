@@ -17,7 +17,10 @@ import 'path_map_screen.dart' show radioSpot;
 /// Shows the circles the radio would put on a message to a place on the map.
 /// The radio works them out by itself: nothing goes on the air.
 class CorridorPreviewScreen extends ConsumerStatefulWidget {
-  const CorridorPreviewScreen({super.key});
+  const CorridorPreviewScreen({this.to, super.key});
+
+  /// Where the corridor should lead to start with.
+  final LatLng? to;
 
   @override
   ConsumerState<CorridorPreviewScreen> createState() =>
@@ -25,7 +28,7 @@ class CorridorPreviewScreen extends ConsumerStatefulWidget {
 }
 
 class _CorridorPreviewScreenState extends ConsumerState<CorridorPreviewScreen> {
-  LatLng? _to;
+  late LatLng? _to = widget.to;
   bool _wide = false;
   bool _asking = false;
   bool _failed = false;

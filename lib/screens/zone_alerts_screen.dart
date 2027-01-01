@@ -35,7 +35,8 @@ String _onLabel(AppLocalizations l, ZoneAlertOn on) => switch (on) {
 typedef _Centre = ({String label, double lat, double lon, IconData icon});
 
 /// Opens the form for a new zone around [at], called [name] to start with.
-Future<void> addZoneAt(
+/// True once it's added and zone alerts are on.
+Future<bool> addZoneAt(
   BuildContext context,
   WidgetRef ref, {
   required LatLng at,
@@ -45,7 +46,7 @@ Future<void> addZoneAt(
   final l = context.l10n;
   final notifier = ref.read(zoneSettingsProvider.notifier);
   await ref.read(zoneSettingsProvider.future);
-  if (!context.mounted) return;
+  if (!context.mounted) return false;
   final saved = await showDialog<Zone>(
     context: context,
     builder: (_) => _ZoneDialog(
@@ -61,7 +62,7 @@ Future<void> addZoneAt(
       ],
     ),
   );
-  if (saved == null) return;
+  if (saved == null) return false;
   final ok = await notifier.saveZone(saved);
   // A zone nobody looks at would be a false promise.
   if (ok) await notifier.setEnabled(true);
@@ -70,6 +71,7 @@ Future<void> addZoneAt(
       content: Text(ok ? l.gmapZoneAdded : l.zonesFull(ZoneSettings.maxZones)),
     ),
   );
+  return ok;
 }
 
 /// Zones that alert when someone crosses them, and a trail that alerts when
@@ -90,8 +92,7 @@ class ZoneAlertsScreen extends ConsumerWidget {
         ? const <Contact>[]
         : ref.read(contactsProvider(radioKey)).value ?? const <Contact>[];
     final centres = <_Centre>[
-      if (z != null)
-        (label: z.name, lat: z.lat, lon: z.lon, icon: Icons.radar),
+      if (z != null) (label: z.name, lat: z.lat, lon: z.lon, icon: Icons.radar),
       if (self?.latitude case final lat?)
         if (self?.longitude case final lon?)
           (label: l.zoneCentreRadio, lat: lat, lon: lon, icon: Icons.router),

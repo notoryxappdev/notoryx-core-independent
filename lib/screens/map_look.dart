@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../app/demo_mode.dart';
 import '../app/map_view.dart';
 
 /// Darkens daytime map tiles: inverted brightness with a slight blue cast,
@@ -27,9 +26,6 @@ class MapLook extends ConsumerWidget {
       MapDark.never => false,
       _ => Theme.of(context).brightness == Brightness.dark,
     };
-    // The demo shows a note instead of tiles.
-    return dark && !ref.watch(demoModeProvider)
-        ? ColorFiltered(colorFilter: _nightTiles, child: tiles)
-        : tiles;
+    return dark ? ColorFiltered(colorFilter: _nightTiles, child: tiles) : tiles;
   }
 }

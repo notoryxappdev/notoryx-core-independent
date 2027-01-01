@@ -25,7 +25,12 @@ enum MapDark {
 }
 
 /// What the person chose for the look of the map.
-typedef MapView = ({bool names, MapReading reading, MapDark dark, bool guesses});
+typedef MapView = ({
+  bool names,
+  MapReading reading,
+  MapDark dark,
+  bool guesses,
+});
 
 const usualMapView = (
   names: true,

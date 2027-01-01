@@ -211,7 +211,12 @@ const telemetryBadgeMaxAge = Duration(hours: 24);
 
 /// Short text for a node's map marker, like "3.91 V · 18.5°C", or null
 /// when [sample] is too old or holds nothing worth showing.
-String? telemetryBadge(TelemetrySample sample, {DateTime? now}) {
+String? telemetryBadge(
+  TelemetrySample sample, {
+  DateTime? now,
+  bool showBattery = true,
+  bool showTemperature = true,
+}) {
   final at = DateTime.fromMillisecondsSinceEpoch(sample.at);
   if ((now ?? DateTime.now()).difference(at) > telemetryBadgeMaxAge) {
     return null;
@@ -228,6 +233,6 @@ String? telemetryBadge(TelemetrySample sample, {DateTime? now}) {
       temperature ??= formatValue(r.kind, r.value);
     }
   }
-  final parts = [?battery, ?temperature];
+  final parts = [if (showBattery) ?battery, if (showTemperature) ?temperature];
   return parts.isEmpty ? null : parts.join(' · ');
 }

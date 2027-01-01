@@ -71,7 +71,7 @@ class _MapFilterSheetState extends ConsumerState<MapFilterSheet> {
   }
 
   void _change(MapFilter Function(MapFilter now) change) =>
-      changeMapFilter(ref.read(storeProvider), change);
+      changeMapFilter(ref, change);
 
   void _typed(String text) {
     final start = cleanKeyStart(text);
@@ -91,7 +91,6 @@ class _MapFilterSheetState extends ConsumerState<MapFilterSheet> {
       }
     });
     final store = ref.read(storeProvider);
-    final covered = ref.watch(coverModeProvider);
     final favourites = ref.watch(favouritesOnlyProvider).value ?? false;
     final canBeStale =
         (ref.watch(staleAfterProvider).value ?? StaleAfter.fallback).after !=
@@ -178,7 +177,7 @@ class _MapFilterSheetState extends ConsumerState<MapFilterSheet> {
             value: filter.markSharedIds,
             onChanged: (on) => _change((f) => f.copyWith(markSharedIds: on)),
           ),
-          if (!covered) const MapViewTiles(),
+          const MapViewTiles(),
         ],
       ),
     );
@@ -187,44 +186,50 @@ class _MapFilterSheetState extends ConsumerState<MapFilterSheet> {
 
 /// What stands beside the markers, and how dark the map is.
 class MapViewTiles extends ConsumerWidget {
-  const MapViewTiles({super.key});
+  const MapViewTiles({this.heading = true, super.key});
+
+  final bool heading;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final view = ref.watch(mapViewProvider).value ?? usualMapView;
     final store = ref.read(storeProvider);
+    // Under the cover these look as new, so they can't be changed there.
+    final covered = ref.watch(coverModeProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Heading(l10n.gmapViewTitle),
-        SwitchListTile(
-          key: const Key('map-names'),
-          title: Text(l10n.gmapNames),
-          subtitle: Text(l10n.gmapNamesHint),
-          value: view.names,
-          onChanged: (on) => setMapNames(store, on),
-        ),
-        SwitchListTile(
-          key: const Key('map-guesses'),
-          title: Text(l10n.gmapGuesses),
-          subtitle: Text(l10n.gmapGuessesHint),
-          value: view.guesses,
-          onChanged: (on) => setMapGuesses(store, on),
-        ),
-        _Choices<MapReading>(
-          title: l10n.gmapReading,
-          name: 'map-reading',
-          values: MapReading.values,
-          picked: view.reading,
-          label: (r) => switch (r) {
-            MapReading.both => l10n.gmapReadingBoth,
-            MapReading.battery => l10n.gmapReadingBattery,
-            MapReading.temperature => l10n.gmapReadingTemperature,
-            MapReading.none => l10n.gmapReadingNone,
-          },
-          onPicked: (r) => setMapReading(store, r),
-        ),
+        if (heading) _Heading(l10n.gmapViewTitle),
+        if (!covered) ...[
+          SwitchListTile(
+            key: const Key('map-names'),
+            title: Text(l10n.gmapNames),
+            subtitle: Text(l10n.gmapNamesHint),
+            value: view.names,
+            onChanged: (on) => setMapNames(store, on),
+          ),
+          SwitchListTile(
+            key: const Key('map-guesses'),
+            title: Text(l10n.gmapGuesses),
+            subtitle: Text(l10n.gmapGuessesHint),
+            value: view.guesses,
+            onChanged: (on) => setMapGuesses(store, on),
+          ),
+          _Choices<MapReading>(
+            title: l10n.gmapReading,
+            name: 'map-reading',
+            values: MapReading.values,
+            picked: view.reading,
+            label: (r) => switch (r) {
+              MapReading.both => l10n.gmapReadingBoth,
+              MapReading.battery => l10n.gmapReadingBattery,
+              MapReading.temperature => l10n.gmapReadingTemperature,
+              MapReading.none => l10n.gmapReadingNone,
+            },
+            onPicked: (r) => setMapReading(store, r),
+          ),
+        ],
         _Choices<MapDark>(
           title: l10n.gmapDark,
           name: 'map-dark',

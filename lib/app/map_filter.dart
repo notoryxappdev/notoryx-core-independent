@@ -6,7 +6,6 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/data.dart';
 import '../radio/radio.dart' show NodeType;
 import 'connection.dart';
 import 'cover_mode.dart';
@@ -171,23 +170,43 @@ final class MapFilter {
   }
 }
 
-/// The filter, the same for every radio. Under the cover it is as new.
-final mapFilterProvider = StreamProvider<MapFilter>(
-  (ref) => uncovered(
-    ref,
-    const MapFilter(),
-    () => ref
-        .watch(storeProvider)
-        .watchSettingsWithPrefix(mapFilterKey)
-        .map((m) => MapFilter.decode(m[''])),
-  ),
+/// The filter while the cover is up: as new each time, and never saved.
+final _coveredFilterProvider = NotifierProvider<_CoveredFilter, MapFilter>(
+  _CoveredFilter.new,
 );
 
-/// Changes the saved filter.
+class _CoveredFilter extends Notifier<MapFilter> {
+  @override
+  MapFilter build() {
+    ref.watch(coverModeProvider);
+    return const MapFilter();
+  }
+
+  void change(MapFilter Function(MapFilter now) change) =>
+      state = change(state);
+}
+
+/// The filter, the same for every radio. Under the cover it is as new.
+final mapFilterProvider = StreamProvider<MapFilter>(
+  (ref) => ref.watch(coverModeProvider)
+      ? Stream.value(ref.watch(_coveredFilterProvider))
+      : ref
+            .watch(storeProvider)
+            .watchSettingsWithPrefix(mapFilterKey)
+            .map((m) => MapFilter.decode(m[''])),
+);
+
+/// Changes the filter.
 Future<void> changeMapFilter(
-  MeshStore store,
+  WidgetRef ref,
   MapFilter Function(MapFilter now) change,
-) => store.changeSetting(mapFilterKey, (raw) {
-  final next = change(MapFilter.decode(raw)).encode();
-  return next == '{}' ? null : next;
-});
+) async {
+  if (ref.read(coverModeProvider)) {
+    ref.read(_coveredFilterProvider.notifier).change(change);
+    return;
+  }
+  await ref.read(storeProvider).changeSetting(mapFilterKey, (raw) {
+    final next = change(MapFilter.decode(raw)).encode();
+    return next == '{}' ? null : next;
+  });
+}

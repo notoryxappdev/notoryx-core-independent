@@ -267,18 +267,19 @@ final _goneProvider = StreamProvider.autoDispose
           .map((m) => _readGone(m[''])),
     );
 
-final _postsProvider = StreamProvider.autoDispose
-    .family<List<Message>, String>((ref, radioKey) {
-      ref.watch(_blockListsProvider);
-      final since = ref
-          .read(safetyClockProvider)()
-          .subtract(sharedPlacesKeep)
-          .millisecondsSinceEpoch;
-      return (_posts(ref.watch(databaseProvider), radioKey)
-            ..where((m) => m.storedAt.isBiggerOrEqualValue(since))
-            ..limit(_maxPosts))
-          .watch();
-    });
+final _postsProvider = StreamProvider.autoDispose.family<List<Message>, String>(
+  (ref, radioKey) {
+    ref.watch(_blockListsProvider);
+    final since = ref
+        .read(safetyClockProvider)()
+        .subtract(sharedPlacesKeep)
+        .millisecondsSinceEpoch;
+    return (_posts(ref.watch(databaseProvider), radioKey)
+          ..where((m) => m.storedAt.isBiggerOrEqualValue(since))
+          ..limit(_maxPosts))
+        .watch();
+  },
+);
 
 /// The places shared in the chats of a radio in the last week, newest
 /// first. None while the cover is up.
@@ -312,8 +313,7 @@ List<Message> openCalls(Iterable<Message> messages) {
   final calls = <String, Message>{};
   for (final m in messages) {
     if (m.outgoing) continue;
-    final from =
-        '${m.thread}|${m.authorPrefix ?? ''}|${m.senderName ?? ''}';
+    final from = '${m.thread}|${m.authorPrefix ?? ''}|${m.senderName ?? ''}';
     if (!EmergencyText.needsHelp(m.body) && saysAllClear(m.body)) {
       final call = calls[from];
       if (call != null &&
@@ -359,9 +359,7 @@ final _callsProvider = StreamProvider.autoDispose.family<List<Message>, String>(
 /// The calls for help heard in the last day that aren't over, newest first.
 /// No filter on the map goes for these.
 final helpCallsProvider = Provider.autoDispose.family<List<Message>, String>(
-  (ref, radioKey) => [
-    ...?ref.watch(_callsProvider(radioKey)).value?.reversed,
-  ],
+  (ref, radioKey) => [...?ref.watch(_callsProvider(radioKey)).value?.reversed],
 );
 
 /// Whether the node with [publicKey] called [name] may have sent one of

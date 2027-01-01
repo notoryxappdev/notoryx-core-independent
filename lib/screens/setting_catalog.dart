@@ -11,6 +11,7 @@ import 'coordinates_view.dart';
 import 'coverage_share_screen.dart';
 import 'filters_screen.dart';
 import 'gif_view.dart';
+import 'map_view_screen.dart';
 import 'message_options_screen.dart';
 import 'network_stats_tile.dart';
 import 'missed_posts_screen.dart';
@@ -411,6 +412,13 @@ final List<SettingEntry> allSettings = [
     (l) => l.sntTitle,
     _radioPage,
     needsRadio: true,
+  ),
+  SettingEntry.page(
+    'map-view',
+    SettingGroup.location,
+    Icons.map_outlined,
+    (l) => l.gmapViewTitle,
+    () => const MapViewScreen(),
   ),
   SettingEntry.tool('map-packs', SettingGroup.location),
   SettingEntry.tool('map-download', SettingGroup.location),

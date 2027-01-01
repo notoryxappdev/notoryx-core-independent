@@ -8,7 +8,6 @@
 library;
 
 import 'dart:convert';
-import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
@@ -74,7 +73,7 @@ typedef NearestHops = Map<String, Map<String, DateTime>>;
 /// it, or null when there is none.
 String? lastHopOf(Contact c) {
   final length = c.outPathLength;
-  if (length == pathUnknown) return null;
+  if (length < 0 || length == pathUnknown) return null;
   final hops = length & 0x3F, size = (length >> 6) + 1;
   if (hops == 0 || size > 3 || c.outPath.length < hops * size) return null;
   return toHex(c.outPath.sublist((hops - 1) * size, hops * size)).toLowerCase();
@@ -130,13 +129,14 @@ List<GuessedPlace> guessPlaces({
         now.difference(heard) > guessKeep) {
       continue;
     }
-    final ids = (hops[node.publicKey] ?? const {}).entries
-        .where((e) => now.difference(e.value) <= guessKeep)
-        .toList()
-      ..sort((a, b) {
-        final newest = b.value.compareTo(a.value);
-        return newest != 0 ? newest : a.key.compareTo(b.key);
-      });
+    final ids =
+        (hops[node.publicKey] ?? const {}).entries
+            .where((e) => now.difference(e.value) <= guessKeep)
+            .toList()
+          ..sort((a, b) {
+            final newest = b.value.compareTo(a.value);
+            return newest != 0 ? newest : a.key.compareTo(b.key);
+          });
     final anchors = <String, RememberedNode>{};
     for (final e in ids) {
       if (relay(e.key) case final r?

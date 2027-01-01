@@ -22,6 +22,7 @@ import '../../app/map_cache.dart';
 import '../../app/no_screenshots.dart';
 import '../../app/picture_check.dart';
 import '../demo_gate.dart';
+import '../map_look.dart';
 import 'sarneg.dart';
 import 'secret_clipboard.dart';
 
@@ -1348,7 +1349,7 @@ Future<void> showSarnegMap(BuildContext context, (double, double) point) {
                   child: FlutterMap(
                     options: MapOptions(initialCenter: at, initialZoom: 14),
                     children: [
-                      const _SmallMapTiles(),
+                      const MapLook(tiles: _SmallMapTiles()),
                       MarkerLayer(
                         markers: [
                           Marker(

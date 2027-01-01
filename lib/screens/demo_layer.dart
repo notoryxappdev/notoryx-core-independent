@@ -9,6 +9,7 @@ import '../app/language.dart';
 import '../app/message_filters.dart';
 import '../app/message_paths.dart';
 import '../app/network_scan.dart';
+import '../app/guessed_places.dart' show nearestHopRecorderProvider;
 import '../app/node_journal.dart';
 import '../app/outbox.dart';
 import '../app/packet_log.dart';
@@ -166,6 +167,7 @@ class _DemoHome extends ConsumerWidget {
     ref.listen(messagePathRecorderProvider, (_, _) {});
     ref.listen(routeHistoryRecorderProvider, (_, _) {});
     ref.listen(journalRecorderProvider, (_, _) {});
+    ref.listen(nearestHopRecorderProvider, (_, _) {});
     ref.listen(outboxSenderProvider, (_, _) {});
     ref.listen(scheduledSenderProvider, (_, _) {});
     ref.listen(filterKeeperProvider, (_, _) {});

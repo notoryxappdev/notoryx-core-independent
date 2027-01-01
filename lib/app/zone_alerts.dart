@@ -323,7 +323,7 @@ class ZoneSettingsNotifier extends AsyncNotifier<ZoneSettings> {
       if (next.value case final places?) unawaited(_routesChanged(places));
     });
     if (s.trackId case final id?) return s.copyWith(trail: await _points(id));
-    if (s.routeId case final id?) {
+    if (s.routeId != null) {
       final places = await ref.read(placesEditorProvider).all();
       return _withRoute(s, places.routes);
     }

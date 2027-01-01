@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../app/connection.dart';
 import '../app/favourites_view.dart';
+import '../app/guessed_places.dart';
 import '../app/map_filter.dart';
 import '../app/place_post.dart' show realPlace;
 import '../app/remembered_nodes.dart';
@@ -17,7 +18,15 @@ import 'node_details.dart';
 
 /// The nodes that share a position: the ones the map draws, and the ones
 /// the person's filters hide.
-typedef MapNodes = ({List<NodeSummary> shown, List<NodeSummary> hidden});
+typedef MapNodes = ({
+  List<NodeSummary> shown,
+  List<NodeSummary> hidden,
+  List<GuessedNode> guesses,
+});
+
+/// A node without a position, and a guess where it is. The node itself
+/// stays without one.
+typedef GuessedNode = ({NodeSummary node, GuessedPlace guess});
 
 /// The nodes of the radio [radioKey] for the map and for its list, which
 /// always agree. Someone who called for help is never hidden.
@@ -28,10 +37,13 @@ MapNodes watchMapNodes(WidgetRef ref, String radioKey) {
       (ref.watch(staleAfterProvider).value ?? StaleAfter.fallback).after;
   final calls = ref.watch(helpCallsProvider(radioKey));
   final now = ref.read(safetyClockProvider)();
+  final guessed = {
+    for (final g in ref.watch(guessedPlacesProvider(radioKey)))
+      g.node.publicKey: g,
+  };
   final shown = <NodeSummary>[], hidden = <NodeSummary>[];
+  final guesses = <GuessedNode>[];
   void sort(NodeSummary n) {
-    final lat = n.latitude, lon = n.longitude;
-    if (lat == null || lon == null || !realPlace(LatLng(lat, lon))) return;
     final fits =
         (!favouritesOnly || n.favourite) &&
         filter.lets(
@@ -44,7 +56,13 @@ MapNodes watchMapNodes(WidgetRef ref, String radioKey) {
         );
     final drawn =
         fits || calledForHelp(calls, publicKey: n.publicKey, name: n.name);
-    (drawn ? shown : hidden).add(n);
+    final lat = n.latitude, lon = n.longitude;
+    if (lat != null && lon != null && realPlace(LatLng(lat, lon))) {
+      (drawn ? shown : hidden).add(n);
+    } else if (guessed[n.publicKey.toLowerCase()] case final guess?
+        when drawn && lat == null) {
+      guesses.add((node: n, guess: guess));
+    }
   }
 
   for (final c in ref.watch(contactsProvider(radioKey)).value ?? const []) {
@@ -53,7 +71,7 @@ MapNodes watchMapNodes(WidgetRef ref, String radioKey) {
   for (final d in ref.watch(discoveredProvider(radioKey)).value ?? const []) {
     sort(nodeFromDiscovered(d));
   }
-  return (shown: shown, hidden: hidden);
+  return (shown: shown, hidden: hidden, guesses: guesses);
 }
 
 /// The short IDs that more than one repeater or room has, by the key of each
@@ -82,7 +100,7 @@ Map<String, String> watchSharedIds(WidgetRef ref, String radioKey) {
 /// were chosen there.
 Future<void> showEveryNode(WidgetRef ref) async {
   final store = ref.read(storeProvider);
-  await changeMapFilter(store, (now) => now.showingAll);
+  await changeMapFilter(ref, (now) => now.showingAll);
   if (ref.read(favouritesOnlyProvider).value ?? false) {
     await setFavouritesOnly(store, false);
   }

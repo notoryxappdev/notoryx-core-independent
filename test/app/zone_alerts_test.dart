@@ -1,7 +1,10 @@
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notoryx_core/app/connection.dart';
+import 'package:notoryx_core/app/places.dart';
 import 'package:notoryx_core/app/zone_alerts.dart';
 import 'package:notoryx_core/data/data.dart';
 
@@ -96,6 +99,58 @@ void main() {
     expect(s.offTrailMetres, 250);
     expect(ZoneSettings.decode('nope').enabled, isFalse);
     expect(ZoneSettings.decode(null).favouritesOnly, isTrue);
+  });
+
+  test('a saved route is kept apart from a track, and old settings read', () {
+    final route = ZoneSettings.decode(
+      const ZoneSettings(routeId: 'r1').encode(),
+    );
+    expect(route.routeId, 'r1');
+    expect(route.trackId, isNull);
+    expect(route.hasTrail, isTrue);
+    final old = ZoneSettings.decode('{"track":7}');
+    expect((old.trackId, old.routeId, old.routeGone), (7, null, false));
+    expect(
+      const ZoneSettings(trackId: 7).trailMark,
+      isNot(const ZoneSettings(routeId: '7').trailMark),
+    );
+  });
+
+  test('watching a route stops when it is deleted, and says so', () async {
+    final db = MeshDatabase.inMemory();
+    final container = ProviderContainer(
+      overrides: [databaseProvider.overrideWithValue(db)],
+    );
+    addTearDown(() async {
+      container.dispose();
+      await db.close();
+    });
+    final editor = container.read(placesEditorProvider);
+    await editor.addRoute(
+      PlaceRoute(
+        name: 'Ridge walk',
+        points: [PlacePoint(46.5, 8.25), PlacePoint(46.6, 8.25)],
+      ),
+    );
+    final route = (await editor.all()).routes.single;
+    container.listen(zoneSettingsProvider, (_, _) {});
+    await container.read(zoneSettingsProvider.future);
+    await container.read(zoneSettingsProvider.notifier).setRoute(route);
+    var s = container.read(zoneSettingsProvider).value!;
+    expect((s.routeId, s.trail.length), (route.id, 2));
+
+    // Read again after a restart, it follows the same route.
+    container.invalidate(zoneSettingsProvider);
+    s = await container.read(zoneSettingsProvider.future);
+    expect(s.trail.first, (lat: 46.5, lon: 8.25));
+
+    await editor.removeRoute(route.id);
+    await pumpEventQueue(times: 200);
+    s = container.read(zoneSettingsProvider).value!;
+    expect((s.routeId, s.routeGone), (null, true));
+    expect(s.trail, isEmpty);
+    final saved = await MeshStore(db).setting(ZoneSettings.key);
+    expect(ZoneSettings.decode(saved).routeGone, isTrue);
   });
 
   test('who is watched', () {

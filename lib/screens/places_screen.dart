@@ -470,12 +470,15 @@ class _WaypointSheet extends ConsumerWidget {
                 key: const ValueKey('waypoint-zone'),
                 leading: const Icon(Icons.radar),
                 title: Text(l10n.gmapAlert),
-                onTap: () => addZoneAt(
-                  context,
-                  ref,
-                  at: waypoint.at,
-                  name: waypoint.name,
-                ),
+                onTap: () async {
+                  final added = await addZoneAt(
+                    context,
+                    ref,
+                    at: waypoint.at,
+                    name: waypoint.name,
+                  );
+                  if (added && context.mounted) Navigator.pop(context);
+                },
               ),
             ListTile(
               key: const ValueKey('waypoint-export'),
