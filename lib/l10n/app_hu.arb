@@ -4748,5 +4748,7 @@
   "newsSending": "Az üzenetek sorban mennek ki, és egy elmaradt válasz miatt már nem vész el semmi",
   "newsFixes": "A Vissza gomb nem bontja a rádió kapcsolatát, és csevegésenként egy értesítés jön",
   "hpinSendingNow": "Éppen küldés alatt van.",
-  "hpinStillTrying": "Még nem ment el nekik: {names}. Az alkalmazás tovább próbálja, amíg be nem zárod ezt a jegyzetet."
+  "hpinStillTrying": "Még nem ment el nekik: {names}. Az alkalmazás tovább próbálja, amíg be nem zárod ezt a jegyzetet.",
+  "msndWaitsChannel": "Arra vár, hogy a rádió megmondja, melyik csatorna ez",
+  "msndWaitsChannelDetail": "Mióta csatlakozott, a rádió nem mondta meg, melyik csatorna van ezen a helyen. Ha most menne el, másokhoz is eljuthatna. Magától elindul, amint a rádió válaszolt."
 }

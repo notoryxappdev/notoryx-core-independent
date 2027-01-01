@@ -51,6 +51,14 @@ bool waitedTooLong(Message message, DateTime now) =>
     now.difference(DateTime.fromMillisecondsSinceEpoch(message.storedAt)) >
     outboxMaxAge;
 
+/// Whether a message [body] to [thread] waits until the radio has said which
+/// channel is in its slot, one of those in [unread]. A call for help doesn't.
+bool waitsForSlot(Set<int> unread, String thread, String body) =>
+    unread.isNotEmpty &&
+    thread.startsWith('c:') &&
+    unread.contains(int.tryParse(thread.substring(2))) &&
+    !isSafetyText(body);
+
 bool _isDirect(Message m) => m.kind == MessageKind.direct;
 
 /// Whether [message]'s chat is still on its radio.
@@ -92,9 +100,14 @@ final outboxSenderProvider = Provider<void>((ref) {
   );
   final radioKey = sync?.radio?.key;
   final away = ref.watch(awayFromHomeNetworkProvider.select((a) => a != null));
-  if (sync == null || radioKey == null || away) return;
+  if (sync == null || radioKey == null) return;
   // Under the cover nothing goes out by itself. It waits until that is off.
-  if (ref.watch(coverModeProvider)) return;
+  if (ref.watch(coverModeProvider)) {
+    // Nor does what a bot or a rule had put in line.
+    unawaited(sync.dropAutomatic());
+    return;
+  }
+  if (away) return;
   ref.onDispose(startOutbox(ref, sync, radioKey));
 });
 
@@ -115,7 +128,10 @@ void Function() startOutbox(Ref ref, MeshSync sync, String radioKey) {
       final queued = sync.queued;
       final waiting = [
         for (final m in await store.waitingMessages(radioKey))
-          if (!queued.contains(m.id) && !sync.queued.contains(m.id)) m,
+          if (!queued.contains(m.id) &&
+              !sync.queued.contains(m.id) &&
+              !waitsForSlot(sync.unreadSlots, m.thread, m.body))
+            m,
       ];
       // A call for help goes before all others, without a pause.
       final urgent = waiting.where((m) => isSafetyText(m.body)).firstOrNull;
@@ -151,9 +167,8 @@ void Function() startOutbox(Ref ref, MeshSync sync, String radioKey) {
     }
   }
 
-  // Also catches one written in the moment the radio came back.
-  final sub = store.watchWaiting(radioKey).listen((waiting) async {
-    if (running || closed || waiting.isEmpty) return;
+  Future<void> look() async {
+    if (running) return;
     running = true;
     try {
       await run();
@@ -162,9 +177,19 @@ void Function() startOutbox(Ref ref, MeshSync sync, String radioKey) {
     } finally {
       running = false;
     }
+  }
+
+  // Also catches one written in the moment the radio came back.
+  final sub = store.watchWaiting(radioKey).listen((waiting) {
+    if (!closed && waiting.isNotEmpty) unawaited(look());
+  });
+  // The radio has said what is in a slot that posts wait for.
+  final slots = sync.unreadSlotChanges.listen((_) {
+    if (!closed) unawaited(look());
   });
   return () {
     closed = true;
+    unawaited(slots.cancel());
     sync.letGoOfStored();
     unawaited(sub.cancel());
   };

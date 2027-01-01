@@ -4748,5 +4748,7 @@
   "newsSending": "Sporočila gredo po vrsti in zaradi zgrešenega odgovora ne izgubite ničesar več",
   "newsFixes": "Nazaj ohrani povezavo z radiem, za vsak klepet pa je eno obvestilo",
   "hpinSendingNow": "Pravkar se pošilja.",
-  "hpinStillTrying": "Še ni poslano: {names}. Aplikacija poskuša naprej, dokler ne zaprete tega obvestila."
+  "hpinStillTrying": "Še ni poslano: {names}. Aplikacija poskuša naprej, dokler ne zaprete tega obvestila.",
+  "msndWaitsChannel": "Čaka, da radio pove, kateri kanal je to",
+  "msndWaitsChannelDetail": "Odkar je povezan, radio ni povedal, kateri kanal je na tem mestu. Če bi šlo zdaj, bi lahko prišlo do drugih ljudi. Pošlje se samo, ko radio odgovori."
 }

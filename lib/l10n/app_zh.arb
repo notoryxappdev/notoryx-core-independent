@@ -4748,5 +4748,7 @@
   "newsSending": "消息按顺序发出，错过应答也不再丢失任何内容",
   "newsFixes": "返回时电台保持连接，每个聊天只有一条通知",
   "hpinSendingNow": "正在发送。",
-  "hpinStillTrying": "尚未发送给：{names}。在你关闭此提示之前，应用会继续尝试。"
+  "hpinStillTrying": "尚未发送给：{names}。在你关闭此提示之前，应用会继续尝试。",
+  "msndWaitsChannel": "正在等电台说明这是哪个频道",
+  "msndWaitsChannelDetail": "连接后，电台还没有说明这个位置上是哪个频道。现在发送可能会被其他人收到。电台回答后会自动发出。"
 }

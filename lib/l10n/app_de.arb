@@ -4748,5 +4748,7 @@
   "newsSending": "Nachrichten gehen der Reihe nach raus, und durch eine verpasste Antwort geht nichts mehr verloren",
   "newsFixes": "Zurück lässt dein Funkgerät verbunden, und eine Benachrichtigung pro Chat",
   "hpinSendingNow": "Es wird gerade gesendet.",
-  "hpinStillTrying": "Noch nicht gesendet an: {names}. Die App versucht es weiter, bis du diesen Hinweis schließt."
+  "hpinStillTrying": "Noch nicht gesendet an: {names}. Die App versucht es weiter, bis du diesen Hinweis schließt.",
+  "msndWaitsChannel": "Wartet, bis das Funkgerät sagt, welcher Kanal das ist",
+  "msndWaitsChannelDetail": "Seit es verbunden ist, hat das Funkgerät nicht gesagt, welcher Kanal an diesem Platz ist. Jetzt gesendet, könnte das andere Leute erreichen. Es geht von selbst raus, sobald das Funkgerät geantwortet hat."
 }

@@ -7395,5 +7395,7 @@
   "newsFixes": "Back keeps your radio connected, and one notification for each chat",
   "hpinSendingNow": "It is being sent now.",
   "hpinStillTrying": "Not sent yet to: {names}. The app keeps trying until you close this note.",
-  "@hpinStillTrying": {"placeholders": {"names": {"type": "String"}}}
+  "@hpinStillTrying": {"placeholders": {"names": {"type": "String"}}},
+  "msndWaitsChannel": "Waiting for the radio to say which channel this is",
+  "msndWaitsChannelDetail": "Since it connected, the radio hasn’t said which channel is in this place. Sent now, this could reach other people. It goes out by itself once the radio has answered."
 }

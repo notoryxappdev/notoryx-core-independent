@@ -4748,5 +4748,7 @@
   "newsSending": "Wiadomości wychodzą po kolei, a brak odpowiedzi radia niczego już nie kasuje",
   "newsFixes": "Wstecz nie rozłącza radia, a każdy czat ma jedno powiadomienie",
   "hpinSendingNow": "Trwa wysyłanie.",
-  "hpinStillTrying": "Jeszcze nie wysłano do: {names}. Aplikacja próbuje dalej, dopóki nie zamkniesz tej notatki."
+  "hpinStillTrying": "Jeszcze nie wysłano do: {names}. Aplikacja próbuje dalej, dopóki nie zamkniesz tej notatki.",
+  "msndWaitsChannel": "Czeka, aż radio powie, jaki to kanał",
+  "msndWaitsChannelDetail": "Od połączenia radio nie powiedziało, jaki kanał jest w tym miejscu. Wysłane teraz mogłoby trafić do innych osób. Pójdzie samo, gdy radio odpowie."
 }

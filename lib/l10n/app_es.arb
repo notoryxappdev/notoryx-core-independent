@@ -4748,5 +4748,7 @@
   "newsSending": "Los mensajes salen en orden y ya no pierdes nada si falta una respuesta de la radio",
   "newsFixes": "Atrás mantiene la radio conectada, y una sola notificación por chat",
   "hpinSendingNow": "Se está enviando ahora.",
-  "hpinStillTrying": "Aún sin enviar a: {names}. La app sigue intentándolo hasta que cierres esta nota."
+  "hpinStillTrying": "Aún sin enviar a: {names}. La app sigue intentándolo hasta que cierres esta nota.",
+  "msndWaitsChannel": "Esperando a que la radio diga qué canal es este",
+  "msndWaitsChannelDetail": "Desde que se conectó, la radio no ha dicho qué canal hay en este lugar. Si se enviara ahora, podría llegar a otras personas. Saldrá solo cuando la radio haya respondido."
 }

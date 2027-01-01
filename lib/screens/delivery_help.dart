@@ -5,6 +5,7 @@ import '../app/connection.dart';
 import '../app/delivery.dart';
 import '../app/node_journal.dart';
 import '../app/node_routes.dart';
+import '../app/outbox.dart' show waitsForSlot;
 import '../app/safety.dart';
 import '../app/stale_nodes.dart';
 import '../app/troubleshooting.dart' show Trouble;
@@ -93,6 +94,11 @@ Future<void> showDeliveryHelp(
         l10n: l10n,
         retrying: retrying,
         queued: queued,
+        unreadSlot: waitsForSlot(
+          ref.read(unreadSlotsProvider).value ?? const {},
+          message.thread,
+          message.body,
+        ),
         contact: contact,
         mostTries: mostTries,
       ),

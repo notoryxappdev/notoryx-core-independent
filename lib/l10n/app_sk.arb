@@ -4748,5 +4748,7 @@
   "newsSending": "Správy odchádzajú v poradí a pre zmeškanú odpoveď už o nič neprídete",
   "newsFixes": "Späť nechá rádio pripojené a každý čet má jedno upozornenie",
   "hpinSendingNow": "Práve sa odosiela.",
-  "hpinStillTrying": "Zatiaľ neodoslané pre: {names}. Aplikácia to skúša ďalej, kým túto poznámku nezavriete."
+  "hpinStillTrying": "Zatiaľ neodoslané pre: {names}. Aplikácia to skúša ďalej, kým túto poznámku nezavriete.",
+  "msndWaitsChannel": "Čaká, kým rádio povie, ktorý je to kanál",
+  "msndWaitsChannelDetail": "Odkedy sa rádio pripojilo, nepovedalo, ktorý kanál je na tomto mieste. Keby sa to odoslalo teraz, mohlo by to prísť iným ľuďom. Odíde to samo, keď rádio odpovie."
 }

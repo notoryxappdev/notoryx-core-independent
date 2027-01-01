@@ -151,10 +151,16 @@ class MeshStore {
 
   /// Saves a contact download. [since] is what was passed to the download:
   /// after a full one (0 or null), contacts the radio no longer has are
-  /// removed here too.
-  Future<void> saveContacts(String radioKey, ContactSync sync, {int? since}) {
+  /// removed here too. Not when it isn't [complete]: then nobody knows
+  /// whether the missing ones are gone.
+  Future<void> saveContacts(
+    String radioKey,
+    ContactSync sync, {
+    int? since,
+    bool complete = true,
+  }) {
     return _db.transaction(() async {
-      final full = since == null || since == 0;
+      final full = complete && (since == null || since == 0);
       await _db.batch((batch) {
         for (final contact in sync.contacts) {
           batch.insert(

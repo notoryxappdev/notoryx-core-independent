@@ -4748,5 +4748,7 @@
   "newsSending": "Meddelanden skickas i ordning, och ett missat svar gör inte längre att något går förlorat",
   "newsFixes": "Bakåt behåller anslutningen till radion, och en avisering per chatt",
   "hpinSendingNow": "Det skickas just nu.",
-  "hpinStillTrying": "Ännu inte skickat till: {names}. Appen fortsätter att försöka tills du stänger den här notisen."
+  "hpinStillTrying": "Ännu inte skickat till: {names}. Appen fortsätter att försöka tills du stänger den här notisen.",
+  "msndWaitsChannel": "Väntar på att radion säger vilken kanal det här är",
+  "msndWaitsChannelDetail": "Sedan den anslöts har radion inte sagt vilken kanal som finns på den här platsen. Om det skickas nu kan det nå andra personer. Det går iväg av sig självt när radion har svarat."
 }

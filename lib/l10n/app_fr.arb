@@ -4748,5 +4748,7 @@
   "newsSending": "Les messages partent dans l’ordre, et une réponse manquée ne fait plus rien perdre",
   "newsFixes": "Retour garde la radio connectée, et une seule notification par discussion",
   "hpinSendingNow": "Envoi en cours.",
-  "hpinStillTrying": "Pas encore envoyé à : {names}. L’application continue d’essayer jusqu’à ce que vous fermiez cette note."
+  "hpinStillTrying": "Pas encore envoyé à : {names}. L’application continue d’essayer jusqu’à ce que vous fermiez cette note.",
+  "msndWaitsChannel": "Attend que la radio dise quel est ce canal",
+  "msndWaitsChannelDetail": "Depuis sa connexion, la radio n’a pas dit quel canal se trouve à cet emplacement. Envoyé maintenant, ce message pourrait atteindre d’autres personnes. Il partira tout seul dès que la radio aura répondu."
 }

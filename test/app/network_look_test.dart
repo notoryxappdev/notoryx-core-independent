@@ -30,11 +30,49 @@ void main() {
       async.elapse(networkLookEvery);
       now = {'b'};
       async.elapse(networkLookEvery);
-      expect(changes, [NetworkChange.gone, NetworkChange.found]);
+      expect(changes, [NetworkChange.gone, NetworkChange.replaced]);
       look.close();
       final before = looks;
       async.elapse(const Duration(minutes: 5));
       expect(looks, before);
+    });
+  });
+
+  test('another network after a moment without any is another one', () {
+    fakeAsync((async) {
+      Set<String>? now = {'a', 'c'};
+      final changes = <NetworkChange>[];
+      final look = NetworkLook(() async => now, changes.add);
+      void next(Set<String>? found) {
+        now = found;
+        async.elapse(networkLookEvery);
+      }
+
+      async.flushMicrotasks();
+      next({});
+      next(null);
+      next({});
+      next({'b'});
+      expect(changes, [NetworkChange.gone, NetworkChange.replaced]);
+      // Back on the same one, nothing was lost.
+      changes.clear();
+      next({});
+      next({'b', 'd'});
+      expect(changes, [NetworkChange.gone, NetworkChange.found]);
+      look.close();
+    });
+  });
+
+  test('the first network after starting without one is just found', () {
+    fakeAsync((async) {
+      var now = <String>{};
+      final changes = <NetworkChange>[];
+      final look = NetworkLook(() async => now, changes.add);
+      async.flushMicrotasks();
+      now = {'a'};
+      async.elapse(networkLookEvery);
+      expect(changes, [NetworkChange.gone, NetworkChange.found]);
+      look.close();
     });
   });
 }

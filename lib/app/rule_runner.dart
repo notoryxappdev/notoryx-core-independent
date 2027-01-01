@@ -735,7 +735,13 @@ class RuleRunner {
           if (state is! Connected) return RuleOutcome.notConnected;
           // Counted first: a message the radio loses may have gone out.
           _ref.read(autoSendBudgetProvider).note(_now());
-          await sendToThread(state, _store, plan.thread!, plan.text!);
+          await sendToThread(
+            state,
+            _store,
+            plan.thread!,
+            plan.text!,
+            automatic: true,
+          );
         case JoinAction(:final name):
           final state = _ref.read(connectionProvider);
           if (state is! Connected) return RuleOutcome.notConnected;

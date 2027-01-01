@@ -1181,6 +1181,7 @@ class Safety extends AsyncNotifier<SafetyState> {
                 signed: (await ref.read(postSigningProvider.future)).safety,
                 // Safety messages must be readable by every app.
                 compress: false,
+                safety: true,
               )
             : await state.sync.sendDirect(
                 PublicKey.fromHex(id),

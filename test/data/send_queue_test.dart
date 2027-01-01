@@ -531,4 +531,133 @@ void main() {
       });
     });
   });
+
+  group('stopped while the radio goes', () {
+    test('stays stopped, and does not go out after all', () {
+      _run((rig) {
+        // The radio takes the message and is gone before it answers.
+        rig.link.onSend = (frame) => [];
+        int? id;
+        Object? ended;
+        rig.sync
+            .sendDirect(_who(1), 'never mind', now: _now, waitIfGone: true)
+            .then<void>((v) => id = v, onError: (Object e) => ended = e);
+        rig.async.flushMicrotasks();
+        id = rig.sync.retrying.single;
+        rig.settle(rig.sync.stopTrying(id!));
+        expect(rig.status(id!), MessageStatus.failed);
+        rig.link.drop();
+        rig.wait(1);
+        expect(ended, isNotNull);
+        expect(rig.status(id!), MessageStatus.failed);
+      });
+    });
+
+    /// Connects for real, as [MeshSync.stop] needs, and does [then].
+    Future<void> real(
+      Future<void> Function(_Store store, MeshSync sync, ScriptedRadio radio)
+      then,
+    ) async {
+      final db = MeshDatabase.inMemory();
+      final link = FakeRadioLink();
+      final radio = ScriptedRadio(link);
+      final store = _Store(db);
+      final sync = MeshSync(RadioSession(link), store);
+      await sync.start(now: _now);
+      await then(store, sync, radio);
+      await db.close();
+    }
+
+    test('one just taken from the store waits again', () async {
+      await real((store, sync, radio) async {
+        final id = await store.saveWaiting(
+          sync.radio!.key,
+          thread: Threads.direct(_who(1).hex),
+          body: 'stored',
+        );
+        final sent = sync
+            .sendStored(id)
+            .then<Object?>((_) => null, onError: (Object e) => e);
+        await sync.stop();
+        expect(await sent, isA<RadioDisconnected>());
+        expect((await store.message(id))!.status, MessageStatus.waiting);
+        expect(radio.sentTexts, isEmpty);
+      });
+    });
+
+    test('one sent again that moment waits too', () async {
+      await real((store, sync, radio) async {
+        final id = await sync.sendDirect(_who(1), 'one', now: _now);
+        await sync.stopTrying(id);
+        late Future<void> stopped;
+        store.whenPending = () async => stopped = sync.stop();
+        final sent = sync
+            .resend(id)
+            .then<Object?>((_) => null, onError: (Object e) => e);
+        expect(await sent, isA<RadioDisconnected>());
+        await stopped;
+        expect((await store.message(id))!.status, MessageStatus.waiting);
+        expect(radio.sentTexts, ['one']);
+      });
+    });
+  });
+
+  group('what nobody wrote', () {
+    int auto(_Rig rig, String text, {Duration? usefulFor}) => rig.settle(
+      rig.sync.sendDirect(
+        _who(1),
+        text,
+        now: _now,
+        automatic: true,
+        usefulFor: usefulFor,
+      ),
+    );
+
+    test('is taken back while it waits for its turn', () {
+      _run((rig) {
+        rig.send(1, 'one');
+        final bot = auto(rig, 'from a bot');
+        final mine = rig.send(1, 'mine');
+        rig.settle(rig.sync.dropAutomatic());
+        expect(rig.sync.queued, {mine});
+        expect(rig.status(bot), MessageStatus.failed);
+        rig.confirm('one');
+        rig.wait(300);
+        expect(rig.texts, isNot(contains('from a bot')));
+        expect(rig.texts, contains('mine'));
+      });
+    });
+
+    test('does not go out once it is no use any more', () {
+      _run((rig) {
+        rig.send(1, 'one');
+        final bot = auto(
+          rig,
+          'from a bot',
+          usefulFor: const Duration(seconds: 2),
+        );
+        rig.wait(3);
+        expect(rig.status(bot), MessageStatus.failed);
+        rig.confirm('one');
+        rig.wait(300);
+        expect(rig.texts, isNot(contains('from a bot')));
+      });
+    });
+
+    test('goes out in time, and is then tried as usual', () {
+      _run((rig) {
+        rig.send(1, 'one');
+        final bot = auto(
+          rig,
+          'from a bot',
+          usefulFor: const Duration(seconds: 2),
+        );
+        rig.confirm('one');
+        rig.wait(3);
+        expect(rig.status(bot), MessageStatus.sent);
+        rig.confirm('from a bot');
+        expect(rig.status(bot), MessageStatus.delivered);
+      });
+    });
+  });
 }
