@@ -271,7 +271,7 @@ void main() {
     await app.container.read(botsProvider.future);
     final bots = app.container.read(botsProvider.notifier);
     await bots.setEnabled(true);
-    await bots.addRule(trigger: 'ping', reply: 'pong', onChannels: true);
+    await bots.saveRule(trigger: 'ping', reply: 'pong', onChannels: true);
     app.container.listen(botRunnerProvider, (_, _) {});
     app.sync.session.away = AwayReason.notBack;
     app.radio.queue.add(
