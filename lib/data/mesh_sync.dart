@@ -433,11 +433,12 @@ class MeshSync {
 
     final contactsRead = await _session.orWithout(_syncContacts);
     final slots = started.device.maxChannels ?? 8;
-    final fetched = await _readChannels(key, slots);
+    final (fetched, unread) = await _readChannels(key, slots);
     await _noteChannelMismatches(key, fetched, slots);
     await _holdMovedPosts(key, fetched);
     await _dropLostPhotos(key, [for (final c in fetched) c.secret]);
     await _store.saveChannels(key, fetched);
+    _setUnreadSlots(unread);
 
     for (final event in List.of(_early)) {
       _handle(event);
@@ -632,6 +633,10 @@ class MeshSync {
   ///
   /// If the link goes first it is marked failed too, or with [waitIfGone]
   /// waits for the radio to come back.
+  ///
+  /// [automatic] is for what nobody wrote, such as a bot's answer:
+  /// [dropAutomatic] takes back those that wait for their turn. One whose
+  /// turn hasn't come after [usefulFor] fails instead of going out late.
   Future<int> sendDirect(
     PublicKey to,
     String text, {
@@ -640,6 +645,8 @@ class MeshSync {
     bool waitIfGone = false,
     int? replyTo,
     bool safety = false,
+    bool automatic = false,
+    Duration? usefulFor,
   }) async {
     final key = _requireKey();
     _checkDirectText(text);
@@ -649,6 +656,8 @@ class MeshSync {
       text: compress ? await _onAir(Threads.direct(to.hex), text) : text,
       sentAt: _seconds(now),
       waitIfGone: waitIfGone,
+      automatic: automatic,
+      usefulFor: usefulFor,
     );
     // Encode first so a message too long for the radio is refused before
     // anything is stored.
@@ -712,6 +721,7 @@ class MeshSync {
       if (utf8.encode(text).length > room) {
         throw ArgumentError.value(text, 'text', 'longer than $room bytes');
       }
+      if (!isSafetyText(message.body)) await _slotRead(slot);
       await _store.markPending(id);
       try {
         if (area == null) {
@@ -777,6 +787,10 @@ class MeshSync {
     final stored = await _store.message(id);
     if (stored != null && stored.kind == MessageKind.direct) {
       return _sendStoredDirect(stored, gap);
+    }
+    if (stored != null && !isSafetyText(stored.body)) {
+      // While it is still waiting, so it is held if the channel has moved.
+      await _slotRead(int.parse(stored.thread.substring(2)));
     }
     final message = await _store.takeWaiting(_requireKey(), id);
     if (message == null) return;
@@ -896,6 +910,9 @@ class MeshSync {
     }
     job.pending = !job.waitIfGone;
     _queue[job.id] = job..settled = false;
+    if (job.usefulFor case final time?) {
+      job.timer = Timer(time, () => unawaited(_dropQueued([job])));
+    }
     _notifyQueued();
     try {
       // While it waits it is stored like one without a radio, so it still
@@ -923,7 +940,7 @@ class MeshSync {
       // Whatever keeps this one waiting, the next to them waits behind it.
       if (!busy.add(job.to)) continue;
       if (!job.settled || job.gap != null && _storedRest != null) continue;
-      _queue.remove(id);
+      _unqueue(id);
       _outbox[id] = job;
       _noteStart(job);
       started = true;
@@ -947,6 +964,33 @@ class MeshSync {
       // It shows on the message.
       _leave(job);
       if (!_errors.isClosed) _errors.add(e);
+    }
+  }
+
+  /// Takes message [id] out of the queue, with what was to end its wait.
+  _DirectSend? _unqueue(int id) => _queue.remove(id)?..timer?.cancel();
+
+  /// Gives up on the messages sent as automatic that still wait for their
+  /// turn.
+  Future<void> dropAutomatic() => _dropQueued([
+    for (final job in _queue.values)
+      if (job.automatic) job,
+  ]);
+
+  Future<void> _dropQueued(List<_DirectSend> jobs) async {
+    final gone = [
+      for (final job in jobs)
+        if (_queue[job.id] == job) _unqueue(job.id)!,
+    ];
+    if (gone.isEmpty) return;
+    _notifyQueued();
+    _sendNext();
+    for (final job in gone) {
+      try {
+        await _store.markFailed(job.id);
+      } on Object catch (e) {
+        if (!_errors.isClosed) _errors.add(e);
+      }
     }
   }
 
@@ -975,9 +1019,13 @@ class MeshSync {
   void letGoOfStored() => _letGo((job) => job.gap != null);
 
   void _letGo(bool Function(_DirectSend job) which) {
-    final before = _queue.length;
-    _queue.removeWhere((_, job) => !job.pending && which(job));
-    if (_queue.length != before) _notifyQueued();
+    final gone = [
+      for (final job in _queue.values)
+        if (!job.pending && which(job)) job.id,
+    ];
+    if (gone.isEmpty) return;
+    gone.forEach(_unqueue);
+    _notifyQueued();
   }
 
   /// During a scan nothing may go out. What can wait in the store does, where
@@ -998,15 +1046,20 @@ class MeshSync {
     int id, {
     required bool waitIfGone,
     required RadioRequestException error,
-  }) => waitIfGone && error is RadioDisconnected
-      ? _store.keepWaiting(id)
-      : _store.markFailed(id);
+  }) => switch (error) {
+    RadioDisconnected() when waitIfGone => _store.keepWaiting(id),
+    RadioSlotUnread() when waitIfGone => _store.markWaiting(id),
+    // Sending it again must be the person's own choice, as it would go to
+    // other people.
+    RadioChannelMoved() => _store.hold(id),
+    _ => _store.markFailed(id),
+  };
 
   /// Stops resending [id] and marks it failed. One that was still waiting for
   /// its turn never goes out; it is held, for the person to decide about, or
   /// failed if it was on the air before.
   Future<void> stopTrying(int id) async {
-    if (_queue.remove(id) case final waiting?) {
+    if (_unqueue(id) case final waiting?) {
       _notifyQueued();
       _sendNext();
       await (waiting.attempt == 0 ? _store.hold(id) : _store.markFailed(id));
@@ -1452,6 +1505,9 @@ class MeshSync {
 
   /// Gives up on [job], or leaves it waiting when only the radio is [gone].
   Future<void> _fail(_DirectSend job, {bool gone = false}) async {
+    // Stopped by the person, or confirmed, before it came to this. That
+    // stands, or it would go out after all once the radio is back.
+    if (_outbox[job.id] != job) return;
     _leave(job);
     await (gone && job.waitIfGone
         ? _store.keepWaiting(job.id)
@@ -1467,7 +1523,7 @@ class MeshSync {
     final job = _outbox[id];
     if (job != null) _leave(job);
     // One that was to be sent again needn't be.
-    if (_queue.remove(id) != null) _notifyQueued();
+    if (_unqueue(id) != null) _notifyQueued();
     await _store.markDeliveredById(id);
     if (job != null && !job.safety) await _learn(job, afterMs);
   }
@@ -1517,19 +1573,36 @@ class MeshSync {
   /// Puts a channel in the first free slot and returns the slot. If a
   /// channel with the same key is already there, returns its slot instead.
   /// Throws [ChannelsFull] when every slot is taken.
+  ///
+  /// A slot the radio didn't answer about is never taken for free, as only
+  /// the radio may know the key that is in it. Those are asked about first,
+  /// so that a channel one of them holds isn't added twice. With no other
+  /// room, and still no answer, this throws [RadioSlotUnread].
   Future<int> addChannel(String name, List<int> secret) async {
     final key = _requireKey();
-    final channels = await _store.watchChannels(key).first;
+    for (final slot in _unreadSlots.toList()..sort()) {
+      // One that stays silent is enough: each costs a while.
+      if (!await _askSlot(slot)) break;
+    }
+    final channels = await _store.channels(key);
     for (final c in channels) {
       if (_sameBytes(c.secret, secret)) return c.slot;
     }
     final used = {for (final c in channels) c.slot};
-    final slot = Iterable<int>.generate(channelSlots)
-        .where((i) => !used.contains(i))
-        .firstOrNull;
-    if (slot == null) throw ChannelsFull(channelSlots);
-    await _writeChannel(slot, name, secret);
-    return slot;
+    final free = [
+      for (var i = 0; i < channelSlots; i++)
+        if (!used.contains(i) && !_unreadSlots.contains(i)) i,
+    ];
+    if (free.isEmpty) {
+      if (_unreadSlots.isEmpty) throw ChannelsFull(channelSlots);
+      for (final slot in _unreadSlots.toList()..sort()) {
+        if (!await _askSlot(slot)) continue;
+        return addChannel(name, secret);
+      }
+      throw RadioSlotUnread(_unreadSlots.first);
+    }
+    await _writeChannel(free.first, name, secret);
+    return free.first;
   }
 
   /// Renames the channel in [slot], keeping its key.
@@ -1539,29 +1612,76 @@ class MeshSync {
         .where((c) => c.slot == slot)
         .firstOrNull;
     if (channel == null) return;
+    await _slotRead(slot);
     await _writeChannel(slot, name, channel.secret);
   }
 
   /// Empties [slot]. Its messages stay on this device.
-  Future<void> leaveChannel(int slot) => _writeChannel(slot, '', Uint8List(16));
+  Future<void> leaveChannel(int slot) async {
+    await _slotRead(slot);
+    await _writeChannel(slot, '', Uint8List(16));
+  }
+
+  /// Makes sure that the radio has said what is in [slot], before anything
+  /// is done with the channel that was saved here for it. Throws
+  /// [RadioSlotUnread] when it stays silent, and [RadioChannelMoved] when it
+  /// has another channel there.
+  Future<void> _slotRead(int slot) async {
+    if (!_unreadSlots.contains(slot)) return;
+    final key = _requireKey();
+    final meant = await _channelSecret(key, slot);
+    if (!await _askSlot(slot)) throw RadioSlotUnread(slot);
+    final there = await _channelSecret(key, slot);
+    if (meant == null || there == null || !_sameBytes(meant, there)) {
+      throw RadioChannelMoved(slot);
+    }
+  }
+
+  /// The slot a call for help to the recipient kept as [slot] goes to. It never waits for an
+  /// answer about a slot. But where the radio is known to have another
+  /// channel in place of the one that was there, only strangers would hear
+  /// it: then it goes to where that channel is now, and with none this throws
+  /// [RadioChannelMoved].
+  Future<int> _slotForCall(int slot) async {
+    try {
+      final key = _requireKey();
+      final moved = decodeMismatches(await _store.setting(mismatchKey(key)))
+          .where((m) => m.mine.slot == slot && m.radio != null)
+          .firstOrNull;
+      if (moved == null || _sameBytes(moved.mine.secret, moved.radio!.secret)) {
+        return slot;
+      }
+      for (final c in await _store.channels(key)) {
+        if (_sameBytes(c.secret, moved.mine.secret)) return c.slot;
+      }
+    } on Object catch (e) {
+      // Not knowing is no reason to keep a call for help back.
+      if (!_errors.isClosed) _errors.add(e);
+      return slot;
+    }
+    throw RadioChannelMoved(slot);
+  }
 
   Future<void> _writeChannel(int slot, String name, List<int> secret) async {
     final key = _requireKey();
     await _session.run(SetChannel(index: slot, name: name, secret: secret));
     await _dropMismatch(key, slot);
-    final fetched = await _readChannels(
+    final (fetched, unread) = await _readChannels(
       key,
       channelSlots,
       written: ChannelInfo(index: slot, name: name, secret: secret),
     );
     await _dropLostPhotos(key, [for (final c in fetched) c.secret]);
     await _store.saveChannels(key, fetched);
+    _setUnreadSlots(unread);
   }
 
   /// Reads the radio's channels. For a slot it doesn't answer about this
   /// gives what was just [written] there, or what is saved here, so that
-  /// nothing of it is taken for gone. See [unreadSlots].
-  Future<List<ChannelInfo>> _readChannels(
+  /// nothing of it is taken for gone. The slots are given too, to be
+  /// [unreadSlots] once the channels are stored: until then nothing may be
+  /// posted there.
+  Future<(List<ChannelInfo>, Set<int>)> _readChannels(
     String key,
     int count, {
     ChannelInfo? written,
@@ -1576,41 +1696,73 @@ class MeshSync {
       if (written != null && missed.contains(written.index))
         written.index: written,
     };
-    _setUnreadSlots(missed);
-    return [...read, ...known.values]
-      ..sort((a, b) => a.index.compareTo(b.index));
+    return (
+      [...read, ...known.values]..sort((a, b) => a.index.compareTo(b.index)),
+      missed,
+    );
   }
 
   /// Asks once more for each of [unreadSlots], and takes over what it says.
   Future<void> _askUnreadSlots() async {
-    final key = _requireKey();
     for (final slot in _unreadSlots.toList()) {
       if (_stopped || _session.isClosed) return;
-      final ChannelInfo now;
       try {
-        now = await _session.request<ChannelInfo>(GetChannel(slot));
+        await _askSlot(slot);
       } on RadioRequestException {
         continue;
-      }
-      try {
-        // It can have been written or read meanwhile.
-        if (_stopped || !_unreadSlots.contains(slot)) continue;
-        final all = [
-          for (final c in await _store.channels(key))
-            if (c.slot != slot)
-              ChannelInfo(index: c.slot, name: c.name, secret: c.secret),
-          now,
-        ]..sort((a, b) => a.index.compareTo(b.index));
-        await _noteChannelMismatches(key, all, channelSlots);
-        await _holdMovedPosts(key, all);
-        await _dropLostPhotos(key, [for (final c in all) c.secret]);
-        await _store.saveChannels(key, all);
-        _unreadSlots = {..._unreadSlots}..remove(slot);
       } on Object catch (e) {
         if (!_errors.isClosed) _errors.add(e);
       }
     }
     if (!_stopped) _setUnreadSlots(_unreadSlots);
+  }
+
+  /// What the radio says is in [slot], or null when it stays silent.
+  Future<ChannelInfo?> _slotNow(int slot) async {
+    for (var refusals = 0; ;) {
+      try {
+        return await _session.request<ChannelInfo>(GetChannel(slot));
+      } on RadioTimeout {
+        return null;
+      } on RadioRejected catch (e) {
+        if (e.code != RadioErrorCode.notFound) return null;
+        // No such slot, unless that was the answer to something else.
+        if (++refusals == 2) {
+          return ChannelInfo(index: slot, name: '', secret: Uint8List(16));
+        }
+      }
+    }
+  }
+
+  final _slotAsks = <int, Future<bool>>{};
+
+  /// Asks for one of [unreadSlots], and takes over what the radio says. False
+  /// when it stays silent. Throws when there is no radio to ask.
+  Future<bool> _askSlot(int slot) =>
+      _slotAsks[slot] ??= _askSlotNow(slot).whenComplete(() {
+        _slotAsks.remove(slot);
+      });
+
+  Future<bool> _askSlotNow(int slot) async {
+    final key = _requireKey();
+    if (!_unreadSlots.contains(slot)) return true;
+    final now = await _slotNow(slot);
+    if (now == null) return !_unreadSlots.contains(slot);
+    // It can have been written or read meanwhile.
+    if (_stopped) throw const RadioDisconnected();
+    if (!_unreadSlots.contains(slot)) return true;
+    final all = [
+      for (final c in await _store.channels(key))
+        if (c.slot != slot)
+          ChannelInfo(index: c.slot, name: c.name, secret: c.secret),
+      now,
+    ]..sort((a, b) => a.index.compareTo(b.index));
+    await _noteChannelMismatches(key, all, channelSlots);
+    await _holdMovedPosts(key, all);
+    await _dropLostPhotos(key, [for (final c in all) c.secret]);
+    await _store.saveChannels(key, all);
+    _setUnreadSlots({..._unreadSlots}..remove(slot));
+    return true;
   }
 
   /// A photo belongs to its channel's key and goes with it: only those of
@@ -2225,6 +2377,13 @@ class MeshSync {
   ///
   /// If the link goes first it is marked failed, or with [waitIfGone] waits
   /// for the radio to come back. A post with an area never waits.
+  ///
+  /// Is [slot] one of [unreadSlots], the radio is asked about it first. While
+  /// it stays silent the post waits in the chat with [waitIfGone], and this
+  /// returns; else it fails with [RadioSlotUnread]. One whose channel isn't
+  /// there any more is held, and this throws [RadioChannelMoved]. What
+  /// belongs to someone's safety, by its words or with [safety], goes at
+  /// once.
   Future<int> sendChannel(
     int slot,
     String text, {
@@ -2235,7 +2394,11 @@ class MeshSync {
     bool compress = true,
     bool waitIfGone = false,
     int? replyTo,
+    bool safety = false,
   }) async {
+    final urgent = safety || isSafetyText(text);
+    // What is typed into a chat is meant for the channel it shows.
+    if (safety) slot = await _slotForCall(slot);
     final sentAt = _seconds(now);
     final inArea = area != null;
     // Signed posts go out as written, so any app can check them.
@@ -2265,6 +2428,7 @@ class MeshSync {
         area: area,
         replyTo: replyTo,
         (id) async {
+          if (!urgent) await _slotRead(slot);
           await _sendInArea(limited);
           await _store.markSent(id);
           _tellPosted(id, inArea: true);
@@ -2275,6 +2439,7 @@ class MeshSync {
     return _send(thread, text, sentAt, plain, waitIfGone, replyTo: replyTo, (
       id,
     ) async {
+      if (!urgent) await _slotRead(slot);
       await _post(id, plain, text, region: region, signed: signed);
     });
   }
@@ -2289,6 +2454,7 @@ class MeshSync {
     DateTime? now,
   }) async {
     final sentAt = _seconds(now);
+    await _slotRead(slot);
     await _runIn(
       region,
       SendChannelText(channel: slot, text: text, timestamp: sentAt),
@@ -2469,7 +2635,7 @@ class MeshSync {
     _stopped = true;
     // The rest goes out with the next connection, or says it didn't go.
     final left = _queue.values.where((job) => job.pending).toList();
-    _queue.clear();
+    _queue.keys.toList().forEach(_unqueue);
     _storedRest?.cancel();
     _slotCheck?.cancel();
     _contactRefresh?.cancel();
@@ -2532,6 +2698,8 @@ class MeshSync {
       await transmit(id);
     } on RadioRequestException catch (e) {
       await _notSent(id, waitIfGone: waitIfGone, error: e);
+      // The chat says that it waits, and the outbox sends it.
+      if (waitIfGone && e is RadioSlotUnread) return id;
       rethrow;
     }
     return id;
@@ -2708,6 +2876,11 @@ class MeshSync {
     Future<bool> next(RadioCommand command) async {
       while (true) {
         await _untilPhotoMayGo(hold);
+        try {
+          await _slotRead(slot);
+        } on RadioAway {
+          continue;
+        }
         // Someone may have put another channel there in the meantime.
         final now = await _channelSecret(key, slot);
         if (now == null || !_sameBytes(now, secret)) {
@@ -3005,9 +3178,7 @@ class MeshSync {
   /// Reads every contact from the radio again. What changed is found by the
   /// radio's own clock, so after that was wrong, changes can be missing here.
   Future<void> readAllContacts() {
-    final read = _work.then((_) async {
-      await _store.saveContacts(_requireKey(), await _session.fetchContacts());
-    });
+    final read = _work.then((_) => _readContacts());
     _work = read.onError((_, _) {});
     return read;
   }
@@ -3017,11 +3188,12 @@ class MeshSync {
   Future<void> readAllChannels() {
     final read = _work.then((_) async {
       final key = _requireKey();
-      final fetched = await _session.fetchChannels(channelSlots);
+      final (fetched, unread) = await _readChannels(key, channelSlots);
       await _noteChannelMismatches(key, fetched, channelSlots);
       await _holdMovedPosts(key, fetched);
       await _dropLostPhotos(key, [for (final c in fetched) c.secret]);
       await _store.saveChannels(key, fetched);
+      _setUnreadSlots(unread);
     });
     _work = read.onError((_, _) {});
     return read;
@@ -3030,9 +3202,55 @@ class MeshSync {
   Future<void> _syncContacts() async {
     final key = _requireKey();
     final since = (await _store.radio(key))?.contactsSince ?? 0;
-    final sync = await _session.fetchContacts(since: since == 0 ? null : since);
-    await _store.saveContacts(key, sync, since: since);
+    if (since == 0) return _readContacts();
+    final list = await _session.fetchContacts(since: since);
+    final known = {
+      for (final c in await _store.contacts(key)) c.publicKey,
+      for (final c in list.contacts) c.publicKey.hex,
+    };
+    final lost = list.cut || known.length < list.total - _shortBy;
+    await _store.saveContacts(key, _upTo(list, sure: !lost), since: since);
+    // Only the whole list shows what is missing.
+    if (lost) await _readContacts();
   }
+
+  /// Reads the whole contact list. One that is shorter than the radio says
+  /// removes nobody here, and is asked for once more. Is the second the same,
+  /// then nothing was lost on the way, and the radio just counts otherwise.
+  Future<void> _readContacts() async {
+    final key = _requireKey();
+    bool whole(ContactList l) => !l.cut && l.contacts.length >= l.total;
+    final list = await _session.fetchContacts();
+    if (whole(list)) {
+      await _store.saveContacts(key, _upTo(list, sure: true));
+      _shortBy = 0;
+      return;
+    }
+    await _store.saveContacts(key, _upTo(list, sure: false), complete: false);
+    final again = await _session.fetchContacts();
+    final first = {for (final c in list.contacts) c.publicKey.hex};
+    final same =
+        !list.cut &&
+        !again.cut &&
+        first.length == again.contacts.length &&
+        again.contacts.every((c) => first.contains(c.publicKey.hex));
+    await _store.saveContacts(
+      key,
+      _upTo(again, sure: same || whole(again)),
+      complete: whole(again),
+    );
+    if (same || whole(again)) {
+      _shortBy = math.max(0, again.total - again.contacts.length);
+    }
+  }
+
+  /// How many contacts the radio counts that it never sends.
+  int _shortBy = 0;
+
+  /// [list] to be stored. Unless it is [sure] that nothing of it was lost,
+  /// the same is asked for again next time.
+  static ContactSync _upTo(ContactList list, {required bool sure}) =>
+      (contacts: list.contacts, newestModified: sure ? list.newestModified : 0);
 
   String _requireKey() {
     final key = _radio?.key;
@@ -3054,6 +3272,8 @@ final class _DirectSend {
     this.attempt = 0,
     this.waitIfGone = false,
     this.gap,
+    this.automatic = false,
+    this.usefulFor,
   }) : before = attempt;
 
   final PublicKey to;
@@ -3065,6 +3285,10 @@ final class _DirectSend {
   /// Set for one that was written without a radio and goes out by itself:
   /// the least time until the next of those.
   final Duration? gap;
+
+  /// Whether nobody wrote it, and how long it may wait for its turn.
+  final bool automatic;
+  final Duration? usefulFor;
 
   /// While it waits for its turn: whether that can be read from the store,
   /// and whether it says "pending" there, as one does that won't wait for

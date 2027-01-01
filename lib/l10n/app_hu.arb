@@ -4735,5 +4735,7 @@
   "msndReadContacts": "Névjegyek újraolvasása a rádióról",
   "msndContactsRead": "A rádióról beolvasott névjegyek: {count}",
   "msndContactsNotRead": "A rádió nem küldte el a névjegyeit. Semmi sem változott.",
-  "msndNoInternet": "Most nincs internet. Magától csatlakozik, amint újra lesz."
+  "msndNoInternet": "Most nincs internet. Magától csatlakozik, amint újra lesz.",
+  "msndWaitsChannel": "Arra vár, hogy a rádió megmondja, melyik csatorna ez",
+  "msndWaitsChannelDetail": "Mióta csatlakozott, a rádió nem mondta meg, melyik csatorna van ezen a helyen. Ha most menne el, másokhoz is eljuthatna. Magától elindul, amint a rádió válaszolt."
 }

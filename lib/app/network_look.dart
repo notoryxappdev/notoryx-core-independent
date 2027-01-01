@@ -51,6 +51,10 @@ class NetworkLook {
   final void Function(NetworkChange change) _onChange;
   late final Timer _timer;
   Set<String>? _last;
+
+  /// The addresses of the last network there was. What was connected over
+  /// them still is, as far as anyone has noticed.
+  Set<String>? _used;
   bool _looking = false;
   bool _closed = false;
 
@@ -62,7 +66,8 @@ class NetworkLook {
       if (_closed || now == null) return;
       final before = _last;
       _last = now;
-      final change = networkChange(before, now);
+      final change = networkChange(before, now, used: _used);
+      if (now.isNotEmpty) _used = now;
       if (change != null) _onChange(change);
     } finally {
       _looking = false;
@@ -76,13 +81,19 @@ class NetworkLook {
 }
 
 /// What the step from [before], null at the first look, to [now] means. Null
-/// when it means nothing.
-NetworkChange? networkChange(Set<String>? before, Set<String> now) {
+/// when it means nothing. [used] are the last ones there were, before a time
+/// without any.
+NetworkChange? networkChange(
+  Set<String>? before,
+  Set<String> now, {
+  Set<String>? used,
+}) {
   if (now.isEmpty) {
     return before == null || before.isNotEmpty ? NetworkChange.gone : null;
   }
   if (before == null || now.difference(before).isEmpty) return null;
-  return before.isNotEmpty && before.intersection(now).isEmpty
+  final last = before.isEmpty ? used ?? before : before;
+  return last.isNotEmpty && last.intersection(now).isEmpty
       ? NetworkChange.replaced
       : NetworkChange.found;
 }

@@ -390,6 +390,14 @@ class RadiosController implements OtherRadios {
     // Under the cover nothing new goes out.
     _ref.listen(coverModeProvider, (_, covered) {
       _places.forEach(_updateOutbox);
+      if (covered) {
+        // Nor does what a bot had put in line while it was in use.
+        for (final p in _places) {
+          if (p.state case Connected(:final sync)) {
+            unawaited(sync.dropAutomatic());
+          }
+        }
+      }
       if (!covered && _nothingInUse) _takeOverSoon();
     });
     _ref.listen(choosingRadioProvider, (_, choosing) {

@@ -4735,5 +4735,7 @@
   "msndReadContacts": "重新从电台读取联系人",
   "msndContactsRead": "从电台读取的联系人：{count} 个",
   "msndContactsNotRead": "电台没有发送联系人。没有任何更改。",
-  "msndNoInternet": "现在没有互联网。恢复后会自动连接。"
+  "msndNoInternet": "现在没有互联网。恢复后会自动连接。",
+  "msndWaitsChannel": "正在等电台说明这是哪个频道",
+  "msndWaitsChannelDetail": "连接后，电台还没有说明这个位置上是哪个频道。现在发送可能会被其他人收到。电台回答后会自动发出。"
 }

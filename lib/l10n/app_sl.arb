@@ -4735,5 +4735,7 @@
   "msndReadContacts": "Znova preberi stike z radia",
   "msndContactsRead": "Stiki, prebrani z radia: {count}",
   "msndContactsNotRead": "Radio ni poslal svojih stikov. Nič se ni spremenilo.",
-  "msndNoInternet": "Trenutno ni interneta. Poveže se samo, ko bo spet na voljo."
+  "msndNoInternet": "Trenutno ni interneta. Poveže se samo, ko bo spet na voljo.",
+  "msndWaitsChannel": "Čaka, da radio pove, kateri kanal je to",
+  "msndWaitsChannelDetail": "Odkar je povezan, radio ni povedal, kateri kanal je na tem mestu. Če bi šlo zdaj, bi lahko prišlo do drugih ljudi. Pošlje se samo, ko radio odgovori."
 }

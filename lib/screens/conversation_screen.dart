@@ -1608,6 +1608,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final hasOlder = messages.length >= _shown;
     final retrying = ref.watch(retryingProvider).value ?? const <int>{};
     final queued = ref.watch(queuedProvider).value ?? const <int>{};
+    final unreadSlots = ref.watch(unreadSlotsProvider).value ?? const <int>{};
     final allContacts = radioKey == null
         ? null
         : ref.watch(contactsProvider(radioKey)).value;
@@ -2012,6 +2013,11 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                                       addLink(context, ref, link),
                                   retrying: retrying.contains(message.id),
                                   queued: queued.contains(message.id),
+                                  unreadSlot: waitsForSlot(
+                                    unreadSlots,
+                                    message.thread,
+                                    message.body,
+                                  ),
                                   onDetails: () => _showDetails(
                                     message,
                                     retrying: retrying.contains(message.id),
@@ -2213,6 +2219,7 @@ class _Bubble extends StatefulWidget {
     required this.showSender,
     this.retrying = false,
     this.queued = false,
+    this.unreadSlot = false,
     this.onLongPress,
     this.onDetails,
     this.onReact,
@@ -2258,6 +2265,9 @@ class _Bubble extends StatefulWidget {
 
   /// Whether it waits for those before it.
   final bool queued;
+
+  /// Whether the radio hasn't said yet which channel is in its slot.
+  final bool unreadSlot;
   final VoidCallback? onLongPress;
 
   /// Shows how far your own message got.
@@ -2301,6 +2311,7 @@ class _BubbleState extends State<_Bubble> {
       :showSender,
       :retrying,
       :queued,
+      :unreadSlot,
       :onLongPress,
       :onDetails,
       :onReact,
@@ -2342,6 +2353,8 @@ class _BubbleState extends State<_Bubble> {
       if (!mine) ?_arrivedVia(context.l10n, message.pathLength),
       if (mine && retrying) context.l10n.tryNumber(message.attempts),
       if (mine && queued) context.l10n.msndWaitsTurn,
+      if (mine && unreadSlot && message.status == MessageStatus.waiting)
+        context.l10n.msndWaitsChannel,
       if (message.status == MessageStatus.failed ||
           message.status == MessageStatus.held)
         context.l10n.holdForDetails,

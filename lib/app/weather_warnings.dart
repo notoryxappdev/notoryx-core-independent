@@ -745,7 +745,7 @@ class WeatherWarnings extends Notifier<WarningStatus> {
       budget.note(now);
       posted++;
       try {
-        await sendToThread(connection, store, thread, text);
+        await sendToThread(connection, store, thread, text, automatic: true);
       } on Object catch (e) {
         // Not remembered, so a later look tries it again: the next one, and
         // then less and less often, as each try takes one from the budget.

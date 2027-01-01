@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'chat_send.dart';
 import 'connection.dart';
+import 'outbox.dart' show waitsForSlot;
 import 'safety.dart';
 import 'short_letters.dart';
 
@@ -142,6 +143,9 @@ class ScheduledMessages extends AsyncNotifier<List<ScheduledMessage>> {
             !m.isDue(now) ||
             m.isMissed(now)) {
           continue;
+        }
+        if (waitsForSlot(connection.sync.unreadSlots, m.thread, m.text)) {
+          continue; // still due once the radio has said what is there
         }
         // Taken off first, so it can never go out twice. If the radio
         // refuses, the chat shows it as failed with Send again.

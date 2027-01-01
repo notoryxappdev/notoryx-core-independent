@@ -4735,5 +4735,7 @@
   "msndReadContacts": "Ler de novo os contatos do rádio",
   "msndContactsRead": "Contatos lidos do rádio: {count}",
   "msndContactsNotRead": "O rádio não enviou os contatos. Nada foi alterado.",
-  "msndNoInternet": "Sem internet neste momento. Ele se conecta sozinho quando voltar."
+  "msndNoInternet": "Sem internet neste momento. Ele se conecta sozinho quando voltar.",
+  "msndWaitsChannel": "Esperando o rádio dizer qual é este canal",
+  "msndWaitsChannelDetail": "Desde que se conectou, o rádio não disse qual canal está neste lugar. Enviada agora, a mensagem poderia chegar a outras pessoas. Ela sai sozinha assim que o rádio responder."
 }

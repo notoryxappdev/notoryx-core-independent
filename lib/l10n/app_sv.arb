@@ -4735,5 +4735,7 @@
   "msndReadContacts": "Läs kontakterna från radion igen",
   "msndContactsRead": "Kontakter lästa från radion: {count}",
   "msndContactsNotRead": "Radion skickade inte sina kontakter. Inget ändrades.",
-  "msndNoInternet": "Inget internet just nu. Det ansluter av sig självt när det finns igen."
+  "msndNoInternet": "Inget internet just nu. Det ansluter av sig självt när det finns igen.",
+  "msndWaitsChannel": "Väntar på att radion säger vilken kanal det här är",
+  "msndWaitsChannelDetail": "Sedan den anslöts har radion inte sagt vilken kanal som finns på den här platsen. Om det skickas nu kan det nå andra personer. Det går iväg av sig självt när radion har svarat."
 }

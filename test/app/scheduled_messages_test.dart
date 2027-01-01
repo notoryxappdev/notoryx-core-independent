@@ -6,6 +6,7 @@ import 'package:notoryx_core/app/chat_send.dart';
 import 'package:notoryx_core/app/scheduled_messages.dart';
 import 'package:notoryx_core/app/short_letters.dart';
 import 'package:notoryx_core/data/data.dart';
+import 'package:notoryx_core/radio/radio.dart';
 
 import '../support/heard_rig.dart';
 
@@ -46,6 +47,34 @@ void main() {
     final long = forwardText('Sam', '😀' * 100);
     expect(utf8.encode(long).length, lessThanOrEqualTo(maxDirectTextBytes));
     expect(long, endsWith('😀…'));
+  });
+
+  test('a post waits until the radio has said what is in its slot', () async {
+    final rig = await HeardRig.open(
+      answerTimeout: const Duration(milliseconds: 20),
+    );
+    final answer = rig.link.onSend!;
+    rig.link.onSend = (f) => f[0] == CommandCode.getChannel && f[1] == 1
+        ? []
+        : answer(f);
+    await rig.sync.readAllChannels();
+    expect(rig.sync.unreadSlots, {1});
+    final scheduled = rig.container.read(scheduledMessagesProvider.notifier);
+    for (final text in ['hello', 'SOS at the hut']) {
+      await scheduled.add(
+        radioKey: rig.key,
+        thread: rig.trail,
+        title: '#trail',
+        text: text,
+        at: rig.now,
+      );
+    }
+    await scheduled.sendDue();
+    expect(rig.radio.sentTexts, ['SOS at the hut']);
+    rig.link.onSend = answer;
+    await rig.sync.readAllChannels();
+    await scheduled.sendDue();
+    expect(rig.radio.sentTexts, ['SOS at the hut', 'hello']);
   });
 
   group('a chat setting turned off before it is due', () {

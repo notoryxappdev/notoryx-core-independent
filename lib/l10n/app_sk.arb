@@ -4735,5 +4735,7 @@
   "msndReadContacts": "Znova načítať kontakty z rádia",
   "msndContactsRead": "Kontakty načítané z rádia: {count}",
   "msndContactsNotRead": "Rádio neposlalo svoje kontakty. Nič sa nezmenilo.",
-  "msndNoInternet": "Teraz nie je internet. Pripojí sa samo, keď bude."
+  "msndNoInternet": "Teraz nie je internet. Pripojí sa samo, keď bude.",
+  "msndWaitsChannel": "Čaká, kým rádio povie, ktorý je to kanál",
+  "msndWaitsChannelDetail": "Odkedy sa rádio pripojilo, nepovedalo, ktorý kanál je na tomto mieste. Keby sa to odoslalo teraz, mohlo by to prísť iným ľuďom. Odíde to samo, keď rádio odpovie."
 }

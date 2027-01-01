@@ -4735,5 +4735,7 @@
   "msndReadContacts": "無線機から連絡先をもう一度読み込む",
   "msndContactsRead": "無線機から読み込んだ連絡先: {count}件",
   "msndContactsNotRead": "無線機が連絡先を送りませんでした。何も変わっていません。",
-  "msndNoInternet": "今はインターネットがありません。つながると自動で接続します。"
+  "msndNoInternet": "今はインターネットがありません。つながると自動で接続します。",
+  "msndWaitsChannel": "どのチャンネルか、無線機の返事を待っています",
+  "msndWaitsChannelDetail": "接続してから、この場所にどのチャンネルがあるかを無線機がまだ答えていません。今送ると、別の人に届くかもしれません。無線機が答えたら自動で送信します。"
 }

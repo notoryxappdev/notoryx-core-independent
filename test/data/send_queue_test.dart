@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -528,6 +529,117 @@ void main() {
           rig.settle(nodeRoute(rig.store, rig.key, _who(2).hex)).mode,
           RouteMode.automatic,
         );
+      });
+    });
+  });
+
+  group('stopped while the radio goes', () {
+    test('stays stopped, and does not go out after all', () {
+      _run((rig) {
+        // The radio takes the message and is gone before it answers.
+        rig.link.onSend = (frame) => [];
+        int? id;
+        Object? ended;
+        rig.sync
+            .sendDirect(_who(1), 'never mind', now: _now, waitIfGone: true)
+            .then<void>((v) => id = v, onError: (Object e) => ended = e);
+        rig.async.flushMicrotasks();
+        id = rig.sync.retrying.single;
+        rig.settle(rig.sync.stopTrying(id!));
+        expect(rig.status(id!), MessageStatus.failed);
+        rig.link.drop();
+        rig.wait(1);
+        expect(ended, isNotNull);
+        expect(rig.status(id!), MessageStatus.failed);
+      });
+    });
+
+    test('one just taken from the store waits again', () {
+      _run((rig) {
+        final id = rig.settle(
+          rig.store.saveWaiting(
+            rig.key,
+            thread: Threads.direct(_who(1).hex),
+            body: 'stored',
+          ),
+        );
+        rig.sync.sendStored(id).then<void>((_) {}, onError: (Object _) {});
+        rig.sync.stop();
+        rig.wait(1);
+        expect(rig.status(id), MessageStatus.waiting);
+        expect(rig.texts, isEmpty);
+      });
+    });
+
+    test('one sent again that moment waits too', () {
+      _run((rig) {
+        final id = rig.send(1, 'one');
+        rig.settle(rig.sync.stopTrying(id));
+        final tries = rig.tries.length;
+        rig.store.whenPending = () async => unawaited(rig.sync.stop());
+        rig.sync.resend(id).then<void>((_) {}, onError: (Object _) {});
+        rig.wait(1);
+        expect(rig.status(id), MessageStatus.waiting);
+        expect(rig.tries.length, tries);
+      });
+    });
+  });
+
+  group('what nobody wrote', () {
+    int auto(_Rig rig, String text, {Duration? usefulFor}) => rig.settle(
+      rig.sync.sendDirect(
+        _who(1),
+        text,
+        now: _now,
+        automatic: true,
+        usefulFor: usefulFor,
+      ),
+    );
+
+    test('is taken back while it waits for its turn', () {
+      _run((rig) {
+        rig.send(1, 'one');
+        final bot = auto(rig, 'from a bot');
+        final mine = rig.send(1, 'mine');
+        rig.settle(rig.sync.dropAutomatic());
+        expect(rig.sync.queued, {mine});
+        expect(rig.status(bot), MessageStatus.failed);
+        rig.confirm('one');
+        rig.wait(300);
+        expect(rig.texts, isNot(contains('from a bot')));
+        expect(rig.texts, contains('mine'));
+      });
+    });
+
+    test('does not go out once it is no use any more', () {
+      _run((rig) {
+        rig.send(1, 'one');
+        final bot = auto(
+          rig,
+          'from a bot',
+          usefulFor: const Duration(seconds: 2),
+        );
+        rig.wait(3);
+        expect(rig.status(bot), MessageStatus.failed);
+        rig.confirm('one');
+        rig.wait(300);
+        expect(rig.texts, isNot(contains('from a bot')));
+      });
+    });
+
+    test('goes out in time, and is then tried as usual', () {
+      _run((rig) {
+        rig.send(1, 'one');
+        final bot = auto(
+          rig,
+          'from a bot',
+          usefulFor: const Duration(seconds: 2),
+        );
+        rig.confirm('one');
+        rig.wait(3);
+        expect(rig.status(bot), MessageStatus.sent);
+        rig.confirm('from a bot');
+        expect(rig.status(bot), MessageStatus.delivered);
       });
     });
   });

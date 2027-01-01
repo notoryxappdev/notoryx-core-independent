@@ -4735,5 +4735,7 @@
   "msndReadContacts": "Odczytaj kontakty z radia ponownie",
   "msndContactsRead": "Kontakty odczytane z radia: {count}",
   "msndContactsNotRead": "Radio nie przesłało kontaktów. Nic nie zmieniono.",
-  "msndNoInternet": "Teraz nie ma internetu. Połączy się samo, gdy wróci."
+  "msndNoInternet": "Teraz nie ma internetu. Połączy się samo, gdy wróci.",
+  "msndWaitsChannel": "Czeka, aż radio powie, jaki to kanał",
+  "msndWaitsChannelDetail": "Od połączenia radio nie powiedziało, jaki kanał jest w tym miejscu. Wysłane teraz mogłoby trafić do innych osób. Pójdzie samo, gdy radio odpowie."
 }

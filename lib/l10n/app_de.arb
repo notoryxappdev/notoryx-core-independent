@@ -4735,5 +4735,7 @@
   "msndReadContacts": "Kontakte neu vom Funkgerät lesen",
   "msndContactsRead": "Vom Funkgerät gelesene Kontakte: {count}",
   "msndContactsNotRead": "Das Funkgerät hat seine Kontakte nicht geschickt. Es wurde nichts geändert.",
-  "msndNoInternet": "Gerade kein Internet. Die Verbindung kommt von selbst, sobald es wieder da ist."
+  "msndNoInternet": "Gerade kein Internet. Die Verbindung kommt von selbst, sobald es wieder da ist.",
+  "msndWaitsChannel": "Wartet, bis das Funkgerät sagt, welcher Kanal das ist",
+  "msndWaitsChannelDetail": "Seit es verbunden ist, hat das Funkgerät nicht gesagt, welcher Kanal an diesem Platz ist. Jetzt gesendet, könnte das andere Leute erreichen. Es geht von selbst raus, sobald das Funkgerät geantwortet hat."
 }

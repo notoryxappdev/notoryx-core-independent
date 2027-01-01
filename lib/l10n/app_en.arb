@@ -7381,5 +7381,7 @@
   "msndContactsRead": "Contacts read from the radio: {count}",
   "@msndContactsRead": {"placeholders": {"count": {"type": "int"}}},
   "msndContactsNotRead": "The radio didn’t send its contacts. Nothing was changed.",
-  "msndNoInternet": "No internet right now. It connects by itself when there is."
+  "msndNoInternet": "No internet right now. It connects by itself when there is.",
+  "msndWaitsChannel": "Waiting for the radio to say which channel this is",
+  "msndWaitsChannelDetail": "Since it connected, the radio hasn’t said which channel is in this place. Sent now, this could reach other people. It goes out by itself once the radio has answered."
 }

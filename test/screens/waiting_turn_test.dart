@@ -113,4 +113,32 @@ void main() {
     expect(report.headline, 'Waiting for its turn');
     expect(report.details.single, contains('one after another'));
   });
+
+  testWidgets('a post says that it waits for the radio to name its channel', (
+    tester,
+  ) async {
+    final app = await ConnectedApp.open(
+      tester,
+      home: (_) => ConversationScreen(
+        thread: Threads.channel(1),
+        title: '#trail',
+        isChannel: true,
+      ),
+      before: (app) => app.store.saveWaiting(
+        app.radioKey,
+        thread: Threads.channel(1),
+        body: 'hello there',
+      ),
+      overrides: [
+        unreadSlotsProvider.overrideWith((_) => Stream.value({1})),
+      ],
+    );
+    final waits = find.textContaining('Waiting for the radio to say which');
+    expect(waits, findsOneWidget);
+    await tester.longPress(find.text('hello there'));
+    await app.settle();
+    await app.tap(find.text('Delivery details'));
+    expect(find.textContaining('could reach other people'), findsOneWidget);
+    await app.close();
+  });
 }

@@ -134,6 +134,7 @@ Future<List<String>> sayOn(
                   text,
                   signed: signed,
                   compress: false,
+                  safety: true,
                 )
               : sync.sendDirect(
                   PublicKey.fromHex(id),

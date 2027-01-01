@@ -719,12 +719,19 @@ class ScriptedRadio {
     return [okFrame()];
   }
 
+  /// The newest time of change of any contact, as a real radio says it.
+  int get newestContact => contacts.fold(0, (most, c) {
+    final changed = ByteData.sublistView(Uint8List.fromList(c))
+        .getUint32(c.length - 4, Endian.little);
+    return changed > most ? changed : most;
+  });
+
   List<List<int>> _contacts(List<int> frame) {
     getContactsSince.add(frame.length >= 5 ? frame[1] : null);
     return [
       [ResponseCode.contactsStart, ...u32(contacts.length)],
       ...contacts,
-      [ResponseCode.endOfContacts, ...u32(contacts.length * 10)],
+      [ResponseCode.endOfContacts, ...u32(newestContact)],
     ];
   }
 }
