@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/message_filters.dart';
+import '../app/place_post.dart';
 import '../app/safety.dart';
 import '../l10n/l10n.dart';
 import '../theme/core_palette.dart';
@@ -211,7 +212,7 @@ class _TrialCard extends StatelessWidget {
                       text: '${m.senderName ?? l10n.someone}\n',
                       style: quiet,
                     ),
-                    TextSpan(text: m.body),
+                    TextSpan(text: placeWords(m.body) ?? m.body),
                   ],
                 ),
                 maxLines: 3,
