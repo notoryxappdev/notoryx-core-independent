@@ -415,7 +415,7 @@ void main() {
     testWidgets('nothing is forwarded to another chat that keeps a limit', (
       tester,
     ) async {
-      final app = await limited(tester);
+      final app = await limited(tester, texts: ['hi']);
       final container = ProviderScope.containerOf(
         tester.element(find.byType(ConversationScreen)),
       );
