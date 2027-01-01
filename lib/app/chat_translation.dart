@@ -23,6 +23,7 @@ import 'cover_mode.dart';
 import 'gifs.dart';
 import 'kept_text.dart';
 import 'language.dart';
+import 'place_post.dart';
 import 'reactions.dart';
 import 'short_letters.dart';
 import 'team_tracking.dart' show parseTeamPost;
@@ -212,12 +213,13 @@ final _unspaced = RegExp(
 final _number = RegExp(r'\d+(?:[.,:]\d+)*');
 
 /// Whether [body] is something other than words: a reaction, GIF, photo,
-/// team position or bot command.
+/// shared place, team position or bot command.
 bool _isNoText(String body) =>
     parseReaction(body) != null ||
     gifIdIn(body) != null ||
     anyPhotoIdIn(body) != null ||
     parseTeamPost(body) != null ||
+    parsePlacePost(body) != null ||
     body.trimLeft().startsWith('!');
 
 String _words(String text) => [

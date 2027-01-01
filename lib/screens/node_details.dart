@@ -111,6 +111,8 @@ Future<void> showNodeDetails(
   NodeSummary node, {
   LatLng? from,
   bool fromTheirChat = false,
+  String? note,
+  String? guessed,
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
@@ -186,6 +188,11 @@ Future<void> showNodeDetails(
                       ? Icon(Icons.star, semanticLabel: l10n.favourite2)
                       : null,
                 ),
+                if (note != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(note),
+                  ),
                 if (node.isContact && radioKey != null)
                   LookalikeNote(radioKey: radioKey, publicKey: node.publicKey),
                 _Row(
@@ -205,7 +212,7 @@ Future<void> showNodeDetails(
                 _Row(
                   context.l10n.positionLabel,
                   position == null
-                      ? context.l10n.notShared
+                      ? guessed ?? context.l10n.notShared
                       : positionTextFor(sheetRef, position),
                   icon: Icons.navigation_outlined,
                   iconLabel: l10n.compassButton,

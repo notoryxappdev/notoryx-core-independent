@@ -37,6 +37,7 @@ import 'app/updates.dart';
 import 'app/zone_alerts.dart';
 import 'app/mesh_alerts.dart';
 import 'app/node_cleanup.dart';
+import 'app/guessed_places.dart' show nearestHopRecorderProvider;
 import 'app/node_journal.dart';
 import 'app/message_paths.dart';
 import 'app/path_graph.dart';
@@ -234,6 +235,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(messagePathRecorderProvider, (_, _) {});
     ref.listen(routeHistoryRecorderProvider, (_, _) {});
     ref.listen(journalRecorderProvider, (_, _) {});
+    ref.listen(nearestHopRecorderProvider, (_, _) {});
     ref.listen(zoneWatcherProvider, (_, _) {});
     ref.listen(telemetryAlertWatcherProvider, (_, _) {});
     ref.listen(batteryWatchProvider, (_, _) {});

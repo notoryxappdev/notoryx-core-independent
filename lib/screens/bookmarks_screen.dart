@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/bookmarks.dart';
 import '../app/connection.dart';
+import '../app/place_post.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../theme/core_palette.dart';
@@ -187,7 +188,10 @@ class _BookmarkCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: Gap.xs),
-              Text(bookmark.body, style: TextStyle(color: p.ink, fontSize: 15)),
+              Text(
+                placeWords(bookmark.body) ?? bookmark.body,
+                style: TextStyle(color: p.ink, fontSize: 15),
+              ),
               SizedBox(
                 width: double.infinity,
                 child: OverflowBar(

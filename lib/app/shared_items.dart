@@ -5,6 +5,7 @@ library;
 import 'package:latlong2/latlong.dart';
 
 import 'mesh_links.dart';
+import 'place_post.dart';
 
 /// The text that shares position [p].
 String positionText(LatLng p) =>
@@ -17,12 +18,13 @@ final _coordinates = RegExp(
 /// The first position in [body], such as a shared 📍 or the position in an
 /// SOS or check-in. Null when there is none or it's out of range.
 LatLng? sharedPosition(String body) {
+  if (parsePlacePost(body) case final place?) return place.at;
   final m = _coordinates.firstMatch(body);
   if (m == null) return null;
   final lat = double.parse(m.group(1)!);
   final lon = double.parse(m.group(2)!);
-  if (lat.abs() > 90 || lon.abs() > 180) return null;
-  return LatLng(lat, lon);
+  final at = LatLng(lat, lon);
+  return realPlace(at) ? at : null;
 }
 
 /// [body] with [word] in place of every position in it.

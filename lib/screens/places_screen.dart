@@ -6,20 +6,19 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
-import '../app/area_messages.dart';
-import '../app/chat_send.dart';
 import '../app/connection.dart';
+import '../app/cover_mode.dart';
+import '../app/demo_mode.dart';
 import '../app/places.dart';
 import '../app/places_io.dart';
 import '../app/position.dart';
-import '../app/shared_items.dart';
 import '../app/track_log.dart' show trackFileSaverProvider;
-import '../data/data.dart';
 import '../l10n/l10n.dart';
-import '../radio/radio.dart';
 import 'coordinates_view.dart';
 import 'map_tab.dart' show mapTilesProvider;
 import 'position_map_screen.dart';
+import 'send_place.dart';
+import 'zone_alerts_screen.dart' show addZoneAt;
 
 /// How each file kind is named in menus. These are the standards' own
 /// names, the same in every language.
@@ -365,48 +364,14 @@ class _WaypointSheet extends ConsumerWidget {
   }
 
   Future<void> _send(BuildContext context, WidgetRef ref) async {
-    final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
-    final l10n = context.l10n;
-    final store = ref.read(storeProvider);
-    final radioKey = ref.read(radioKeyProvider);
-    if (radioKey == null) return;
-    final channels = await store.channels(radioKey);
-    final contacts = await store.contacts(radioKey);
-    if (!context.mounted) return;
-    final picked = await showModalBottomSheet<(String, String)>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => _ChatPicker(channels: channels, contacts: contacts),
+    await sendPlace(
+      context,
+      ref,
+      at: waypoint.at,
+      name: waypoint.name,
+      onSending: navigator.pop,
     );
-    if (picked == null || !context.mounted) return;
-    final state = ref.read(connectionProvider);
-    navigator.pop();
-    final (thread, title) = picked;
-    if (ref.read(chatLimitedProvider(thread))) {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.areaCantLimit)));
-      return;
-    }
-    // The place goes as the same 📍 text a shared position does, so every
-    // app reads it, with the name after it.
-    final text = '${positionText(waypoint.at)} ${waypoint.name}';
-    String said;
-    try {
-      if (state is Connected) {
-        await sendToThread(state, store, thread, text, waitIfGone: true);
-        said = l10n.placesSentTo(title);
-      } else {
-        await store.saveWaiting(radioKey, thread: thread, body: text);
-        said = l10n.goesOutWhenBack;
-      }
-    } on RadioAway {
-      said = l10n.netWaitsForHome;
-    } on RadioDisconnected {
-      said = l10n.goesOutWhenBack;
-    } on RadioRequestException {
-      said = l10n.theRadioCouldNotSendIt;
-    }
-    messenger.showSnackBar(SnackBar(content: Text(said)));
   }
 
   Future<void> _export(BuildContext context, WidgetRef ref) async {
@@ -500,6 +465,21 @@ class _WaypointSheet extends ConsumerWidget {
               enabled: hasRadio,
               onTap: () => _send(context, ref),
             ),
+            if (!ref.watch(coverModeProvider) && !ref.watch(demoModeProvider))
+              ListTile(
+                key: const ValueKey('waypoint-zone'),
+                leading: const Icon(Icons.radar),
+                title: Text(l10n.gmapAlert),
+                onTap: () async {
+                  final added = await addZoneAt(
+                    context,
+                    ref,
+                    at: waypoint.at,
+                    name: waypoint.name,
+                  );
+                  if (added && context.mounted) Navigator.pop(context);
+                },
+              ),
             ListTile(
               key: const ValueKey('waypoint-export'),
               leading: const Icon(Icons.save_alt),
@@ -527,40 +507,6 @@ class _WaypointSheet extends ConsumerWidget {
       ),
     );
   }
-}
-
-/// Picks the channel or person a place is sent to.
-class _ChatPicker extends StatelessWidget {
-  const _ChatPicker({required this.channels, required this.contacts});
-
-  final List<Channel> channels;
-  final List<Contact> contacts;
-
-  @override
-  Widget build(BuildContext context) => SafeArea(
-    child: ListView(
-      shrinkWrap: true,
-      children: [
-        ListTile(title: Text(context.l10n.placesSendToChat)),
-        for (final c in channels)
-          if (c.name.isNotEmpty)
-            ListTile(
-              leading: const Icon(Icons.tag),
-              title: Text(c.name),
-              onTap: () =>
-                  Navigator.pop(context, (Threads.channel(c.slot), c.name)),
-            ),
-        for (final c in contacts)
-          if (c.type == NodeType.chat.value)
-            ListTile(
-              leading: const Icon(Icons.person_outline),
-              title: Text(c.name),
-              onTap: () =>
-                  Navigator.pop(context, (Threads.direct(c.publicKey), c.name)),
-            ),
-      ],
-    ),
-  );
 }
 
 /// One route and everything that can be done with it.

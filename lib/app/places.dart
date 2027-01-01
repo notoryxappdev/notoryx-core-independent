@@ -11,6 +11,7 @@ import 'package:latlong2/latlong.dart';
 import '../data/data.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
+import 'place_post.dart';
 import 'range_rings.dart' show metresBetween;
 
 /// The most waypoints kept.
@@ -456,9 +457,21 @@ final _coordinatesInBody = RegExp(
   r'(?:📍)?\s*-?\d{1,2}\.\d{3,},\s?-?\d{1,3}\.\d{3,}',
 );
 
+/// What a map showing the position in [body] is headed: the name of a shared
+/// place, or who [sent] it.
+String sharedPlaceLabel(String body, String sent) {
+  final place = parsePlacePost(body);
+  return place == null || place.tracked || place.label.isEmpty
+      ? sent
+      : place.label;
+}
+
 /// A name for the place shared in a chat message [body]: the words sent
 /// with the position, or [fallback] when it came on its own.
 String sharedPlaceName(String body, String fallback) {
+  if (parsePlacePost(body) case final place?) {
+    return place.label.isEmpty ? fallback : place.label;
+  }
   final words = body
       .replaceFirst(_coordinatesInBody, ' ')
       .replaceAll(RegExp(r'\s+'), ' ')

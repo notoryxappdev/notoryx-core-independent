@@ -35,7 +35,8 @@ import '../app/notifications.dart';
 import '../app/link_preview.dart';
 import '../app/mesh_links.dart';
 import '../app/open_at_new.dart';
-import '../app/places.dart' show sharedPlaceName;
+import '../app/place_post.dart';
+import '../app/places.dart' show sharedPlaceLabel, sharedPlaceName;
 import '../app/position.dart';
 import '../app/radios.dart';
 import '../app/read_aloud.dart';
@@ -77,6 +78,7 @@ import 'manage_actions.dart';
 import 'open_check_in_label.dart';
 import 'passed_on_view.dart';
 import 'places_screen.dart' show saveSharedPlace;
+import 'place_line.dart';
 import 'position_map_screen.dart';
 import 'quick_messages_screen.dart';
 import 'radios_screen.dart' show ContinueElsewhereButton;
@@ -846,7 +848,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         ? message.body
         : forwardText(
             sender,
-            message.body,
+            placeWrittenOut(message.body),
             bytes: thread.startsWith('c:')
                 ? MeshSync.channelTextRoom(ref.read(radioNameProvider) ?? '')
                 : maxDirectTextBytes,
@@ -1795,7 +1797,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                                     MaterialPageRoute<void>(
                                       builder: (_) => PositionMapScreen(
                                         position: p,
-                                        label: senderOf(message),
+                                        label: sharedPlaceLabel(
+                                          message.body,
+                                          senderOf(message),
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -1888,7 +1893,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
             if (_replyTo case final reply? when canWrite)
               _ReplyBanner(
                 name: reply.name,
-                body: reply.message.body,
+                body: previewText(reply.message.body),
                 onCancel: () => setState(() => _replyTo = null),
               ),
             if (widget.isChannel && _areaShownOn(connection))
@@ -2124,6 +2129,8 @@ class _Bubble extends StatelessWidget {
                           GifView(id: id)
                         else if (parseTeamPost(body) != null)
                           TeamPositionLine(body: body)
+                        else if (parsePlacePost(body) case final place?)
+                          PlaceLine(place)
                         else
                           LinkedText(body),
                         EmergencyLabel(message.body, mine: mine),

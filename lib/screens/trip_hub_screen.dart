@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
 import '../app/cover_mode.dart';
+import '../app/place_post.dart' show placeWords;
 import '../app/safety.dart';
 import '../app/trip.dart';
 import '../app/trip_ruok.dart';
@@ -533,7 +534,7 @@ class _RosterRow extends ConsumerWidget {
             if (!person.onRadio) Text(l10n.tripNotOnRadio),
             if (last != null)
               Text(
-                l10n.tripLastMessage(last.body),
+                l10n.tripLastMessage(placeWords(last.body) ?? last.body),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),

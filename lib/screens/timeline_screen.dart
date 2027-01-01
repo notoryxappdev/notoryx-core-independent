@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
 import '../app/cover_mode.dart';
+import '../app/place_post.dart';
 import '../app/safety.dart';
 import '../app/timeline.dart';
 import '../l10n/l10n.dart';
@@ -215,7 +216,7 @@ class _EventTile extends StatelessWidget {
           outgoing
               ? l10n.timelineYouSent(chat)
               : l10n.timelineReceived(sender ?? chat, chat),
-          body,
+          placeWords(body) ?? body,
           () => Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) => ConversationScreen(
