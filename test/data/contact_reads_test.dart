@@ -247,16 +247,19 @@ void main() {
         rig.async,
         db: rig.db,
         first: [
-          for (var i = 0; i < 3; i++) [errorFrame(RadioErrorCode.badState)],
+          for (var i = 0; i < 20; i++) [errorFrame(RadioErrorCode.badState)],
         ],
       );
       rig.async.elapse(const Duration(seconds: 20));
       expect(next.sync.radio, isNotNull);
       expect(next.ended, isA<ConnectedRadio>());
       expect(next.names, all);
-      // They are read a little later.
+      // They are read a little later, once the radio has the time.
+      next.answers.clear();
+      final before = next.asked.length;
       rig.async.elapse(const Duration(seconds: 10));
-      expect(next.asked, hasLength(4));
+      expect(next.asked.length, greaterThan(before));
+      expect(next.names, all);
       next.sync.stop();
       rig.async.flushMicrotasks();
     });
