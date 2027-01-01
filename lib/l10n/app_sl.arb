@@ -4225,5 +4225,14 @@
   "grepRouteOld": "Po tej poti ni prišlo nič že {days} dni ali več.",
   "grepRouteFailing": "Večina sporočil po tej poti ni prispela.",
   "grepRouteNew": "Poišči novo pot",
-  "grepRouteKeep": "Obdrži"
+  "grepRouteKeep": "Obdrži",
+  "grepPingHint": "Zaporedni poskusi: {count}, en skok: čas in signal v obe smeri",
+  "grepPingLost": "Ni odgovora",
+  "grepPingLostOf": "Izgubljeni: {lost} od {sent}.",
+  "grepPingTimes": "Povprečje {average}, najpočasnejši {slowest}.",
+  "grepPingWhy": "Izgubljen poskus je lahko tudi posledica šuma ali zasedenega repetitorja.",
+  "grepPingShort": "Odgovarja samo na svoj kratki naslov, ki ga ima lahko tudi drug repetitor.",
+  "grepPingSos": "Ne zdaj, dokler poteka SOS.",
+  "grepPingBusy": "Radio je zaseden z nečim drugim. Poskusite čez trenutek.",
+  "grepPingRest": "Največ enkrat na {seconds} sekund, da eter ostane prost."
 }

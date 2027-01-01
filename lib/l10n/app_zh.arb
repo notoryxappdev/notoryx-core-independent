@@ -4225,5 +4225,14 @@
   "grepRouteOld": "这条路由已有 {days} 天或更久没有任何消息。",
   "grepRouteFailing": "走这条路由的消息大多没有送达。",
   "grepRouteNew": "寻找新路由",
-  "grepRouteKeep": "保留"
+  "grepRouteKeep": "保留",
+  "grepPingHint": "连续试 {count} 次，一跳：用时和双向信号",
+  "grepPingLost": "没有回应",
+  "grepPingLostOf": "{sent} 次中丢失 {lost} 次。",
+  "grepPingTimes": "平均 {average}，最慢 {slowest}。",
+  "grepPingWhy": "丢失也可能是因为噪声或中继器正忙。",
+  "grepPingShort": "它只回应短地址，而别的中继器也可能有相同的短地址。",
+  "grepPingSos": "正在进行 SOS，现在不行。",
+  "grepPingBusy": "电台正忙于其他事情，请稍后再试。",
+  "grepPingRest": "最多每 {seconds} 秒一次，以免占用信道。"
 }

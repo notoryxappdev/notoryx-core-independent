@@ -4225,5 +4225,14 @@
   "grepRouteOld": "Inget har kommit längs den här rutten på {days} dagar eller mer.",
   "grepRouteFailing": "De flesta meddelanden längs den här rutten kom inte fram.",
   "grepRouteNew": "Hitta en ny rutt",
-  "grepRouteKeep": "Behåll"
+  "grepRouteKeep": "Behåll",
+  "grepPingHint": "{count} försök i rad, ett hopp: tid och signal åt båda hållen",
+  "grepPingLost": "Inget svar",
+  "grepPingLostOf": "{lost} av {sent} gick förlorade.",
+  "grepPingTimes": "I snitt {average}, långsammast {slowest}.",
+  "grepPingWhy": "Ett förlorat försök kan också bero på störningar eller en upptagen repeater.",
+  "grepPingShort": "Den svarar bara på sin korta adress, och den kan en annan repeater också ha.",
+  "grepPingSos": "Inte nu, medan ett SOS pågår.",
+  "grepPingBusy": "Radion är upptagen med annat. Försök igen om en stund.",
+  "grepPingRest": "Högst en gång per {seconds} sekunder, så att etern hålls fri."
 }

@@ -4225,5 +4225,14 @@
   "grepRouteOld": "この経路では{days}日以上、何も届いていません。",
   "grepRouteFailing": "この経路のメッセージの大半は届きませんでした。",
   "grepRouteNew": "新しい経路を探す",
-  "grepRouteKeep": "このまま使う"
+  "grepRouteKeep": "このまま使う",
+  "grepPingHint": "1ホップを続けて{count}回試し、時間と双方向の信号を測ります",
+  "grepPingLost": "応答なし",
+  "grepPingLostOf": "{sent}回中{lost}回失敗。",
+  "grepPingTimes": "平均{average}、最も遅いもので{slowest}。",
+  "grepPingWhy": "失敗は、雑音や中継局の混雑が原因のこともあります。",
+  "grepPingShort": "短いアドレスにだけ応答します。ほかの中継局が同じアドレスを持つこともあります。",
+  "grepPingSos": "SOSの実行中はできません。",
+  "grepPingBusy": "無線機は別の作業中です。少し待ってからもう一度お試しください。",
+  "grepPingRest": "電波を空けておくため、{seconds}秒に1回までです。"
 }

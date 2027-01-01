@@ -4225,5 +4225,14 @@
   "grepRouteOld": "Auf dieser Route kam seit {days} Tagen oder länger nichts an.",
   "grepRouteFailing": "Die meisten Nachrichten auf dieser Route kamen nicht an.",
   "grepRouteNew": "Neue Route suchen",
-  "grepRouteKeep": "Behalten"
+  "grepRouteKeep": "Behalten",
+  "grepPingHint": "{count} Versuche nacheinander, ein Sprung: Zeit und Signal in beide Richtungen",
+  "grepPingLost": "Keine Antwort",
+  "grepPingLostOf": "{lost} von {sent} verloren.",
+  "grepPingTimes": "Im Schnitt {average}, am langsamsten {slowest}.",
+  "grepPingWhy": "Ein verlorener Versuch kann auch an Störungen oder einem beschäftigten Repeater liegen.",
+  "grepPingShort": "Er antwortet nur auf seine kurze Adresse, und die kann ein anderer Repeater auch haben.",
+  "grepPingSos": "Nicht jetzt, solange ein SOS läuft.",
+  "grepPingBusy": "Das Funkgerät ist gerade beschäftigt. Versuch es gleich noch einmal.",
+  "grepPingRest": "Höchstens alle {seconds} Sekunden, damit der Funkkanal frei bleibt."
 }

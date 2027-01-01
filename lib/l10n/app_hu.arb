@@ -4225,5 +4225,14 @@
   "grepRouteOld": "Ezen az útvonalon legalább {days} napja nem jött semmi.",
   "grepRouteFailing": "A legtöbb üzenet ezen az útvonalon nem jutott át.",
   "grepRouteNew": "Új útvonal keresése",
-  "grepRouteKeep": "Megtartás"
+  "grepRouteKeep": "Megtartás",
+  "grepPingHint": "{count} próba egymás után, egy ugrás: idő és jel mindkét irányban",
+  "grepPingLost": "Nincs válasz",
+  "grepPingLostOf": "{sent} közül {lost} elveszett.",
+  "grepPingTimes": "Átlag {average}, a leglassabb {slowest}.",
+  "grepPingWhy": "Az elveszett próbát zaj vagy elfoglalt átjátszó is okozhatja.",
+  "grepPingShort": "Csak a rövid címére válaszol, és az más átjátszónak is lehet.",
+  "grepPingSos": "Most nem, amíg SOS van folyamatban.",
+  "grepPingBusy": "A rádió mással van elfoglalva. Próbáld újra kicsit később.",
+  "grepPingRest": "Legfeljebb {seconds} másodpercenként egyszer, hogy szabad maradjon a csatorna."
 }

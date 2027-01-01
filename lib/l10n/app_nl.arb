@@ -4225,5 +4225,14 @@
   "grepRouteOld": "Via deze route kwam al {days} dagen of langer niets binnen.",
   "grepRouteFailing": "De meeste berichten via deze route kwamen niet aan.",
   "grepRouteNew": "Nieuwe route zoeken",
-  "grepRouteKeep": "Houden"
+  "grepRouteKeep": "Houden",
+  "grepPingHint": "{count} pogingen achter elkaar, één sprong: tijd en signaal in beide richtingen",
+  "grepPingLost": "Geen antwoord",
+  "grepPingLostOf": "{lost} van {sent} verloren.",
+  "grepPingTimes": "Gemiddeld {average}, traagste {slowest}.",
+  "grepPingWhy": "Een verloren poging kan ook door ruis of een drukke repeater komen.",
+  "grepPingShort": "Hij antwoordt alleen op zijn korte adres, en dat kan een andere repeater ook hebben.",
+  "grepPingSos": "Niet nu, zolang er een SOS loopt.",
+  "grepPingBusy": "De radio is met iets anders bezig. Probeer het zo nog eens.",
+  "grepPingRest": "Hoogstens eens per {seconds} seconden, zodat de ether vrij blijft."
 }

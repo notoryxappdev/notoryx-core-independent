@@ -17,6 +17,7 @@ import 'key_loss_guard.dart';
 import 'node_avatar.dart';
 import 'node_details.dart';
 import 'path_filter_sheet.dart';
+import 'ping_card.dart';
 import 'repeater_settings_screen.dart';
 import 'repeater_login_card.dart';
 import 'repeater_report_card.dart';

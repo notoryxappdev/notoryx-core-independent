@@ -4225,5 +4225,14 @@
   "grepRouteOld": "Nada chega por esta rota há {days} dias ou mais.",
   "grepRouteFailing": "A maioria das mensagens por esta rota não chegou.",
   "grepRouteNew": "Procurar outra rota",
-  "grepRouteKeep": "Manter"
+  "grepRouteKeep": "Manter",
+  "grepPingHint": "{count} tentativas seguidas, um salto: tempo e sinal nos dois sentidos",
+  "grepPingLost": "Sem resposta",
+  "grepPingLostOf": "{lost} de {sent} perdidos.",
+  "grepPingTimes": "Média {average}, o mais lento {slowest}.",
+  "grepPingWhy": "Uma tentativa perdida também pode vir de ruído ou de um repetidor ocupado.",
+  "grepPingShort": "Ele só responde ao endereço curto, que outro repetidor também pode ter.",
+  "grepPingSos": "Agora não, enquanto houver um SOS em andamento.",
+  "grepPingBusy": "O rádio está ocupado com outra coisa. Tente de novo daqui a pouco.",
+  "grepPingRest": "No máximo uma vez a cada {seconds} segundos, para deixar o canal livre."
 }

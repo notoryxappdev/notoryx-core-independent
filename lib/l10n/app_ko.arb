@@ -4225,5 +4225,14 @@
   "grepRouteOld": "이 경로로 {days}일 이상 아무것도 오지 않았습니다.",
   "grepRouteFailing": "이 경로로 보낸 메시지 대부분이 도착하지 않았습니다.",
   "grepRouteNew": "새 경로 찾기",
-  "grepRouteKeep": "그대로 두기"
+  "grepRouteKeep": "그대로 두기",
+  "grepPingHint": "1홉을 연속 {count}번 시도해 시간과 양방향 신호를 잽니다",
+  "grepPingLost": "응답 없음",
+  "grepPingLostOf": "{sent}번 중 {lost}번 실패.",
+  "grepPingTimes": "평균 {average}, 가장 느린 것 {slowest}.",
+  "grepPingWhy": "실패는 잡음이나 바쁜 중계기 때문일 수도 있습니다.",
+  "grepPingShort": "짧은 주소에만 응답합니다. 다른 중계기도 같은 주소를 가질 수 있습니다.",
+  "grepPingSos": "SOS가 진행되는 동안에는 할 수 없습니다.",
+  "grepPingBusy": "무전기가 다른 일을 하고 있습니다. 잠시 후 다시 시도하세요.",
+  "grepPingRest": "전파를 비워 두기 위해 {seconds}초에 한 번까지만 할 수 있습니다."
 }

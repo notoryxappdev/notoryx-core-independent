@@ -4225,5 +4225,14 @@
   "grepRouteOld": "Tą trasą nic nie przyszło od co najmniej {days} dni.",
   "grepRouteFailing": "Większość wiadomości tą trasą nie dotarła.",
   "grepRouteNew": "Znajdź nową trasę",
-  "grepRouteKeep": "Zostaw"
+  "grepRouteKeep": "Zostaw",
+  "grepPingHint": "{count} próby z rzędu, jeden skok: czas i sygnał w obie strony",
+  "grepPingLost": "Brak odpowiedzi",
+  "grepPingLostOf": "Utracone: {lost} z {sent}.",
+  "grepPingTimes": "Średnio {average}, najwolniej {slowest}.",
+  "grepPingWhy": "Utracona próba może też wynikać z zakłóceń lub zajętego przekaźnika.",
+  "grepPingShort": "Odpowiada tylko na swój krótki adres, a taki sam może mieć inny przekaźnik.",
+  "grepPingSos": "Nie teraz, dopóki trwa SOS.",
+  "grepPingBusy": "Radio zajmuje się czymś innym. Spróbuj za chwilę.",
+  "grepPingRest": "Najwyżej raz na {seconds} sekund, żeby nie zajmować eteru."
 }

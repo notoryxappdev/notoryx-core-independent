@@ -4225,5 +4225,14 @@
   "grepRouteOld": "Touto trasou nič neprišlo už {days} dni alebo dlhšie.",
   "grepRouteFailing": "Väčšina správ touto trasou neprešla.",
   "grepRouteNew": "Nájsť novú trasu",
-  "grepRouteKeep": "Ponechať"
+  "grepRouteKeep": "Ponechať",
+  "grepPingHint": "Pokusy za sebou: {count}, jeden skok: čas a signál oboma smermi",
+  "grepPingLost": "Žiadna odpoveď",
+  "grepPingLostOf": "Stratené: {lost} z {sent}.",
+  "grepPingTimes": "Priemer {average}, najpomalší {slowest}.",
+  "grepPingWhy": "Stratený pokus môže spôsobiť aj rušenie alebo zaneprázdnený opakovač.",
+  "grepPingShort": "Odpovedá len na svoju krátku adresu a tú môže mať aj iný opakovač.",
+  "grepPingSos": "Teraz nie, kým prebieha SOS.",
+  "grepPingBusy": "Rádio je zaneprázdnené niečím iným. Skúste to o chvíľu.",
+  "grepPingRest": "Najviac raz za {seconds} sekúnd, aby éter zostal voľný."
 }

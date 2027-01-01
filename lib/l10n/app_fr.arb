@@ -4225,5 +4225,14 @@
   "grepRouteOld": "Rien n’est passé par cet itinéraire depuis {days} jours ou plus.",
   "grepRouteFailing": "La plupart des messages sur cet itinéraire ne sont pas passés.",
   "grepRouteNew": "Chercher un autre itinéraire",
-  "grepRouteKeep": "Le garder"
+  "grepRouteKeep": "Le garder",
+  "grepPingHint": "{count} essais à la suite, un saut : durée et signal dans les deux sens",
+  "grepPingLost": "Pas de réponse",
+  "grepPingLostOf": "{lost} sur {sent} perdus.",
+  "grepPingTimes": "Moyenne {average}, le plus lent {slowest}.",
+  "grepPingWhy": "Un essai perdu peut aussi venir du bruit ou d’un répéteur occupé.",
+  "grepPingShort": "Il ne répond qu’à son adresse courte, qu’un autre répéteur peut aussi avoir.",
+  "grepPingSos": "Pas maintenant, tant qu’un SOS est en cours.",
+  "grepPingBusy": "La radio est occupée à autre chose. Réessayez dans un instant.",
+  "grepPingRest": "Au plus une fois toutes les {seconds} secondes, pour laisser les ondes libres."
 }

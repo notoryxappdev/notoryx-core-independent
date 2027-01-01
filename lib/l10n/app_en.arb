@@ -6591,5 +6591,18 @@
   "@grepRouteOld": {"placeholders": {"days": {"type": "int"}}},
   "grepRouteFailing": "Most messages along this route didn’t get through.",
   "grepRouteNew": "Find a new route",
-  "grepRouteKeep": "Keep it"
+  "grepRouteKeep": "Keep it",
+  "grepPingHint": "{count} tries in a row, one hop: time and signal both ways",
+  "@grepPingHint": {"placeholders": {"count": {"type": "int"}}},
+  "grepPingLost": "No answer",
+  "grepPingLostOf": "{lost} of {sent} lost.",
+  "@grepPingLostOf": {"placeholders": {"lost": {"type": "int"}, "sent": {"type": "int"}}},
+  "grepPingTimes": "Average {average}, slowest {slowest}.",
+  "@grepPingTimes": {"placeholders": {"average": {"type": "String"}, "slowest": {"type": "String"}}},
+  "grepPingWhy": "A lost try can also come from noise or a busy repeater.",
+  "grepPingShort": "It answers only to its short address, which another repeater can have too.",
+  "grepPingSos": "Not now, while an SOS is going on.",
+  "grepPingBusy": "The radio is busy with something else. Try again in a moment.",
+  "grepPingRest": "At most once every {seconds} seconds, to keep the air free.",
+  "@grepPingRest": {"placeholders": {"seconds": {"type": "int"}}}
 }
