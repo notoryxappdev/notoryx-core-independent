@@ -199,8 +199,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ref.listen(sideChatProvider, (_, chat) {
       if (chat != null && _tab != HomeSection.chats) _show(HomeSection.chats);
     });
-    // With a chat beside the list, neither the bar nor the button may cover
-    // where it is written.
+    // With a chat beside the list, the button mustn't cover where it is
+    // written.
     final sideBySide = _tab == HomeSection.chats && chatsSideBySide(context);
     final connection = ref.watch(connectionProvider);
     final onHome = _tab == HomeSection.home;
@@ -210,7 +210,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       child: Scaffold(
         // The bar floats over the lists. The map keeps clear of it, since
         // its own buttons sit along the bottom.
-        extendBody: _tab != HomeSection.map && !sideBySide,
+        extendBody: _tab != HomeSection.map,
         appBar: appBar,
         body: SafeArea(
           top: appBar == null,
