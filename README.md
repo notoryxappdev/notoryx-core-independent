@@ -33,7 +33,10 @@ from scratch for this repository, part of the NOTORYX family. MIT licensed.
 
 ## Status
 
-Test builds are out; the latest is **0.1.0 test 58** (25 December 2026). Test 58 adds
+Test builds are out on the releases page. **Test 59** is the biggest one so far: a new
+look with five tabs, safety tools, trips and teams, repeater care, coverage and route
+tools, automation, several radios at once, and many chat extras. Its features are listed in
+[docs/core-parity.md](docs/core-parity.md). Test 58 added
 **frequency hopping** settings for radios whose firmware supports it and loads chats in
 pages. Test 57 shows which
 saved radio is which when two share a name, and fixes the QR scanner's messages. Test 56 added
