@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/area_messages.dart';
 import 'package:notoryx_core/app/connection.dart';
+import 'package:notoryx_core/app/units.dart' show phoneRegionProvider;
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/radio/radio.dart';
 import 'package:notoryx_core/screens/area_messages_screen.dart';
@@ -262,6 +263,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
+          phoneRegionProvider.overrideWithValue(const Locale('de', 'DE')),
           areaSupportProvider.overrideWith(
             (ref) async => AreaSupport.unsupported,
           ),
