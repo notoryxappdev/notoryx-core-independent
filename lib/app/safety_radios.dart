@@ -10,6 +10,7 @@ import '../data/data.dart';
 import '../radio/radio.dart';
 import 'connection.dart';
 import 'post_signing.dart';
+import 'quiet_call.dart';
 import 'radios.dart';
 import 'safety.dart';
 import 'safety_chats.dart';
@@ -61,12 +62,14 @@ const ReachedElsewhere nobodyElsewhere = (count: 0, threads: {});
 /// throws: the radio in use matters more.
 ///
 /// An SOS is noted for each radio it is tried on, with [isSos], as the same
-/// people have to hear when it is over. That waits for [noteAfter].
+/// people have to hear when it is over. That waits for [noteAfter]. Without
+/// [repeats] they get no later round of it.
 Future<ReachedElsewhere> callOnOthers(
   Ref ref,
   String text,
   List<String> recipients, {
   bool isSos = false,
+  bool repeats = true,
   Future<void>? noteAfter,
 }) async {
   final others = [
@@ -95,7 +98,7 @@ Future<ReachedElsewhere> callOnOthers(
       if (threads.isEmpty) return const [];
       if (isSos) {
         await noteAfter;
-        await noteSosCarrier(ref, radio.key, threads.keys);
+        await noteSosCarrier(ref, radio.key, threads.keys, repeats: repeats);
       }
       final missed = await sayOn(
         ref,
@@ -228,7 +231,8 @@ Future<Map<String, List<String>>> sayOnRadios(
 }
 
 /// Setting that holds which radios sent the SOS going on now, and to which
-/// of their chats, as JSON by the radio's key.
+/// of their chats, as JSON by the radio's key. Those who only have to hear
+/// that it is over are under the key with a plus behind it.
 const sosCarriersSetting = 'mradio_sos_radios';
 
 Map<String, List<String>> _decodeCarriers(String? raw) {
@@ -243,35 +247,44 @@ Map<String, List<String>> _decodeCarriers(String? raw) {
   }
 }
 
-/// Which radios sent the SOS going on now, and to which of their chats.
-Future<Map<String, List<String>>> sosCarriers(Ref ref) async {
+/// Which radios sent the SOS going on now, and to which of their chats: all
+/// who have to hear that it is over, or only those who get its [rounds].
+Future<Map<String, List<String>>> sosCarriers(
+  Ref ref, {
+  bool rounds = false,
+}) async {
   try {
-    return _decodeCarriers(
+    final all = _decodeCarriers(
       await ref.read(storeProvider).setting(sosCarriersSetting),
     );
+    return {
+      for (final key in {for (final k in all.keys) k.replaceAll('+', '')})
+        if (!rounds || all.containsKey(key))
+          key: eachOnce([...?all[key], if (!rounds) ...?all['$key+']]),
+    };
   } on Object catch (e) {
     ref.read(connectionLogProvider).add('SOS radios: $e');
     return {};
   }
 }
 
-/// Remembers that the radio [radioKey] sends the SOS to its chats [threads].
-/// Never throws, as the SOS itself matters more.
+/// Remembers that the radio [radioKey] sends the SOS to its chats [threads],
+/// or without [repeats] only that they have to hear when it is over. Never throws, as the SOS itself matters more.
 Future<void> noteSosCarrier(
   Ref ref,
   String radioKey,
-  Iterable<String> threads,
-) async {
+  Iterable<String> threads, {
+  bool repeats = true,
+}) async {
+  final at = repeats ? radioKey : '$radioKey+';
   if (threads.isEmpty || !ref.mounted) return;
   final log = ref.read(connectionLogProvider);
   try {
     await ref.read(storeProvider).changeSetting(sosCarriersSetting, (raw) {
       final all = _decodeCarriers(raw);
-      if (all.length >= _maxTargets && !all.containsKey(radioKey)) return raw;
-      final known = all[radioKey] ?? const <String>[];
-      all[radioKey] = eachOnce([...known, ...threads])
-          .take(_maxTargets)
-          .toList();
+      if (all.length >= _maxTargets * 2 && !all.containsKey(at)) return raw;
+      final known = all[at] ?? const <String>[];
+      all[at] = eachOnce([...known, ...threads]).take(_maxTargets).toList();
       return jsonEncode(all);
     });
   } on Object catch (e) {
@@ -374,20 +387,49 @@ Future<void> keepSafetyTarget(Ref ref, MovedTarget moved) async {
   await ref.read(safetyProvider.notifier).keepTarget();
 }
 
-/// Whether the radio in use has any of the people and channels that calls
-/// for help go to. Yes while that isn't known yet.
+final _carriersProvider = StreamProvider<Map<String, List<String>>>(
+  (ref) => ref
+      .watch(storeProvider)
+      .watchSettingsWithPrefix(sosCarriersSetting)
+      // By what follows the prefix, which is nothing.
+      .map((all) => _decodeCarriers(all[''])),
+);
+
+/// The chats that the next round of the SOS going on goes to on the radio in
+/// use, whatever became of the list since. Under the cover it tells nothing
+/// of a call that hides.
+final sosChatsProvider = Provider<List<String>>((ref) {
+  final list = ref.watch(shownSafetyProvider).chats;
+  final went = ref.watch(_carriersProvider).value?[ref.watch(radioKeyProvider)];
+  final call = ref.watch(quietReportProvider);
+  return eachOnce([
+    ...list,
+    ...?went,
+    if (call != null && !call.practice && !call.over)
+      if (call.use == SecondPinUse.sos)
+        for (final p in call.people) p.chat,
+  ]);
+});
+
+/// Whether the radio in use has any of the people and channels that the SOS
+/// going on goes to. Yes while that isn't known yet.
 final callsReachSomeoneProvider = Provider<bool>((ref) {
   final radioKey = ref.watch(radioKeyProvider);
-  final safety = ref.watch(safetyProvider).value;
-  if (radioKey == null || safety == null) return true;
+  if (radioKey == null ||
+      !ref.watch(safetyProvider).hasValue ||
+      !ref.watch(_carriersProvider).hasValue) {
+    return true;
+  }
   final channels = ref.watch(channelsProvider(radioKey)).value;
   final contacts = ref.watch(contactsProvider(radioKey)).value;
   if (channels == null || contacts == null) return true;
-  return safety.chats.any(
-    (thread) => thread.startsWith('c:')
-        ? channelOf(channels, thread) != null
-        : contacts.any((c) => Threads.direct(c.publicKey) == thread),
-  );
+  return ref
+      .watch(sosChatsProvider)
+      .any(
+        (thread) => thread.startsWith('c:')
+            ? channelOf(channels, thread) != null
+            : contacts.any((c) => Threads.direct(c.publicKey) == thread),
+      );
 });
 
 /// The radio whose main safety chat the person should look at, because

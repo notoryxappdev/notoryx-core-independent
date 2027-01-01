@@ -1296,6 +1296,284 @@ void main() {
     await p.settle();
   });
 
+  group('an SOS of the covered app, after the real PIN', () {
+    /// Sends one from the covered app to #chat, added there, and uses the
+    /// real PIN. The person's own list is #trail, or with [empty] nobody.
+    Future<void> sent(_Phone p, {bool empty = false, bool kill = false}) async {
+      p.radio.channels[2] = ('#chat', List.filled(16, 0x22));
+      await p.wait(() => p.sync.start(now: p.now()));
+      if (empty) await p.wait(() => p.calls.setTarget(null));
+      await p.kill();
+      await p.open();
+      await p.enter(_second);
+      await p.wait(() => p.calls.setTarget('c:2'));
+      await p.wait(() => p.app.read(openedSosProvider.notifier).send());
+      expect(p.wentTo, ['c:2']);
+      if (kill) {
+        await p.kill();
+        await p.open();
+      } else {
+        await p.lock();
+      }
+      await p.enter(_real);
+      expect(p.safety.target, empty ? isNull : 'c:1');
+      // Put on the list under the cover, but not there when it went out.
+      p.link.sent.clear();
+    }
+
+    for (final kill in [false, true]) {
+      final how = kill ? ', also after a restart' : '';
+      phone('keeps the one it went to, with nobody else on the list$how', (
+        p,
+      ) async {
+        await sent(p, empty: true, kill: kill);
+        p._in(() => p.app.listen(sosChatsProvider, (_, _) {}));
+        await p.settle();
+        expect(p.app.read(sosChatsProvider), hasLength(1));
+        await p.after(const Duration(minutes: 6));
+        expect(p.wentTo, ['c:2']);
+        await p.hear(channelMessageFrame('Sam: SOS seen', channel: 2));
+        expect(p.safety.sosRepeating, isFalse);
+        await p.wait(p.calls.endSos);
+        expect(p.wentTo, ['c:2', 'c:2']);
+        expect(p.radio.sentTexts.last, startsWith("I'm safe"));
+        expect(p.safety.sosActive, isFalse);
+      });
+
+      phone('goes to the person’s own list as well$how', (p) async {
+        await sent(p, kill: kill);
+        await p.after(const Duration(minutes: 6));
+        expect(p.wentTo, unorderedEquals(['c:1', 'c:2']));
+        await p.hear(channelMessageFrame('Sam: SOS seen', channel: 2));
+        expect(p.safety.sosRepeating, isFalse);
+        p.link.sent.clear();
+        await p.wait(p.calls.endSos);
+        expect(p.wentTo, unorderedEquals(['c:1', 'c:2']));
+        // The next one is for the list alone.
+        p.link.sent.clear();
+        await p.wait(p.calls.sendSos);
+        await p.after(const Duration(minutes: 6));
+        expect(p.wentTo, ['c:1', 'c:1']);
+      });
+    }
+
+    phone('and with the second PIN used again', (p) async {
+      await sent(p);
+      await p.choose(SecondPinUse.sos);
+      await p.lock();
+      await p.enter(_second);
+      await p.after(const Duration(minutes: 6));
+      expect(p.wentTo, unorderedEquals(['c:1', 'c:2']));
+    });
+
+    phone('who was added after it went out gets none of it', (p) async {
+      await p.enter(_second);
+      await p.wait(() => p.app.read(openedSosProvider.notifier).send());
+      await p.wait(() => p.calls.addTripContact('02' * 32));
+      await p.lock();
+      await p.enter(_real);
+      await p.after(const Duration(minutes: 6));
+      await p.wait(p.calls.endSos);
+      expect(p.wentTo, ['c:1', 'c:1', 'c:1']);
+    });
+
+    phone('the end of it under the cover isn’t undone while another hides', (
+      p,
+    ) async {
+      p.radio.channels[2] = ('#chat', List.filled(16, 0x22));
+      await p.wait(() => p.sync.start(now: p.now()));
+      await p.kill();
+      await p.open();
+      await p.choose(SecondPinUse.sos);
+      await p.enter(_second);
+      await p.wayOut();
+      await p.wait(() => p.calls.setTarget('c:2'));
+      final button = p.app.read(openedSosProvider.notifier);
+      await p.wait(button.send);
+      await p.wait(() => button.end(allClear: true));
+      p.link.sent.clear();
+      await p.after(const Duration(minutes: 6));
+      expect(p.wentTo, ['c:1']);
+      // Nor does an answer from there end the one that hides.
+      await p.hear(channelMessageFrame('Kim: SOS what?', channel: 2));
+      expect(p.safety.sosRepeating, isTrue);
+      await p.lock();
+      await p.enter(_real);
+      p.link.sent.clear();
+      await p.wait(p.calls.endSos);
+      expect(p.wentTo, unorderedEquals(['c:1', 'c:2']));
+    });
+  });
+
+  group('the second PIN used again after one message', () {
+    /// #trail refuses it, and the contact has it.
+    Future<void> halfOut(_Phone p) async {
+      await p.wait(
+        () => p.store.saveSetting(tripContactsSetting, jsonEncode(['01' * 32])),
+      );
+      await p.kill();
+      await p.open();
+      await p.choose(SecondPinUse.message, text: 'Call Sam');
+      p.radio.refusePosts = true;
+      await p.enter(_second);
+      await p.wayOut();
+      expect(p.call!.open, ['11' * 16]);
+      await p.lock();
+      await p.enter(_real);
+    }
+
+    // A direct message goes out several times until it is confirmed.
+    Future<int> got(_Phone p) async => (await p.stored())
+        .where((m) => m.outgoing && m.thread == 'd:${'01' * 32}')
+        .length;
+
+    phone('hours later reaches all, also those who had the first', (p) async {
+      await halfOut(p);
+      await p.sleep(const Duration(hours: 3));
+      p.radio.refusePosts = false;
+      p.link.sent.clear();
+      await p.lock();
+      await p.enter(_second);
+      await p.wayOut();
+      expect(await got(p), 2);
+      expect(p.wentTo, contains('c:1'));
+      expect(p.call!.open, isEmpty);
+    });
+
+    phone('says what was chosen since, at once', (p) async {
+      await halfOut(p);
+      await p.choose(SecondPinUse.message, text: 'Call the police');
+      p.radio.sentTexts.clear();
+      await p.lock();
+      await p.enter(_second);
+      await p.wayOut();
+      expect(p.radio.sentTexts, contains(startsWith('Call the police')));
+      await p.lock();
+      await p.enter(_real);
+      await p.choose(SecondPinUse.sos);
+      p.radio.refusePosts = false;
+      await p.lock();
+      await p.enter(_second);
+      await p.wayOut();
+      expect(p.safety.sosActive, isTrue);
+      expect(p.radio.sentTexts, contains(startsWith('SOS')));
+    });
+
+    phone('within moments sends nothing twice', (p) async {
+      await halfOut(p);
+      await p.lock();
+      await p.enter(_second);
+      await p.wayOut();
+      await p.after(const Duration(minutes: 1));
+      expect(await got(p), 1);
+    });
+
+    phone('goes on with one that nobody has yet', (p) async {
+      await p.choose(SecondPinUse.message, text: 'Call Sam');
+      p.radio.refuseText = true;
+      await p.enter(_second);
+      await p.wayOut();
+      final at = p.call!.at;
+      await p.lock();
+      await p.enter(_real);
+      await p.sleep(const Duration(hours: 3));
+      await p.lock();
+      await p.enter(_second);
+      expect(p.call!.at, at);
+      expect(p.call!.hidden, isTrue);
+      expect(p.call!.phase, QuietPhase.waiting);
+    });
+  });
+
+  group('what waits for the radio’s own network', () {
+    Map<String, Object?> entry(_Phone p, String text, {List<String>? to}) => {
+      'text': text,
+      'at': p.now().millisecondsSinceEpoch,
+      'to': ?to,
+    };
+
+    Future<void> waits(_Phone p, Map<String, Object?> calls) => p.wait(
+      () => p.store.saveSetting(
+        safetyAgainSetting(p.radio0.key),
+        jsonEncode(calls),
+      ),
+    );
+
+    phone('closing the report takes the message back', (p) async {
+      await p.choose(SecondPinUse.message, text: 'Call Sam');
+      await p.enter(_second);
+      await p.wayOut();
+      await p.lock();
+      await p.enter(_real);
+      await waits(p, {
+        'once': entry(p, 'Call Sam', to: ['c:1']),
+      });
+      p._in(p.quiet.dismiss);
+      await p.settle();
+      await p.kill();
+      await p.open();
+      p.link.sent.clear();
+      await p.wait(p.calls.sendAgain);
+      expect(p.onAir, isEmpty);
+    });
+
+    phone('an SOS stopped without an all clear takes it back too', (p) async {
+      await p.wait(p.calls.sendSos);
+      await waits(p, {
+        'sos': entry(p, 'SOS'),
+        'once': entry(p, 'Call Sam', to: ['c:1']),
+      });
+      await p.wait(() => p.calls.endSos(allClear: false));
+      p.link.sent.clear();
+      await p.wait(p.calls.sendAgain);
+      expect(p.onAir, isEmpty);
+    });
+
+    phone('a check-in of an earlier version goes out', (p) async {
+      await waits(p, {
+        'checkIn': entry(p, 'OK', to: ['c:1']),
+      });
+      await p.wait(p.calls.sendAgain);
+      expect(p.wentTo, ['c:1']);
+    });
+
+    phone('one that fails holds back neither an SOS nor an all clear', (
+      p,
+    ) async {
+      // For someone who isn't on the list any more.
+      final lost = entry(p, 'OK', to: ['d:${'05' * 32}']);
+      await waits(p, {
+        'checkIn': lost,
+        'allClear': entry(p, "I'm safe", to: ['c:1']),
+      });
+      await p.wait(p.calls.sendAgain);
+      expect(p.radio.sentTexts, ["I'm safe"]);
+      await p.wait(p.calls.sendSos);
+      await waits(p, {'checkIn': lost, 'sos': entry(p, 'SOS')});
+      await p.wait(p.calls.sendAgain);
+      expect(p.radio.sentTexts.last, startsWith('SOS (2)'));
+    });
+  });
+
+  phone('“send again” for a check-in of an earlier version', (p) async {
+    await p.wait(
+      () => p.store.saveSetting(
+        checkInRecordSetting,
+        CheckInRecord(
+          kind: CheckInKind.ok,
+          at: p.now(),
+          text: 'OK',
+          sends: const [(thread: 'c:1', messageId: null)],
+        ).toJson(),
+      ),
+    );
+    await p.kill();
+    await p.open();
+    await p.wait(() => p.calls.resendCheckIn({'c:1'}));
+    expect(p.wentTo, ['c:1']);
+    expect(p.safety.lastRecord!.sends.single.messageId, isNotNull);
+  });
+
   group('one message', () {
     phone('is sent again only to those the radio didn’t take it for', (
       p,
