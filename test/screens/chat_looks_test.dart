@@ -143,7 +143,10 @@ void main() {
       final app = await openChat(tester, posts: ['Ridge: ${'hi there ' * 20}']);
       final at = tester.getCenter(find.textContaining('hi there'));
       final a = await tester.startGesture(at);
-      final b = await tester.startGesture(at + const Offset(40, 0), pointer: 9);
+      final b = await tester.startGesture(
+        at + const Offset(40, 0),
+        pointer: 99,
+      );
       for (var i = 0; i < 10; i++) {
         await b.moveBy(const Offset(12, 0));
         await tester.pump(const Duration(milliseconds: 16));
@@ -367,6 +370,7 @@ void main() {
       expect(find.byKey(const ValueKey('chat-route')), findsOneWidget);
       await app.tap(menu);
       await app.tap(find.byKey(const ValueKey('chat-menu-route')));
+      await app.settle(15);
       expect(find.byType(ConversationScreen), findsNothing);
       await app.close();
     });

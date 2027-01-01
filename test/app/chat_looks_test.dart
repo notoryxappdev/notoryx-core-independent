@@ -25,7 +25,7 @@ void main() {
 
   test('a run is the same sender, a short while apart', () async {
     Future<Message> post(String text, int at) async =>
-        (await store.saveIncoming('aa', channelPost(text, at, slot: 1)))!;
+        (await store.saveIncoming('aa' * 32, channelPost(text, at, slot: 1)))!;
     final first = await post('Ridge: one', 1700000000);
     final soon = await post('Ridge: two', 1700000060);
     final other = await post('Camp: three', 1700000070);

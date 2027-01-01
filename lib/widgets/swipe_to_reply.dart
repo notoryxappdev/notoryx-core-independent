@@ -79,6 +79,15 @@ class _SwipeToReplyState extends State<SwipeToReply>
     duration: const Duration(milliseconds: 180),
   );
 
+  /// Whether the phone asks for less motion.
+  bool _still = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _still = MediaQuery.disableAnimationsOf(context);
+  }
+
   /// How far it moves at most.
   static const _reach = 44.0;
 
@@ -96,9 +105,10 @@ class _SwipeToReplyState extends State<SwipeToReply>
   void _letGo({required bool reply}) {
     final far = _far;
     _pulled = 0;
-    if (MediaQuery.disableAnimationsOf(context)) {
+    // Also called when the row goes while a finger is on it.
+    if (_still) {
       _out.value = 0;
-    } else {
+    } else if (_out.value > 0) {
       _out.reverse();
     }
     if (reply && far) widget.onReply?.call();

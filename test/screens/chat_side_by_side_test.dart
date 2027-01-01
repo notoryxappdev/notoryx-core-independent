@@ -51,7 +51,10 @@ void main() {
           );
         }
       },
-      overrides: [mapTilesProvider.overrideWithValue(null)],
+      overrides: [
+        mapTilesProvider.overrideWithValue(null),
+        deepLinkProvider.overrideWith((ref) => const Stream.empty()),
+      ],
       home: (app) => HomeScreen(radioKey: app.radioKey, radioName: 'Base'),
     );
     await app.tap(tab('Chats'));
@@ -139,6 +142,7 @@ void main() {
     final app = await openHome(tester, wide);
     await app.tap(row('c:1'));
     await app.tap(find.byTooltip('Bookmarks'));
+    await app.settle(15);
     final container = ProviderScope.containerOf(
       tester.element(find.byType(AppBar).last),
     );
@@ -156,7 +160,7 @@ void main() {
         0;
     expect(await unread(), 1);
     await tester.pageBack();
-    await app.settle();
+    await app.settle(20);
     expect(container.read(openThreadProvider), 'c:1');
     expect(find.text('more snow'), findsOneWidget);
     expect(await unread(), 0);
@@ -175,7 +179,7 @@ void main() {
     expect(tester.getRect(page).width, narrow.width);
     expect(find.text('half a'), findsOneWidget);
     await tester.pageBack();
-    await app.settle();
+    await app.settle(20);
     expect(page, findsNothing);
     expect(row('c:1'), findsOneWidget);
     await app.close();
@@ -194,7 +198,7 @@ void main() {
     );
     await app.settle();
     await tester.pageBack();
-    await app.settle();
+    await app.settle(20);
     expect(page, findsNothing);
     await app.close();
   });
@@ -220,7 +224,7 @@ void main() {
       await app.tap(find.textContaining('snow').last);
       expect(page, findsOneWidget);
       if (window == narrow) await tester.pageBack();
-      await app.settle();
+      await app.settle(20);
       // The search is as it was, and Back ends it before anything else.
       expect(find.byKey(const ValueKey('chats-search-close')), findsOneWidget);
       if (window == narrow) {

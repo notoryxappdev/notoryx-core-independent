@@ -176,7 +176,8 @@ void main() {
       tester.widget<TextField>(box()).decoration!.counterText!.split('/').first,
     );
     final before = counted();
-    await app.tap(find.byTooltip('Text in this chat'));
+    await app.tap(find.byKey(const ValueKey('chat-menu')));
+    await app.tap(find.text('Text in this chat'));
     await app.tap(find.byKey(const ValueKey('chat-short-letters')));
     await app.tap(find.byKey(const ValueKey('chat-translate')));
     final setup = await app.run(() => readTranslationSetup(app.store));
@@ -265,7 +266,8 @@ void main() {
     await tester.enterText(box(), 'We are at the river');
     await app.settle();
     expect(tester.takeException(), isNull);
-    await app.tap(find.byTooltip('Text in this chat'));
+    await app.tap(find.byKey(const ValueKey('chat-menu')));
+    await app.tap(find.text('Text in this chat'));
     expect(tester.takeException(), isNull);
     await app.close();
   });
