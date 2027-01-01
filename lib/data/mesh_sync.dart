@@ -668,6 +668,10 @@ class MeshSync {
     final target = thread.substring(2);
     try {
       if (message.kind == MessageKind.direct) {
+        if (utf8.encode(body).length > maxDirectTextBytes) {
+          await _store.hold(id);
+          _checkDirectText(body);
+        }
         await _begin(
           _DirectSend(
             safety: isSafetyText(body),
@@ -728,10 +732,16 @@ class MeshSync {
   Future<void> _begin(_DirectSend job) async {
     _outbox[job.id] = job;
     _notifyRetrying();
+    job.plan(await _tries());
+    if (_outbox[job.id] != job) {
+      // The radio went meanwhile, and [stop] has said so on the message. It
+      // never went out, so nobody may take it for sent.
+      if (_stopped) throw const RadioDisconnected();
+      // Or the person gave up on it.
+      return;
+    }
     try {
-      job.plan(await _tries());
-      // Stopped meanwhile.
-      if (_outbox[job.id] != job) return;
+      if (_stopped) throw const RadioDisconnected();
       await _transmit(job);
     } on RadioRequestException catch (e) {
       await _fail(job, gone: e is RadioDisconnected);

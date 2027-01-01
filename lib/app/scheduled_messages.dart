@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'chat_send.dart';
 import 'connection.dart';
 import 'safety.dart';
+import 'short_letters.dart';
 
 const scheduledMessagesSetting = 'scheduled_messages';
 
@@ -97,6 +98,13 @@ class ScheduledMessages extends AsyncNotifier<List<ScheduledMessage>> {
     required DateTime at,
     int? replyTo,
   }) async {
+    // As it was checked to fit, whatever the chat's settings are by then.
+    final checked = await asSentIn(
+      ref.read(storeProvider),
+      radioKey,
+      thread,
+      text,
+    );
     final list = await future;
     await _save([
       ...list,
@@ -105,7 +113,7 @@ class ScheduledMessages extends AsyncNotifier<List<ScheduledMessage>> {
         radioKey: radioKey,
         thread: thread,
         title: title,
-        text: text,
+        text: checked,
         at: at,
         replyTo: replyTo,
       ),
@@ -146,6 +154,18 @@ class ScheduledMessages extends AsyncNotifier<List<ScheduledMessage>> {
             m.text,
             replyTo: m.replyTo,
           );
+        } on ArgumentError catch (e) {
+          // It doesn't fit any more, such as when the chat stopped being
+          // compressed. The chat keeps it, for the person to decide.
+          await ref
+              .read(storeProvider)
+              .saveHeld(
+                m.radioKey,
+                thread: m.thread,
+                body: m.text,
+                replyTo: m.replyTo,
+              );
+          ref.read(connectionLogProvider).add('scheduled message: $e');
         } on Object catch (e) {
           ref.read(connectionLogProvider).add('scheduled message: $e');
         }

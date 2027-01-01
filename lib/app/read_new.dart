@@ -264,10 +264,12 @@ class ReadingAloud extends Notifier<bool> {
 
   /// Ends what is being read, and what waits with it.
   Future<void> stop() async {
-    if (!state) return;
     _waiting.clear();
     _run++;
-    _done();
+    if (state) _done();
+    // Whatever this thinks is going on, a voice that was ever asked to speak
+    // may still be at it.
+    if (!_said) return;
     try {
       await _voice.stop();
     } on Object {

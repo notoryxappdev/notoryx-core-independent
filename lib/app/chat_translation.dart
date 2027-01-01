@@ -454,7 +454,11 @@ final missingLanguagesProvider =
 
 class MissingLanguages extends Notifier<Map<MissingLanguage, List<String>>> {
   @override
-  Map<MissingLanguage, List<String>> build() => const {};
+  Map<MissingLanguage, List<String>> build() {
+    // What is missing is for reading in one language.
+    ref.watch(readingLanguageProvider);
+    return const {};
+  }
 
   void add(String chat, NeedsDownload needs) {
     final key = (chat: chat, from: needs.from);

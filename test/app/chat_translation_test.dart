@@ -93,6 +93,18 @@ void main() {
     );
   });
 
+  test('what is missing is forgotten with another reading language', () async {
+    final rig = await HeardRig.open();
+    final missing = rig.container.listen(missingLanguagesProvider, (_, _) {});
+    rig.container
+        .read(missingLanguagesProvider.notifier)
+        .add('mark', const NeedsDownload('de', ['de']));
+    expect(missing.read(), hasLength(1));
+    await rig.container.read(translationChoicesProvider).setReadIn('es');
+    await pumpEventQueue();
+    expect(missing.read(), isEmpty);
+  });
+
   group('the desk', () {
     test('takes the newest first and remembers', () async {
       final t = FakeTranslator()..models.add('de');

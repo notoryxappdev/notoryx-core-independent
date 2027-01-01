@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'rules.dart';
+import 'text_folding.dart';
 import 'zone_alerts.dart' show metresBetween;
 
 /// A set time this late still counts; later it was missed.
@@ -216,8 +217,7 @@ class RuleEngine {
       c is NodeCondition ? c.node?.name : null;
 
   static bool _matches(MessageCondition c, RuleMessage m) {
-    final wanted = c.contains.trim().toLowerCase();
-    if (!m.text.toLowerCase().contains(wanted)) return false;
+    if (!hasWords(m.text, c.contains)) return false;
     final channel = m.channelKey;
     if (c.directOnly && channel != null) return false;
     if (c.channel case final only? when only.key != channel) return false;

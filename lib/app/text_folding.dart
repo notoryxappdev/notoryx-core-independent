@@ -96,6 +96,15 @@ String foldText(String text) {
   return out.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
 }
 
+/// Whether [text] has [words] in it, compared as [foldText] does. Always
+/// true without any words.
+bool hasWords(String text, String words) {
+  final wanted = foldText(words);
+  // Nothing but characters that can't be seen: those have to be there.
+  if (wanted.isEmpty) return text.contains(words.trim());
+  return foldText(text).contains(wanted);
+}
+
 final _wordRun = RegExp(r'[\p{L}\p{N}]+', unicode: true);
 
 /// The words in [text], folded, without punctuation or emoji.

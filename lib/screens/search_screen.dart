@@ -47,7 +47,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   Future<void> _search(String text) async {
     final results = ref.read(coverModeProvider)
         ? const <Message>[]
-        : await ref.read(storeProvider).searchMessages(widget.radioKey, text);
+        : await ref
+              .read(storeProvider)
+              .searchMessages(
+                widget.radioKey,
+                text,
+                stillWanted: () => mounted && text == _query.text,
+              );
     // A slow answer to what was typed before says nothing now.
     if (!mounted || text != _query.text) return;
     setState(() {

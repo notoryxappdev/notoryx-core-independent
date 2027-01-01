@@ -59,6 +59,38 @@ void main() {
     expect(withFullLetters('Plain text'), 'Plain text');
   });
 
+  test('a call for help and Latin words stay Latin', () {
+    for (final text in [
+      'SOS помогите',
+      'SOSSOS помогите',
+      'S O S, помогите',
+      's.o.s помогите',
+      'SOSOS ѕвезда',
+      'SIM и TAXI',
+      'ITшник купил SMSку',
+    ]) {
+      expect(withFullLetters(text), text);
+    }
+    // The rest of such a text gets its letters back all the same.
+    expect(
+      withFullLetters('SOS ${withShortLetters('НЕТ мест')}'),
+      'SOS НЕТ мест',
+    );
+  });
+
+  test('languages with those letters get them back', () {
+    for (final text in [
+      'Привіт і вітаю',
+      'ПРИВІТ',
+      'Іван тут',
+      'ѕвезда',
+      'Моја кућа',
+    ]) {
+      expect(withFullLetters(withShortLetters(text)), text);
+    }
+    expect(withFullLetters('Це є I там і тут'), 'Це є І там і тут');
+  });
+
   group('in a chat', () {
     late HeardRig rig;
     late String mark;
@@ -95,6 +127,40 @@ void main() {
       expect(await fits(), isFalse);
       await setShortLetters(rig.store, mark, on: true);
       expect(await fits(), isTrue);
+    });
+
+    test('search goes back as far as it has to', () async {
+      const mostAtOnce = 500;
+      final text = withShortLetters('Встреча у моста');
+      Future<void> store(String body) => rig.store.saveOutgoing(
+        rig.key,
+        thread: rig.alice,
+        body: body,
+        sentAt: 1,
+      );
+      await store(text);
+      await rig.db.transaction(() async {
+        for (var i = 0; i < 5200; i++) {
+          await store('Nothing to see here');
+        }
+      });
+      await store(text);
+      final found = await rig.store.searchMessages(rig.key, 'моста');
+      expect([for (final m in found) m.body], [text, text]);
+      expect(found.first.id, greaterThan(found.last.id));
+      expect(await rig.store.searchMessages(rig.key, 'моста', limit: 1), [
+        found.first,
+      ]);
+      // Given up on after a few looks.
+      var looks = 0;
+      final some = await rig.store.searchMessages(
+        rig.key,
+        'моста',
+        stillWanted: () => ++looks <= 2,
+      );
+      expect(some, [found.first]);
+      expect(looks, 3);
+      expect(looks * mostAtOnce, lessThan(5200));
     });
 
     test('search and own filter rules still find such words', () async {

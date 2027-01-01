@@ -49,7 +49,7 @@ void main() {
     final plan = await planTranslation(_Fake({'en'}), from: 'es', to: 'en');
     expect((plan as NeedsModels).codes, ['es']);
     final both = await planTranslation(_Fake({}), from: 'es', to: 'de');
-    expect((both as NeedsModels).codes, ['es', 'de']);
+    expect((both as NeedsModels).codes, ['es', 'de', 'en']);
     expect(
       await planTranslation(_Fake({'en', 'es'}), from: 'es', to: 'en'),
       isA<Ready>(),

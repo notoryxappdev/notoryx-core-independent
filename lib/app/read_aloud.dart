@@ -34,28 +34,30 @@ String readAloudText(
 /// The voice this device came with.
 final class DeviceVoice implements Voice {
   final _tts = FlutterTts();
-  bool _ready = false;
+
+  /// Done once the voice is set up. Null before that, and when it failed.
+  Future<void>? _ready;
+
+  /// Raised by everything said and every stop, so that what is still
+  /// starting then never speaks.
+  int _turn = 0;
 
   /// Done when what is being said now ends.
   Completer<void>? _saying;
 
   @override
   Future<void> say(String text) async {
-    await stop();
-    final saying = _saying = Completer<void>();
-    if (!_ready) {
-      _ready = true;
-      await _tts.awaitSpeakCompletion(true);
-      // Where speaking fails later on, only this tells.
-      _tts.setErrorHandler((message) {
-        final now = _saying;
-        if (now != null && !now.isCompleted) {
-          now.completeError(StateError('$message'));
-        }
-      });
+    final turn = ++_turn;
+    await _hush();
+    if (turn != _turn) return;
+    try {
+      await (_ready ??= _prepare());
+    } on Object {
+      _ready = null;
+      rethrow;
     }
-    // Stopped, or told to say something else, in the meantime.
-    if (saying.isCompleted) return;
+    if (turn != _turn) return;
+    final saying = _saying = Completer<void>();
     unawaited(
       _tts
           .speak(text, focus: true)
@@ -71,12 +73,31 @@ final class DeviceVoice implements Voice {
     // A voice that never says it is done must not hold up the rest.
     await saying.future.timeout(
       Duration(seconds: 15 + text.length ~/ 4),
-      onTimeout: stop,
+      onTimeout: () async {
+        if (turn == _turn) await _hush();
+      },
     );
   }
 
+  Future<void> _prepare() async {
+    await _tts.awaitSpeakCompletion(true);
+    // Where speaking fails later on, only this tells.
+    _tts.setErrorHandler((message) {
+      final now = _saying;
+      if (now != null && !now.isCompleted) {
+        now.completeError(StateError('$message'));
+      }
+    });
+  }
+
   @override
-  Future<void> stop() async {
+  Future<void> stop() {
+    _turn++;
+    return _hush();
+  }
+
+  /// Ends what is being said, without a say in what comes next.
+  Future<void> _hush() async {
     final saying = _saying;
     _saying = null;
     if (saying != null && !saying.isCompleted) saying.complete();

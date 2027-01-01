@@ -90,19 +90,78 @@ String withShortLetters(String text) {
 
 String _short(String letter) => _latin[letter] ?? letter;
 
+/// A call for help by its letters, however often and with whatever between
+/// them: `SOS`, `S O S`, `sossos`.
+final _sos = RegExp(
+  r'(?<!\p{L})s[s\s.,!_-]*(?:o[o\s.,!_-]*s[s\s.,!_-]*)+(?!\p{L})',
+  unicode: true,
+  caseSensitive: false,
+);
+
+/// Letters that only some languages in Cyrillic have, by their Latin twin.
+/// Elsewhere those Latin letters are what they look like, as in `SIM`.
+const _rare = {'s': 'ѕЅ', 'i': 'іІ', 'j': 'јЈ'};
+
+/// Letters no text has without the [_rare] one being in its alphabet too.
+const _alongside = {'i': 'їЇєЄґҐўЎ', 'j': 'ђЂћЋџЏљЉњЊѓЃќЌ'};
+
+/// The [_rare] letters in the alphabet of [text], which has these [words].
+Set<String> _rareIn(String text, Iterable<String> words) => {
+  for (final MapEntry(key: small, value: own) in _rare.entries)
+    if ('$own${_alongside[small] ?? ''}'.split('').any(text.contains) ||
+        words.any((w) => hasCyrillic(w) && _spelledWith(w, small)))
+      small,
+};
+
+/// Whether the half Cyrillic [word] has [small] as one of its own letters:
+/// `Привiт`, `Iван` or `ПРИВIТ`, but not `ITшник`. There's no telling for a
+/// capital S, as in `SMSка`.
+bool _spelledWith(String word, String small) {
+  if (word.contains(small)) return true;
+  final capital = small.toUpperCase();
+  if (small == 's' || !word.contains(capital)) return false;
+  return word.toUpperCase() == word ||
+      (word.startsWith(capital) &&
+          word.substring(1) == word.substring(1).toLowerCase());
+}
+
 /// [text] with Latin letters inside Cyrillic words as Cyrillic again, for
 /// a voice or a translator that goes by the letters.
 String withFullLetters(String text) {
   if (!hasCyrillic(text)) return text;
+  // What stays as it is, and what may be Cyrillic.
+  final parts = <({String text, bool kept})>[];
+  for (final part in partsOf(text)) {
+    if (part.kept) {
+      parts.add((text: part.text, kept: true));
+      continue;
+    }
+    var from = 0;
+    for (final m in _sos.allMatches(part.text)) {
+      parts
+        ..add((text: part.text.substring(from, m.start), kept: false))
+        ..add((text: m[0]!, kept: true));
+      from = m.end;
+    }
+    parts.add((text: part.text.substring(from), kept: false));
+  }
+  final words = [
+    for (final part in parts)
+      if (!part.kept)
+        for (final m in _word.allMatches(part.text)) m[0]!,
+  ];
+  final rare = _rareIn(text, words);
+  bool isTwin(String letter) {
+    final small = letter.toLowerCase();
+    return _cyrillicOf.containsKey(letter) &&
+        (!_rare.containsKey(small) || rare.contains(small));
+  }
+
   bool allTwins(String word) =>
-      _latinLetter.allMatches(word).every((m) => _cyrillicOf[m[0]] != null);
-  final parts = partsOf(text).toList();
+      _latinLetter.allMatches(word).every((m) => isTwin(m[0]!));
   // Without a word that is truly Latin, one made of twins alone, such as
   // `c` or `HET`, belongs to the Cyrillic text as well.
-  final onlyCyrillic = parts
-      .where((p) => !p.kept)
-      .expand((p) => _word.allMatches(p.text))
-      .every((m) => allTwins(m[0]!));
+  final onlyCyrillic = words.every(allTwins);
   return [
     for (final part in parts)
       if (part.kept)
