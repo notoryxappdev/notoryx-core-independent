@@ -55,7 +55,10 @@ class HeardRig {
     final rig = HeardRig._();
     rig.store = MeshStore(rig.db, clock: () => rig.now);
     rig.radio = ScriptedRadio(rig.link);
-    rig.sync = MeshSync(RadioSession(rig.link, timeout: answerTimeout), rig.store);
+    rig.sync = MeshSync(
+      RadioSession(rig.link, timeout: answerTimeout),
+      rig.store,
+    );
     final connected = await rig.sync.start(now: rig.now);
     rig.container = ProviderContainer(
       overrides: [

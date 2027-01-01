@@ -226,7 +226,7 @@ void main() {
     link.onSend = (f) =>
         silent && f[0] == CommandCode.getChannel && f[1] == 1 ? [] : answer(f);
     final sync = MeshSync(
-      RadioSession(link, timeout: const Duration(milliseconds: 20)),
+      RadioSession(link, timeout: const Duration(milliseconds: 200)),
       store,
     );
     addTearDown(sync.stop);

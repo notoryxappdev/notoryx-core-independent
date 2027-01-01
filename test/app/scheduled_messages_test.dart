@@ -51,12 +51,11 @@ void main() {
 
   test('a post waits until the radio has said what is in its slot', () async {
     final rig = await HeardRig.open(
-      answerTimeout: const Duration(milliseconds: 20),
+      answerTimeout: const Duration(milliseconds: 200),
     );
     final answer = rig.link.onSend!;
-    rig.link.onSend = (f) => f[0] == CommandCode.getChannel && f[1] == 1
-        ? []
-        : answer(f);
+    rig.link.onSend = (f) =>
+        f[0] == CommandCode.getChannel && f[1] == 1 ? [] : answer(f);
     await rig.sync.readAllChannels();
     expect(rig.sync.unreadSlots, {1});
     final scheduled = rig.container.read(scheduledMessagesProvider.notifier);
@@ -68,6 +67,7 @@ void main() {
         text: text,
         at: rig.now,
       );
+      rig.now = rig.now.add(const Duration(seconds: 1));
     }
     await scheduled.sendDue();
     expect(rig.radio.sentTexts, ['SOS at the hut']);

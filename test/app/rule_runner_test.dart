@@ -561,7 +561,7 @@ void main() {
 
   test('what a rule put in line does not go out under the cover', () async {
     await begin([
-      rule([reply]),
+      rule([SendAction(to: toAlice, text: 'Heard: {text}')]),
     ]);
     container.listen(outboxSenderProvider, (_, _) {});
     final mine = await sync.sendDirect(PublicKey.fromHex(alice), 'mine');

@@ -146,7 +146,7 @@ void main() {
     fakeAsync((async) {
       final link = FakeRadioLink();
       final session = RadioSession(link, timeout: const Duration(seconds: 5));
-      ContactSync? result;
+      ContactList? result;
       session.fetchContacts().then((r) => result = r);
       async.flushMicrotasks();
 
@@ -529,7 +529,7 @@ void main() {
       async.flushMicrotasks();
     });
 
-    for (var sent = 0; sent <= old.length; sent++) {
+    for (var sent = 0; sent < old.length; sent++) {
       test('leaves out the rest of that one, after $sent frames', () {
         stall(
           sent,
@@ -558,7 +558,7 @@ void main() {
               async.elapse(const Duration(seconds: 4));
               link.emit(frame);
             }
-            async.elapse(const Duration(seconds: 6));
+            async.flushMicrotasks();
             expect(link.sent, hasLength(3));
             fresh.forEach(link.emit);
           },

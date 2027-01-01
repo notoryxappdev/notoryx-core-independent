@@ -554,33 +554,51 @@ void main() {
       });
     });
 
-    test('one just taken from the store waits again', () {
-      _run((rig) {
-        final id = rig.settle(
-          rig.store.saveWaiting(
-            rig.key,
-            thread: Threads.direct(_who(1).hex),
-            body: 'stored',
-          ),
+    /// Connects for real, as [MeshSync.stop] needs, and does [then].
+    Future<void> real(
+      Future<void> Function(_Store store, MeshSync sync, ScriptedRadio radio)
+      then,
+    ) async {
+      final db = MeshDatabase.inMemory();
+      final link = FakeRadioLink();
+      final radio = ScriptedRadio(link);
+      final store = _Store(db);
+      final sync = MeshSync(RadioSession(link), store);
+      await sync.start(now: _now);
+      await then(store, sync, radio);
+      await db.close();
+    }
+
+    test('one just taken from the store waits again', () async {
+      await real((store, sync, radio) async {
+        final id = await store.saveWaiting(
+          sync.radio!.key,
+          thread: Threads.direct(_who(1).hex),
+          body: 'stored',
         );
-        rig.sync.sendStored(id).then<void>((_) {}, onError: (Object _) {});
-        rig.sync.stop();
-        rig.wait(1);
-        expect(rig.status(id), MessageStatus.waiting);
-        expect(rig.texts, isEmpty);
+        final sent = sync
+            .sendStored(id)
+            .then<Object?>((_) => null, onError: (Object e) => e);
+        await sync.stop();
+        expect(await sent, isA<RadioDisconnected>());
+        expect((await store.message(id))!.status, MessageStatus.waiting);
+        expect(radio.sentTexts, isEmpty);
       });
     });
 
-    test('one sent again that moment waits too', () {
-      _run((rig) {
-        final id = rig.send(1, 'one');
-        rig.settle(rig.sync.stopTrying(id));
-        final tries = rig.tries.length;
-        rig.store.whenPending = () async => unawaited(rig.sync.stop());
-        rig.sync.resend(id).then<void>((_) {}, onError: (Object _) {});
-        rig.wait(1);
-        expect(rig.status(id), MessageStatus.waiting);
-        expect(rig.tries.length, tries);
+    test('one sent again that moment waits too', () async {
+      await real((store, sync, radio) async {
+        final id = await sync.sendDirect(_who(1), 'one', now: _now);
+        await sync.stopTrying(id);
+        late Future<void> stopped;
+        store.whenPending = () async => stopped = sync.stop();
+        final sent = sync
+            .resend(id)
+            .then<Object?>((_) => null, onError: (Object e) => e);
+        expect(await sent, isA<RadioDisconnected>());
+        await stopped;
+        expect((await store.message(id))!.status, MessageStatus.waiting);
+        expect(radio.sentTexts, ['one']);
       });
     });
   });

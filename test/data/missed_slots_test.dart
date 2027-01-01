@@ -247,13 +247,15 @@ void main() {
     test('a post never reaches the channel that took the place', () {
       silent({1}, (async, store, key, next, speak) {
         speak();
-        final posts = [
-          next.sync.sendChannel(1, 'hello', waitIfGone: true),
-          next.sync.sendChannel(1, 'from a bot'),
-        ];
-        for (final post in posts) {
-          expect(ended(async, post), isA<RadioChannelMoved>());
+        final ends = <Object>[];
+        for (final (text, wait) in [('hello', true), ('from a bot', false)]) {
+          next.sync
+              .sendChannel(1, text, waitIfGone: wait)
+              .then<void>(ends.add, onError: ends.add);
         }
+        async.elapse(const Duration(seconds: 1));
+        expect(ends, everyElement(isA<RadioChannelMoved>()));
+        expect(ends, hasLength(2));
         expect(next.radio.sentTexts, isEmpty);
         final chat = now_(async, store.threadSnapshot(key, Threads.channel(1)));
         expect(chat.map((m) => m.status).toSet(), {MessageStatus.held});
