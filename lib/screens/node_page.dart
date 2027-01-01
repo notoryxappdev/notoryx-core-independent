@@ -8,6 +8,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../app/connection.dart';
 import '../app/contact_groups.dart';
+import '../app/cover_mode.dart';
 import '../app/direct_talks.dart';
 import '../app/node_choices.dart';
 import '../app/node_import.dart' show unprovenKeysProvider;
@@ -80,6 +81,8 @@ class NodePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // The pages close when the cover goes up. Nothing shows until they have.
+    if (ref.watch(coverModeProvider)) return Scaffold(appBar: AppBar());
     final l10n = context.l10n;
     final radioKey = ref.watch(radioKeyProvider);
     final key = node.publicKey.toLowerCase();
@@ -824,7 +827,7 @@ class _Position extends ConsumerWidget {
           _Fact(l10n.positionLabel, positionTextFor(ref, position)),
           if (start != null)
             _Fact(
-              l10n.distanceFromYourRadio,
+              l10n.sensorDistance,
               distanceText(start, position, ref.watch(distanceUnitProvider)),
             ),
         ]),

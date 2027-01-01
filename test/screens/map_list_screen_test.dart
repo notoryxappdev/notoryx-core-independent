@@ -92,6 +92,8 @@ void main() {
     expect(find.text('Maidenhead'), findsOneWidget);
     await tester.tapAt(const Offset(10, 10));
     await app.settle();
+    await app.tap(find.byTooltip('Back'));
+    await app.settle();
     await app.tap(find.text('Camp'));
     expect(find.byKey(const ValueKey('waypoint-edit')), findsOneWidget);
     await app.close();

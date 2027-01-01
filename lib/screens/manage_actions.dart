@@ -1050,6 +1050,7 @@ Future<void> sendAdvertAcrossMesh(BuildContext context, WidgetRef ref) async {
   final messenger = ScaffoldMessenger.of(context);
   final navigator = Navigator.of(context);
   final l10n = context.l10n;
+  final theme = Theme.of(context);
   final readAloud = MediaQuery.accessibleNavigationOf(context);
   try {
     await ref.read(advertReachProvider.notifier).sendInPassing();
@@ -1063,21 +1064,37 @@ Future<void> sendAdvertAcrossMesh(BuildContext context, WidgetRef ref) async {
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text(l10n.advertSentAcrossMesh),
+        // A button of the notice's own kind can't wrap, and would run off a
+        // narrow phone with large text.
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.advertSentAcrossMesh),
+            TextButton(
+              key: const ValueKey('advert-see-who'),
+              style: TextButton.styleFrom(
+                foregroundColor:
+                    theme.snackBarTheme.actionTextColor ??
+                    theme.colorScheme.inversePrimary,
+                padding: EdgeInsets.zero,
+              ),
+              onPressed: () {
+                messenger.hideCurrentSnackBar();
+                if (!navigator.mounted) return;
+                navigator.push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AdvertReachScreen(),
+                  ),
+                );
+              },
+              child: Text(l10n.uindSeeWho),
+            ),
+          ],
+        ),
         duration: const Duration(seconds: 8),
         // Stays only with a screen reader, which takes longer to get to it.
         persist: readAloud,
-        action: SnackBarAction(
-          label: l10n.uindSeeWho,
-          onPressed: () {
-            if (!navigator.mounted) return;
-            navigator.push(
-              MaterialPageRoute<void>(
-                builder: (_) => const AdvertReachScreen(),
-              ),
-            );
-          },
-        ),
       ),
     );
 }

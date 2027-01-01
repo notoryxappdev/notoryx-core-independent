@@ -365,17 +365,28 @@ class _HiddenLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 8, 0),
-    child: Row(
-      children: [
-        const Icon(Icons.filter_alt_outlined, size: 18),
-        const SizedBox(width: 8),
-        Expanded(child: Text(context.l10n.uindHidden(count))),
-        TextButton(
-          key: const ValueKey('nodes-show-all'),
-          onPressed: onShowAll,
-          child: Text(context.l10n.gmapShowAll),
-        ),
-      ],
+    child: SizedBox(
+      width: double.infinity,
+      // The button goes under the words when there is no room beside them.
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.filter_alt_outlined, size: 18),
+              const SizedBox(width: 8),
+              Flexible(child: Text(context.l10n.uindHidden(count))),
+            ],
+          ),
+          TextButton(
+            key: const ValueKey('nodes-show-all'),
+            onPressed: onShowAll,
+            child: Text(context.l10n.gmapShowAll),
+          ),
+        ],
+      ),
     ),
   );
 }
