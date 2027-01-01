@@ -3,9 +3,8 @@
 library;
 
 import 'dart:async';
-import 'dart:ui' show Locale;
+import 'dart:ui' show Locale, PlatformDispatcher;
 
-import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'connection.dart';
@@ -49,7 +48,7 @@ TemperatureUnit temperatureUnitFor(Locale locale) =>
 
 /// Where the phone says it is used. Tests replace this.
 final phoneRegionProvider = Provider<Locale>(
-  (ref) => WidgetsBinding.instance.platformDispatcher.locale,
+  (ref) => PlatformDispatcher.instance.locale,
 );
 
 /// The two choices, automatic until they are loaded.
