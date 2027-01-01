@@ -868,7 +868,11 @@ final botRunnerProvider = Provider<void>((ref) {
           AutoSendHold.sos => BotOutcome.sos,
           AutoSendHold.busy when !waits => BotOutcome.busy,
           // An answer can't keep to the limit the person chose for this chat.
-          _ when ref.read(chatLimitedProvider(m.thread)) => BotOutcome.area,
+          _
+              when ref.read(
+                chatLimitedProvider((radioKey: m.radioKey, thread: m.thread)),
+              ) =>
+            BotOutcome.area,
           _ => null,
         };
     if (first.held ?? await stopped(waits: true) case final why?) {

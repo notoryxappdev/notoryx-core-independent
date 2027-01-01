@@ -7,8 +7,12 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/data.dart';
+import 'channel_conflicts.dart';
+import 'chat_mark.dart';
 import 'chat_send.dart';
 import 'connection.dart';
+import 'internet_posts.dart' show channelMark;
 import 'outbox.dart' show waitsForSlot;
 import 'safety.dart';
 import 'short_letters.dart';
@@ -28,6 +32,7 @@ final class ScheduledMessage {
     required this.text,
     required this.at,
     this.replyTo,
+    this.channel,
   });
 
   factory ScheduledMessage.fromJson(Map<String, Object?> json) =>
@@ -39,6 +44,7 @@ final class ScheduledMessage {
         text: json['text']! as String,
         at: DateTime.fromMillisecondsSinceEpoch(json['at']! as int),
         replyTo: json['re'] as int?,
+        channel: json['ch'] as String?,
       );
 
   final int id;
@@ -50,6 +56,10 @@ final class ScheduledMessage {
 
   /// The message it answers, by its id on this phone.
   final int? replyTo;
+
+  /// The [chatMark] of the channel it was written for, as its slot can hold
+  /// another one by the time it is due. Null for a person.
+  final String? channel;
 
   bool isDue(DateTime now) => !at.isAfter(now);
 
@@ -63,6 +73,7 @@ final class ScheduledMessage {
     'text': text,
     'at': at.millisecondsSinceEpoch,
     're': ?replyTo,
+    'ch': ?channel,
   };
 }
 
@@ -74,10 +85,42 @@ class ScheduledMessages extends AsyncNotifier<List<ScheduledMessage>> {
   Future<List<ScheduledMessage>> build() async {
     final raw = await ref.read(storeProvider).setting(scheduledMessagesSetting);
     if (raw == null) return const [];
-    return [
+    final list = [
       for (final item in jsonDecode(raw) as List<Object?>)
         ScheduledMessage.fromJson(item! as Map<String, Object?>),
     ]..sort((a, b) => a.at.compareTo(b.at));
+    return _withChannels(list);
+  }
+
+  /// Says for which channel the posts in [list] are that were kept before
+  /// this was noted. Where the radio turned out to have another one in the
+  /// slot, it is the one that was saved here.
+  Future<List<ScheduledMessage>> _withChannels(
+    List<ScheduledMessage> list,
+  ) async {
+    bool lacks(ScheduledMessage m) =>
+        m.channel == null && m.thread.startsWith('c:');
+    if (!list.any(lacks)) return list;
+    final store = ref.read(storeProvider);
+    final marked = <ScheduledMessage>[];
+    for (final m in list) {
+      if (!lacks(m)) {
+        marked.add(m);
+        continue;
+      }
+      final moved = decodeMismatches(
+        await store.setting(mismatchKey(m.radioKey)),
+      ).where((s) => Threads.channel(s.mine.slot) == m.thread).firstOrNull;
+      final mark = moved == null
+          ? await chatMark(store, m.radioKey, m.thread)
+          : 'c:${channelMark(moved.mine.secret)}';
+      marked.add(ScheduledMessage.fromJson({...m.toJson(), 'ch': mark}));
+    }
+    await store.saveSetting(
+      scheduledMessagesSetting,
+      jsonEncode([for (final m in marked) m.toJson()]),
+    );
+    return marked;
   }
 
   Future<void> _save(List<ScheduledMessage> list) async {
@@ -99,13 +142,12 @@ class ScheduledMessages extends AsyncNotifier<List<ScheduledMessage>> {
     required DateTime at,
     int? replyTo,
   }) async {
+    final store = ref.read(storeProvider);
+    final channel = thread.startsWith('c:')
+        ? await chatMark(store, radioKey, thread)
+        : null;
     // As it was checked to fit, whatever the chat's settings are by then.
-    final checked = await asSentIn(
-      ref.read(storeProvider),
-      radioKey,
-      thread,
-      text,
-    );
+    final checked = await asSentIn(store, radioKey, thread, text);
     final list = await future;
     await _save([
       ...list,
@@ -117,6 +159,7 @@ class ScheduledMessages extends AsyncNotifier<List<ScheduledMessage>> {
         text: checked,
         at: at,
         replyTo: replyTo,
+        channel: channel,
       ),
     ]);
   }
@@ -144,8 +187,21 @@ class ScheduledMessages extends AsyncNotifier<List<ScheduledMessage>> {
             m.isMissed(now)) {
           continue;
         }
-        if (waitsForSlot(connection.sync.unreadSlots, m.thread, m.text)) {
-          continue; // still due once the radio has said what is there
+        final store = ref.read(storeProvider);
+        if (m.thread.startsWith('c:')) {
+          final there = await chatMark(store, m.radioKey, m.thread);
+          if (there == null || m.channel != null && m.channel != there) {
+            // Other people would read it. It stays in the chat, for the
+            // person to decide.
+            await store.saveHeld(
+              m.radioKey,
+              thread: m.thread,
+              body: m.text,
+              replyTo: m.replyTo,
+            );
+            await remove(m.id);
+            continue;
+          }
         }
         // Taken off first, so it can never go out twice. If the radio
         // refuses, the chat shows it as failed with Send again.
@@ -153,22 +209,27 @@ class ScheduledMessages extends AsyncNotifier<List<ScheduledMessage>> {
         try {
           await sendToThread(
             connection,
-            ref.read(storeProvider),
+            store,
             m.thread,
             m.text,
             replyTo: m.replyTo,
+            // While the radio hasn't said which channel is in the slot, it
+            // waits in the chat.
+            waitIfGone: waitsForSlot(
+              connection.sync.unreadSlots,
+              m.thread,
+              m.text,
+            ),
           );
         } on ArgumentError catch (e) {
           // It doesn't fit any more, such as when the chat stopped being
           // compressed. The chat keeps it, for the person to decide.
-          await ref
-              .read(storeProvider)
-              .saveHeld(
-                m.radioKey,
-                thread: m.thread,
-                body: m.text,
-                replyTo: m.replyTo,
-              );
+          await store.saveHeld(
+            m.radioKey,
+            thread: m.thread,
+            body: m.text,
+            replyTo: m.replyTo,
+          );
           ref.read(connectionLogProvider).add('scheduled message: $e');
         } on Object catch (e) {
           ref.read(connectionLogProvider).add('scheduled message: $e');

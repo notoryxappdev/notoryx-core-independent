@@ -69,7 +69,7 @@ Future<void> sendPlace(
     if (sure != true) return;
   }
   onSending?.call();
-  if (app.read(chatLimitedProvider(thread))) {
+  if (app.read(chatLimitedProvider((radioKey: radioKey, thread: thread)))) {
     messenger.showSnackBar(SnackBar(content: Text(l10n.areaCantLimit)));
     return;
   }

@@ -20,7 +20,9 @@ List<List<int>> _list(int total, List<List<int>> contacts, int newest) => [
 /// A radio with four contacts this phone has read, whose next answers to a
 /// question for them are [answers], one after the other.
 class _Rig {
-  _Rig(this.async) {
+  _Rig(this.async, {MeshDatabase? db, List<List<List<int>>>? first})
+    : db = db ?? MeshDatabase.inMemory() {
+    answers.addAll(first ?? const []);
     final radio = ScriptedRadio(link);
     radio.contacts
       ..clear()
@@ -36,20 +38,24 @@ class _Rig {
       RadioSession(link, timeout: const Duration(seconds: 5)),
       store,
     );
-    sync.start(now: DateTime.utc(2027)).then((r) => key = r.key);
+    sync
+        .start(now: DateTime.utc(2027))
+        .then<void>((r) => ended = r, onError: (Object e) => ended = e);
     async.elapse(const Duration(seconds: 1));
-    asked.clear();
   }
 
   static int? radioSince(List<int> frame) =>
       frame.length < 5 ? null : frame[1] | frame[2] << 8;
 
   final FakeAsync async;
-  final db = MeshDatabase.inMemory();
+  final MeshDatabase db;
   late final store = MeshStore(db);
   final link = FakeRadioLink();
   late final MeshSync sync;
-  late final String key;
+  String get key => sync.radio!.key;
+
+  /// How connecting ended.
+  Object? ended;
   final answers = <List<List<int>>>[];
   final asked = <int?>[];
 
@@ -87,6 +93,7 @@ void main() {
 
   void run(void Function(_Rig rig) body) => fakeAsync((async) {
     final rig = _Rig(async);
+    rig.asked.clear();
     expect(rig.names, all);
     expect(rig.since, 4);
     body(rig);
@@ -196,6 +203,62 @@ void main() {
       expect(rig.asked, [4]);
       expect(rig.names, {...all, 'N5'});
       expect(rig.since, 5);
+    });
+  });
+
+  test('a radio that always counts more is read in full only once', () {
+    run((rig) {
+      // It counts one more than it sends.
+      final whole = _list(5, [for (var i = 1; i <= 4; i++) _c(i)], 4);
+      rig.answers.addAll([whole, whole]);
+      expect(rig.pull(), isTrue);
+      expect(rig.asked, [null, null]);
+      // The next connection.
+      final next = _Rig(rig.async, db: rig.db, first: [_list(5, [], 0)]);
+      expect(next.asked, [4]);
+      expect(next.names, all);
+      next.answers.add(whole);
+      expect(next.pull(), isTrue);
+      expect(next.asked, [4, null]);
+      // One more that is missing is still noticed.
+      next.answers.addAll([
+        _list(7, [_c(6)], 6),
+        _list(7, [for (var i = 1; i <= 6; i++) _c(i)], 6),
+      ]);
+      next.changed();
+      expect(next.asked, [4, null, 4, null]);
+      expect(next.names, {...all, 'N5', 'N6'});
+      // And so is it that the radio counts as others do now.
+      next.answers.add(_list(1, [_c(1)], 1));
+      expect(next.pull(), isTrue);
+      expect(next.names, {'N1'});
+      expect(
+        next.now(next.store.setting('contacts_short:${next.key}')),
+        isNull,
+      );
+      next.sync.stop();
+      rig.async.flushMicrotasks();
+    });
+  });
+
+  test('a radio too busy for its contacts is connected all the same', () {
+    run((rig) {
+      final next = _Rig(
+        rig.async,
+        db: rig.db,
+        first: [
+          for (var i = 0; i < 3; i++) [errorFrame(RadioErrorCode.badState)],
+        ],
+      );
+      rig.async.elapse(const Duration(seconds: 20));
+      expect(next.sync.radio, isNotNull);
+      expect(next.ended, isA<ConnectedRadio>());
+      expect(next.names, all);
+      // They are read a little later.
+      rig.async.elapse(const Duration(seconds: 10));
+      expect(next.asked, hasLength(4));
+      next.sync.stop();
+      rig.async.flushMicrotasks();
     });
   });
 }

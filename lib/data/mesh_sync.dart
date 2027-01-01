@@ -3211,7 +3211,8 @@ class MeshSync {
       for (final c in await _store.contacts(key)) c.publicKey,
       for (final c in list.contacts) c.publicKey.hex,
     };
-    final lost = list.cut || known.length < list.total - _shortBy;
+    final lost =
+        list.cut || known.length < list.total - await _contactsShortBy();
     await _store.saveContacts(key, _upTo(list, sure: !lost), since: since);
     // Only the whole list shows what is missing.
     if (lost) await _readContacts();
@@ -3226,7 +3227,13 @@ class MeshSync {
     final list = await _session.fetchContacts();
     if (whole(list)) {
       await _store.saveContacts(key, _upTo(list, sure: true));
-      _shortBy = 0;
+      await _noteShortBy(0);
+      return;
+    }
+    if (!list.cut &&
+        list.contacts.length == list.total - await _contactsShortBy()) {
+      // As short as it always is, so nothing was lost on the way.
+      await _store.saveContacts(key, _upTo(list, sure: true), complete: false);
       return;
     }
     await _store.saveContacts(key, _upTo(list, sure: false), complete: false);
@@ -3243,12 +3250,27 @@ class MeshSync {
       complete: whole(again),
     );
     if (same || whole(again)) {
-      _shortBy = math.max(0, again.total - again.contacts.length);
+      await _noteShortBy(math.max(0, again.total - again.contacts.length));
     }
   }
 
-  /// How many contacts the radio counts that it never sends.
-  int _shortBy = 0;
+  /// How many contacts the radio counts that it never sends. Kept, or every
+  /// connection would read them all again to find out.
+  Future<int> _contactsShortBy() async => _shortBy ??=
+      int.tryParse(await _store.setting(_shortByKey(_requireKey())) ?? '') ?? 0;
+
+  int? _shortBy;
+
+  static String _shortByKey(String key) => 'contacts_short:$key';
+
+  Future<void> _noteShortBy(int count) async {
+    if (await _contactsShortBy() == count) return;
+    final key = _shortByKey(_requireKey());
+    await (count == 0
+        ? _store.removeSetting(key)
+        : _store.saveSetting(key, '$count'));
+    _shortBy = count;
+  }
 
   /// [list] to be stored. Unless it is [sure] that nothing of it was lost,
   /// the same is asked for again next time.

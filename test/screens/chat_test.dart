@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notoryx_core/app/cover_mode.dart';
 import 'package:notoryx_core/app/area_messages.dart';
 import 'package:notoryx_core/app/scheduled_messages.dart';
 import 'package:notoryx_core/app/troubleshooting.dart' show Trouble;
@@ -410,16 +411,31 @@ void main() {
       await app.close();
     });
 
-    testWidgets('others can ask, until the chat is left', (tester) async {
+    testWidgets('others can ask, also once the chat is left', (tester) async {
       final app = await limited(tester);
       final container = ProviderScope.containerOf(
         tester.element(find.byType(ConversationScreen)),
       );
-      expect(container.read(chatLimitedProvider(trail)), isTrue);
-      expect(container.read(chatLimitedProvider('c:0')), isFalse);
+      bool limits(String thread, [String? radioKey]) => container.read(
+        chatLimitedProvider((
+          radioKey: radioKey ?? app.radioKey,
+          thread: thread,
+        )),
+      );
+      expect(limits(trail), isTrue);
+      expect(limits('c:0'), isFalse);
       Navigator.of(tester.element(find.byType(ConversationScreen))).pop();
       await app.settle(12);
-      expect(container.read(chatLimitedProvider(trail)), isFalse);
+      // It is still on when the chat is opened again.
+      expect(container.read(limitedChatsProvider), isEmpty);
+      expect(limits(trail), isTrue);
+      expect(limits('c:0'), isFalse);
+      expect(limits(trail, 'another radio'), isFalse);
+      // Under the cover nothing tells of it.
+      container.read(coverModeProvider.notifier).raise();
+      expect(limits(trail), isFalse);
+      container.read(coverModeProvider.notifier).drop();
+      expect(limits(trail), isTrue);
       await app.close();
     });
 

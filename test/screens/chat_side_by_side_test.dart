@@ -394,6 +394,11 @@ void main() {
         if (window == narrow) await tester.pageBack();
         await app.settle(20);
         await app.tap(tab('Nodes'));
+        final limits = scope(tester).listen(
+          chatLimitedProvider((radioKey: app.radioKey, thread: 'c:1')),
+          (_, _) {},
+        );
+        expect(limits.read(), isTrue);
         await app.run(
           () => app.store.saveChannels(app.radioKey, [
             for (final (index, name) in ['Public', '#lake'].indexed)
@@ -404,6 +409,7 @@ void main() {
               ),
           ]),
         );
+        expect(limits.read(), isFalse);
         await app.tap(tab('Chats'));
         if (page.evaluate().isEmpty) await app.tap(row('c:1'));
         expect(limited, findsNothing);

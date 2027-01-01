@@ -9,7 +9,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/data.dart';
 import '../radio/radio.dart';
+import 'busy_channels.dart' show RadioChat;
 import 'connection.dart';
+import 'cover_mode.dart';
+import 'inbox.dart' show chatId;
 
 export '../data/data.dart' show AreaSupport;
 
@@ -108,12 +111,48 @@ class LimitedChats extends Notifier<Map<Object, String>> {
   }
 }
 
-/// Whether the limit to an area is on in the chat [thread] right now.
-final chatLimitedProvider = Provider.family<bool, String>(
-  (ref, thread) =>
-      ref.watch(areaMessagesProvider.select((a) => a.on)) &&
-      ref.watch(limitedChatsProvider).containsValue(thread),
-);
+/// The chats the limit to an area was chosen in and is kept for, open or not,
+/// each with its [chatId] when that is known. The side chats keep this.
+final keptLimitsProvider =
+    NotifierProvider<KeptLimits, Map<RadioChat, String?>>(KeptLimits.new);
+
+class KeptLimits extends Notifier<Map<RadioChat, String?>> {
+  @override
+  Map<RadioChat, String?> build() => const {};
+
+  /// Notes whether [chat], kept by [id], is [limited].
+  void set(RadioChat chat, {required bool limited, String? id}) {
+    if (!ref.mounted) return;
+    if (limited
+        ? state.containsKey(chat) && state[chat] == id
+        : !state.containsKey(chat)) {
+      return;
+    }
+    state = {
+      for (final MapEntry(:key, :value) in state.entries)
+        if (key != chat) key: value,
+      if (limited) chat: id,
+    };
+  }
+}
+
+/// Whether the limit to an area is on in a chat right now: in one that is
+/// open, or kept for when it is opened again. Under the cover nothing tells
+/// of one that is kept.
+final chatLimitedProvider = Provider.family<bool, RadioChat>((ref, chat) {
+  if (!ref.watch(areaMessagesProvider.select((a) => a.on))) return false;
+  if (ref.watch(limitedChatsProvider).containsValue(chat.thread)) return true;
+  final kept = ref.watch(keptLimitsProvider);
+  if (!kept.containsKey(chat) || ref.watch(coverModeProvider)) return false;
+  final channels = ref.watch(channelsProvider(chat.radioKey)).value;
+  // Not known yet, so nobody may be told more than was meant.
+  if (channels == null) return true;
+  // The slot can have another channel by now, which has no limit.
+  final channel = channels
+      .where((c) => Threads.channel(c.slot) == chat.thread)
+      .firstOrNull;
+  return kept[chat] == (channel == null ? null : chatId(chat.thread, channel));
+});
 
 /// Whether the connected radio supports area limits; unknown with no radio.
 /// The radio answers this by itself: nothing goes on the air.
