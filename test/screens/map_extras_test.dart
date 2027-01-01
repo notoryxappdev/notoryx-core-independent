@@ -550,6 +550,7 @@ void main() {
     expect(find.textContaining('Guess ~35.2'), findsOneWidget);
     expect(find.textContaining('Seen near Ridge Relay'), findsOneWidget);
     await app.tap(find.text('Kim'));
+    await app.settle(); // until the page covers the list
     expect(find.byType(NodePage), findsOneWidget);
     expect(find.textContaining('Guess ~35.2'), findsOneWidget);
     expect(find.byIcon(Icons.navigation_outlined), findsNothing);
