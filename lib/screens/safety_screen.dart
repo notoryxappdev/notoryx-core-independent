@@ -242,7 +242,8 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
                     ),
                   ),
               ],
-              onChanged: notifier.setTarget,
+              // Who gets the SOS is not for whoever holds a locked phone.
+              onChanged: shut ? null : notifier.setTarget,
             ),
             if (main != null && main.gone)
               Padding(
@@ -265,15 +266,21 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
               runSpacing: 4,
               children: [
                 for (final key in trip)
-                  InputChip(
-                    avatar: const Icon(Icons.person, size: 18),
-                    label: Text(nameOf(Threads.direct(key))),
-                    deleteButtonTooltipMessage: context.l10n.removeHop(
-                      nameOf(Threads.direct(key)),
+                  if (shut)
+                    Chip(
+                      avatar: const Icon(Icons.person, size: 18),
+                      label: Text(nameOf(Threads.direct(key))),
+                    )
+                  else
+                    InputChip(
+                      avatar: const Icon(Icons.person, size: 18),
+                      label: Text(nameOf(Threads.direct(key))),
+                      deleteButtonTooltipMessage: context.l10n.removeHop(
+                        nameOf(Threads.direct(key)),
+                      ),
+                      onDeleted: () => notifier.removeTripContact(key),
                     ),
-                    onDeleted: () => notifier.removeTripContact(key),
-                  ),
-                if (trip.length < maxTripContacts)
+                if (trip.length < maxTripContacts && !shut)
                   ActionChip(
                     avatar: const Icon(Icons.person_add_alt, size: 18),
                     label: Text(context.l10n.addTripContact),
@@ -391,7 +398,7 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
                   style: theme.textTheme.bodySmall,
                 ),
               ),
-            if (trip.isNotEmpty) ...[
+            if (trip.isNotEmpty && !shut) ...[
               const SizedBox(height: 16),
               DropdownButtonFormField<Duration?>(
                 initialValue: safety.quietLimit,
@@ -413,9 +420,10 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
                 onChanged: notifier.setQuietLimit,
               ),
             ],
-            const Divider(height: 40),
+            if (!shut) const Divider(height: 40),
             // Behind the lock this page is for SOS and check-ins only: what
-            // was sent and received, and the reports, wait for an unlock.
+            // was sent and received, the reports, the timer and the other
+            // choices wait for an unlock.
             for (final report in const [saluteReport, nineLineReport])
               if (!shut)
                 ListTile(
@@ -456,36 +464,43 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
                   ),
                 ),
               ),
-            const SizedBox(height: 16),
-            Text(context.l10n.checkInTimer, style: theme.textTheme.titleMedium),
-            const SizedBox(height: 4),
-            Text(
-              context.l10n.goingSomewhereAloneSetHowOften,
-              style: theme.textTheme.bodySmall,
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<Duration?>(
-              initialValue: safety.timerOn ? safety.every : null,
-              decoration: InputDecoration(labelText: context.l10n.checkInEvery),
-              items: [
-                DropdownMenuItem(value: null, child: Text(context.l10n.off)),
-                for (final d in checkInChoices)
-                  DropdownMenuItem(
-                    value: d,
-                    child: Text(_every(context.l10n, d)),
-                  ),
-              ],
-              onChanged: recipients.isEmpty
-                  ? null
-                  : (d) {
-                      final safety = ref.read(safetyProvider.notifier);
-                      if (d == null) {
-                        safety.stopTimer();
-                      } else {
-                        unawaited(_startTimer(d));
-                      }
-                    },
-            ),
+            if (!shut) ...[
+              const SizedBox(height: 16),
+              Text(
+                context.l10n.checkInTimer,
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                context.l10n.goingSomewhereAloneSetHowOften,
+                style: theme.textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<Duration?>(
+                initialValue: safety.timerOn ? safety.every : null,
+                decoration: InputDecoration(
+                  labelText: context.l10n.checkInEvery,
+                ),
+                items: [
+                  DropdownMenuItem(value: null, child: Text(context.l10n.off)),
+                  for (final d in checkInChoices)
+                    DropdownMenuItem(
+                      value: d,
+                      child: Text(_every(context.l10n, d)),
+                    ),
+                ],
+                onChanged: recipients.isEmpty
+                    ? null
+                    : (d) {
+                        final safety = ref.read(safetyProvider.notifier);
+                        if (d == null) {
+                          safety.stopTimer();
+                        } else {
+                          unawaited(_startTimer(d));
+                        }
+                      },
+              ),
+            ],
             if (safety.due case final due? when safety.timerOn)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -494,45 +509,47 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
                   style: theme.textTheme.titleSmall,
                 ),
               ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(context.l10n.signSafetyTitle),
-              subtitle: Text(context.l10n.signSafetySubtitle),
-              value: ref.watch(postSigningProvider).value?.safety ?? true,
-              onChanged: (on) =>
-                  ref.read(postSigningProvider.notifier).set(safety: on),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(context.l10n.signAllTitle),
-              subtitle: Text(context.l10n.signAllSubtitle),
-              value: ref.watch(postSigningProvider).value?.all ?? false,
-              onChanged: (on) =>
-                  ref.read(postSigningProvider.notifier).set(all: on),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(context.l10n.relaySosTitle),
-              subtitle: Text(context.l10n.relaySosSubtitle),
-              value: ref.watch(sosRelaySwitchProvider).value ?? false,
-              onChanged: ref.read(sosRelaySwitchProvider.notifier).set,
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(
-                context.l10n.tellIfIMiss(
-                  recipients.isEmpty ? context.l10n.theChat : who,
-                ),
+            if (!shut) ...[
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(context.l10n.signSafetyTitle),
+                subtitle: Text(context.l10n.signSafetySubtitle),
+                value: ref.watch(postSigningProvider).value?.safety ?? true,
+                onChanged: (on) =>
+                    ref.read(postSigningProvider.notifier).set(safety: on),
               ),
-              subtitle: Text(
-                context.l10n.minutesAfterTheReminderNeedsThe(
-                  ref.watch(checkInGraceProvider).inMinutes,
-                ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(context.l10n.signAllTitle),
+                subtitle: Text(context.l10n.signAllSubtitle),
+                value: ref.watch(postSigningProvider).value?.all ?? false,
+                onChanged: (on) =>
+                    ref.read(postSigningProvider.notifier).set(all: on),
               ),
-              value: safety.alertOnMiss,
-              onChanged: (v) =>
-                  ref.read(safetyProvider.notifier).setAlertOnMiss(v),
-            ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(context.l10n.relaySosTitle),
+                subtitle: Text(context.l10n.relaySosSubtitle),
+                value: ref.watch(sosRelaySwitchProvider).value ?? false,
+                onChanged: ref.read(sosRelaySwitchProvider.notifier).set,
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  context.l10n.tellIfIMiss(
+                    recipients.isEmpty ? context.l10n.theChat : who,
+                  ),
+                ),
+                subtitle: Text(
+                  context.l10n.minutesAfterTheReminderNeedsThe(
+                    ref.watch(checkInGraceProvider).inMinutes,
+                  ),
+                ),
+                value: safety.alertOnMiss,
+                onChanged: (v) =>
+                    ref.read(safetyProvider.notifier).setAlertOnMiss(v),
+              ),
+            ],
           ],
         ),
       ),

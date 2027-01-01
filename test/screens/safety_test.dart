@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../support/open_connect.dart';
 
 import 'package:latlong2/latlong.dart';
+import 'package:notoryx_core/app/app_lock.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/notifications.dart';
 import 'package:notoryx_core/app/position.dart';
@@ -14,6 +15,7 @@ import 'package:notoryx_core/app/radio_connector.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/main.dart';
 import 'package:notoryx_core/radio/radio.dart';
+import 'package:notoryx_core/screens/safety_screen.dart';
 
 import '../support/fake_notifier.dart';
 import '../support/fake_radio_link.dart';
@@ -43,6 +45,16 @@ class _Connector implements RadioConnector {
   Future<RadioLink> open(RadioTarget target) async => newLink();
 }
 
+/// An app lock that is on, and open until [AppLock.lockNow].
+class _Lock extends AppLock {
+  @override
+  AppLockState build() =>
+      const AppLockState(loaded: true, locked: false, enabled: true);
+
+  @override
+  Future<bool> unlock() async => false;
+}
+
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
@@ -68,7 +80,7 @@ void main() {
         )..where((m) => m.outgoing.equals(true))).map((m) => m.body).get(),
       ))!;
 
-  Future<void> openSafety(WidgetTester tester) async {
+  Future<void> openSafety(WidgetTester tester, {bool lock = false}) async {
     db = MeshDatabase.inMemory();
     notifier = FakeNotifier();
     now = DateTime(2026, 11, 7, 9);
@@ -90,6 +102,7 @@ void main() {
           ),
           safetyClockProvider.overrideWithValue(() => now),
           deepLinkProvider.overrideWith((ref) => Stream.empty()),
+          if (lock) appLockProvider.overrideWith(_Lock.new),
         ],
         child: const NotoryxApp(),
       ),
@@ -496,5 +509,42 @@ void main() {
       missedText(null, due: DateTime(2026, 1, 1, 7, 5)),
       'Missed check-in (due 07:05). No reply from me. Last known position unknown.',
     );
+  });
+
+  testWidgets('behind the lock nobody can change who gets the SOS', (
+    tester,
+  ) async {
+    await openSafety(tester, lock: true);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(SafetyScreen)),
+    );
+    DropdownButtonFormField<String?> main() => tester.widget(
+      find.byWidgetPredicate(
+        (w) =>
+            w is DropdownButtonFormField<String?> &&
+            w.decoration.labelText == 'Main chat',
+      ),
+    );
+    expect(main().onChanged, isNotNull);
+    expect(find.text('Add trip contact'), findsOneWidget);
+
+    container.read(appLockProvider.notifier).lockNow();
+    await settle(tester);
+    expect(container.read(appLockProvider).locked, isTrue);
+    expect(find.byType(SafetyScreen), findsOneWidget);
+    expect(main().onChanged, isNull);
+    expect(find.text('Add trip contact'), findsNothing);
+    // The timer and the other choices can't be seen, the SOS can.
+    expect(find.text('Check-in timer'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(SafetyScreen),
+        matching: find.byType(SwitchListTile),
+      ),
+      findsNothing,
+    );
+    expect(find.byType(HoldToSendButton), findsOneWidget);
+    expect(find.text('#trail'), findsWidgets);
+    await cleanUp(tester);
   });
 }
