@@ -337,6 +337,10 @@ const _known = <String, (int, _How)>{
     1,
     _Replaced('placesFilePickerProvider'),
   ),
+  'app/position.dart#asksForPositionProvider': (
+    1,
+    _Replaced('asksForPositionProvider'),
+  ),
   'app/position.dart#phonePositionProvider': (
     4,
     _Replaced('phonePositionProvider'),
