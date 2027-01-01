@@ -274,7 +274,8 @@ void main() {
     expect(app.radio.sentTexts, hasLength(1));
     expect(position(tester).pixels, greaterThan(400));
 
-    await app.tap(find.byTooltip('Quick messages'));
+    await app.tap(find.byKey(const ValueKey('chat-plus')));
+    await app.tap(find.text('Quick messages'));
     await app.tap(find.text('On my way'));
     expect(app.radio.sentTexts, hasLength(2));
     expect(position(tester).pixels, 0);

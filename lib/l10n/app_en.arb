@@ -7230,5 +7230,15 @@
   "@hpinPracticeWould": {"placeholders": {"seconds": {"type": "int"}}},
   "hpinPracticeRepeats": "And again every {minutes} minutes until someone answers.",
   "@hpinPracticeRepeats": {"placeholders": {"minutes": {"type": "int"}}},
-  "hpinCoverHidesSos": "An SOS that is going on. Only your app PIN shows it and can end it."
+  "hpinCoverHidesSos": "An SOS that is going on. Only your app PIN shows it and can end it.",
+  "uichAreaLimit": "Limit to an area",
+  "uichChatMenu": "Chat menu",
+  "uichCloseChat": "Close this chat",
+  "uichDetails": "Details, readings and commands",
+  "uichPublic": "Public",
+  "uichPrivate": "Private",
+  "uichPlus": "Add to the message",
+  "uichPickChat": "Pick a chat from the list.",
+  "uichCloseSearch": "Close the search",
+  "uichYesterday": "Yesterday"
 }

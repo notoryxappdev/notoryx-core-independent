@@ -4625,5 +4625,15 @@
   "hpinPracticeNoRadio": "当时没有连接电台，所以以下内容会等待电台：",
   "hpinPracticeWould": "以下内容会在 {seconds} 秒后发出：",
   "hpinPracticeRepeats": "并且每 {minutes} 分钟重发一次，直到有人回应。",
-  "hpinCoverHidesSos": "正在进行的 SOS。只有应用 PIN 才会显示它并能结束它。"
+  "hpinCoverHidesSos": "正在进行的 SOS。只有应用 PIN 才会显示它并能结束它。",
+  "uichAreaLimit": "限制在一个区域内",
+  "uichChatMenu": "聊天菜单",
+  "uichCloseChat": "关闭此聊天",
+  "uichDetails": "详情、读数和命令",
+  "uichPublic": "公开",
+  "uichPrivate": "私密",
+  "uichPlus": "添加到消息",
+  "uichPickChat": "从列表中选择一个聊天。",
+  "uichCloseSearch": "关闭搜索",
+  "uichYesterday": "昨天"
 }

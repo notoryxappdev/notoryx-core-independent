@@ -4625,5 +4625,15 @@
   "hpinPracticeNoRadio": "Nem volt csatlakoztatott rádió, így ez várt volna egyre:",
   "hpinPracticeWould": "Ez {seconds} másodperc után ment volna ki:",
   "hpinPracticeRepeats": "És újra {minutes} percenként, amíg valaki nem válaszol.",
-  "hpinCoverHidesSos": "Egy folyamatban lévő SOS. Csak az alkalmazás PIN mutatja meg és állíthatja le."
+  "hpinCoverHidesSos": "Egy folyamatban lévő SOS. Csak az alkalmazás PIN mutatja meg és állíthatja le.",
+  "uichAreaLimit": "Korlátozás egy területre",
+  "uichChatMenu": "Csevegés menüje",
+  "uichCloseChat": "Csevegés bezárása",
+  "uichDetails": "Részletek, mérések és parancsok",
+  "uichPublic": "Nyilvános",
+  "uichPrivate": "Privát",
+  "uichPlus": "Hozzáadás az üzenethez",
+  "uichPickChat": "Válassz egy csevegést a listából.",
+  "uichCloseSearch": "Keresés bezárása",
+  "uichYesterday": "Tegnap"
 }

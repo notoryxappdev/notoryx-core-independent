@@ -4625,5 +4625,15 @@
   "hpinPracticeNoRadio": "Радіо не було підключено, тому це чекало б на нього:",
   "hpinPracticeWould": "Це пішло б через {seconds} с:",
   "hpinPracticeRepeats": "І знову кожні {minutes} хв, доки хтось не відповість.",
-  "hpinCoverHidesSos": "SOS, що триває. Лише PIN застосунку показує його і може завершити."
+  "hpinCoverHidesSos": "SOS, що триває. Лише PIN застосунку показує його і може завершити.",
+  "uichAreaLimit": "Обмежити районом",
+  "uichChatMenu": "Меню чату",
+  "uichCloseChat": "Закрити цей чат",
+  "uichDetails": "Відомості, показники та команди",
+  "uichPublic": "Відкритий",
+  "uichPrivate": "Закритий",
+  "uichPlus": "Додати до повідомлення",
+  "uichPickChat": "Виберіть чат зі списку.",
+  "uichCloseSearch": "Закрити пошук",
+  "uichYesterday": "Учора"
 }

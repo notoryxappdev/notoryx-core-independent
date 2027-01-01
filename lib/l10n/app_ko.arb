@@ -4625,5 +4625,15 @@
   "hpinPracticeNoRadio": "연결된 무선기가 없어 기다렸을 내용:",
   "hpinPracticeWould": "{seconds}초 뒤에 나갔을 내용:",
   "hpinPracticeRepeats": "그리고 누군가 응답할 때까지 {minutes}분마다 다시 보냅니다.",
-  "hpinCoverHidesSos": "진행 중인 SOS. 앱 PIN만 이를 보여 주고 끝낼 수 있습니다."
+  "hpinCoverHidesSos": "진행 중인 SOS. 앱 PIN만 이를 보여 주고 끝낼 수 있습니다.",
+  "uichAreaLimit": "지역으로 제한",
+  "uichChatMenu": "채팅 메뉴",
+  "uichCloseChat": "이 채팅 닫기",
+  "uichDetails": "세부 정보, 측정값 및 명령",
+  "uichPublic": "공개",
+  "uichPrivate": "비공개",
+  "uichPlus": "메시지에 추가",
+  "uichPickChat": "목록에서 채팅을 선택하세요.",
+  "uichCloseSearch": "검색 닫기",
+  "uichYesterday": "어제"
 }

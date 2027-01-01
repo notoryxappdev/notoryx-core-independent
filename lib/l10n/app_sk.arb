@@ -4625,5 +4625,15 @@
   "hpinPracticeNoRadio": "Nebolo pripojené žiadne rádio, takže toto by naň čakalo:",
   "hpinPracticeWould": "Toto by odišlo po {seconds} s:",
   "hpinPracticeRepeats": "A znova každých {minutes} min, kým niekto neodpovie.",
-  "hpinCoverHidesSos": "Prebiehajúce SOS. Len PIN aplikácie ho ukáže a môže ho ukončiť."
+  "hpinCoverHidesSos": "Prebiehajúce SOS. Len PIN aplikácie ho ukáže a môže ho ukončiť.",
+  "uichAreaLimit": "Obmedziť na oblasť",
+  "uichChatMenu": "Ponuka četu",
+  "uichCloseChat": "Zavrieť tento čet",
+  "uichDetails": "Podrobnosti, merania a príkazy",
+  "uichPublic": "Verejný",
+  "uichPrivate": "Súkromný",
+  "uichPlus": "Pridať k správe",
+  "uichPickChat": "Vyberte čet zo zoznamu.",
+  "uichCloseSearch": "Zavrieť hľadanie",
+  "uichYesterday": "Včera"
 }

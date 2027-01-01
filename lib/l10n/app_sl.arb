@@ -4625,5 +4625,15 @@
   "hpinPracticeNoRadio": "Noben radio ni bil povezan, zato bi to čakalo nanj:",
   "hpinPracticeWould": "To bi šlo ven po {seconds} s:",
   "hpinPracticeRepeats": "In znova vsakih {minutes} min, dokler kdo ne odgovori.",
-  "hpinCoverHidesSos": "SOS, ki poteka. Samo PIN aplikacije ga pokaže in ga lahko konča."
+  "hpinCoverHidesSos": "SOS, ki poteka. Samo PIN aplikacije ga pokaže in ga lahko konča.",
+  "uichAreaLimit": "Omeji na območje",
+  "uichChatMenu": "Meni klepeta",
+  "uichCloseChat": "Zapri ta klepet",
+  "uichDetails": "Podrobnosti, meritve in ukazi",
+  "uichPublic": "Javni",
+  "uichPrivate": "Zasebni",
+  "uichPlus": "Dodaj sporočilu",
+  "uichPickChat": "Izberite klepet s seznama.",
+  "uichCloseSearch": "Zapri iskanje",
+  "uichYesterday": "Včeraj"
 }

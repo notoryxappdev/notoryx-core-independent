@@ -4625,5 +4625,15 @@
   "hpinPracticeNoRadio": "Er was geen radio verbonden, dus dit had op een radio gewacht:",
   "hpinPracticeWould": "Dit zou na {seconds} seconden zijn uitgegaan:",
   "hpinPracticeRepeats": "En opnieuw elke {minutes} minuten tot iemand antwoordt.",
-  "hpinCoverHidesSos": "Een SOS die bezig is. Alleen de pincode van de app toont hem en kan hem beëindigen."
+  "hpinCoverHidesSos": "Een SOS die bezig is. Alleen de pincode van de app toont hem en kan hem beëindigen.",
+  "uichAreaLimit": "Beperken tot een gebied",
+  "uichChatMenu": "Chatmenu",
+  "uichCloseChat": "Deze chat sluiten",
+  "uichDetails": "Details, metingen en opdrachten",
+  "uichPublic": "Openbaar",
+  "uichPrivate": "Privé",
+  "uichPlus": "Toevoegen aan het bericht",
+  "uichPickChat": "Kies een chat uit de lijst.",
+  "uichCloseSearch": "Zoeken sluiten",
+  "uichYesterday": "Gisteren"
 }

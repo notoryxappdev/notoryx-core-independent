@@ -4625,5 +4625,15 @@
   "hpinPracticeNoRadio": "Nenhum rádio estava conectado, então isto teria esperado por um:",
   "hpinPracticeWould": "Isto teria saído depois de {seconds} segundos:",
   "hpinPracticeRepeats": "E de novo a cada {minutes} minutos até alguém responder.",
-  "hpinCoverHidesSos": "Um SOS em andamento. Só o PIN do app o mostra e pode encerrar."
+  "hpinCoverHidesSos": "Um SOS em andamento. Só o PIN do app o mostra e pode encerrar.",
+  "uichAreaLimit": "Limitar a uma área",
+  "uichChatMenu": "Menu da conversa",
+  "uichCloseChat": "Fechar esta conversa",
+  "uichDetails": "Detalhes, leituras e comandos",
+  "uichPublic": "Público",
+  "uichPrivate": "Privado",
+  "uichPlus": "Adicionar à mensagem",
+  "uichPickChat": "Escolha uma conversa da lista.",
+  "uichCloseSearch": "Fechar a pesquisa",
+  "uichYesterday": "Ontem"
 }

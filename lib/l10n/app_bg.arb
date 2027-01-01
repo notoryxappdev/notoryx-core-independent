@@ -4625,5 +4625,15 @@
   "hpinPracticeNoRadio": "Нямаше свързано радио, така че това щеше да изчака:",
   "hpinPracticeWould": "Това щеше да излезе след {seconds} секунди:",
   "hpinPracticeRepeats": "И отново на всеки {minutes} минути, докато някой отговори.",
-  "hpinCoverHidesSos": "Текущ SOS. Само PIN на приложението го показва и може да го прекрати."
+  "hpinCoverHidesSos": "Текущ SOS. Само PIN на приложението го показва и може да го прекрати.",
+  "uichAreaLimit": "Ограничаване до район",
+  "uichChatMenu": "Меню на чата",
+  "uichCloseChat": "Затваряне на този чат",
+  "uichDetails": "Подробности, показания и команди",
+  "uichPublic": "Публичен",
+  "uichPrivate": "Частен",
+  "uichPlus": "Добавяне към съобщението",
+  "uichPickChat": "Изберете чат от списъка.",
+  "uichCloseSearch": "Затваряне на търсенето",
+  "uichYesterday": "Вчера"
 }

@@ -165,8 +165,9 @@ class ChatScrollController extends ScrollController {
   }
 
   /// How far the view has to move, during layout, to keep the anchor where
-  /// it was.
-  double _correction() {
+  /// it was. The list now ends at [end]: when rows got smaller, it can be
+  /// too short for the anchor to stay quite where it was.
+  double _correction(double end) {
     final anchor = _anchor;
     if (anchor == null || _corrections >= _mostCorrections) return 0;
     var shift = 0.0;
@@ -182,6 +183,8 @@ class ChatScrollController extends ScrollController {
     }
     // So much came or went that it isn't built any more.
     if (!found) shift = _shiftTowards(anchor, built);
+    // The list would pull it back, and the two would never agree.
+    if (found && position.pixels + shift > end) shift = end - position.pixels;
     if (position.pixels + shift < 0) shift = -position.pixels;
     if (shift.abs() < 0.5) return 0;
     _corrections++;
@@ -304,6 +307,19 @@ class ChatScrollController extends ScrollController {
     return true;
   }
 
+  /// Goes to the newest message. Rows on the way down that turn out to be
+  /// taller or smaller than they seemed can leave the view a bit above it,
+  /// so it looks again.
+  Future<void> goDown() async {
+    final turn = ++_turn;
+    for (var step = 0; step < 5 && hasClients; step++) {
+      jumpTo(0);
+      await WidgetsBinding.instance.endOfFrame;
+      if (_gone || turn != _turn || !hasClients || offset < 0.5) return;
+      if ((position as _ChatScrollPosition).isHeld) return;
+    }
+  }
+
   /// Moves a screen reader to [row].
   void focusOn(Object row) => _spots[row]?.context
       .findRenderObject()
@@ -332,7 +348,7 @@ class _ChatScrollPosition extends ScrollPositionWithSingleContext {
   bool applyContentDimensions(double minScrollExtent, double maxScrollExtent) {
     // Within the same frame, so nothing is ever seen out of place.
     final shift = hasPixels && controller.hasClients
-        ? controller._correction()
+        ? controller._correction(maxScrollExtent)
         : 0.0;
     if (shift != 0) {
       correctBy(shift);

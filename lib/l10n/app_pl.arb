@@ -4625,5 +4625,15 @@
   "hpinPracticeNoRadio": "Żadne radio nie było połączone, więc to czekałoby na radio:",
   "hpinPracticeWould": "To wyszłoby po {seconds} s:",
   "hpinPracticeRepeats": "I ponownie co {minutes} min, aż ktoś odpowie.",
-  "hpinCoverHidesSos": "Trwające SOS. Tylko PIN aplikacji je pokazuje i może je zakończyć."
+  "hpinCoverHidesSos": "Trwające SOS. Tylko PIN aplikacji je pokazuje i może je zakończyć.",
+  "uichAreaLimit": "Ogranicz do obszaru",
+  "uichChatMenu": "Menu czatu",
+  "uichCloseChat": "Zamknij ten czat",
+  "uichDetails": "Szczegóły, odczyty i polecenia",
+  "uichPublic": "Publiczny",
+  "uichPrivate": "Prywatny",
+  "uichPlus": "Dodaj do wiadomości",
+  "uichPickChat": "Wybierz czat z listy.",
+  "uichCloseSearch": "Zamknij wyszukiwanie",
+  "uichYesterday": "Wczoraj"
 }

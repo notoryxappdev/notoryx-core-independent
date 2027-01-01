@@ -161,7 +161,7 @@ void main() {
   );
 
   Future<void> choosePhoto(ConnectedApp app) async {
-    await app.tap(find.byIcon(Icons.add_location_alt_outlined));
+    await app.tap(find.byKey(const ValueKey('chat-plus')));
     await app.tap(find.text('A small picture, in colour or grey'));
   }
 

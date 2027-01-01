@@ -4625,5 +4625,15 @@
   "hpinPracticeNoRadio": "Ingen radio var ansluten, så detta skulle ha väntat på en:",
   "hpinPracticeWould": "Detta skulle ha gått ut efter {seconds} sekunder:",
   "hpinPracticeRepeats": "Och igen var {minutes}:e minut tills någon svarar.",
-  "hpinCoverHidesSos": "Ett SOS som pågår. Bara appens PIN visar det och kan avsluta det."
+  "hpinCoverHidesSos": "Ett SOS som pågår. Bara appens PIN visar det och kan avsluta det.",
+  "uichAreaLimit": "Begränsa till ett område",
+  "uichChatMenu": "Chattmeny",
+  "uichCloseChat": "Stäng den här chatten",
+  "uichDetails": "Detaljer, mätvärden och kommandon",
+  "uichPublic": "Offentlig",
+  "uichPrivate": "Privat",
+  "uichPlus": "Lägg till i meddelandet",
+  "uichPickChat": "Välj en chatt i listan.",
+  "uichCloseSearch": "Stäng sökningen",
+  "uichYesterday": "I går"
 }

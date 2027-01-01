@@ -4625,5 +4625,15 @@
   "hpinPracticeNoRadio": "無線機が接続されていなかったので、接続を待ったはずの内容:",
   "hpinPracticeWould": "{seconds} 秒後に送信されたはずの内容:",
   "hpinPracticeRepeats": "だれかが応答するまで {minutes} 分ごとに再送されます。",
-  "hpinCoverHidesSos": "発信中の SOS。表示して終えられるのはアプリの PIN だけです。"
+  "hpinCoverHidesSos": "発信中の SOS。表示して終えられるのはアプリの PIN だけです。",
+  "uichAreaLimit": "範囲を限定",
+  "uichChatMenu": "チャットのメニュー",
+  "uichCloseChat": "このチャットを閉じる",
+  "uichDetails": "詳細、測定値、コマンド",
+  "uichPublic": "公開",
+  "uichPrivate": "非公開",
+  "uichPlus": "メッセージに追加",
+  "uichPickChat": "リストからチャットを選んでください。",
+  "uichCloseSearch": "検索を閉じる",
+  "uichYesterday": "昨日"
 }

@@ -4625,5 +4625,15 @@
   "hpinPracticeNoRadio": "Kein Funkgerät war verbunden, also hätte dies auf eines gewartet:",
   "hpinPracticeWould": "Dies wäre nach {seconds} Sekunden rausgegangen:",
   "hpinPracticeRepeats": "Und wieder alle {minutes} Minuten, bis jemand antwortet.",
-  "hpinCoverHidesSos": "Ein laufendes SOS. Nur deine App-PIN zeigt es und kann es beenden."
+  "hpinCoverHidesSos": "Ein laufendes SOS. Nur deine App-PIN zeigt es und kann es beenden.",
+  "uichAreaLimit": "Auf ein Gebiet begrenzen",
+  "uichChatMenu": "Chatmenü",
+  "uichCloseChat": "Diesen Chat schließen",
+  "uichDetails": "Details, Messwerte und Befehle",
+  "uichPublic": "Öffentlich",
+  "uichPrivate": "Privat",
+  "uichPlus": "Zur Nachricht hinzufügen",
+  "uichPickChat": "Wähle einen Chat aus der Liste.",
+  "uichCloseSearch": "Suche schließen",
+  "uichYesterday": "Gestern"
 }
