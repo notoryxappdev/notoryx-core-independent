@@ -8,6 +8,7 @@ import '../app/cover_mode.dart';
 import '../app/connection.dart';
 import '../app/packet_log.dart';
 import '../app/path_graph.dart';
+import '../app/quiet_call.dart';
 import '../app/radio_connector.dart';
 import '../app/radio_stats.dart';
 import '../app/safety.dart';
@@ -447,7 +448,7 @@ class _SafetyBlock extends ConsumerWidget {
     final l10n = context.l10n;
     final p = CorePalette.of(context);
     final online = ref.watch(connectionProvider) is Connected;
-    final safety = ref.watch(safetyProvider).value ?? const SafetyState();
+    final safety = ref.watch(shownSafetyProvider);
     final names = {
       for (final c in ref.watch(channelsProvider(radioKey)).value ?? const [])
         Threads.channel(c.slot): c.name,
@@ -472,7 +473,7 @@ class _SafetyBlock extends ConsumerWidget {
                   ? _send(
                       context,
                       ref,
-                      (safety) => safety.sendSos(),
+                      (_) => ref.read(openedSosProvider.notifier).send(),
                       l10n.sosSentTo(
                         who,
                         ref.read(sosRepeatProvider).inMinutes,

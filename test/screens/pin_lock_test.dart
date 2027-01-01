@@ -474,7 +474,9 @@ void main() {
       await tester.pump();
       expect(find.text('What the cover hides'), findsOneWidget);
       expect(
-        find.textContaining('Nothing is deleted and nothing is sent'),
+        find.textContaining(
+          'nothing is sent over the radio unless you choose that below',
+        ),
         findsOneWidget,
       );
       expect(find.textContaining('Chats, messages, drafts'), findsOneWidget);

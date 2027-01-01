@@ -13,6 +13,7 @@ import 'connection.dart';
 import 'cover_mode.dart';
 import 'language.dart';
 import '../l10n/l10n.dart';
+import 'quiet_call.dart';
 import 'safety.dart';
 import 'telemetry.dart' show latestTelemetryProvider;
 
@@ -186,7 +187,7 @@ final _widgetPaceProvider = Provider<WidgetPace>((ref) {
 /// Sends what the widget shows whenever it changes.
 final homeWidgetSyncProvider = Provider<void>((ref) {
   if (!Platform.isAndroid) return;
-  final safety = ref.watch(safetyProvider).value;
+  final safety = ref.watch(shownSafetyProvider);
   final connection = ref.watch(connectionProvider);
   final cover = ref.watch(coverModeProvider);
   final private = cover || ref.watch(appLockProvider.select((l) => l.enabled));
@@ -212,8 +213,8 @@ final homeWidgetSyncProvider = Provider<void>((ref) {
           connection,
           l10n: ref.watch(appL10nProvider),
           // Whoever forced the cover up mustn't learn of an SOS here.
-          sosActive: !cover && (safety?.sosActive ?? false),
-          lastCheckIn: safety?.lastCheckIn,
+          sosActive: !cover && safety.sosActive,
+          lastCheckIn: safety.lastCheckIn,
           private: private,
           battery: battery,
           unread: unread,

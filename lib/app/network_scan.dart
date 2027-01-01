@@ -23,6 +23,7 @@ import 'connection.dart';
 import 'cover_mode.dart';
 import 'node_journal.dart' show advertIn;
 import 'position.dart';
+import 'quiet_call.dart';
 import 'safety.dart';
 import 'saved_networks.dart';
 import 'trip.dart';
@@ -310,7 +311,9 @@ final class ScanState {
 /// Why a scan can't start now, or null when it can.
 final scanBlockedProvider = Provider<ScanProblem?>((ref) {
   if (ref.watch(connectionProvider) is! Connected) return ScanProblem.noRadio;
-  if (ref.watch(safetyProvider).value?.sosActive ?? false) {
+  // Under the cover the reason would tell of it. An SOS that hides brings the
+  // radio home by itself.
+  if (ref.watch(shownSafetyProvider).sosActive) {
     return ScanProblem.sos;
   }
   final radioKey = ref.watch(radioKeyProvider);

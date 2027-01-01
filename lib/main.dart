@@ -17,6 +17,7 @@ import 'app/home_widget.dart';
 import 'app/keep_alive.dart';
 import 'app/language.dart';
 import 'app/packet_log.dart';
+import 'app/quiet_call.dart';
 import 'app/radio_stats.dart';
 import 'app/rule_runner.dart';
 import 'app/radios.dart';
@@ -221,6 +222,15 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
   Widget build(BuildContext context) {
     // Listened, not watched: a packet mustn't rebuild the whole app, and what
     // is watched stands still while another page covers this one.
+    // First: what the cover hides must be known before anything is told.
+    ref.listen(quietCallProvider, (_, _) {});
+    ref.listen(quietReportProvider, (before, now) {
+      if (now == null || before != null) return;
+      // The real PIN was used: what its second one did comes first.
+      _navigator.currentState?.push(
+        MaterialPageRoute<void>(builder: (_) => const SafetyScreen()),
+      );
+    });
     ref.listen(messageAlertsProvider, (_, _) {});
     ref.listen(keepAliveWatcherProvider, (_, _) {});
     ref.listen(radiosProvider, (_, _) {});

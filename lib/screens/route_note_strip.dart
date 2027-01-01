@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app/calls_for_help.dart';
 import '../app/connection.dart';
 import '../app/route_note.dart';
-import '../app/safety.dart' show safetyProvider;
+import '../app/quiet_call.dart' show shownSafetyProvider;
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
@@ -61,9 +61,7 @@ class RouteNoteStrip extends ConsumerWidget {
     final connected = ref.watch(
       connectionProvider.select((c) => c is Connected),
     );
-    final calling = ref.watch(
-      safetyProvider.select((s) => s.value?.sosActive ?? false),
-    );
+    final calling = ref.watch(shownSafetyProvider.select((s) => s.sosActive));
     if (doubt == null || !connected || calling) return const SizedBox.shrink();
     final l10n = context.l10n;
     return ValueListenableBuilder(

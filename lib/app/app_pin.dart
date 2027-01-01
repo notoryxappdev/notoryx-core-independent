@@ -6,6 +6,7 @@
 /// counted there too, so closing the app doesn't reset the wait.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
 import 'dart:math';
@@ -46,6 +47,9 @@ enum PinProblem {
 
   /// The same as the other PIN.
   sameAsOther,
+
+  /// So near the other PIN that one slip gives that one.
+  tooClose,
 }
 
 /// What is wrong with [pin] as a new PIN, or null when it can be used.
@@ -269,6 +273,12 @@ class AppPin extends AsyncNotifier<PinSetup> {
   /// memory beside the stored time, and whichever is later counts.
   Duration? _waitUntilUptime;
 
+  Completer<void>? _checking;
+
+  /// Done when the try that is being worked out now has its answer. Null
+  /// when there is none.
+  Future<void>? get checking => _checking?.future;
+
   @override
   Future<PinSetup> build() => _read();
 
@@ -355,11 +365,14 @@ class AppPin extends AsyncNotifier<PinSetup> {
   /// Secure storage that can't be read opens nothing: the try comes back
   /// as wrong, without being counted.
   Future<PinAnswer> check(String pin, {bool realOnly = false}) async {
+    final checking = _checking = Completer<void>();
     try {
       return await _check(pin, realOnly);
     } on Object {
       return (match: PinMatch.wrong, wait: Duration.zero);
     } finally {
+      checking.complete();
+      if (identical(_checking, checking)) _checking = null;
       // Storage that failed earlier may be readable again by now.
       if (ref.mounted && state.hasError) await _refresh();
     }

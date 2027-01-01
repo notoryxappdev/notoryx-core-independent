@@ -29,6 +29,7 @@ import 'mesh_links.dart' show publicChannelSecret;
 import 'network_scan.dart' show networkScanProvider;
 import 'network_stats_share.dart' show OwnRadio, isOwnPacket, readHeard;
 import 'node_journal.dart' show advertIn;
+import 'quiet_call.dart';
 import 'safety.dart';
 import 'wardrive_log.dart';
 
@@ -940,10 +941,16 @@ class Wardrive extends Notifier<int?> {
     if (!going || _busy || connection is! Connected) return;
     // The radio's airtime belongs to the SOS, and pings on another network
     // would mean nothing.
-    if ((ref.read(safetyProvider).value?.sosActive ?? false) ||
+    final sos = ref.read(safetyProvider).value?.sosActive ?? false;
+    if (sos ||
         ref.read(networkScanProvider).running ||
         connection.sync.session.away != null) {
-      _say(_l10n.wdPaused);
+      // One that the cover hides isn't given as the reason.
+      final hidden =
+          sos &&
+          ref.read(coverModeProvider) &&
+          !ref.read(shownSafetyProvider).sosActive;
+      if (!hidden) _say(_l10n.wdPaused);
       return;
     }
     _busy = true;

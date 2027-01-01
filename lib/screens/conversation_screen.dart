@@ -705,7 +705,17 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     if (_refusedByLimit()) return;
     final hold = _photoHold(widget.thread);
     if (hold() == PhotoStop.calling) {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.cphotoCalling)));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            _stopText(
+              l10n,
+              PhotoStop.calling,
+              covered: ref.read(coverModeProvider),
+            ),
+          ),
+        ),
+      );
       return;
     }
     final last = _lastPhoto;
@@ -736,10 +746,17 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     if (ok != true || !mounted || state is! Connected) return;
     if (_refusedByLimit()) return;
     if (hold() case final why?) {
-      messenger.showSnackBar(SnackBar(content: Text(_stopText(l10n, why))));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            _stopText(l10n, why, covered: ref.read(coverModeProvider)),
+          ),
+        ),
+      );
       return;
     }
     _lastPhoto = DateTime.now();
+    final app = ProviderScope.containerOf(context, listen: false);
     messenger.showSnackBar(SnackBar(content: Text(l10n.sendingPhoto)));
     try {
       final slot = int.parse(widget.thread.substring(2));
@@ -759,6 +776,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         SnackBar(content: Text(l10n.theRadioCouldNotSendIt)),
       );
     } on Object catch (e) {
+      // Over the covered app it would tell of the photo, or of a call for
+      // help.
+      if (app.read(coverModeProvider)) return;
       final why = e is PhotoStopped && e.why == PhotoStop.calling
           ? '${l10n.cphotoCalling} '
           : '';
@@ -768,11 +788,16 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     }
   }
 
-  static String _stopText(AppLocalizations l10n, PhotoStop why) =>
-      switch (why) {
-        PhotoStop.calling => l10n.cphotoCalling,
-        PhotoStop.limited => l10n.areaCantLimit,
-      };
+  /// Under the cover it doesn't say that a call for help is going out.
+  static String _stopText(
+    AppLocalizations l10n,
+    PhotoStop why, {
+    required bool covered,
+  }) => switch (why) {
+    PhotoStop.calling when covered => l10n.theRadioCouldNotSendIt,
+    PhotoStop.calling => l10n.cphotoCalling,
+    PhotoStop.limited => l10n.areaCantLimit,
+  };
 
   /// What stops a photo to [thread]. It can still be going out after this
   /// page is closed, so it doesn't lean on the page.
@@ -1118,6 +1143,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     final hold = _photoHold(message.thread);
+    final app = ProviderScope.containerOf(context, listen: false);
     try {
       if (message.status != MessageStatus.held) {
         if (state is Connected) {
@@ -1141,7 +1167,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         SnackBar(content: Text(l10n.thatMessageIsTooLongTo)),
       );
     } on PhotoStopped catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(_stopText(l10n, e.why))));
+      if (app.read(coverModeProvider)) return;
+      messenger.showSnackBar(
+        SnackBar(content: Text(_stopText(l10n, e.why, covered: false))),
+      );
     } on StateError {
       // The photo or its channel is gone from here.
       messenger.showSnackBar(

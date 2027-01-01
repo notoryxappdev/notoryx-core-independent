@@ -14,6 +14,7 @@ import 'package:local_auth/local_auth.dart';
 import 'app_pin.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
+import 'quiet_call.dart';
 
 const appLockSetting = 'app_lock';
 
@@ -140,6 +141,9 @@ class AppLock extends Notifier<AppLockState> {
   DateTime? _leftAt;
   bool _asking = false;
 
+  /// When the duress PIN last opened the app.
+  DateTime? _coveredAt;
+
   @override
   AppLockState build() {
     Future.microtask(_load);
@@ -181,8 +185,16 @@ class AppLock extends Notifier<AppLockState> {
     final left = _leftAt;
     _leftAt = null;
     if (_asking || left == null || !state.enabled) return;
-    final away = ref.read(appLockClockProvider)().difference(left);
-    if (away >= state.timeout) state = state.copyWith(locked: true);
+    final now = ref.read(appLockClockProvider)();
+    // Just after the duress PIN any look away locks, so that someone who
+    // mistyped gets the pad back in time for the real one. It does so
+    // whatever that PIN is set to do, as it would show otherwise.
+    final covered = _coveredAt;
+    final justCovered =
+        covered != null && now.difference(covered).abs() < quietWait;
+    if (justCovered || now.difference(left) >= state.timeout) {
+      state = state.copyWith(locked: true);
+    }
   }
 
   Future<AuthResult> _ask() async {
@@ -235,10 +247,15 @@ class AppLock extends Notifier<AppLockState> {
     final cover = ref.read(coverModeProvider.notifier);
     switch (answer.match) {
       case PinMatch.real:
+        _coveredAt = null;
         cover.drop();
+        // Also when the cover wasn't up yet again after a restart.
+        ref.read(quietCallProvider.notifier).opened();
         state = state.copyWith(locked: false);
       case PinMatch.duress:
+        _coveredAt = ref.read(appLockClockProvider)();
         cover.raise();
+        ref.read(quietCallProvider.notifier).secondPinUsed();
         state = state.copyWith(locked: false);
       case PinMatch.wrong || PinMatch.waiting:
         break;
