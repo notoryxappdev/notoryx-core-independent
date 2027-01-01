@@ -7,6 +7,7 @@ import 'package:notoryx_core/app/cover_mode.dart';
 import 'package:notoryx_core/app/area_messages.dart';
 import 'package:notoryx_core/app/scheduled_messages.dart';
 import 'package:notoryx_core/app/troubleshooting.dart' show Trouble;
+import 'package:notoryx_core/app/side_chat.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/radio/radio.dart';
 import 'package:notoryx_core/screens/chats_tab.dart';
@@ -404,6 +405,30 @@ void main() {
         find.descendant(
           of: find.byType(BottomSheet),
           matching: find.widgetWithText(ListTile, '#trail'),
+        ),
+      );
+      expect(refused, findsOneWidget);
+      expect(app.radio.sentTexts, isEmpty);
+      await app.close();
+    });
+
+    testWidgets('nothing is forwarded to another chat that keeps a limit', (
+      tester,
+    ) async {
+      final app = await limited(tester);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ConversationScreen)),
+      );
+      final id = await app.run(() => chatIdNow(app.store, app.radioKey, 'c:0'));
+      container
+          .read(sideChatProvider.notifier)
+          .keep(app.radioKey, 'c:0', inArea: true, replyTo: null, id: id);
+      await hold(tester, app, 'hi');
+      await pick(tester, app, 'Forward');
+      await app.tap(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.widgetWithText(ListTile, 'Public'),
         ),
       );
       expect(refused, findsOneWidget);
