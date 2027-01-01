@@ -312,6 +312,29 @@ void main() {
     await app.close();
   });
 
+  testWidgets('a screen reader has a name for every button', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final app = await open(
+      tester,
+      [
+        _contact('Ann', 1, ago: const Duration(minutes: 5)),
+        _contact('Ridge', 3, type: NodeType.repeater),
+      ],
+      before: (app) async {
+        await setNodeSort(app.store, NodeSort.heard);
+        await hear(app, 'Passer by', 7);
+      },
+    );
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await app.tap(find.byKey(const ValueKey('nodes-filter-repeaters')));
+    expect(find.byKey(const ValueKey('nodes-show-all')), findsOneWidget);
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    semantics.dispose();
+    await app.close();
+  });
+
   testWidgets('a right click opens what holding does', (tester) async {
     final app = await open(tester, [_contact('Ann', 1)]);
     await tester.tap(find.text('Ann'), buttons: kSecondaryButton);

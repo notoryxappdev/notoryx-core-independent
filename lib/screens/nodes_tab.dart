@@ -472,6 +472,9 @@ class _ContactRow extends ConsumerWidget {
     void actions() => showContactActions(context, ref, contact: contact);
     return GlassCard(
       child: GestureDetector(
+        // To a screen reader this would be a second, nameless button. Holding
+        // the row offers the same.
+        excludeFromSemantics: true,
         onSecondaryTap: actions,
         child: ListTile(
           leading: NodeAvatar(
