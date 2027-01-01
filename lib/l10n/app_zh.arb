@@ -4065,7 +4065,6 @@
   "mradioSosUse": "使用 {name}",
   "mradioSosNobody": "这台电台没有您的 SOS 发送过的任何人或频道，因此无法在这里继续。请选择向谁求助。",
   "mradioSosElsewhere": "您的 SOS 通过这台电台继续，但不会发给所有原来的人。点按查看。",
-  "pingBothWaysHint": "双向信号，一跳",
   "cviewQuoteHint": "前往原消息",
   "cviewTooFar": "那条消息太久远，无法前往。",
   "cviewGone": "那条消息已不在此聊天中。",
@@ -4553,5 +4552,9 @@
   "grepStationMixed": "这里的 {all} 个读数中有 {count} 个来自你的站点。",
   "grepStationFrom": "来自你的站点",
   "grepStationFromRadio": "来自你的电台",
-  "grepStationPrivacy": "仅当你点按「获取历史」时。应用会向你输入的地址上的站点请求其列表和你的中继器最近 7 天的读数，不发送任何关于你的信息，也不发送密码。站点会看到你的 IP 地址。"
+  "grepStationPrivacy": "仅当你点按「获取历史」时。应用会向你输入的地址上的站点请求其列表和你的中继器最近 7 天的读数，不发送任何关于你的信息，也不发送密码。站点会看到你的 IP 地址。",
+  "newsMapNodes": "筛选地图、长按查看更多操作，并显示大家分享的地点",
+  "newsShare": "与其他应用共享文件，可选英里或°F，开车时可听消息",
+  "newsRoutes": "为联系人固定路线、为每个中继器设置区域，数据包日志也更好用",
+  "newsWeather": "更多机器人命令，开启后还有美国天气警报"
 }

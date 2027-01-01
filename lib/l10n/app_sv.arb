@@ -4065,7 +4065,6 @@
   "mradioSosUse": "Använd {name}",
   "mradioSosNobody": "Den här radion har ingen av de personer eller kanaler som ditt SOS gick till, så det kan inte fortsätta här. Välj vem du ropar på.",
   "mradioSosElsewhere": "Ditt SOS fortsätter med den här radion, men inte till alla samma personer. Tryck för att kontrollera.",
-  "pingBothWaysHint": "Signal åt båda hållen, ett hopp",
   "cviewQuoteHint": "Gå till det ursprungliga meddelandet",
   "cviewTooFar": "Det meddelandet ligger för långt tillbaka.",
   "cviewGone": "Det meddelandet finns inte längre i den här chatten.",
@@ -4553,5 +4552,9 @@
   "grepStationMixed": "{count} av {all} värden här kom från din station.",
   "grepStationFrom": "Från din station",
   "grepStationFromRadio": "Från din radio",
-  "grepStationPrivacy": "Bara när du trycker på Hämta historiken. Appen frågar stationen på adressen du angett om dess lista och de senaste 7 dagarna för dina repeatrar. Den skickar inget om dig och inga lösenord. Stationen ser din IP adress."
+  "grepStationPrivacy": "Bara när du trycker på Hämta historiken. Appen frågar stationen på adressen du angett om dess lista och de senaste 7 dagarna för dina repeatrar. Den skickar inget om dig och inga lösenord. Stationen ser din IP adress.",
+  "newsMapNodes": "Filtrera kartan, håll ned för mer och se platser som delas",
+  "newsShare": "Dela filer med andra appar, välj miles eller °F och hör meddelanden i bilen",
+  "newsRoutes": "En fast rutt per kontakt, en region för varje repeater och en bättre paketlogg",
+  "newsWeather": "Fler botkommandon, och vädervarningar för USA om du slår på dem"
 }

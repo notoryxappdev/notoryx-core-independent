@@ -4065,7 +4065,6 @@
   "mradioSosUse": "Uporabi {name}",
   "mradioSosNobody": "Ta radio nima nikogar od ljudi in nobenega od kanalov, kamor je šel vaš SOS, zato se tukaj ne more nadaljevati. Izberite, koga poklicati.",
   "mradioSosElsewhere": "Vaš SOS se nadaljuje s tem radiem, vendar ne do vseh istih ljudi. Tapnite za preverjanje.",
-  "pingBothWaysHint": "Signal v obe smeri, en skok",
   "cviewQuoteHint": "Na izvirno sporočilo",
   "cviewTooFar": "To sporočilo je predaleč nazaj.",
   "cviewGone": "Tega sporočila ni več v tem klepetu.",
@@ -4553,5 +4552,9 @@
   "grepStationMixed": "Odčitki z vaše postaje: {count} od {all}.",
   "grepStationFrom": "Z vaše postaje",
   "grepStationFromRadio": "Z vašega radia",
-  "grepStationPrivacy": "Samo ko se dotaknete Pridobi zgodovino. Aplikacija postajo na vnesenem naslovu prosi za njen seznam in zadnjih 7 dni vaših repetitorjev. O vas ne pošlje ničesar in nobenih gesel. Postaja vidi vaš naslov IP."
+  "grepStationPrivacy": "Samo ko se dotaknete Pridobi zgodovino. Aplikacija postajo na vnesenem naslovu prosi za njen seznam in zadnjih 7 dni vaših repetitorjev. O vas ne pošlje ničesar in nobenih gesel. Postaja vidi vaš naslov IP.",
+  "newsMapNodes": "Filtrirajte zemljevid, pridržite za več možnosti in si oglejte deljene kraje",
+  "newsShare": "Delite datoteke z drugimi aplikacijami, izberite milje ali °F in poslušajte sporočila v avtu",
+  "newsRoutes": "Stalna pot za stik, regija za vsak repetitor in boljši dnevnik paketov",
+  "newsWeather": "Več ukazov za bota in vremenska opozorila za ZDA, če jih vklopite"
 }

@@ -4065,7 +4065,6 @@
   "mradioSosUse": "{name} használata",
   "mradioSosNobody": "Ezen a rádión nincs meg senki és egyik csatorna sem, ahová az SOS ment, ezért itt nem folytatódhat. Válaszd ki, kit hívsz.",
   "mradioSosElsewhere": "Az SOS ezzel a rádióval folytatódik, de nem mindenkihez, akihez eddig. Koppints az ellenőrzéshez.",
-  "pingBothWaysHint": "Jel mindkét irányban, egy ugrás",
   "cviewQuoteHint": "Ugrás az eredeti üzenetre",
   "cviewTooFar": "Ez az üzenet túl messze van ahhoz, hogy odaugorjunk.",
   "cviewGone": "Ez az üzenet már nincs ebben a csevegésben.",
@@ -4553,5 +4552,9 @@
   "grepStationMixed": "Az itteni {all} értékből {count} az állomásodról jött.",
   "grepStationFrom": "Az állomásodról",
   "grepStationFromRadio": "A rádiódról",
-  "grepStationPrivacy": "Csak ha rákoppintasz az Előzmények lekérése gombra. Az alkalmazás a megadott című állomástól kéri a listáját és az átjátszóid utolsó 7 napját. Semmit sem küld rólad, és jelszót sem. Az állomás látja az IP címedet."
+  "grepStationPrivacy": "Csak ha rákoppintasz az Előzmények lekérése gombra. Az alkalmazás a megadott című állomástól kéri a listáját és az átjátszóid utolsó 7 napját. Semmit sem küld rólad, és jelszót sem. Az állomás látja az IP címedet.",
+  "newsMapNodes": "Szűrd a térképet, tartsd nyomva a többihez, és lásd a megosztott helyeket",
+  "newsShare": "Ossz meg fájlokat más appokkal, válassz mérföldet vagy °F-ot, és hallgasd az üzeneteket az autóban",
+  "newsRoutes": "Állandó útvonal egy névjegyhez, régió minden átjátszóhoz és jobb csomagnapló",
+  "newsWeather": "Több botparancs és amerikai időjárási riasztások, ha bekapcsolod"
 }

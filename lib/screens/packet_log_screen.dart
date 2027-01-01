@@ -11,6 +11,7 @@ import '../data/data.dart';
 import '../radio/radio.dart';
 import '../l10n/l10n.dart';
 import 'packet_details.dart';
+import '../widgets/share_button.dart';
 import 'signal_stats_screen.dart' show exportStats;
 
 /// Every packet the radio in use has heard over the air while connected:
@@ -26,7 +27,7 @@ class _PacketLogScreenState extends ConsumerState<PacketLogScreen> {
   /// What is shown; everything when empty.
   final _groups = <PacketGroup>{};
 
-  Future<void> _export(List<HeardPacket> packets) async {
+  Future<void> _export(List<HeardPacket> packets, [ShareFrom? share]) async {
     final l10n = context.l10n;
     final sure = await showDialog<bool>(
       context: context,
@@ -41,7 +42,7 @@ class _PacketLogScreenState extends ConsumerState<PacketLogScreen> {
           TextButton(
             key: const ValueKey('packets-export-ok'),
             onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.save),
+            child: Text(share == null ? l10n.save : l10n.gshrShare),
           ),
         ],
       ),
@@ -53,6 +54,7 @@ class _PacketLogScreenState extends ConsumerState<PacketLogScreen> {
       ref,
       'packets-${now.substring(0, 16).replaceAll(':', '')}.csv',
       packetsCsv(packets),
+      share: share,
     );
   }
 
@@ -98,6 +100,10 @@ class _PacketLogScreenState extends ConsumerState<PacketLogScreen> {
             tooltip: l10n.grepPktExport,
             icon: const Icon(Icons.save_alt),
             onPressed: shown.isEmpty ? null : () => _export(shown),
+          ),
+          ShareIconButton(
+            key: const ValueKey('packets-share'),
+            onShare: shown.isEmpty ? null : (from) => _export(shown, from),
           ),
           IconButton(
             tooltip: l10n.clear,

@@ -4065,7 +4065,6 @@
   "mradioSosUse": "Usa {name}",
   "mradioSosNobody": "Questa radio non ha nessuna delle persone o dei canali a cui è andato il tuo SOS, quindi qui non può continuare. Scegli chi chiamare.",
   "mradioSosElsewhere": "Il tuo SOS continua con questa radio, ma non verso tutte le stesse persone. Tocca per controllare.",
-  "pingBothWaysHint": "Segnale in entrambe le direzioni, un salto",
   "cviewQuoteHint": "Vai al messaggio originale",
   "cviewTooFar": "Quel messaggio è troppo indietro per raggiungerlo.",
   "cviewGone": "Quel messaggio non è più in questa chat.",
@@ -4553,5 +4552,9 @@
   "grepStationMixed": "{count} delle {all} letture qui vengono dalla tua stazione.",
   "grepStationFrom": "Dalla tua stazione",
   "grepStationFromRadio": "Dalla tua radio",
-  "grepStationPrivacy": "Solo quando tocchi Prendi lo storico. L’app chiede alla stazione all’indirizzo inserito il suo elenco e gli ultimi 7 giorni dei tuoi ripetitori. Non invia nulla su di te né password. La stazione vede il tuo indirizzo IP."
+  "grepStationPrivacy": "Solo quando tocchi Prendi lo storico. L’app chiede alla stazione all’indirizzo inserito il suo elenco e gli ultimi 7 giorni dei tuoi ripetitori. Non invia nulla su di te né password. La stazione vede il tuo indirizzo IP.",
+  "newsMapNodes": "Filtra la mappa, tieni premuto per altre opzioni e vedi i luoghi condivisi",
+  "newsShare": "Condividi file con altre app, scegli miglia o °F e ascolta i messaggi in auto",
+  "newsRoutes": "Un percorso fisso per contatto, una regione per ogni ripetitore e un registro pacchetti migliore",
+  "newsWeather": "Più comandi bot e allerte meteo USA se le attivi"
 }

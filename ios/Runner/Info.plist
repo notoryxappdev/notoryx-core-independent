@@ -50,7 +50,7 @@
 	<key>NSFaceIDUsageDescription</key>
 	<string>NOTORYX Independent uses Face ID to unlock the app when App lock is on.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>NOTORYX Independent connects to MeshCore radios on your Wi-Fi network.</string>
+	<string>NOTORYX Independent connects to MeshCore radios and your own NOTORYX station on your Wi-Fi network.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_meshcore._tcp</string>

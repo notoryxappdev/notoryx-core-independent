@@ -4065,7 +4065,6 @@
   "mradioSosUse": "Použiť {name}",
   "mradioSosNobody": "Toto rádio nemá nikoho z ľudí ani žiadny z kanálov, kam išlo vaše SOS, preto tu nemôže pokračovať. Vyberte, koho zavolať.",
   "mradioSosElsewhere": "Vaše SOS pokračuje cez toto rádio, ale nie ku všetkým tým istým ľuďom. Ťuknutím to skontrolujete.",
-  "pingBothWaysHint": "Signál oboma smermi, jeden skok",
   "cviewQuoteHint": "Prejsť na pôvodnú správu",
   "cviewTooFar": "Táto správa je príliš ďaleko, nedá sa na ňu prejsť.",
   "cviewGone": "Táto správa už v tomto čete nie je.",
@@ -4553,5 +4552,9 @@
   "grepStationMixed": "Hodnoty z vašej stanice: {count} z {all}.",
   "grepStationFrom": "Z vašej stanice",
   "grepStationFromRadio": "Z vášho rádia",
-  "grepStationPrivacy": "Len keď ťuknete na Získať históriu. Aplikácia požiada stanicu na zadanej adrese o jej zoznam a posledných 7 dní vašich opakovačov. Neposiela nič o vás ani heslá. Stanica vidí vašu IP adresu."
+  "grepStationPrivacy": "Len keď ťuknete na Získať históriu. Aplikácia požiada stanicu na zadanej adrese o jej zoznam a posledných 7 dní vašich opakovačov. Neposiela nič o vás ani heslá. Stanica vidí vašu IP adresu.",
+  "newsMapNodes": "Filtrujte mapu, podržte ju pre ďalšie možnosti a pozrite si zdieľané miesta",
+  "newsShare": "Zdieľajte súbory s inými aplikáciami, zvoľte míle alebo °F a počúvajte správy v aute",
+  "newsRoutes": "Stála trasa pre kontakt, región pre každý opakovač a lepší záznam paketov",
+  "newsWeather": "Viac príkazov bota a výstrahy počasia pre USA, ak ich zapnete"
 }

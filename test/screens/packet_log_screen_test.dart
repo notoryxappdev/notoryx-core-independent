@@ -1,8 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/cover_mode.dart';
 import 'package:notoryx_core/app/field_stats.dart' show statsFileSaverProvider;
@@ -12,6 +14,7 @@ import 'package:notoryx_core/radio/radio.dart';
 import 'package:notoryx_core/screens/packet_log_screen.dart';
 
 import '../support/connected_app.dart';
+import '../support/fake_share_sheet.dart';
 
 /// A packet of [kind] on [route] through [path], with [rest] after it.
 Uint8List _packet(
@@ -65,13 +68,15 @@ void main() {
       ProviderScope.containerOf(tester.element(find.byType(PacketLogScreen)));
 
   Future<(ConnectedApp, List<(String, String)>)> open(
-    WidgetTester tester,
-  ) async {
+    WidgetTester tester, {
+    List<Override> more = const [],
+  }) async {
     final saved = <(String, String)>[];
     final app = await ConnectedApp.open(
       tester,
       clock: () => DateTime.utc(2026, 12, 31, 9, 5),
       overrides: [
+        ...more,
         statsFileSaverProvider.overrideWithValue((name, bytes) async {
           saved.add((name, utf8.decode(bytes)));
           return true;
@@ -179,6 +184,26 @@ void main() {
       ),
     );
     expect(lines[2], contains(',text,direct,c9,'));
+    await app.close();
+  });
+
+  testWidgets('the list can be shared, after the same warning', (tester) async {
+    final cache = Directory.systemTemp.createTempSync('packet_share');
+    addTearDown(() => cache.deleteSync(recursive: true));
+    final sheet = FakeShareSheet();
+    final (app, saved) = await open(tester, more: sheet.overrides(cache));
+    await app.tap(find.byKey(const ValueKey('packets-share')));
+    expect(sheet.files, isEmpty);
+    await app.tap(find.byKey(const ValueKey('packets-export-ok')));
+    for (var i = 0; i < 20 && sheet.files.isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await app.settle();
+    }
+    expect(sheet.files.single.name, 'packets-2026-12-31T0905.csv');
+    expect(utf8.decode(sheet.files.single.bytes), startsWith('time_utc,type,'));
+    expect(saved, isEmpty);
     await app.close();
   });
 

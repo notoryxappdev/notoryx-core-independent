@@ -6405,7 +6405,6 @@
   "@mradioSosUse": {"placeholders": {"name": {"type": "Object"}}},
   "mradioSosNobody": "This radio has none of the people or channels your SOS went to, so it can’t go on here. Choose who to call.",
   "mradioSosElsewhere": "Your SOS goes on with this radio, but not to all the same people. Tap to check.",
-  "pingBothWaysHint": "Signal both ways, one hop",
   "cviewQuoteHint": "Go to the original message",
   "cviewTooFar": "That message is too far back to go to.",
   "cviewGone": "That message isn’t in this chat any more.",
@@ -7143,5 +7142,9 @@
   "@grepStationMixed": {"placeholders": {"count": {"type": "int"}, "all": {"type": "int"}}},
   "grepStationFrom": "From your station",
   "grepStationFromRadio": "From your radio",
-  "grepStationPrivacy": "Only when you tap Get the history. The app asks the station at the address you entered for its list and for the last 7 days of your repeaters. It sends nothing about you and no passwords. The station sees your IP address."
+  "grepStationPrivacy": "Only when you tap Get the history. The app asks the station at the address you entered for its list and for the last 7 days of your repeaters. It sends nothing about you and no passwords. The station sees your IP address.",
+  "newsMapNodes": "Filter the map, press and hold it for more, and see the places people share",
+  "newsShare": "Share files with other apps, choose miles or °F, and hear messages in the car",
+  "newsRoutes": "Keep one route for a contact, a region for each repeater, and a better packet log",
+  "newsWeather": "More bot commands, and US weather warnings if you turn them on"
 }

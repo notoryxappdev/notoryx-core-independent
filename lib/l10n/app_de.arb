@@ -4065,7 +4065,6 @@
   "mradioSosUse": "{name} benutzen",
   "mradioSosNobody": "Dieses Funkgerät hat niemanden und keinen Kanal, an den dein SOS ging, darum kann es hier nicht weitergehen. Wähle, wen du rufst.",
   "mradioSosElsewhere": "Dein SOS geht mit diesem Funkgerät weiter, aber nicht an alle dieselben Leute. Tippe zum Prüfen.",
-  "pingBothWaysHint": "Signal in beide Richtungen, ein Sprung",
   "cviewQuoteHint": "Zur ursprünglichen Nachricht",
   "cviewTooFar": "Diese Nachricht liegt zu weit zurück.",
   "cviewGone": "Diese Nachricht ist nicht mehr in diesem Chat.",
@@ -4553,5 +4552,9 @@
   "grepStationMixed": "{count} von {all} Werten hier stammen von deiner Station.",
   "grepStationFrom": "Von deiner Station",
   "grepStationFromRadio": "Von deinem Funkgerät",
-  "grepStationPrivacy": "Nur wenn du „Verlauf holen“ antippst. Die App fragt die Station unter der eingegebenen Adresse nach ihrer Liste und den letzten 7 Tagen deiner Repeater. Sie sendet nichts über dich und keine Passwörter. Die Station sieht deine IP Adresse."
+  "grepStationPrivacy": "Nur wenn du „Verlauf holen“ antippst. Die App fragt die Station unter der eingegebenen Adresse nach ihrer Liste und den letzten 7 Tagen deiner Repeater. Sie sendet nichts über dich und keine Passwörter. Die Station sieht deine IP Adresse.",
+  "newsMapNodes": "Karte filtern, für mehr gedrückt halten und geteilte Orte sehen",
+  "newsShare": "Dateien mit anderen Apps teilen, Meilen oder °F wählen und Nachrichten im Auto hören",
+  "newsRoutes": "Eine feste Route je Kontakt, eine Region je Repeater und ein besseres Paketprotokoll",
+  "newsWeather": "Mehr Bot-Befehle und US-Wetterwarnungen, wenn du sie einschaltest"
 }

@@ -62,10 +62,11 @@ void main() {
   });
 
   test('a build between two listed versions brings no mark twice', () async {
-    final c = open(59);
-    await MeshStore(db).saveSetting(newsSeenSetting, '58');
+    final newest = versionNews.first.build;
+    final c = open(newest);
+    await MeshStore(db).saveSetting(newsSeenSetting, '${newest - 1}');
     expect(await c.read(newsUnreadProvider.future), isTrue);
     await c.read(newsUnreadProvider.notifier).seen();
-    expect(await open(60).read(newsUnreadProvider.future), isFalse);
+    expect(await open(newest + 1).read(newsUnreadProvider.future), isFalse);
   });
 }
