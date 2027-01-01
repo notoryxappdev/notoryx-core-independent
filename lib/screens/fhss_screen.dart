@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
 import '../app/fhss.dart';
+import '../app/radio_check.dart';
 import '../l10n/l10n.dart';
 
 /// Frequency hopping for the connected radio, on firmware built with it.
@@ -30,7 +31,15 @@ class FhssScreen extends ConsumerWidget {
     // A new connection starts the screen again with that radio's answers.
     return FhssSettingsView(
       key: ObjectKey(state.sync),
-      run: state.sync.runRadioCommand,
+      run: (command) async {
+        // Asked for now: the page may be gone when the radio answers.
+        final container = ProviderScope.containerOf(context, listen: false);
+        final reply = await state.sync.runRadioCommand(command);
+        if (!command.startsWith('get ')) {
+          container.invalidate(radioHoppingProvider);
+        }
+        return reply;
+      },
     );
   }
 }
@@ -61,6 +70,10 @@ class _FhssSettingsViewState extends State<FhssSettingsView> {
   FhssMode _mode = FhssMode.auto;
 
   FhssStatus? _status;
+
+  /// Whether the firmware keeps to the US rules, or null when it has no
+  /// switch for them.
+  bool? _rules;
   bool _loading = true;
 
   /// Whether a change is being sent.
@@ -79,8 +92,10 @@ class _FhssSettingsViewState extends State<FhssSettingsView> {
   void initState() {
     super.initState();
     // A radio still looking for the mesh is followed until it locks.
-    _refresh().then((_) {
-      if (mounted) _startPolling();
+    _refresh().then((hops) {
+      if (!mounted) return;
+      _startPolling();
+      if (hops) unawaited(_readRules());
     });
   }
 
@@ -124,12 +139,29 @@ class _FhssSettingsViewState extends State<FhssSettingsView> {
     return status != null;
   }
 
+  /// Asks for the switch for the US rules, which not all firmware has.
+  Future<void> _readRules() async {
+    bool? rules;
+    try {
+      rules = parseFhssRules(await _send(fhssRulesCommand));
+    } on Exception {
+      rules = null;
+    }
+    if (mounted) setState(() => _rules = rules);
+  }
+
+  Future<void> _setRules(bool on) async {
+    await _change([setFhssRulesCommand(on: on)]);
+    // Shown as the radio has it now, whatever it said to the change.
+    if (mounted) await _readRules();
+  }
+
   Future<void> _reload() async {
     setState(() {
       if (_status == null) _loading = true;
       _failure = null;
     });
-    await _refresh();
+    if (await _refresh() && mounted) await _readRules();
   }
 
   void _fill(FhssStatus status) {
@@ -413,6 +445,14 @@ class _FhssSettingsViewState extends State<FhssSettingsView> {
                   key: const ValueKey('fhss-plan-error'),
                   style: TextStyle(color: theme.colorScheme.error),
                 ),
+              ),
+            if (_rules case final on?)
+              SwitchListTile(
+                key: const ValueKey('fhss-rules'),
+                title: Text(l10n.gautFhssRules),
+                subtitle: Text(l10n.gautFhssRulesHelp),
+                value: on,
+                onChanged: _busy ? null : _setRules,
               ),
             if (advisories.isNotEmpty)
               Padding(

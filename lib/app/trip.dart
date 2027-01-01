@@ -20,7 +20,9 @@ import 'battery_level.dart';
 import 'collected.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
+import 'keep_alive.dart';
 import 'notifications.dart';
+import 'offline_map_check.dart';
 import 'position.dart';
 import 'safety.dart';
 import 'text_folding.dart';
@@ -341,7 +343,13 @@ enum TripCheckKind {
   notificationsOff,
 
   /// Check-ins carry a position, and there is none to send.
-  noPosition;
+  noPosition,
+
+  /// No map on this device has the place where the person is.
+  noOfflineMap,
+
+  /// The battery saver may stop the app in the background.
+  backgroundLimited;
 
   const TripCheckKind({this.blocker = false});
 
@@ -392,6 +400,8 @@ List<TripCheck> tripReadiness({
   required int? batteryPercent,
   required bool notificationsAllowed,
   required bool hasPosition,
+  bool hasOfflineMap = true,
+  bool mayRunInBackground = true,
 }) {
   final known = {for (final c in contacts) c.key: c};
   final here = [for (final key in roster) ?known[key]];
@@ -415,6 +425,8 @@ List<TripCheck> tripReadiness({
     if (noPath.isNotEmpty) TripCheck(TripCheckKind.noPath, names: noPath),
     if (!notificationsAllowed) const TripCheck(TripCheckKind.notificationsOff),
     if (!hasPosition) const TripCheck(TripCheckKind.noPosition),
+    if (!mayRunInBackground) const TripCheck(TripCheckKind.backgroundLimited),
+    if (!hasOfflineMap) const TripCheck(TripCheckKind.noOfflineMap),
   ];
 }
 
@@ -707,6 +719,8 @@ final tripReadinessCheckProvider =
             : null;
         final allowed = await ref.read(notificationsAllowedProvider.future);
         final hasPosition = await ref.read(tripHasPositionProvider)();
+        final map = await ref.read(offlineMapProvider)(await _placeNow(ref));
+        final limited = await _isLimited(ref);
         return tripReadiness(
           roster: safety.tripContacts,
           contacts: [
@@ -721,9 +735,34 @@ final tripReadinessCheckProvider =
           batteryPercent: battery,
           notificationsAllowed: allowed,
           hasPosition: hasPosition,
+          // What can't be told is no reason to worry anyone.
+          hasOfflineMap: map ?? true,
+          mayRunInBackground: !limited,
         );
       },
     );
+
+/// Where the phone is when that's allowed, or else where the radio is.
+Future<LatLng?> _placeNow(Ref ref) async {
+  try {
+    final here = await ref
+        .read(allowedPhonePositionProvider)()
+        .timeout(const Duration(seconds: 8));
+    if (here != null) return here;
+  } on Object {
+    // The radio's, then.
+  }
+  return _radioPosition(ref);
+}
+
+/// Whether the battery saver may stop the app, asked anew.
+Future<bool> _isLimited(Ref ref) async {
+  try {
+    return await ref.refresh(batteryRestrictedProvider.future);
+  } on Object {
+    return false;
+  }
+}
 
 /// What the readiness checks found for the trip on [radioKey]. They run
 /// again when the roster, the contacts or the connection change, and when

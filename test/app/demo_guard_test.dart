@@ -90,6 +90,14 @@ const _known = <String, (int, _How)>{
     1,
     _Replaced('analyzerClientProvider'),
   ),
+  'app/weather_warnings.dart#weatherWarningsClientProvider': (
+    1,
+    _Replaced('weatherWarningsClientProvider'),
+  ),
+  'app/bot_weather.dart#botWeatherClientProvider': (
+    1,
+    _Replaced('botWeatherClientProvider'),
+  ),
   'app/field_stats.dart#statsFileSaverProvider': (
     1,
     _Replaced('statsFileSaverProvider'),

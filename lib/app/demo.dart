@@ -27,6 +27,7 @@ import '../radio/radio.dart';
 import '../screens/troubleshooting_screen.dart' show phoneSettingsProvider;
 import 'app_pin.dart';
 import 'appearance.dart';
+import 'bot_weather.dart' show botWeatherClientProvider;
 import 'check_in_alarm.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
@@ -81,6 +82,7 @@ import 'troubleshooting.dart';
 import 'updates.dart' show releaseListFetchProvider;
 import 'wardrive.dart';
 import 'wardrive_files.dart';
+import 'weather_warnings.dart' show weatherWarningsClientProvider;
 import 'wifi_radios.dart';
 
 export 'demo_mode.dart';
@@ -275,6 +277,8 @@ List<Override> demoOverrides(
   trailClientProvider.overrideWithValue(_noInternet),
   analyzerClientProvider.overrideWithValue(_noInternet),
   ruleWebClientProvider.overrideWithValue(_noInternet),
+  botWeatherClientProvider.overrideWithValue(_noInternet),
+  weatherWarningsClientProvider.overrideWithValue(_noInternet),
   mapAreaClientProvider.overrideWithValue(_noInternet),
   coveragePostProvider.overrideWithValue(
     (_, _, _) async => (status: 503, body: ''),

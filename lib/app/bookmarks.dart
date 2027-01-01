@@ -26,6 +26,20 @@ final bookmarksProvider = StreamProvider.family<List<Bookmark>, String>(
 String bookmarkSource(Bookmark b, AppLocalizations l10n) =>
     [b.title, if (b.author != b.title) b.author ?? l10n.youLabel].join(' · ');
 
+/// Which chats the bookmarks shown are from.
+enum BookmarkKind {
+  all,
+  direct,
+  channel;
+
+  /// Whether [b] is one of these.
+  bool has(Bookmark b) => switch (this) {
+    all => true,
+    direct => !b.thread.startsWith('c:'),
+    channel => b.thread.startsWith('c:'),
+  };
+}
+
 /// The [bookmarks] that have every word of [query] in their text, writer or
 /// chat.
 List<Bookmark> findBookmarks(

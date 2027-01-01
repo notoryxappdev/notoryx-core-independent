@@ -37,6 +37,8 @@ String healthTip(AppLocalizations l10n, HealthFactor? weakest) =>
       HealthFactor.delivery => l10n.healthTipDelivery,
       HealthFactor.activity => l10n.healthTipActivity,
       HealthFactor.signal => l10n.healthTipSignal,
+      HealthFactor.noise => l10n.gautHealthTipNoise,
+      HealthFactor.air => l10n.gautHealthTipAir,
     };
 
 /// One line on Home: the mesh health score, its level in words and
@@ -102,6 +104,8 @@ class MeshHealthSheet extends ConsumerWidget {
       HealthFactor.delivery => l10n.healthDelivery,
       HealthFactor.activity => l10n.healthActivity,
       HealthFactor.signal => l10n.healthSignal,
+      HealthFactor.noise => l10n.gautHealthNoise,
+      HealthFactor.air => l10n.gautHealthAir,
     };
     String value(HealthFactor f) => switch (f) {
       HealthFactor.repeaters => '${i.repeatersHeard}',
@@ -113,6 +117,14 @@ class MeshHealthSheet extends ConsumerWidget {
       HealthFactor.signal => switch (i.medianSnr) {
         null => l10n.healthSignalNone,
         final snr => '${snr.toStringAsFixed(1)} dB',
+      },
+      HealthFactor.noise => switch (i.noiseFloor) {
+        null => l10n.gautHealthUnknown,
+        final dbm => '$dbm dBm',
+      },
+      HealthFactor.air => switch (i.airPercent) {
+        null => l10n.gautHealthUnknown,
+        final percent => '${percent.round()}%',
       },
     };
     return SafeArea(
@@ -156,7 +168,7 @@ class MeshHealthSheet extends ConsumerWidget {
                       const SizedBox(height: 4),
                       ExcludeSemantics(
                         child: LinearProgressIndicator(
-                          value: health.points[f]! / f.maxPoints,
+                          value: (health.points[f] ?? 0) / f.maxPoints,
                           minHeight: 4,
                         ),
                       ),

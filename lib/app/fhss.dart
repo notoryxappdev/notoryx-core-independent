@@ -418,4 +418,19 @@ class FhssStatus {
 
 /// Whether a `set fhss` reply reports success. The firmware answers
 /// `OK - FHSS auto, radio2 suspended` or `Err - ` and a reason.
+/// Asks whether the firmware itself keeps to the US hopping rules.
+const fhssRulesCommand = 'get fhss.rules';
+
+/// Tells the firmware to keep to the US hopping rules, or not to.
+String setFhssRulesCommand({required bool on}) =>
+    'set fhss.rules ${on ? 'fcc' : 'off'}';
+
+/// Whether the firmware keeps to the US rules, from its answer to
+/// [fhssRulesCommand]. Null for any other answer: then it has no such switch.
+bool? parseFhssRules(String reply) => switch (reply.trim()) {
+  '> fcc' => true,
+  '> off' => false,
+  _ => null,
+};
+
 bool fhssReplyOk(String reply) => reply.trim().startsWith('OK');

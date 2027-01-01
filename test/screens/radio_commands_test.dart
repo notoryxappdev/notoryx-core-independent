@@ -194,6 +194,32 @@ void main() {
       await app.close();
     });
 
+    testWidgets('an advert on the move is its own choice, and needs the '
+        'position to be shared', (tester) async {
+      SwitchListTile tile() => tester.widget(keyed('radio-gps-advert'));
+      var app = await open(
+        tester,
+        prepare: (radio) => radio.customSettings['gps'] = '1',
+      );
+      await app.scrollTo(keyed('radio-gps-advert'));
+      expect(tile().onChanged, isNull);
+      expect(find.textContaining('Turn on sharing'), findsOneWidget);
+      await app.close();
+
+      app = await open(
+        tester,
+        prepare: (radio) => radio
+          ..locationPolicy = 1
+          ..customSettings['gps'] = '1',
+      );
+      await app.scrollTo(keyed('radio-gps-advert'));
+      expect(tile().value, isFalse);
+      expect(find.textContaining('strangers too'), findsOneWidget);
+      await app.tap(keyed('radio-gps-advert'));
+      expect(tile().value, isTrue);
+      await app.close();
+    });
+
     testWidgets('leaving an allowed frequency turns repeating off', (
       tester,
     ) async {

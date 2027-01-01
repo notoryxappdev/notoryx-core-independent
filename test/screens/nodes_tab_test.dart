@@ -141,6 +141,63 @@ void main() {
     await app.close();
   });
 
+  Future<void> hear(ConnectedApp app, String name, int keyByte) =>
+      app.store.saveDiscovered(
+        app.radioKey,
+        RadioContact(
+          publicKey: PublicKey(List.filled(32, keyByte)),
+          type: NodeType.chat,
+          flags: 0,
+          outPathLength: pathUnknown,
+          outPath: const [],
+          name: name,
+          lastAdvert: 0,
+          latitude: null,
+          longitude: null,
+          lastModified: 0,
+        ),
+      );
+
+  testWidgets('a heard node just added can be taken back', (tester) async {
+    final app = await open(tester, [
+      _contact('Ann', 1),
+    ], before: (app) => hear(app, 'Passer by', 7));
+    await app.tap(find.widgetWithText(TextButton, 'Add'));
+    expect(app.radio.contacts, hasLength(2));
+    await app.tap(find.text('Undo'));
+    expect(app.radio.contacts, hasLength(1));
+    final heard = await app.run(() => app.store.discoveredNow(app.radioKey));
+    expect(heard.single.name, 'Passer by');
+    expect(names(tester), ['Ann', 'Passer by']);
+    await app.close();
+  });
+
+  testWidgets('all heard nodes can be deleted, and brought back', (
+    tester,
+  ) async {
+    final app = await open(
+      tester,
+      [_contact('Ann', 1)],
+      before: (app) async {
+        await hear(app, 'Passer by', 7);
+        await hear(app, 'Stranger', 8);
+      },
+    );
+    final button = find.byKey(const ValueKey('heard-delete-all'));
+    await app.tap(button);
+    expect(find.textContaining('(2)'), findsOneWidget);
+    await app.tap(find.text('Cancel'));
+    expect(names(tester), hasLength(3));
+
+    await app.tap(button);
+    await app.tap(find.text('Delete'));
+    expect(names(tester), ['Ann']);
+    expect(button, findsNothing);
+    await app.tap(find.text('Undo'));
+    expect(names(tester), hasLength(3));
+    await app.close();
+  });
+
   testWidgets('without groups there is nothing extra to see', (tester) async {
     final app = await open(tester, [_contact('Ann', 1)]);
     expect(find.byType(ChoiceChip), findsNWidgets(NodeFilter.values.length));

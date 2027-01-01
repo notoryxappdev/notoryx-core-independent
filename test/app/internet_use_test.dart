@@ -25,6 +25,8 @@ const _notHosts = {
 const _connects = {
   'app/analyzer_server.dart': 'who-heard', // and missed-posts
   'app/missed_posts.dart': 'missed-posts',
+  'app/bot_weather.dart': 'bot-weather',
+  'app/weather_warnings.dart': 'weather-warnings',
   'app/capped_fetch.dart': 'links', // used by the others
   'app/coverage_sharing.dart': 'coverage',
   'app/elevation.dart': 'heights',

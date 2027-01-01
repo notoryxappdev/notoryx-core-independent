@@ -6682,5 +6682,313 @@
   "gshrTrackRadio": "The radio",
   "gshrTrackRadioNote": "Asks the connected radio where it is, once a minute. Nothing goes over the mesh. Recording stops if the app is closed.",
   "gshrTrackNoRadio": "Connect to a radio first.",
-  "gshrTrackNoGps": "This radio has no GPS, or it is switched off."
+  "gshrTrackNoGps": "This radio has no GPS, or it is switched off.",
+  "gautRadioUnusable": "This radio has no usable frequency settings, so it hears nobody and nobody hears it. Pick the settings your mesh uses.",
+  "gautRadioUnknown": "Your radio is on {settings}, which is in no list this app knows. Only radios with the same settings hear each other. If your group chose these on purpose, all is well.",
+  "@gautRadioUnknown": {
+    "placeholders": {
+      "settings": {
+        "type": "String"
+      }
+    }
+  },
+  "gautRadioFine": "This is right",
+  "gautRadioPick": "Pick settings",
+  "gautMoonNew": "New moon",
+  "gautMoonWaxingCrescent": "Waxing crescent",
+  "gautMoonFirstQuarter": "First quarter",
+  "gautMoonWaxingGibbous": "Waxing gibbous",
+  "gautMoonFull": "Full moon",
+  "gautMoonWaningGibbous": "Waning gibbous",
+  "gautMoonLastQuarter": "Last quarter",
+  "gautMoonWaningCrescent": "Waning crescent",
+  "gautMoonLit": "{percent}% lit",
+  "@gautMoonLit": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "gautBotCameDirect": "Your message came direct",
+  "gautBotCameStraight": "Your message came straight to my radio",
+  "gautBotCameHops": "{count, plural, =1{Your message came through 1 repeater} other{Your message came through {count} repeaters}}",
+  "@gautBotCameHops": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "gautBotLastHop": "last hop {snr} dB",
+  "@gautBotLastHop": {
+    "placeholders": {
+      "snr": {
+        "type": "String"
+      }
+    }
+  },
+  "gautBotSignal": "Signal {snr} dB at my radio, hops: {hops}.",
+  "@gautBotSignal": {
+    "placeholders": {
+      "snr": {
+        "type": "String"
+      },
+      "hops": {
+        "type": "int"
+      }
+    }
+  },
+  "gautBotBattery": "Battery of my radio: {level}.",
+  "@gautBotBattery": {
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "gautBotNoBattery": "My radio doesn’t tell its battery level now.",
+  "gautBotNodes": "My radio knows {people} people and {repeaters} repeaters.",
+  "@gautBotNodes": {
+    "placeholders": {
+      "people": {
+        "type": "int"
+      },
+      "repeaters": {
+        "type": "int"
+      }
+    }
+  },
+  "gautBotNoPosition": "My radio has no position set.",
+  "gautBotSun": "Sunrise {rise}, sunset {set} (my time).",
+  "@gautBotSun": {
+    "placeholders": {
+      "rise": {
+        "type": "String"
+      },
+      "set": {
+        "type": "String"
+      }
+    }
+  },
+  "gautBotCheckIn": "Noted. This answer is automatic: nobody may have read it yet.",
+  "gautBotWhere": "My radio is at {position}.",
+  "@gautBotWhere": {
+    "placeholders": {
+      "position": {
+        "type": "String"
+      }
+    }
+  },
+  "gautBotDistance": "You are about {distance} from me, direction {point}.",
+  "@gautBotDistance": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      },
+      "point": {
+        "type": "String"
+      }
+    }
+  },
+  "gautBotNoDistance": "For that I need your position and mine.",
+  "gautBotHelp": "Commands: {list}",
+  "@gautBotHelp": {
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "gautBotWeather": "Weather here: {temp}, {sky}, wind {wind}, humidity {humidity}%.",
+  "@gautBotWeather": {
+    "placeholders": {
+      "temp": {
+        "type": "String"
+      },
+      "sky": {
+        "type": "String"
+      },
+      "wind": {
+        "type": "String"
+      },
+      "humidity": {
+        "type": "int"
+      }
+    }
+  },
+  "gautBotWeatherAge": "({minutes} min old)",
+  "@gautBotWeatherAge": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "gautBotNoWeather": "I can’t get the weather now.",
+  "gautSkyClear": "clear sky",
+  "gautSkyPartly": "partly cloudy",
+  "gautSkyCloudy": "cloudy",
+  "gautSkyFog": "fog",
+  "gautSkyDrizzle": "drizzle",
+  "gautSkyRain": "rain",
+  "gautSkyFreezing": "freezing rain",
+  "gautSkySnow": "snow",
+  "gautSkyThunder": "thunderstorm",
+  "gautBotCommandsSub": "In direct messages, and in the channels ticked below. You pick which ones.",
+  "gautBotWhat": "Commands that get an answer",
+  "gautCmdPing": "How the message came in",
+  "gautCmdTrace": "The way it came, with the IDs of the repeaters when they are known",
+  "gautCmdSignal": "How strong it was, and how many hops",
+  "gautCmdBattery": "The battery level of your radio",
+  "gautCmdNodes": "How many people and repeaters your radio knows",
+  "gautCmdWeather": "The weather at your radio, which tells people roughly where you are. Asked from api.open-meteo.com with a place rounded to about 1 km",
+  "gautCmdSun": "Sunrise and sunset at your radio, which tells people roughly where you are",
+  "gautCmdMoon": "The phase of the moon",
+  "gautCmdDice": "Rolls dice, such as !dice 3d6",
+  "gautCmdAbout": "Your own text, for example about your group",
+  "gautCmdCheckIn": "Tells someone that their check-in arrived",
+  "gautCmdWhere": "Tells exactly where your radio is. Only in direct messages, to everyone who may ask",
+  "gautCmdDistance": "Tells how far away you are and in which direction, which gives away your place. Only in direct messages",
+  "gautCmdHelp": "The list of these commands",
+  "gautBotTextFor": "Text for {command}",
+  "@gautBotTextFor": {
+    "placeholders": {
+      "command": {
+        "type": "String"
+      }
+    }
+  },
+  "gautBotNoText": "Nothing written yet, so there is no answer",
+  "gautBotWho": "Who may use the commands",
+  "gautBotWhoSome": "Only people you picked: {count}",
+  "@gautBotWhoSome": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "gautBotWhoHelp": "Tick nobody to let everyone ask. In a channel people are only known by the name they write, which anyone can use.",
+  "gautBotLanguage": "Answer in the app’s language",
+  "gautBotLanguageHelp": "Otherwise in English. The commands are the same in every language.",
+  "gautBotPerHour": "Most automatic messages in an hour",
+  "gautBotDirectWait": "Wait between answers to one person",
+  "gautBotChannelWait": "Wait between answers in one channel",
+  "gautBotUsual": "Usual",
+  "gautBotLimitsHelp": "The app has limits of its own. Here you can only make them stricter.",
+  "gautBotWhole": "Only when the message is exactly this",
+  "gautBotFrom": "Who it answers",
+  "gautBotEditRule": "Change rule",
+  "gautBotRecent": "Recent answers",
+  "gautBotRecentNone": "No answers yet",
+  "gautBotSent": "Answered",
+  "gautBotTooSoon": "Held back: asked again too soon",
+  "gautBotNotAllowed": "Held back: not one of the people who may ask",
+  "gautBotFailed": "Not sent: the radio didn’t take it",
+  "gautPrivBotWeatherTitle": "Weather for the bot",
+  "gautPrivBotWeather": "Only while you answer !weather in Auto-replies. When someone asks, api.open-meteo.com gets your radio’s place rounded to about 1 km, and your IP address, at most once in half an hour. Who asked is never sent.",
+  "gautWarnTitle": "Weather warnings",
+  "gautWarnSub": "Official warnings for where your radio is, United States only",
+  "gautWarnOn": "Tell me about warnings",
+  "gautWarnOnHelp": "Every 10 minutes while the app runs with a radio connected, it asks api.weather.gov, the US weather service. That server gets your radio’s place rounded to about 1 km, and your IP address. Don’t rely on this alone: a warning can come late or not at all.",
+  "gautWarnModerate": "Moderate warnings too",
+  "gautWarnModerateHelp": "Otherwise only severe and extreme ones",
+  "gautWarnPost": "Also post them on a channel",
+  "gautWarnPostHelp": "Each post uses airtime everyone shares and tells that channel roughly where your radio is. At most 3 at a time, and they count toward the hourly limit for automatic messages. A warning someone else already posted there is skipped.",
+  "gautWarnChannel": "Channel for warnings",
+  "gautWarnNotPublic": "Not possible on the public channel, which reaches everyone",
+  "gautWarnPickChannel": "Pick a channel, or nothing is posted",
+  "gautWarnChannelGone": "{name} is no longer on this radio, so nothing is posted",
+  "@gautWarnChannelGone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "gautWarnNotSent": "The radio didn’t take the last post. It is tried again at the next look.",
+  "gautWarnNoLook": "Not looked yet. It needs a connected radio.",
+  "gautWarnLooked": "Last looked: {time}",
+  "@gautWarnLooked": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "gautWarnNoPosition": "Your radio has no position, so there is nothing to ask for. Set one in the radio’s settings.",
+  "gautWarnNoCoverage": "The US weather service has no warnings for this place",
+  "gautWarnUnreachable": "The weather service can’t be reached. Tries without an answer: {count}",
+  "@gautWarnUnreachable": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "gautWarnLastAnswer": "Last answer: {time}",
+  "@gautWarnLastAnswer": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "gautWarnNone": "No warnings now",
+  "gautWarnUntil": "Until {time}",
+  "@gautWarnUntil": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "gautWarnLookNow": "Look now",
+  "gautPrivWarn": "Only if you turn on weather warnings. Every 10 minutes while a radio is connected, api.weather.gov, the US weather service, gets your radio’s place rounded to about 1 km, and your IP address. Outside the United States it isn’t asked.",
+  "gautKeyAdd": "Type a name and a key",
+  "gautKeyShow": "Show or change the key",
+  "gautKeyHint": "32 digits, 0 to 9 and a to f",
+  "gautKeyWarning": "Anyone with this key can read and write in the channel.",
+  "gautKeyChangeNote": "Another key means another channel. It is added as a new one, and this one stays in your list with its messages until you leave it. Others need the new key too.",
+  "gautKeyAlready": "That is the key of {name}, which you already have",
+  "@gautKeyAlready": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "gautHeardDeleteAll": "Delete all heard nodes",
+  "gautHeardDeleteBody": "This clears the list of nodes heard but not added ({count}). Your contacts stay. A node comes back when it is heard again.",
+  "@gautHeardDeleteBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "gautHeardDeleted": "Deleted: {count}",
+  "@gautHeardDeleted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "gautHealthNoise": "Background noise",
+  "gautHealthAir": "How busy the air is",
+  "gautHealthUnknown": "Not known yet",
+  "gautHealthTipNoise": "There is a lot of radio noise here. Move away from screens, chargers and motors.",
+  "gautHealthTipAir": "The air is busy, so messages collide. Send less, or try again later.",
+  "gautBookmarksNone": "No bookmarks of this kind",
+  "gautTripMapTitle": "No offline map for this place",
+  "gautTripMapBody": "Without internet the map may stay empty. Download the area before you go. This only checks where you are now, not the whole way.",
+  "gautTripBackgroundTitle": "The phone may stop this app",
+  "gautTripBackgroundBody": "Its battery saver limits this app in the background, and then check-ins and alerts stop. Allow it to run in the phone’s battery settings.",
+  "gautFhssRules": "US rules in the radio",
+  "gautFhssRulesHelp": "A switch in the radio’s own firmware for the US hopping rules. What the app shows below is only a hint.",
+  "gautGpsAdvert": "Advert when this radio moves",
+  "gautGpsAdvertHelp": "Tells nodes nearby, strangers too, where you are after every 100 m or more, at most once a minute and 10 times an hour. Only while the app runs.",
+  "gautGpsAdvertNeeds": "Turn on sharing your position in adverts first"
 }

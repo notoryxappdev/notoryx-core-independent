@@ -363,6 +363,14 @@ final List<SettingEntry> allSettings = [
     needsRadio: true,
   ),
   SettingEntry.row(
+    'gps-advert',
+    SettingGroup.location,
+    Icons.cell_tower,
+    (l) => l.gautGpsAdvert,
+    _radioPage,
+    needsRadio: true,
+  ),
+  SettingEntry.row(
     'readings',
     SettingGroup.location,
     Icons.visibility_outlined,
@@ -464,6 +472,7 @@ final List<SettingEntry> allSettings = [
   ),
   SettingEntry.tool('zone-alerts', SettingGroup.alerts),
   SettingEntry.tool('battery-watch', SettingGroup.alerts),
+  SettingEntry.tool('weather-warnings', SettingGroup.alerts),
   SettingEntry.tool('repeater-changes', SettingGroup.alerts),
   SettingEntry.tile(
     'refresh-rate',

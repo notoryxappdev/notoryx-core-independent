@@ -59,6 +59,10 @@ const coverHiddenTools = {
   'node-import',
   // Names chats, people and places, and what happened.
   'automation',
+  // Names people who may ask, and who did.
+  'auto-replies',
+  // Names a channel, and tells roughly where the radio is.
+  'weather-warnings',
   // Names servers and shows what others shared through them.
   'mqtt',
   // Names the person's radios.

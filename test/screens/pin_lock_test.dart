@@ -842,6 +842,8 @@ void main() {
         'contacts-export': 'Export contacts',
         'node-import': 'Import nodes',
         'automation': 'Automation',
+        'auto-replies': 'Auto-replies',
+        'weather-warnings': 'Weather warnings',
         'mqtt': 'MQTT bridge',
         'radios': 'Radios',
         'connection-log': 'Connection log',

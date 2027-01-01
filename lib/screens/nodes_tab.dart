@@ -327,6 +327,13 @@ class _NodesTabState extends ConsumerState<NodesTab> {
                     ),
                     child: Text(context.l10n.addSeveral),
                   ),
+                IconButton(
+                  key: const ValueKey('heard-delete-all'),
+                  tooltip: context.l10n.gautHeardDeleteAll,
+                  icon: const Icon(Icons.delete_sweep_outlined),
+                  onPressed: () =>
+                      deleteAllHeard(context, ref, heard.first.radioKey),
+                ),
               ],
             ),
           ),

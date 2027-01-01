@@ -28,6 +28,7 @@ import 'home_tab.dart';
 import 'manage_actions.dart';
 import 'map_tab.dart';
 import 'nodes_tab.dart';
+import 'radio_check_banner.dart';
 import 'radios_screen.dart';
 import 'safety_screen.dart';
 import 'search_screen.dart';
@@ -230,6 +231,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               const ContactsFullBanner(),
               const AwayBanner(),
               const AreaBanner(),
+              const RadioCheckBanner(),
               Expanded(
                 child: switch (_tab) {
                   HomeSection.home => HomeTab(
