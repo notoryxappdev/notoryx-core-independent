@@ -221,7 +221,7 @@ void main() {
         await tester.pageBack();
         await settle(tester);
         // Pulling a list down reads it again, also during a call.
-        await goTo(tester, 'Nodes', settle);
+        await goTo(tester, 'Chats', settle);
         await tester.fling(
           find.byType(Scrollable).last,
           const Offset(0, 400),
@@ -497,8 +497,8 @@ void main() {
           sending: sending,
           call: QuietCall(
             use: SecondPinUse.message,
-            at: app.now,
-            openedAt: app.now,
+            at: DateTime(2026, 12, 30, 9),
+            openedAt: DateTime(2026, 12, 30, 9),
             phase: phase,
             left: left,
             people: const [

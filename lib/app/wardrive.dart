@@ -943,7 +943,10 @@ class Wardrive extends Notifier<int?> {
     // would mean nothing.
     // With one that the cover hides the drive goes on, as its standstill
     // would tell of it. The SOS still goes first at the radio.
-    if (ref.read(shownSafetyProvider).sosActive ||
+    final sos = ref.read(safetyProvider).value?.sosActive ?? false;
+    final hidden =
+        ref.read(coverModeProvider) && !ref.read(shownSafetyProvider).sosActive;
+    if (sos && !hidden ||
         ref.read(networkScanProvider).running ||
         connection.sync.session.away != null) {
       _say(_l10n.wdPaused);
