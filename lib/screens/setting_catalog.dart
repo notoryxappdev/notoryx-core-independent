@@ -455,6 +455,7 @@ final List<SettingEntry> allSettings = [
   ),
   SettingEntry.tool('zone-alerts', SettingGroup.alerts),
   SettingEntry.tool('battery-watch', SettingGroup.alerts),
+  SettingEntry.tool('weather-warnings', SettingGroup.alerts),
   SettingEntry.tool('repeater-changes', SettingGroup.alerts),
   SettingEntry.tile(
     'refresh-rate',

@@ -126,7 +126,10 @@ enum AlertKind {
   places('places'),
 
   /// The person's own automation rules.
-  automation('automation');
+  automation('automation'),
+
+  /// Official weather warnings.
+  weather('weather');
 
   const AlertKind(this.id);
 
@@ -142,6 +145,7 @@ enum AlertKind {
     mesh => l10n.alertKindMesh,
     places => l10n.alertKindPlaces,
     automation => l10n.ruleTitle,
+    weather => l10n.gautWarnTitle,
   };
 
   /// What a message or a notice in [chat] is, when nothing makes it special.

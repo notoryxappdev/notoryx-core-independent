@@ -85,6 +85,7 @@ import 'trip_hub_screen.dart';
 import 'troubleshooting_screen.dart';
 import 'updates_screen.dart';
 import 'wardrive_screen.dart';
+import 'weather_warnings_screen.dart';
 import 'whats_new_screen.dart';
 import 'who_repeats_me_screen.dart';
 import 'zone_alerts_screen.dart';
@@ -598,6 +599,14 @@ final List<ToolEntry> allTools = [
     title: (l) => l.alertsTitle,
     subtitle: (l) => l.alertsSubtitle,
     page: () => const AlertsScreen(),
+  ),
+  ToolEntry(
+    id: 'weather-warnings',
+    section: ToolSection.safety,
+    icon: Icons.thunderstorm_outlined,
+    title: (l) => l.gautWarnTitle,
+    subtitle: (l) => l.gautWarnSub,
+    page: () => const WeatherWarningsScreen(),
   ),
   ToolEntry(
     id: 'trip',

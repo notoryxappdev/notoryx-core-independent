@@ -169,6 +169,13 @@ final internetUses = <InternetUse>[
     text: (l) => l.gautPrivBotWeather,
   ),
   InternetUse(
+    'weather-warnings',
+    InternetWhen.switchedOn,
+    hosts: const ['api.weather.gov'],
+    title: (l) => l.gautWarnTitle,
+    text: (l) => l.gautPrivWarn,
+  ),
+  InternetUse(
     'tak',
     InternetWhen.switchedOn,
     title: (l) => l.takShare,

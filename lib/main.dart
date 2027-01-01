@@ -32,6 +32,7 @@ import 'app/mqtt_bridge.dart';
 import 'app/tak_feed.dart';
 import 'app/network_stats_sharing.dart';
 import 'app/network_scan.dart';
+import 'app/weather_warnings.dart';
 import 'app/repeater_changes.dart';
 import 'app/updates.dart';
 import 'app/zone_alerts.dart';
@@ -252,6 +253,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(filterKeeperProvider, (_, _) {});
     ref.listen(botRunnerProvider, (_, _) {});
     ref.listen(ruleRunnerProvider, (_, _) {});
+    ref.listen(weatherWarningsProvider, (_, _) {});
     ref.listen(channelCleanerProvider, (_, _) {});
     ref.listen(nodeCleanerProvider, (_, _) {});
     ref.listen(coverageSharingProvider, (_, _) {});

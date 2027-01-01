@@ -6769,5 +6769,63 @@
   "gautBotNotAllowed": "Held back: not one of the people who may ask",
   "gautBotFailed": "Not sent: the radio didn’t take it",
   "gautPrivBotWeatherTitle": "Weather for the bot",
-  "gautPrivBotWeather": "Only while you answer !weather in Auto-replies. When someone asks, api.open-meteo.com gets your radio’s place rounded to about 1 km, and your IP address, at most once in half an hour. Who asked is never sent."
+  "gautPrivBotWeather": "Only while you answer !weather in Auto-replies. When someone asks, api.open-meteo.com gets your radio’s place rounded to about 1 km, and your IP address, at most once in half an hour. Who asked is never sent.",
+  "gautWarnTitle": "Weather warnings",
+  "gautWarnSub": "Official warnings for where your radio is, United States only",
+  "gautWarnOn": "Tell me about warnings",
+  "gautWarnOnHelp": "Every 10 minutes while the app runs with a radio connected, it asks api.weather.gov, the US weather service. That server gets your radio’s place rounded to about 1 km, and your IP address. Don’t rely on this alone: a warning can come late or not at all.",
+  "gautWarnModerate": "Moderate warnings too",
+  "gautWarnModerateHelp": "Otherwise only severe and extreme ones",
+  "gautWarnPost": "Also post them on a channel",
+  "gautWarnPostHelp": "Each post uses airtime everyone shares and tells that channel roughly where your radio is. At most 3 at a time, and they count toward the hourly limit for automatic messages. A warning someone else already posted there is skipped.",
+  "gautWarnChannel": "Channel for warnings",
+  "gautWarnNotPublic": "Not possible on the public channel, which reaches everyone",
+  "gautWarnPickChannel": "Pick a channel, or nothing is posted",
+  "gautWarnChannelGone": "{name} is no longer on this radio, so nothing is posted",
+  "@gautWarnChannelGone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "gautWarnNotSent": "The radio didn’t take the last post. It is tried again at the next look.",
+  "gautWarnNoLook": "Not looked yet. It needs a connected radio.",
+  "gautWarnLooked": "Last looked: {time}",
+  "@gautWarnLooked": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "gautWarnNoPosition": "Your radio has no position, so there is nothing to ask for. Set one in the radio’s settings.",
+  "gautWarnNoCoverage": "The US weather service has no warnings for this place",
+  "gautWarnUnreachable": "The weather service can’t be reached. Tries without an answer: {count}",
+  "@gautWarnUnreachable": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "gautWarnLastAnswer": "Last answer: {time}",
+  "@gautWarnLastAnswer": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "gautWarnNone": "No warnings now",
+  "gautWarnUntil": "Until {time}",
+  "@gautWarnUntil": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "gautWarnLookNow": "Look now",
+  "gautPrivWarn": "Only if you turn on weather warnings. Every 10 minutes while a radio is connected, api.weather.gov, the US weather service, gets your radio’s place rounded to about 1 km, and your IP address. Outside the United States it isn’t asked."
 }
