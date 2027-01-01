@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/contact_groups.dart';
+import 'package:notoryx_core/app/node_routes.dart';
 import 'package:notoryx_core/app/node_sort.dart';
 import 'package:notoryx_core/radio/radio.dart';
 import 'package:notoryx_core/screens/contact_cleanup_screen.dart';
@@ -334,4 +335,51 @@ void main() {
       await app.close();
     });
   }
+
+  testWidgets('all routes can be forgotten, after a question', (tester) async {
+    final app = await open(
+      tester,
+      [_contact('Ann', 1, hops: 1), _contact('Bo', 2, hops: 2)],
+      before: (app) => setNodeRoute(
+        app.store,
+        app.radioKey,
+        _key(2),
+        const NodeRoute.keep([7, 8], hashBytes: 1),
+      ),
+    );
+    await pick(app, 'Forget all routes');
+    await app.tap(find.text('Cancel'));
+    expect(app.radio.pathResets, 0);
+
+    await pick(app, 'Forget all routes');
+    expect(
+      tester
+          .widget<CheckboxListTile>(
+            find.byKey(const ValueKey('forget-kept-too')),
+          )
+          .value,
+      isFalse,
+    );
+    await app.tap(find.text('Forget'));
+    await app.settle();
+    expect(app.radio.pathResets, 1);
+    expect(find.text('1 route forgotten'), findsOneWidget);
+    await app.close();
+  });
+
+  testWidgets('the contacts can be read from the radio again', (tester) async {
+    final app = await open(tester, [_contact('Ann', 1)]);
+    app.radio.contacts.add(_contact('Cy', 3));
+    await pick(app, 'Read contacts from the radio again');
+    await app.settle();
+    expect(app.radio.getContactsSince.last, isNull);
+    expect(names(tester), contains('Cy'));
+    expect(find.text('Contacts read from the radio: 2'), findsOneWidget);
+
+    await app.setConnected(false);
+    await app.tap(find.byKey(const ValueKey('nodes-menu')));
+    expect(find.text('Read contacts from the radio again'), findsNothing);
+    expect(find.text('Forget all routes'), findsNothing);
+    await app.close();
+  });
 }
