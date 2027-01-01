@@ -4599,7 +4599,7 @@
   "hpinRead5": "Es braucht ein verbundenes Funkgerät. Ohne eines wartet es und geht raus, wenn das Funkgerät wieder da ist und die App noch läuft.",
   "hpinRead6": "Erst deine App-PIN zeigt, was gesendet wurde, und lässt dich sagen, dass es dir gut geht. Bis dahin beendet die Taste dafür nichts.",
   "hpinRead7": "Ein Fehlalarm ist möglich. Sag den Leuten, die es bekommen, was es bedeutet, und übe es vorher.",
-  "hpinRead8": "Wer das Telefon hat, kann trotzdem das Funkgerät ausschalten und auf der Seite Sicherheit ändern, wer dein SOS bekommt.",
+  "hpinRead8": "Wer das Telefon hat, kann trotzdem das Funkgerät ausschalten. Wird auf der Seite Sicherheit geändert, wer dein SOS bekommt, hält das einen begonnenen Hilferuf nicht auf, gilt aber für den nächsten.",
   "hpinNeverTried": "Das wurde nie in einem echten Notfall erprobt. Verlass dich nicht allein darauf.",
   "hpinStart": "Verstanden, einschalten",
   "hpinTooCloseTitle": "Die beiden PINs sind zu ähnlich",
@@ -4746,5 +4746,7 @@
   "newsPages": "Chats, Kontakte, Repeater und Karte sind leichter zu bedienen, auch auf breiten Bildschirmen",
   "newsQuietPin": "Deine zweite PIN kann unbemerkt Hilfe rufen, wenn du das einschaltest",
   "newsSending": "Nachrichten gehen der Reihe nach raus, und durch eine verpasste Antwort geht nichts mehr verloren",
-  "newsFixes": "Zurück lässt dein Funkgerät verbunden, und eine Benachrichtigung pro Chat"
+  "newsFixes": "Zurück lässt dein Funkgerät verbunden, und eine Benachrichtigung pro Chat",
+  "hpinSendingNow": "Es wird gerade gesendet.",
+  "hpinStillTrying": "Noch nicht gesendet an: {names}. Die App versucht es weiter, bis du diesen Hinweis schließt."
 }

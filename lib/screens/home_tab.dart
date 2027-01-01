@@ -471,6 +471,7 @@ class _SafetyBlock extends ConsumerWidget {
       (safety) => sendFirstSos(
         safety,
         to,
+        send: ref.read(openedSosProvider.notifier).send,
         onError: (e) => log.add('keeping the main chat: $e'),
       ),
       context.l10n.sosSentTo(to.name, ref.read(sosRepeatProvider).inMinutes),

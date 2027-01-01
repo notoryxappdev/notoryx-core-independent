@@ -53,6 +53,7 @@ import 'repeater_logins.dart';
 import 'rule_web.dart';
 import 'analyzer_server.dart';
 import 'safety.dart';
+import 'stay_awake.dart';
 import 'sentinel.dart';
 import 'support_file.dart' show supportFileSaverProvider;
 import 'tak_feed.dart';
@@ -216,6 +217,7 @@ List<Override> demoOverrides(
   messageNotifierProvider.overrideWithValue(const _NoNotifications()),
   checkInAlarmProvider.overrideWithValue(const _NoAlarm()),
   keepAliveProvider.overrideWithValue(const NoBackgroundKeeper()),
+  stayAwakeProvider.overrideWithValue(const NoStayAwake()),
   deepLinkProvider.overrideWith((ref) => const Stream.empty()),
   homeWidgetSyncProvider.overrideWithValue(null),
   iconBadgeSetterProvider.overrideWithValue(null),
@@ -362,10 +364,15 @@ class _DemoSafety extends Safety {
       throw SafetyException(ref.read(appL10nProvider).demoNoSafety);
 
   @override
-  Future<bool> sendSos() async => _refuse();
+  Future<bool> sendSos({bool Function()? go, bool reopen = false}) async =>
+      _refuse();
 
   @override
-  Future<bool> sendHelpOnce(String? own) async => _refuse();
+  Future<bool> sendHelpOnce(
+    String? own, {
+    bool Function()? go,
+    bool again = false,
+  }) async => _refuse();
 
   @override
   Future<bool> checkIn([CheckInKind kind = CheckInKind.ok]) async => _refuse();

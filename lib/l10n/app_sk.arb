@@ -4599,7 +4599,7 @@
   "hpinRead5": "Potrebuje pripojené rádio. Bez neho čaká a odíde, keď sa rádio vráti, kým aplikácia beží.",
   "hpinRead6": "Len PIN aplikácie ukáže, čo sa poslalo, a dovolí povedať, že ste v bezpečí. Dovtedy tlačidlo na to nič neukončí.",
   "hpinRead7": "Falošný poplach je možný. Povedzte ľuďom, ktorí to dostanú, čo to znamená, a najprv si to vyskúšajte.",
-  "hpinRead8": "Kto drží telefón, môže stále vypnúť rádio a na stránke Bezpečnosť zmeniť, kto dostane vaše SOS.",
+  "hpinRead8": "Kto drží telefón, môže stále vypnúť rádio. Zmena toho, kto dostane vaše SOS, na stránke Bezpečnosť nezastaví už začaté volanie, ale platí pre ďalšie.",
   "hpinNeverTried": "V skutočnom ohrození to nikdy nebolo vyskúšané. Nespoliehajte sa len na to.",
   "hpinStart": "Rozumiem, zapnúť",
   "hpinTooCloseTitle": "Oba PINy sú príliš podobné",
@@ -4746,5 +4746,7 @@
   "newsPages": "Čety, kontakty, opakovače a mapa sa používajú ľahšie, aj na širokých obrazovkách",
   "newsQuietPin": "Váš druhý PIN môže nenápadne privolať pomoc, ak to zapnete",
   "newsSending": "Správy odchádzajú v poradí a pre zmeškanú odpoveď už o nič neprídete",
-  "newsFixes": "Späť nechá rádio pripojené a každý čet má jedno upozornenie"
+  "newsFixes": "Späť nechá rádio pripojené a každý čet má jedno upozornenie",
+  "hpinSendingNow": "Práve sa odosiela.",
+  "hpinStillTrying": "Zatiaľ neodoslané pre: {names}. Aplikácia to skúša ďalej, kým túto poznámku nezavriete."
 }

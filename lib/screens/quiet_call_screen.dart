@@ -516,6 +516,12 @@ class _QuietReportCardState extends ConsumerState<QuietReportCard> {
     final connected = ref.watch(connectionProvider) is Connected;
     final calls = ref.read(quietCallProvider.notifier);
     final waiting = call.phase == QuietPhase.waiting;
+    final sending = ref.watch(quietCallProvider.select((q) => q.sending));
+    final left = [
+      if (call.wanted && !waiting)
+        for (final p in call.people)
+          if (call.left?.contains(p.thread) ?? false) p.name,
+    ];
     String time(DateTime t) =>
         MaterialLocalizations.of(context).formatTimeOfDay(
           TimeOfDay.fromDateTime(t),
@@ -523,6 +529,7 @@ class _QuietReportCardState extends ConsumerState<QuietReportCard> {
         );
     final says = switch (call.phase) {
       QuietPhase.cancelled => l10n.hpinPracticeInTime(quietWait.inSeconds),
+      QuietPhase.waiting when sending != QuietSending.no => l10n.hpinSendingNow,
       QuietPhase.waiting || QuietPhase.counting =>
         connected ? l10n.hpinWaitingRefused : l10n.hpinWaitingNoRadio,
       QuietPhase.sent when !call.practice => null,
@@ -551,6 +558,11 @@ class _QuietReportCardState extends ConsumerState<QuietReportCard> {
             if (says != null) ...[const SizedBox(height: 4), Text(says)],
             for (final round in call.rounds)
               _Round(round: round, time: time, practice: call.practice),
+            if (left.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(l10n.hpinStillTrying(left.join(', '))),
+              ),
             if (call.practice &&
                 call.use == SecondPinUse.sos &&
                 call.phase == QuietPhase.sent)
@@ -577,7 +589,10 @@ class _QuietReportCardState extends ConsumerState<QuietReportCard> {
               ),
             OutlinedButton(
               key: const ValueKey('hpin-dismiss'),
-              onPressed: calls.dismiss,
+              // Once it is on its way it can't be stopped.
+              onPressed: call.wanted && sending == QuietSending.out
+                  ? null
+                  : calls.dismiss,
               child: Text(
                 waiting ? l10n.hpinStopWaiting : l10n.hpinDismiss,
                 textAlign: TextAlign.center,

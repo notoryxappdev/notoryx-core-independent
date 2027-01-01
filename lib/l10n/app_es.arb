@@ -4599,7 +4599,7 @@
   "hpinRead5": "Necesita una radio conectada. Sin ella espera, y sale cuando la radio vuelve mientras la app está en marcha.",
   "hpinRead6": "Solo tu PIN de la app muestra lo que se envió y te deja decir que estás bien. Hasta entonces, el botón para eso no termina nada.",
   "hpinRead7": "Puede haber una falsa alarma. Di a quienes lo reciben qué significa, y practícalo antes.",
-  "hpinRead8": "Quien tenga el teléfono aún puede apagar la radio, y cambiar quién recibe tu SOS en la página Seguridad.",
+  "hpinRead8": "Quien tenga el teléfono aún puede apagar la radio. Cambiar quién recibe tu SOS en la página Seguridad no detiene una llamada que ya empezó, pero vale para la siguiente.",
   "hpinNeverTried": "Esto nunca se ha probado en una emergencia real. No confíes solo en ello.",
   "hpinStart": "Entiendo, activarlo",
   "hpinTooCloseTitle": "Los dos PIN se parecen demasiado",
@@ -4746,5 +4746,7 @@
   "newsPages": "Los chats, contactos, repetidores y el mapa son más fáciles de usar, también en pantallas anchas",
   "newsQuietPin": "Tu segundo PIN puede pedir ayuda sin que se note, si lo activas",
   "newsSending": "Los mensajes salen en orden y ya no pierdes nada si falta una respuesta de la radio",
-  "newsFixes": "Atrás mantiene la radio conectada, y una sola notificación por chat"
+  "newsFixes": "Atrás mantiene la radio conectada, y una sola notificación por chat",
+  "hpinSendingNow": "Se está enviando ahora.",
+  "hpinStillTrying": "Aún sin enviar a: {names}. La app sigue intentándolo hasta que cierres esta nota."
 }

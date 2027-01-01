@@ -288,6 +288,7 @@ const _known = <String, (int, _How)>{
     _Replaced('mapPackDirProvider'),
   ),
   'app/mqtt_bridge.dart#BrokerSink': (1, _Replaced('mqttSinkProvider')),
+  'app/stay_awake.dart#AndroidStayAwake': (1, _Replaced('stayAwakeProvider')),
   'app/multicast_lock.dart#multicastSwitchProvider': (
     1,
     _Replaced('multicastSwitchProvider'),

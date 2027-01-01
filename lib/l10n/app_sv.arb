@@ -4599,7 +4599,7 @@
   "hpinRead5": "Det behövs en ansluten radio. Utan en väntar det och går ut när radion är tillbaka, så länge appen är igång.",
   "hpinRead6": "Bara appens PIN visar vad som skickades och låter dig säga att du är i säkerhet. Fram till dess avslutar knappen för det inget.",
   "hpinRead7": "Ett falskt larm är möjligt. Berätta för dem som får det vad det betyder, och öva först.",
-  "hpinRead8": "Den som håller i telefonen kan ändå stänga av radion, och ändra vem som får ditt SOS på sidan Säkerhet.",
+  "hpinRead8": "Den som håller i telefonen kan ändå stänga av radion. Att ändra vem som får ditt SOS på sidan Säkerhet stoppar inte ett anrop som har börjat, men gäller för nästa.",
   "hpinNeverTried": "Det här har aldrig prövats i en riktig nödsituation. Lita inte enbart på det.",
   "hpinStart": "Jag förstår, slå på",
   "hpinTooCloseTitle": "De två koderna är för lika",
@@ -4746,5 +4746,7 @@
   "newsPages": "Chattar, kontakter, repeatrar och kartan är enklare att använda, även på breda skärmar",
   "newsQuietPin": "Din andra PIN-kod kan kalla på hjälp i det tysta, om du slår på det",
   "newsSending": "Meddelanden skickas i ordning, och ett missat svar gör inte längre att något går förlorat",
-  "newsFixes": "Bakåt behåller anslutningen till radion, och en avisering per chatt"
+  "newsFixes": "Bakåt behåller anslutningen till radion, och en avisering per chatt",
+  "hpinSendingNow": "Det skickas just nu.",
+  "hpinStillTrying": "Ännu inte skickat till: {names}. Appen fortsätter att försöka tills du stänger den här notisen."
 }

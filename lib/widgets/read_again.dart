@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
-import '../app/safety.dart' show safetyProvider;
+import '../app/quiet_call.dart' show shownSafetyProvider;
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import 'notice.dart';
@@ -22,9 +22,8 @@ class ReadAgain extends ConsumerWidget {
       Connected(:final sync) => sync,
       _ => null,
     };
-    final sos = ref.watch(
-      safetyProvider.select((s) => s.value?.sosActive ?? false),
-    );
+    // One that the cover hides must not be told by a list that won't move.
+    final sos = ref.watch(shownSafetyProvider.select((s) => s.sosActive));
     final scrolling = ScrollConfiguration.of(context);
     return RefreshIndicator(
       // Always there, so what the list was showing isn't lost when the

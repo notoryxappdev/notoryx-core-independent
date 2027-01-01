@@ -6,6 +6,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -297,6 +298,8 @@ final class CallingForHelp {
         final result = await call();
         _failedAt.remove(kind);
         return result;
+      } on CallTakenBack {
+        rethrow; // nobody needs help any more
       } on Object {
         if (ended == _ended) _failedAt[kind] = clock();
         rethrow;
@@ -305,6 +308,10 @@ final class CallingForHelp {
       }
     }();
   }
+
+  /// The person is ending the SOS. A round of it that is still being
+  /// prepared must not go out behind the "I'm safe".
+  void ending() => _ended++;
 
   /// The person ended the SOS.
   void end() {
@@ -356,6 +363,18 @@ final checkInMessagesProvider = StreamProvider.family<List<Message>, String>(
 final class SafetyException implements Exception {
   const SafetyException(this.message);
 
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// A call for help that was stopped or ended while it was being prepared.
+/// Nothing of it went out.
+final class CallTakenBack implements SafetyException {
+  const CallTakenBack(this.message);
+
+  @override
   final String message;
 
   @override
@@ -521,7 +540,47 @@ class Safety extends AsyncNotifier<SafetyState> {
   /// [sosRepeatProvider] until someone answers or [endSos] is called.
   /// While one is going on, this sends it again straight away. False when
   /// it may have gone out on another network.
-  Future<bool> sendSos() => _calling.during(SafetyCall.sos, _now, _sendSos);
+  ///
+  /// [go] is asked at the last moment before it is sent. When it says no,
+  /// nothing goes out and this throws [CallTakenBack]. With [reopen] an SOS
+  /// that someone answered starts to repeat again.
+  Future<bool> sendSos({bool Function()? go, bool reopen = false}) => _calling
+      .during(SafetyCall.sos, _now, () => _sendSos(go: go, reopen: reopen));
+
+  bool _repeating = false;
+
+  /// Sends the SOS going on again when [sosRepeatProvider] is over.
+  Future<void> repeatIfDue() async {
+    final last = _current.sosLastSent;
+    if (_repeating || !_current.sosRepeating || last == null) return;
+    if (_now().difference(last) < ref.read(sosRepeatProvider)) return;
+    _repeating = true;
+    try {
+      await sendSos();
+    } finally {
+      _repeating = false;
+    }
+  }
+
+  /// The chats [call] goes to. What the second PIN started goes to those who
+  /// were chosen then, whatever was changed while it hid.
+  Future<List<String>> _peopleFor(
+    SafetyCall call, {
+    bool answers = false,
+  }) async {
+    final now = _current.recipients;
+    if (!ref.exists(quietCallProvider)) return now;
+    try {
+      return await ref
+          .read(quietCallProvider.notifier)
+          .peopleFor(now, once: call == SafetyCall.once, answers: answers);
+    } on Object {
+      return now;
+    }
+  }
+
+  /// The chats where an answer to the SOS counts.
+  Future<List<String>> sosPeople() => _peopleFor(SafetyCall.sos, answers: true);
 
   /// Drops what an earlier SOS left behind. One that never got out leaves
   /// nothing to take back. Never throws.
@@ -536,19 +595,30 @@ class Safety extends AsyncNotifier<SafetyState> {
     }
   }
 
-  Future<bool> _sendSos() async {
+  Future<bool> _sendSos({bool Function()? go, bool reopen = false}) async {
     final now = _now();
     final s = _current;
+    final ended = _calling._ended;
+    bool stillOn() =>
+        (!s.sosActive || ended == _calling._ended) && (go?.call() ?? true);
     // Beside finding the position: it must not hold up the SOS, or stop it.
     final cleared = s.sosActive ? null : _clearLastSos();
     final sends = s.sosActive ? s.sosSends + 1 : 1;
     final (:at, :home) = await _ready();
+    final people = await _peopleFor(SafetyCall.sos);
+    if (!stillOn()) {
+      throw CallTakenBack(ref.read(appL10nProvider).sosEnded('false'));
+    }
+    if (reopen) await reopenSos();
     await _callOnAll(
       SafetyCall.sos,
       sosText(at, send: sends),
       home: home,
+      people: people,
       noteAfter: cleared,
     );
+    // Ended while it went out: it must not start again.
+    if (s.sosActive && ended != _calling._ended) return home;
     final since = s.sosSince ?? now;
     await _set(sosSinceSetting, since);
     await _set(sosLastSetting, now);
@@ -561,17 +631,37 @@ class Safety extends AsyncNotifier<SafetyState> {
 
   /// Calls for help once, with a position, the same way as an SOS. [own] are
   /// the person's own words; without any it says what an SOS says. False
-  /// when it may have gone out on another network.
-  Future<bool> sendHelpOnce(String? own) =>
-      _calling.during(SafetyCall.once, _now, () => _sendHelpOnce(own));
+  /// when it may have gone out on another network. [go] is as in [sendSos].
+  /// [again] is for those an earlier try didn't reach.
+  Future<bool> sendHelpOnce(
+    String? own, {
+    bool Function()? go,
+    bool again = false,
+  }) => _calling.during(
+    SafetyCall.once,
+    _now,
+    () => _sendHelpOnce(own, go: go, again: again),
+  );
 
-  Future<bool> _sendHelpOnce(String? own) async {
-    final cleared = _current.sosActive ? null : _clearLastSos();
+  Future<bool> _sendHelpOnce(
+    String? own, {
+    required bool Function()? go,
+    required bool again,
+  }) async {
+    if ((await _peopleFor(SafetyCall.once)).isEmpty) {
+      throw SafetyException(ref.read(appL10nProvider).chooseWhoFirst);
+    }
+    final cleared = again || _current.sosActive ? null : _clearLastSos();
     final (:at, :home) = await _ready();
+    final people = await _peopleFor(SafetyCall.once);
+    if (!(go?.call() ?? true)) {
+      throw CallTakenBack(ref.read(appL10nProvider).sosEnded('false'));
+    }
     await _callOnAll(
       SafetyCall.once,
       helpText(at, own),
       home: home,
+      people: people,
       noteAfter: cleared,
     );
     return home;
@@ -613,6 +703,7 @@ class Safety extends AsyncNotifier<SafetyState> {
 
   Future<bool> _endSos({required bool allClear}) async {
     var home = true;
+    _calling.ending();
     if (allClear) {
       final ready = await _ready();
       home = ready.home;
@@ -718,10 +809,11 @@ class Safety extends AsyncNotifier<SafetyState> {
     SafetyCall call,
     String text, {
     required bool home,
+    List<String>? people,
     Future<void>? noteAfter,
   }) async {
     final radioKey = ref.read(radioKeyProvider);
-    final recipients = _current.recipients;
+    final recipients = people ?? _current.recipients;
     final isSos = call == SafetyCall.sos || call == SafetyCall.once;
     final at = _now();
     var sends = const <CheckInSend>[];
@@ -737,29 +829,45 @@ class Safety extends AsyncNotifier<SafetyState> {
       isSos: isSos,
       noteAfter: noteAfter,
     );
-    try {
-      sends = await _call(call, text, home: home);
-    } on Object {
-      if (await others == 0) {
-        await noted;
-        rethrow;
-      }
-      if (radioKey != null) await _keep(radioKey, call, text);
-    }
-    if (isSos && ref.exists(quietCallProvider)) {
-      final quiet = ref.read(quietCallProvider.notifier);
-      unawaited(
-        others.then(
-          (n) => quiet.noteRound(
+    void note([ReachedElsewhere elsewhere = nobodyElsewhere]) {
+      if (!isSos || !ref.mounted || !ref.exists(quietCallProvider)) return;
+      ref
+          .read(quietCallProvider.notifier)
+          .noteRound(
             at: at,
             radioKey: radioKey,
             text: text,
+            once: call == SafetyCall.once,
             sends: sends,
-            elsewhere: n,
-          ),
-        ),
-      );
+            elsewhere: elsewhere,
+          );
     }
+
+    try {
+      sends = await _call(call, text, home: home, exactly: people);
+      // At once, since another radio can take much longer.
+      note();
+    } on Object {
+      final reached = await others;
+      if (reached.count == 0) {
+        await noted;
+        rethrow;
+      }
+      if (radioKey != null) {
+        await _keep(
+          radioKey,
+          call,
+          text,
+          // Whoever wasn't reached at all is tried again on its own.
+          only: call == SafetyCall.once ? reached.threads.toList() : null,
+        );
+      }
+    }
+    unawaited(
+      others.then((reached) {
+        if (reached.count > 0) note(reached);
+      }),
+    );
     await noted;
   }
 
@@ -771,13 +879,16 @@ class Safety extends AsyncNotifier<SafetyState> {
     final carriers = await sosCarriers(ref)
       ..remove(radioKey);
     final others = sayOnRadios(ref, text, carriers);
+    final now = _current.recipients;
+    final people = await _peopleFor(SafetyCall.allClear);
+    final exactly = listEquals(people, now) ? null : people;
     try {
-      await _call(SafetyCall.allClear, text, home: home);
+      await _call(SafetyCall.allClear, text, home: home, exactly: exactly);
     } on Object {
       final missed = await others;
       if (missed.length == carriers.length) rethrow; // nobody was told
       if (radioKey != null) {
-        await _keep(radioKey, SafetyCall.allClear, text);
+        await _keep(radioKey, SafetyCall.allClear, text, only: exactly);
       }
     }
     for (final MapEntry(key: other, value: threads) in (await others).entries) {
@@ -847,11 +958,12 @@ class Safety extends AsyncNotifier<SafetyState> {
     String text, {
     required bool home,
     Set<String>? only,
+    List<String>? exactly,
   }) async {
     // Read first: it can change while this goes out.
     final radioKey = ref.read(radioKeyProvider);
     Future<List<CheckInSend>> send() =>
-        RadioSession.urgently(() => _send(text, only: only));
+        RadioSession.urgently(() => _send(text, only: only, exactly: exactly));
     final sends = home ? await send() : await RadioSession.whileAway(send);
     if (radioKey == null) return sends;
     await _changeAgain(
@@ -859,7 +971,7 @@ class Safety extends AsyncNotifier<SafetyState> {
       (calls) => _put(
         calls,
         call,
-        home ? null : (text: text, at: _now(), only: only?.toList()),
+        home ? null : (text: text, at: _now(), only: only?.toList() ?? exactly),
       ),
     );
     if (!home) {
@@ -931,6 +1043,7 @@ class Safety extends AsyncNotifier<SafetyState> {
         // With the newest position. One that was answered or ended is over.
         if (_current.sosRepeating) await sendSos();
       } else if (late < const Duration(days: 1)) {
+        final exact = call == SafetyCall.allClear || call == SafetyCall.once;
         final when = again.at.toLocal();
         final sends = await _calling.sending(
           () => RadioSession.urgently(
@@ -939,8 +1052,8 @@ class Safety extends AsyncNotifier<SafetyState> {
               late < const Duration(minutes: 10)
                   ? again.text
                   : '${again.text} (from ${_clock(when)})',
-              only: call == SafetyCall.allClear ? null : again.only?.toSet(),
-              exactly: call == SafetyCall.allClear ? again.only : null,
+              only: exact ? null : again.only?.toSet(),
+              exactly: exact ? again.only : null,
             ),
           ),
         );
@@ -997,7 +1110,7 @@ class Safety extends AsyncNotifier<SafetyState> {
   Future<void> goOnWithSos() async {
     final radioKey = ref.read(radioKeyProvider);
     if (radioKey == null || !_current.sosRepeating) return;
-    if (_current.recipients.isEmpty) return;
+    if ((await sosPeople()).isEmpty) return;
     await _keep(radioKey, SafetyCall.sos, '');
     await sendAgain();
   }
@@ -1279,13 +1392,11 @@ final sosWatchdogProvider = Provider<void>((ref) {
   StreamSubscription<Message>? replies;
 
   Future<void> tick() async {
-    final s = ref.read(safetyProvider).value;
-    final last = s?.sosLastSent;
-    if (s == null || !s.sosRepeating || last == null) return;
-    final now = ref.read(safetyClockProvider)();
-    if (now.difference(last) < ref.read(sosRepeatProvider)) return;
+    if (!ref.read(safetyProvider).hasValue) return;
     try {
-      await ref.read(safetyProvider.notifier).sendSos();
+      await ref.read(safetyProvider.notifier).repeatIfDue();
+    } on CallTakenBack {
+      // Ended meanwhile.
     } on Object catch (e) {
       // Not connected: try again on the next tick.
       ref.read(connectionLogProvider).add('SOS repeat: $e');
@@ -1318,7 +1429,8 @@ final sosWatchdogProvider = Provider<void>((ref) {
             thread: m.thread,
             to: inUse,
           );
-    if (!s.recipients.contains(thread)) return;
+    final people = await ref.read(safetyProvider.notifier).sosPeople();
+    if (!people.contains(thread)) return;
     final state = ref.read(connectionProvider);
     final me = state is Connected ? state.radio.self.name : '';
     final names = ref.read(ownRadioNamesProvider(me));
@@ -1373,7 +1485,12 @@ final sosWatchdogProvider = Provider<void>((ref) {
   followConnection(ref.read(connectionProvider));
   ref.listen(connectionProvider, (_, next) => followConnection(next));
   followSafety(ref.read(safetyProvider).value);
-  ref.listen(safetyProvider, (_, next) => followSafety(next.value));
+  ref.listen(safetyProvider, (_, next) {
+    followSafety(next.value);
+    if (ref.exists(quietCallProvider)) {
+      ref.read(quietCallProvider.notifier).sosChanged();
+    }
+  });
 });
 
 /// When someone last wrote in [thread] themself, or null for never. Leaves

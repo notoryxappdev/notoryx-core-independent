@@ -4599,7 +4599,7 @@
   "hpinRead5": "Potrzebne jest połączone radio. Bez niego czeka i wychodzi, gdy radio wróci, dopóki aplikacja działa.",
   "hpinRead6": "Tylko PIN aplikacji pokazuje, co wysłano, i pozwala powiedzieć, że nic ci nie grozi. Do tego czasu przycisk do tego niczego nie kończy.",
   "hpinRead7": "Możliwy jest fałszywy alarm. Powiedz osobom, które to dostają, co to znaczy, i najpierw poćwicz.",
-  "hpinRead8": "Kto trzyma telefon, nadal może wyłączyć radio i zmienić na stronie Bezpieczeństwo, kto dostaje twoje SOS.",
+  "hpinRead8": "Kto trzyma telefon, nadal może wyłączyć radio. Zmiana na stronie Bezpieczeństwo, kto dostaje twoje SOS, nie zatrzyma rozpoczętego wezwania, ale będzie dotyczyć następnego.",
   "hpinNeverTried": "Nigdy nie sprawdzono tego w prawdziwym zagrożeniu. Nie polegaj tylko na tym.",
   "hpinStart": "Rozumiem, włącz",
   "hpinTooCloseTitle": "Oba PIN są zbyt podobne",
@@ -4746,5 +4746,7 @@
   "newsPages": "Czaty, kontakty, przekaźniki i mapa są łatwiejsze w użyciu, także na szerokich ekranach",
   "newsQuietPin": "Drugi PIN może po cichu wezwać pomoc, jeśli to włączysz",
   "newsSending": "Wiadomości wychodzą po kolei, a brak odpowiedzi radia niczego już nie kasuje",
-  "newsFixes": "Wstecz nie rozłącza radia, a każdy czat ma jedno powiadomienie"
+  "newsFixes": "Wstecz nie rozłącza radia, a każdy czat ma jedno powiadomienie",
+  "hpinSendingNow": "Trwa wysyłanie.",
+  "hpinStillTrying": "Jeszcze nie wysłano do: {names}. Aplikacja próbuje dalej, dopóki nie zamkniesz tej notatki."
 }

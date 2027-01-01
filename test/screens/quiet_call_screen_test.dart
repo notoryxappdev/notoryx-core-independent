@@ -205,7 +205,8 @@ void main() {
         'a call for help', (tester) async {
       await open(tester);
 
-      Future<(List<String>, Uint8List, List<String>, Uint8List)> look() async {
+      Future<(List<String>, Uint8List, List<String>, Uint8List, bool)>
+      look() async {
         await lock(tester);
         await enter(tester, _second);
         await after(tester, const Duration(seconds: 17));
@@ -219,7 +220,26 @@ void main() {
         final safety = onScreen(tester), picture2 = await picture(tester);
         await tester.pageBack();
         await settle(tester);
-        return (home, homePicture, safety, picture2);
+        // Pulling a list down reads it again, also during a call.
+        await goTo(tester, 'Chats', settle);
+        final list = find.byType(RefreshIndicator);
+        final turns = tester
+            .widget<RefreshIndicator>(list)
+            .notificationPredicate(
+              ScrollStartNotification(
+                context: tester.element(list),
+                metrics: FixedScrollMetrics(
+                  minScrollExtent: 0,
+                  maxScrollExtent: 0,
+                  pixels: 0,
+                  viewportDimension: 600,
+                  axisDirection: AxisDirection.down,
+                  devicePixelRatio: 1,
+                ),
+              ),
+            );
+        await goTo(tester, 'Home', settle);
+        return (home, homePicture, safety, picture2, turns);
       }
 
       final without = await look();
@@ -240,6 +260,8 @@ void main() {
       expect(with0.$3, without.$3);
       expect(listEqualsBytes(with0.$2, without.$2), isTrue, reason: 'Home');
       expect(listEqualsBytes(with0.$4, without.$4), isTrue, reason: 'Safety');
+      expect(without.$5, isTrue);
+      expect(with0.$5, isTrue, reason: 'pulling a list down');
       // And nothing was announced.
       expect(notifier.shown.length, shown);
 
@@ -457,6 +479,56 @@ void main() {
       await tester.tap(k('hpin-sos'));
       await app.settle();
       expect(find.byType(QuietCallStartScreen), findsNothing);
+      await app.close();
+    });
+
+    testWidgets('the report says when it is being sent, and who is left', (
+      tester,
+    ) async {
+      final app = await open(
+        tester,
+        home: const Card(child: QuietReportCard()),
+      );
+      final quiet = containerOf(tester).read(quietCallProvider.notifier);
+      Future<void> show(
+        QuietSending sending, {
+        QuietPhase phase = QuietPhase.waiting,
+        List<String>? left,
+      }) async {
+        quiet.state = QuietState(
+          loaded: true,
+          sending: sending,
+          call: QuietCall(
+            use: SecondPinUse.message,
+            at: DateTime(2026, 12, 30, 9),
+            openedAt: DateTime(2026, 12, 30, 9),
+            phase: phase,
+            left: left,
+            people: const [
+              (name: '#trail', thread: 'c:1', secret: null),
+              (name: 'Sam', thread: 'd:01', secret: null),
+            ],
+          ),
+        );
+        await app.settle();
+      }
+
+      bool canStop() =>
+          tester.widget<OutlinedButton>(k('hpin-dismiss')).onPressed != null;
+
+      await show(QuietSending.no);
+      expect(find.text('It is being sent now.'), findsNothing);
+      await show(QuietSending.preparing);
+      expect(find.text('It is being sent now.'), findsOneWidget);
+      expect(canStop(), isTrue);
+      await show(QuietSending.out);
+      expect(find.text('It is being sent now.'), findsOneWidget);
+      expect(canStop(), isFalse);
+      await show(QuietSending.no, phase: QuietPhase.sent, left: ['d:01']);
+      expect(find.textContaining('Not sent yet to: Sam.'), findsOneWidget);
+      expect(canStop(), isTrue);
+      await show(QuietSending.no, phase: QuietPhase.sent, left: []);
+      expect(find.textContaining('Not sent yet to'), findsNothing);
       await app.close();
     });
 

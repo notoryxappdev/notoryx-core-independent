@@ -4599,7 +4599,7 @@
   "hpinRead5": "Er is een verbonden radio nodig. Zonder radio wacht het en gaat het uit als de radio terug is, zolang de app draait.",
   "hpinRead6": "Alleen de pincode van de app toont wat er is verstuurd en laat je zeggen dat je veilig bent. Tot dan beëindigt de knop daarvoor niets.",
   "hpinRead7": "Een vals alarm is mogelijk. Vertel de mensen die het krijgen wat het betekent, en oefen het eerst.",
-  "hpinRead8": "Wie de telefoon vasthoudt kan nog steeds de radio uitzetten, en op de pagina Veiligheid wijzigen wie je SOS krijgt.",
+  "hpinRead8": "Wie de telefoon vasthoudt kan nog steeds de radio uitzetten. Op de pagina Veiligheid wijzigen wie je SOS krijgt stopt een begonnen oproep niet, maar telt wel voor de volgende.",
   "hpinNeverTried": "Dit is nooit in een echte noodsituatie geprobeerd. Vertrouw er niet alleen op.",
   "hpinStart": "Ik begrijp het, zet het aan",
   "hpinTooCloseTitle": "De twee pincodes lijken te veel op elkaar",
@@ -4746,5 +4746,7 @@
   "newsPages": "Chats, contacten, repeaters en de kaart zijn makkelijker te gebruiken, ook op brede schermen",
   "newsQuietPin": "Je tweede pincode kan ongemerkt hulp roepen, als je dat aanzet",
   "newsSending": "Berichten gaan op volgorde weg, en door een gemist antwoord raak je niets meer kwijt",
-  "newsFixes": "Terug houdt je radio verbonden, en één melding per chat"
+  "newsFixes": "Terug houdt je radio verbonden, en één melding per chat",
+  "hpinSendingNow": "Het wordt nu verzonden.",
+  "hpinStillTrying": "Nog niet verzonden aan: {names}. De app blijft het proberen tot je deze melding sluit."
 }

@@ -49,6 +49,8 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final lock = ref.read(appLockProvider.notifier);
+    // The phone may have slept through a moment that was due.
+    ref.read(quietCallProvider.notifier).catchUp();
     switch (state) {
       case AppLifecycleState.paused || AppLifecycleState.hidden:
         lock.left();
