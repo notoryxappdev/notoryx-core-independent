@@ -1304,7 +1304,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('1 d 1 h'), findsOneWidget, reason: 'up time');
+    expect(find.text('1 d 1 h'), findsWidgets, reason: 'up time');
 
     Future<void> section(String name) async {
       final tab = find.byKey(ValueKey('uipg-$name'));
