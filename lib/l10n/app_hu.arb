@@ -4558,5 +4558,17 @@
   "newsRoutes": "Állandó útvonal egy névjegyhez, régió minden átjátszóhoz és jobb csomagnapló",
   "newsWeather": "Több botparancs és amerikai időjárási riasztások, ha bekapcsolod",
   "gshrTrackPausedLost": "Szünetel, amíg ez a rádió újra nem csatlakozik.",
-  "gshrTrackPausedGps": "Szünetel, amíg a rádió GPS-e újra be nem kapcsol."
+  "gshrTrackPausedGps": "Szünetel, amíg a rádió GPS-e újra be nem kapcsol.",
+  "tclkClock": "Óra",
+  "tclkNotKnown": "Nem ismert",
+  "tclkAsking": "Lekérdezés…",
+  "tclkAsk": "Idő lekérdezése",
+  "tclkAhead": "Ennyivel siet: {time}",
+  "tclkBehind": "Ennyivel késik: {time}",
+  "uipgLastCheck": "Utolsó lekérdezés",
+  "uipgGuest": "Vendég",
+  "uipgWaitUpTo": "Várakozás legfeljebb {time}",
+  "uipgNeighboursLogin": "Jelentkezz be, hogy lásd, mely csomópontokat hallja.",
+  "uipgSettingsAdmin": "Jelentkezz be adminként a beállítások módosításához.",
+  "uipgCommandsAdmin": "Jelentkezz be adminként a parancssor használatához."
 }

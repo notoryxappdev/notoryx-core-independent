@@ -4558,5 +4558,17 @@
   "newsRoutes": "En fast rutt per kontakt, en region för varje repeater och en bättre paketlogg",
   "newsWeather": "Fler botkommandon, och vädervarningar för USA om du slår på dem",
   "gshrTrackPausedLost": "Pausad tills den här radion är ansluten igen.",
-  "gshrTrackPausedGps": "Pausad tills radions GPS är på igen."
+  "gshrTrackPausedGps": "Pausad tills radions GPS är på igen.",
+  "tclkClock": "Klocka",
+  "tclkNotKnown": "Okänt",
+  "tclkAsking": "Frågar…",
+  "tclkAsk": "Fråga efter tiden",
+  "tclkAhead": "Går {time} före",
+  "tclkBehind": "Går {time} efter",
+  "uipgLastCheck": "Senaste kontroll",
+  "uipgGuest": "Gäst",
+  "uipgWaitUpTo": "Väntar högst {time}",
+  "uipgNeighboursLogin": "Logga in för att se vilka noder den hör.",
+  "uipgSettingsAdmin": "Logga in som administratör för att ändra inställningarna.",
+  "uipgCommandsAdmin": "Logga in som administratör för att använda kommandoraden."
 }

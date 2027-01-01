@@ -4558,5 +4558,17 @@
   "newsRoutes": "Stalna pot za stik, regija za vsak repetitor in boljši dnevnik paketov",
   "newsWeather": "Več ukazov za bota in vremenska opozorila za ZDA, če jih vklopite",
   "gshrTrackPausedLost": "Začasno ustavljeno, dokler se ta radio znova ne poveže.",
-  "gshrTrackPausedGps": "Začasno ustavljeno, dokler GPS radia ni spet vklopljen."
+  "gshrTrackPausedGps": "Začasno ustavljeno, dokler GPS radia ni spet vklopljen.",
+  "tclkClock": "Ura",
+  "tclkNotKnown": "Ni znano",
+  "tclkAsking": "Poizvedovanje…",
+  "tclkAsk": "Vprašaj za čas",
+  "tclkAhead": "Prehiteva za {time}",
+  "tclkBehind": "Zaostaja za {time}",
+  "uipgLastCheck": "Zadnje preverjanje",
+  "uipgGuest": "Gost",
+  "uipgWaitUpTo": "Čaka največ {time}",
+  "uipgNeighboursLogin": "Prijavite se, da vidite, katera vozlišča sliši.",
+  "uipgSettingsAdmin": "Za spreminjanje nastavitev se prijavite kot skrbnik.",
+  "uipgCommandsAdmin": "Za uporabo ukazne vrstice se prijavite kot skrbnik."
 }

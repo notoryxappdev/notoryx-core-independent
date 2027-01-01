@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/repeater_clock.dart';
 import '../app/repeater_command_line.dart' show splitTag;
 import '../app/repeater_logins.dart';
 import '../app/repeater_report.dart' show spanText;
@@ -12,16 +13,33 @@ import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
 import 'node_details.dart';
-import 'node_region_tile.dart';
+import 'repeater_clock_row.dart';
 import 'repeater_login_dialog.dart';
+import 'server_top_card.dart' show serverRoleText;
 
 /// The login part of a repeater's or room server's page: logging in and
 /// out, logging back in when the radio link returns, offering to log in
-/// again when the server stops answering, and keeping its clock right.
+/// again when the server stops answering, and keeping its clock right. The
+/// page puts what else belongs at its top around it.
 class RepeaterLoginCard extends ConsumerStatefulWidget {
-  const RepeaterLoginCard({required this.node, super.key});
+  const RepeaterLoginCard({
+    required this.node,
+    this.header,
+    this.details,
+    this.onLoggedIn,
+    super.key,
+  });
 
   final NodeSummary node;
+
+  /// Stands above the login.
+  final Widget? header;
+
+  /// Stands below the login.
+  final Widget? details;
+
+  /// Called after each login that worked, once the clock has been seen to.
+  final VoidCallback? onLoggedIn;
 
   @override
   ConsumerState<RepeaterLoginCard> createState() => _RepeaterLoginCardState();
@@ -37,17 +55,12 @@ class _RepeaterLoginCardState extends ConsumerState<RepeaterLoginCard>
   /// open, for logging back in.
   String _password = '';
   bool _loggedInHere = false;
-  bool _syncClock = true;
-  bool _clockBusy = false;
 
   /// Goes up whenever the link drops or the person logs out, so a try at
   /// logging back in that is still waiting gives up.
   int _linkEpoch = 0;
   String? _note;
 
-  /// How far ahead the repeater's clock was at login, when that is worth
-  /// pointing out.
-  Duration? _clockOff;
   int _consoleSeen = -1;
   late final StreamSubscription<PasswordChange> _passwordChanges;
 
@@ -67,7 +80,7 @@ class _RepeaterLoginCardState extends ConsumerState<RepeaterLoginCard>
         _password = change.password;
       }
     });
-    _loadSwitch();
+    _skipOldConsole();
   }
 
   @override
@@ -76,10 +89,8 @@ class _RepeaterLoginCardState extends ConsumerState<RepeaterLoginCard>
     super.dispose();
   }
 
-  Future<void> _loadSwitch() async {
-    final on = await syncsClockAfterLogin(_store, _hex);
-    if (mounted) setState(() => _syncClock = on);
-    // Console text from before this page opened says nothing about now.
+  /// Console text from before this page opened says nothing about now.
+  Future<void> _skipOldConsole() async {
     final radioKey = ref.read(radioKeyProvider);
     if (radioKey == null) return;
     final lines = await _store
@@ -116,10 +127,15 @@ class _RepeaterLoginCardState extends ConsumerState<RepeaterLoginCard>
     setState(() {
       _password = password;
       _loggedInHere = true;
-      _clockOff = null;
     });
     // After the dialog has closed, so the login itself is not held up.
-    unawaited(_checkClock(role, serverTime));
+    unawaited(_afterLogin(role, serverTime));
+  }
+
+  Future<void> _afterLogin(ServerRole role, int? serverTime) async {
+    await _checkClock(role, serverTime);
+    // The clock can take a while, and the person may have logged out.
+    if (mounted && _loggedInHere) widget.onLoggedIn?.call();
   }
 
   Future<void> _logout() async {
@@ -136,7 +152,6 @@ class _RepeaterLoginCardState extends ConsumerState<RepeaterLoginCard>
       _loggedInHere = false;
       _password = '';
       _note = null;
-      _clockOff = null;
     });
   }
 
@@ -196,53 +211,29 @@ class _RepeaterLoginCardState extends ConsumerState<RepeaterLoginCard>
       case ClockAction.nothing:
         break;
       case ClockAction.offer:
-        setState(() => _clockOff = clockDrift(serverTime, now));
+        break; // the notice follows the clock reading
       case ClockAction.sync:
         await _setClock(quietWhenSet: serverTime == null);
     }
   }
 
-  Future<void> _setClock({bool quietWhenSet = false}) async {
-    final sync = _sync();
-    final l10n = context.l10n;
-    if (sync == null) {
-      _say(l10n.connectToTheRadioFirst);
-      return;
-    }
-    setState(() => _clockBusy = true);
-    final result = await syncRepeaterClock(
-      sync,
-      _store,
-      _key,
-      now: ref.read(safetyClockProvider)(),
-      wait: ref.read(clockReplyWaitProvider),
-    );
-    if (!mounted) return;
-    switch (result) {
-      case ClockSyncResult.noReply:
-        _doubt.missed();
-      case ClockSyncResult.set || ClockSyncResult.backwards:
-        _doubt.answered();
-      case ClockSyncResult.failed || ClockSyncResult.notSent:
-        break;
-    }
-    setState(() {
-      _clockBusy = false;
-      if (result == ClockSyncResult.set) _clockOff = null;
-    });
-    final text = switch (result) {
-      ClockSyncResult.set => quietWhenSet ? null : l10n.rclockSet,
-      ClockSyncResult.backwards => l10n.rclockBackwards,
-      ClockSyncResult.failed => l10n.rclockFailed,
-      ClockSyncResult.noReply => l10n.rclockNoReply,
-      ClockSyncResult.notSent => l10n.theRadioCouldNotSendIt,
-    };
-    if (text != null) _say(text);
-  }
+  Future<void> _setClock({bool quietWhenSet = false}) => setClockFromPage(
+    context,
+    ref,
+    widget.node.publicKey,
+    quietWhenSet: quietWhenSet,
+  );
 
-  Future<void> _setSwitch(bool on) async {
-    setState(() => _syncClock = on);
-    await setSyncClockAfterLogin(_store, _hex, on: on);
+  /// How far off the clock is now, when that is worth pointing out here.
+  Duration? _clockOff(String? radioKey) {
+    if (radioKey == null) return null;
+    final now = ref.read(safetyClockProvider)();
+    final reading = ref.watch(
+      clockReadingProvider((radioKey: radioKey, publicKey: _hex)),
+    );
+    return reading == null || !reading.holdsAt(now)
+        ? null
+        : reading.offBy(now, limit: clockNoticeAbove);
   }
 
   /// Console answers that read like a dropped login count as misses.
@@ -278,6 +269,8 @@ class _RepeaterLoginCardState extends ConsumerState<RepeaterLoginCard>
     final role = ref.watch(serverRolesProvider)[_hex];
     final doubt = ref.watch(loginDoubtProvider(_hex));
     final radioKey = ref.watch(radioKeyProvider);
+    final clockWork = ref.watch(clockWorkProvider(_hex));
+    final syncsClock = ref.watch(clockSwitchProvider(_hex)).value ?? true;
     final isRoom = widget.node.type == NodeType.room;
 
     ref.listen(connectionProvider, (before, now) {
@@ -302,12 +295,18 @@ class _RepeaterLoginCardState extends ConsumerState<RepeaterLoginCard>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (widget.header case final header?) ...[
+              header,
+              const SizedBox(height: 12),
+            ],
             if (role != null)
               Row(
                 children: [
                   const Icon(Icons.verified_user_outlined),
                   const SizedBox(width: 12),
-                  Expanded(child: Text(l10n.loggedInAs(role.label))),
+                  Expanded(
+                    child: Text(l10n.loggedInAs(serverRoleText(role, l10n))),
+                  ),
                   TextButton(onPressed: _logout, child: Text(l10n.logOut)),
                 ],
               )
@@ -335,27 +334,21 @@ class _RepeaterLoginCardState extends ConsumerState<RepeaterLoginCard>
                 onAction: () =>
                     _login(password: _password.isEmpty ? null : _password),
               ),
-            if (role != null)
-              if (_clockOff case final off?)
+            if (role == ServerRole.admin && !syncsClock)
+              if (_clockOff(radioKey) case final off?)
                 _Notice(
                   key: const ValueKey('rclock-notice'),
                   text: off.isNegative
                       ? l10n.rclockBehind(spanText(off.inSeconds.abs()))
                       : l10n.rclockAhead(spanText(off.inSeconds)),
                   action: l10n.rclockSync,
-                  busy: _clockBusy,
+                  busy: clockWork == ClockWork.setting,
                   onAction: _setClock,
                 ),
-            SwitchListTile(
-              key: const ValueKey('rclock-switch'),
-              contentPadding: EdgeInsets.zero,
-              value: _syncClock,
-              onChanged: _setSwitch,
-              title: Text(l10n.rclockSwitch),
-              subtitle: Text(l10n.rclockSwitchHint),
-            ),
-            if (radioKey != null)
-              NodeRegionTile(radioKey: radioKey, node: widget.node),
+            if (widget.details case final details?) ...[
+              const SizedBox(height: 8),
+              details,
+            ],
           ],
         ),
       ),

@@ -1296,12 +1296,27 @@ void main() {
     await settle(tester);
     expect(find.text('Logged in as Admin'), findsOneWidget);
 
-    await tester.tap(find.text('Get status'));
-    await settle(tester);
-    expect(find.text('4.10 V'), findsOneWidget);
-    expect(find.text('1 d 1 h'), findsOneWidget, reason: 'up time');
+    // The status comes by itself after the login.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('uipg-battery')),
+        matching: find.text('4.10 V'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('1 d 1 h'), findsWidgets, reason: 'up time');
 
-    await tester.scrollUntilVisible(find.byTooltip('Send command'), 200);
+    Future<void> section(String name) async {
+      final tab = find.byKey(ValueKey('uipg-$name'));
+      await tester.ensureVisible(tab);
+      await settle(tester);
+      await tester.tap(tab);
+      await settle(tester);
+    }
+
+    await section('commands');
+    await tester.ensureVisible(find.byTooltip('Send command'));
+    await settle(tester);
     await tester.enterText(find.byType(TextField).last, 'ver');
     await tester.tap(find.byTooltip('Send command'));
     await settle(tester);
@@ -1309,23 +1324,17 @@ void main() {
     expect(find.text('v1.18.0'), findsOneWidget);
 
     radio.consoleReply = '42AABBCC:90:-22';
-    await tester.scrollUntilVisible(
-      find.text('Neighbors'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump();
-    await tester.tap(find.text('Neighbors'));
+    final neighbours = find.widgetWithText(ActionChip, 'Neighbors');
+    await tester.ensureVisible(neighbours);
+    await settle(tester);
+    await tester.tap(neighbours);
     await settle(tester);
     expect(find.text('> neighbors'), findsOneWidget);
     expect(find.textContaining('-5.5 dB'), findsOneWidget);
 
-    await tester.scrollUntilVisible(
-      find.text('Ping'),
-      -200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump();
+    await section('more');
+    await tester.ensureVisible(find.text('Ping'));
+    await settle(tester);
     await tester.tap(find.text('Ping'));
     await settle(tester);
     // Five pings in a row, each with its own line.

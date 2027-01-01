@@ -4558,5 +4558,17 @@
   "newsRoutes": "Stała trasa dla kontaktu, region dla każdego przekaźnika i lepszy dziennik pakietów",
   "newsWeather": "Więcej poleceń bota i ostrzeżenia pogodowe dla USA, jeśli je włączysz",
   "gshrTrackPausedLost": "Wstrzymano, dopóki to radio znów się nie połączy.",
-  "gshrTrackPausedGps": "Wstrzymano, dopóki GPS w radiu znów się nie włączy."
+  "gshrTrackPausedGps": "Wstrzymano, dopóki GPS w radiu znów się nie włączy.",
+  "tclkClock": "Zegar",
+  "tclkNotKnown": "Nieznany",
+  "tclkAsking": "Pytanie…",
+  "tclkAsk": "Zapytaj o godzinę",
+  "tclkAhead": "Spieszy się o {time}",
+  "tclkBehind": "Spóźnia się o {time}",
+  "uipgLastCheck": "Ostatnie sprawdzenie",
+  "uipgGuest": "Gość",
+  "uipgWaitUpTo": "Czeka do {time}",
+  "uipgNeighboursLogin": "Zaloguj się, aby zobaczyć, które węzły słyszy.",
+  "uipgSettingsAdmin": "Zaloguj się jako administrator, aby zmienić ustawienia.",
+  "uipgCommandsAdmin": "Zaloguj się jako administrator, aby użyć wiersza poleceń."
 }

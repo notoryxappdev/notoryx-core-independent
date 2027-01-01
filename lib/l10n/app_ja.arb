@@ -4558,5 +4558,17 @@
   "newsRoutes": "連絡先ごとの固定ルート、リピーターごとの地域、使いやすくなったパケットログ",
   "newsWeather": "ボットコマンドの追加と、オンにすると届く米国の気象警報",
   "gshrTrackPausedLost": "この無線機が再びつながるまで一時停止中です。",
-  "gshrTrackPausedGps": "無線機のGPSが再びオンになるまで一時停止中です。"
+  "gshrTrackPausedGps": "無線機のGPSが再びオンになるまで一時停止中です。",
+  "tclkClock": "時計",
+  "tclkNotKnown": "不明",
+  "tclkAsking": "問い合わせ中…",
+  "tclkAsk": "時刻を問い合わせる",
+  "tclkAhead": "{time} 進んでいます",
+  "tclkBehind": "{time} 遅れています",
+  "uipgLastCheck": "最後の確認",
+  "uipgGuest": "ゲスト",
+  "uipgWaitUpTo": "最大 {time} 待ちます",
+  "uipgNeighboursLogin": "ログインすると、受信しているノードが表示されます。",
+  "uipgSettingsAdmin": "設定を変更するには管理者としてログインしてください。",
+  "uipgCommandsAdmin": "コマンドラインを使うには管理者としてログインしてください。"
 }

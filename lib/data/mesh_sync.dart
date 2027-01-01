@@ -192,6 +192,10 @@ typedef _PhotoLeft = ({int done, int pieces, int count});
 /// time.
 typedef Collected = ({List<Message> messages, DateTime? before});
 
+/// A console command the radio sent to the node with the public key [server]
+/// (hex), at [sentAt] in seconds since 1970.
+typedef CommandSent = ({String server, String text, int sentAt});
+
 /// Keeps the [MeshStore] in step with one connected radio. On [start] it
 /// downloads contacts, channels and queued messages; afterwards it saves
 /// incoming messages, applies contact pushes and records delivery acks.
@@ -273,6 +277,7 @@ class MeshSync {
   final _contactsFullChanges = StreamController<bool>.broadcast();
   final _posted = StreamController<({int id, bool inArea})>.broadcast();
   final _incoming = StreamController<Message>.broadcast();
+  final _commandsSent = StreamController<CommandSent>.broadcast();
 
   final _subscriptions = <StreamSubscription<Object>>[];
   final _early = <Object>[];
@@ -295,6 +300,10 @@ class MeshSync {
   /// Messages from other people, as each one is stored for the first time
   /// once [start] is done. What came before that is in [collected].
   Stream<Message> get incoming => _incoming.stream;
+
+  /// Console commands, as each one leaves the radio. The text may hold a
+  /// password, so it is for looking at and not for keeping.
+  Stream<CommandSent> get commandsSent => _commandsSent.stream;
 
   /// What the radio had kept while no phone was there. It can be hours old
   /// and all comes at once, so it is never news one by one.
@@ -1621,16 +1630,22 @@ class MeshSync {
   Future<void> logout(PublicKey server) => _session.run(Logout(server));
 
   /// Asks a repeater or room server for its status. Null if it doesn't
-  /// answer in time.
-  Future<ServerStatus?> requestStatus(PublicKey server) async {
+  /// answer in time. [onSent] hears how the request left the radio and how
+  /// long the answer is waited for.
+  Future<ServerStatus?> requestStatus(
+    PublicKey server, {
+    void Function(SentReply sent, Duration wait)? onSent,
+  }) async {
     final prefix = server.prefix();
     final reply = _session.pushes
         .where((p) => p is StatusResponse && _sameBytes(p.serverPrefix, prefix))
         .first;
     reply.ignore();
     final sent = await _toNode(server, SendStatusRequest(server));
+    final wait = _replyWait(sent);
+    onSent?.call(sent, wait);
     try {
-      final push = await reply.timeout(_replyWait(sent)) as StatusResponse;
+      final push = await reply.timeout(wait) as StatusResponse;
       return ServerStatus.parse(push.data);
     } on TimeoutException {
       return null;
@@ -1721,6 +1736,9 @@ class MeshSync {
           type: type,
         ),
       );
+      if (!_commandsSent.isClosed) {
+        _commandsSent.add((server: server.hex, text: command, sentAt: sentAt));
+      }
       await _store.markSent(id, flooded: sent.flooded);
     } on RadioRequestException {
       await _store.markFailed(id);
@@ -2008,6 +2026,7 @@ class MeshSync {
     await _contactsFullChanges.close();
     await _posted.close();
     await _incoming.close();
+    await _commandsSent.close();
     await _errors.close();
   }
 

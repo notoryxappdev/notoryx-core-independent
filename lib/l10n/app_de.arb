@@ -4558,5 +4558,17 @@
   "newsRoutes": "Eine feste Route je Kontakt, eine Region je Repeater und ein besseres Paketprotokoll",
   "newsWeather": "Mehr Bot-Befehle und US-Wetterwarnungen, wenn du sie einschaltest",
   "gshrTrackPausedLost": "Pausiert, bis dieses Funkgerät wieder verbunden ist.",
-  "gshrTrackPausedGps": "Pausiert, bis das GPS des Funkgeräts wieder an ist."
+  "gshrTrackPausedGps": "Pausiert, bis das GPS des Funkgeräts wieder an ist.",
+  "tclkClock": "Uhr",
+  "tclkNotKnown": "Nicht bekannt",
+  "tclkAsking": "Wird abgefragt …",
+  "tclkAsk": "Uhrzeit abfragen",
+  "tclkAhead": "Geht {time} vor",
+  "tclkBehind": "Geht {time} nach",
+  "uipgLastCheck": "Letzte Abfrage",
+  "uipgGuest": "Gast",
+  "uipgWaitUpTo": "Wartet bis zu {time}",
+  "uipgNeighboursLogin": "Melde dich an, um zu sehen, welche Knoten er hört.",
+  "uipgSettingsAdmin": "Melde dich als Admin an, um die Einstellungen zu ändern.",
+  "uipgCommandsAdmin": "Melde dich als Admin an, um die Befehlszeile zu nutzen."
 }

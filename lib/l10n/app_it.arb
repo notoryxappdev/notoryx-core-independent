@@ -4558,5 +4558,17 @@
   "newsRoutes": "Un percorso fisso per contatto, una regione per ogni ripetitore e un registro pacchetti migliore",
   "newsWeather": "Più comandi bot e allerte meteo USA se le attivi",
   "gshrTrackPausedLost": "In pausa finché questa radio non si ricollega.",
-  "gshrTrackPausedGps": "In pausa finché il GPS della radio non viene riacceso."
+  "gshrTrackPausedGps": "In pausa finché il GPS della radio non viene riacceso.",
+  "tclkClock": "Orologio",
+  "tclkNotKnown": "Non nota",
+  "tclkAsking": "Richiesta in corso…",
+  "tclkAsk": "Chiedi l’ora",
+  "tclkAhead": "Avanti di {time}",
+  "tclkBehind": "Indietro di {time}",
+  "uipgLastCheck": "Ultimo controllo",
+  "uipgGuest": "Ospite",
+  "uipgWaitUpTo": "Attesa fino a {time}",
+  "uipgNeighboursLogin": "Accedi per vedere quali nodi sente.",
+  "uipgSettingsAdmin": "Accedi come amministratore per cambiare le impostazioni.",
+  "uipgCommandsAdmin": "Accedi come amministratore per usare la riga di comando."
 }

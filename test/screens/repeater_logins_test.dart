@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/repeater_logins.dart';
 import 'package:notoryx_core/app/repeater_report.dart';
 import 'package:notoryx_core/app/server_history.dart';
+import 'package:notoryx_core/app/status_check.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/radio/radio.dart';
 import 'package:notoryx_core/screens/saved_logins_screen.dart';
@@ -424,6 +425,7 @@ void main() {
           ..serverTime = nowSeconds - 7500
           ..consoleReply = 'OK',
       );
+      await app.tap(find.byKey(const ValueKey('uipg-settings')));
       final toggle = find.byKey(const ValueKey('rclock-switch'));
       expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
       await app.tap(toggle);
@@ -440,7 +442,12 @@ void main() {
         find.text('The repeater’s clock is behind by 2 h 5 min.'),
         findsOneWidget,
       );
-      await app.tap(find.text('Sync clock'));
+      await app.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('rclock-notice')),
+          matching: find.text('Sync clock'),
+        ),
+      );
       await app.settle();
       expect(await commands(app), hasLength(1));
       expect(find.text('The repeater’s clock is set.'), findsOneWidget);
@@ -627,11 +634,11 @@ void main() {
       final app = await open(tester);
       await logIn(tester, app, 'secret');
       app.radio.servers.remove(0x42);
-      await app.tap(find.text('Get status'));
-      await waitOut(tester, app, 1);
+      await app.tap(find.text('Refresh'));
+      await waitOut(tester, app, statusTries);
       expect(find.byKey(const ValueKey('rlogin-doubt')), findsNothing);
-      await app.tap(find.text('Get status'));
-      await waitOut(tester, app, 1);
+      await app.tap(find.text('Refresh'));
+      await waitOut(tester, app, statusTries);
       expect(find.byKey(const ValueKey('rlogin-doubt')), findsOneWidget);
 
       app.radio.servers[0x42] = (

@@ -4558,5 +4558,17 @@
   "newsRoutes": "연락처별 고정 경로, 리피터별 지역, 더 나아진 패킷 기록",
   "newsWeather": "더 많은 봇 명령과, 켜면 받는 미국 기상 경보",
   "gshrTrackPausedLost": "이 무전기가 다시 연결될 때까지 일시 중지됩니다.",
-  "gshrTrackPausedGps": "무전기의 GPS가 다시 켜질 때까지 일시 중지됩니다."
+  "gshrTrackPausedGps": "무전기의 GPS가 다시 켜질 때까지 일시 중지됩니다.",
+  "tclkClock": "시계",
+  "tclkNotKnown": "알 수 없음",
+  "tclkAsking": "묻는 중…",
+  "tclkAsk": "시간 묻기",
+  "tclkAhead": "{time} 빠름",
+  "tclkBehind": "{time} 느림",
+  "uipgLastCheck": "마지막 확인",
+  "uipgGuest": "손님",
+  "uipgWaitUpTo": "최대 {time} 기다림",
+  "uipgNeighboursLogin": "로그인하면 어떤 노드를 듣는지 볼 수 있습니다.",
+  "uipgSettingsAdmin": "설정을 바꾸려면 관리자로 로그인하세요.",
+  "uipgCommandsAdmin": "명령줄을 쓰려면 관리자로 로그인하세요."
 }
