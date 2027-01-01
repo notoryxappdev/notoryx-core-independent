@@ -359,6 +359,23 @@ void main() {
       await db.close();
     });
 
+    test('a screen out of sight does not hold up disconnecting', () async {
+      final db = MeshDatabase.inMemory();
+      final link = FakeRadioLink();
+      ScriptedRadio(link);
+      final sync = MeshSync(RadioSession(link), MeshStore(db));
+      await sync.start(now: _now);
+      for (final changes in [
+        sync.queuedChanges,
+        sync.retryingChanges,
+        sync.unreadSlotChanges,
+      ]) {
+        changes.listen((_) {}).pause();
+      }
+      await sync.stop().timeout(const Duration(seconds: 5));
+      await db.close();
+    });
+
     test('an app that is killed loses nothing', () {
       fakeAsync((async) {
         final rig = _Rig(async);

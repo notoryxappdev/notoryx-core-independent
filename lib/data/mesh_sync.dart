@@ -2469,10 +2469,12 @@ class MeshSync {
           ? _store.markWaiting(job.id)
           : _store.markFailed(job.id));
     }
-    await _retryingChanges.close();
-    await _queuedChanges.close();
-    await _unreadSlotChanges.close();
-    await _contactsFullChanges.close();
+    // Not waited for: a screen that is out of sight pauses its listening, and
+    // closing would only be done once it is back.
+    unawaited(_retryingChanges.close());
+    unawaited(_queuedChanges.close());
+    unawaited(_unreadSlotChanges.close());
+    unawaited(_contactsFullChanges.close());
     await _posted.close();
     await _incoming.close();
     await _errors.close();
