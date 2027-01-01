@@ -378,6 +378,14 @@ class _CheckText extends StatelessWidget {
         l10n.tripCheckPositionTitle,
         l10n.tripCheckPositionBody,
       ),
+      TripCheckKind.noOfflineMap => (
+        l10n.gautTripMapTitle,
+        l10n.gautTripMapBody,
+      ),
+      TripCheckKind.backgroundLimited => (
+        l10n.gautTripBackgroundTitle,
+        l10n.gautTripBackgroundBody,
+      ),
     };
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,

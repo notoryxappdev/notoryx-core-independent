@@ -58,20 +58,22 @@ Uri botWeatherUri(LatLng at) =>
 /// true.
 BotWeather? parseBotWeather(String body, DateTime at) {
   try {
-    if (jsonDecode(body) case {
-      'current': {
-        'temperature_2m': final num celsius,
-        'relative_humidity_2m': final num humidity,
-        'weather_code': final num code,
-        'wind_speed_10m': final num wind,
-      },
-    } when celsius.abs() <= 90 &&
-        humidity >= 0 &&
-        humidity <= 100 &&
-        code >= 0 &&
-        code <= 99 &&
-        wind >= 0 &&
-        wind <= 500) {
+    if (jsonDecode(body)
+        case {
+          'current': {
+            'temperature_2m': final num celsius,
+            'relative_humidity_2m': final num humidity,
+            'weather_code': final num code,
+            'wind_speed_10m': final num wind,
+          },
+        }
+        when celsius.abs() <= 90 &&
+            humidity >= 0 &&
+            humidity <= 100 &&
+            code >= 0 &&
+            code <= 99 &&
+            wind >= 0 &&
+            wind <= 500) {
       return (
         celsius: celsius.toDouble(),
         code: code.toInt(),

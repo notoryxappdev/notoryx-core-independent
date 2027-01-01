@@ -12,6 +12,7 @@ import 'app/cover_mode.dart';
 import 'app/demo.dart';
 import 'app/coverage_gaps.dart';
 import 'app/coverage_sharing.dart';
+import 'app/gps_advert.dart';
 import 'app/home_widget.dart';
 import 'app/keep_alive.dart';
 import 'app/language.dart';
@@ -254,6 +255,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(botRunnerProvider, (_, _) {});
     ref.listen(ruleRunnerProvider, (_, _) {});
     ref.listen(weatherWarningsProvider, (_, _) {});
+    ref.listen(gpsAdvertRunnerProvider, (_, _) {});
     ref.listen(channelCleanerProvider, (_, _) {});
     ref.listen(nodeCleanerProvider, (_, _) {});
     ref.listen(coverageSharingProvider, (_, _) {});

@@ -164,6 +164,33 @@ void main() {
     await app.close();
   });
 
+  testWidgets('shows only direct chats or only channels', (tester) async {
+    final app = await open(
+      tester,
+      saved: (app) async {
+        await save(app, 'from the channel');
+        await save(app, 'from a friend', thread: aliceChat, title: 'Alice');
+      },
+    );
+    Finder chip(String kind) => find.byKey(ValueKey('bookmarks-$kind'));
+    await app.tap(chip('direct'));
+    expect(find.text('from a friend'), findsOneWidget);
+    expect(find.text('from the channel'), findsNothing);
+    await app.tap(chip('channel'));
+    expect(find.text('from a friend'), findsNothing);
+    expect(find.text('from the channel'), findsOneWidget);
+    await app.tap(chip('all'));
+    expect(find.text('from a friend'), findsOneWidget);
+    expect(find.text('from the channel'), findsOneWidget);
+    await app.close();
+  });
+
+  testWidgets('with one kind there is nothing to choose', (tester) async {
+    final app = await open(tester, saved: (app) => save(app, 'just this'));
+    expect(find.byType(ChoiceChip), findsNothing);
+    await app.close();
+  });
+
   testWidgets('copies one message, or all of them the oldest first', (
     tester,
   ) async {

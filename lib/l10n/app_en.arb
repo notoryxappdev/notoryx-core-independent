@@ -6827,5 +6827,50 @@
     }
   },
   "gautWarnLookNow": "Look now",
-  "gautPrivWarn": "Only if you turn on weather warnings. Every 10 minutes while a radio is connected, api.weather.gov, the US weather service, gets your radio’s place rounded to about 1 km, and your IP address. Outside the United States it isn’t asked."
+  "gautPrivWarn": "Only if you turn on weather warnings. Every 10 minutes while a radio is connected, api.weather.gov, the US weather service, gets your radio’s place rounded to about 1 km, and your IP address. Outside the United States it isn’t asked.",
+  "gautKeyAdd": "Type a name and a key",
+  "gautKeyShow": "Show or change the key",
+  "gautKeyHint": "32 digits, 0 to 9 and a to f",
+  "gautKeyWarning": "Anyone with this key can read and write in the channel.",
+  "gautKeyChangeNote": "Another key means another channel. It is added as a new one, and this one stays in your list with its messages until you leave it. Others need the new key too.",
+  "gautKeyAlready": "That is the key of {name}, which you already have",
+  "@gautKeyAlready": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "gautHeardDeleteAll": "Delete all heard nodes",
+  "gautHeardDeleteBody": "This clears the list of nodes heard but not added ({count}). Your contacts stay. A node comes back when it is heard again.",
+  "@gautHeardDeleteBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "gautHeardDeleted": "Deleted: {count}",
+  "@gautHeardDeleted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "gautHealthNoise": "Background noise",
+  "gautHealthAir": "How busy the air is",
+  "gautHealthUnknown": "Not known yet",
+  "gautHealthTipNoise": "There is a lot of radio noise here. Move away from screens, chargers and motors.",
+  "gautHealthTipAir": "The air is busy, so messages collide. Send less, or try again later.",
+  "gautBookmarksNone": "No bookmarks of this kind",
+  "gautTripMapTitle": "No offline map for this place",
+  "gautTripMapBody": "Without internet the map may stay empty. Download the area before you go. This only checks where you are now, not the whole way.",
+  "gautTripBackgroundTitle": "The phone may stop this app",
+  "gautTripBackgroundBody": "Its battery saver limits this app in the background, and then check-ins and alerts stop. Allow it to run in the phone’s battery settings.",
+  "gautFhssRules": "US rules in the radio",
+  "gautFhssRulesHelp": "A switch in the radio’s own firmware for the US hopping rules. What the app shows below is only a hint.",
+  "gautGpsAdvert": "Advert when this radio moves",
+  "gautGpsAdvertHelp": "Tells nodes nearby, strangers too, where you are after every 100 m or more, at most once a minute and 10 times an hour. Only while the app runs.",
+  "gautGpsAdvertNeeds": "Turn on sharing your position in adverts first"
 }

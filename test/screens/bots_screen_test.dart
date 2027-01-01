@@ -24,9 +24,8 @@ void main() {
     await app.close();
   });
 
-  Future<BotSettings> saved(ConnectedApp app) async => BotSettings.fromJson(
-    await app.run(() => app.store.setting(botSetting)),
-  );
+  Future<BotSettings> saved(ConnectedApp app) async =>
+      BotSettings.fromJson(await app.run(() => app.store.setting(botSetting)));
 
   testWidgets('picks commands, channels and who may ask', (tester) async {
     final app = await ConnectedApp.open(
@@ -72,14 +71,9 @@ void main() {
     );
     final first = find.byKey(const ValueKey('bot-rule-1'));
     await app.scrollTo(first);
+    await app.tap(find.descendant(of: first, matching: find.byType(Switch)));
     await app.tap(
-      find.descendant(of: first, matching: find.byType(Switch)),
-    );
-    await app.tap(
-      find.descendant(
-        of: first,
-        matching: find.byIcon(Icons.more_vert),
-      ),
+      find.descendant(of: first, matching: find.byIcon(Icons.more_vert)),
     );
     await app.tap(find.text('Move down'));
     await app.tap(find.byKey(const ValueKey('bot-rule-2')));
