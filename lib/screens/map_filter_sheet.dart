@@ -97,87 +97,97 @@ class _MapFilterSheetState extends ConsumerState<MapFilterSheet> {
         null;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: ListView(
-        key: const Key('map-filter-list'),
-        shrinkWrap: true,
-        padding: const EdgeInsets.only(bottom: 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // Stays in sight while the choices scroll.
           _Heading(l10n.gmapFilterTitle),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: MapNodeCount(nodes: watchMapNodes(ref, widget.radioKey)),
           ),
-          SwitchListTile(
-            key: const Key('map-filter-people'),
-            title: Text(l10n.gmapPeople),
-            value: filter.people,
-            onChanged: (on) => _change((f) => f.copyWith(people: on)),
-          ),
-          SwitchListTile(
-            key: const Key('map-filter-repeaters'),
-            title: Text(l10n.gmapRepeaters),
-            value: filter.repeaters,
-            onChanged: (on) => _change((f) => f.copyWith(repeaters: on)),
-          ),
-          SwitchListTile(
-            key: const Key('map-filter-others'),
-            title: Text(l10n.gmapOthers),
-            value: filter.others,
-            onChanged: (on) => _change((f) => f.copyWith(others: on)),
-          ),
-          SwitchListTile(
-            key: const Key('map-filter-unadded'),
-            title: Text(l10n.gmapUnadded),
-            value: filter.unadded,
-            onChanged: (on) => _change((f) => f.copyWith(unadded: on)),
-          ),
-          SwitchListTile(
-            key: const Key('map-filter-favourites'),
-            title: Text(l10n.favouritesOnly),
-            value: favourites,
-            onChanged: (on) => setFavouritesOnly(store, on),
-          ),
-          _Heading(l10n.gmapHeard),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Wrap(
-              spacing: 8,
+          Flexible(
+            child: ListView(
+              key: const Key('map-filter-list'),
+              shrinkWrap: true,
+              padding: const EdgeInsets.only(bottom: 24),
               children: [
-                for (final heard in _heardOrder)
-                  ChoiceChip(
-                    key: Key('map-heard-${heard.name}'),
-                    label: Text(_heardName(l10n, heard)),
-                    selected: filter.heard == heard,
-                    onSelected: heard == MapHeard.stale && !canBeStale
-                        ? null
-                        : (_) => _change((f) => f.copyWith(heard: heard)),
+                SwitchListTile(
+                  key: const Key('map-filter-people'),
+                  title: Text(l10n.gmapPeople),
+                  value: filter.people,
+                  onChanged: (on) => _change((f) => f.copyWith(people: on)),
+                ),
+                SwitchListTile(
+                  key: const Key('map-filter-repeaters'),
+                  title: Text(l10n.gmapRepeaters),
+                  value: filter.repeaters,
+                  onChanged: (on) => _change((f) => f.copyWith(repeaters: on)),
+                ),
+                SwitchListTile(
+                  key: const Key('map-filter-others'),
+                  title: Text(l10n.gmapOthers),
+                  value: filter.others,
+                  onChanged: (on) => _change((f) => f.copyWith(others: on)),
+                ),
+                SwitchListTile(
+                  key: const Key('map-filter-unadded'),
+                  title: Text(l10n.gmapUnadded),
+                  value: filter.unadded,
+                  onChanged: (on) => _change((f) => f.copyWith(unadded: on)),
+                ),
+                SwitchListTile(
+                  key: const Key('map-filter-favourites'),
+                  title: Text(l10n.favouritesOnly),
+                  value: favourites,
+                  onChanged: (on) => setFavouritesOnly(store, on),
+                ),
+                _Heading(l10n.gmapHeard),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final heard in _heardOrder)
+                        ChoiceChip(
+                          key: Key('map-heard-${heard.name}'),
+                          label: Text(_heardName(l10n, heard)),
+                          selected: filter.heard == heard,
+                          onSelected: heard == MapHeard.stale && !canBeStale
+                              ? null
+                              : (_) => _change((f) => f.copyWith(heard: heard)),
+                        ),
+                    ],
                   ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: TextField(
+                    key: const Key('map-filter-key'),
+                    controller: _key,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    decoration: InputDecoration(
+                      labelText: l10n.gmapKeyStart,
+                      errorText: _badKey ? l10n.gmapKeyStartBad : null,
+                      errorMaxLines: 3,
+                    ),
+                    onChanged: _typed,
+                  ),
+                ),
+                SwitchListTile(
+                  key: const Key('map-filter-ids'),
+                  title: Text(l10n.gmapSharedIds),
+                  subtitle: Text(l10n.gmapSharedIdsHint),
+                  value: filter.markSharedIds,
+                  onChanged: (on) =>
+                      _change((f) => f.copyWith(markSharedIds: on)),
+                ),
+                const MapViewTiles(),
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: TextField(
-              key: const Key('map-filter-key'),
-              controller: _key,
-              autocorrect: false,
-              enableSuggestions: false,
-              decoration: InputDecoration(
-                labelText: l10n.gmapKeyStart,
-                errorText: _badKey ? l10n.gmapKeyStartBad : null,
-                errorMaxLines: 3,
-              ),
-              onChanged: _typed,
-            ),
-          ),
-          SwitchListTile(
-            key: const Key('map-filter-ids'),
-            title: Text(l10n.gmapSharedIds),
-            subtitle: Text(l10n.gmapSharedIdsHint),
-            value: filter.markSharedIds,
-            onChanged: (on) => _change((f) => f.copyWith(markSharedIds: on)),
-          ),
-          const MapViewTiles(),
         ],
       ),
     );
