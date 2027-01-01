@@ -206,8 +206,13 @@ phone or car.
 - [x] More trip checks, health score with noise, bookmarks for one chat
 - [x] Copying your own signed advert, undoing an added node
 
-Waiting on a decision: a duress PIN that quietly calls for help, a version for
-the web browser, and updating repeaters over LoRa through a second radio.
+## Batch 10
+
+- [ ] A PIN that quietly calls for help, off by default, with a way to practise
+- [ ] What the next fresh comparison with Core finds
+
+Later: a version for the web browser, and updating repeaters over LoRa through
+a second radio once the app has been tried on real radios.
 
 ## Already ahead of Core
 
