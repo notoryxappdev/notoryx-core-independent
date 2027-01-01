@@ -262,8 +262,11 @@ void main() {
     final limited = find.text('Message (within 30 km)');
 
     /// Opens the chat with a limit to an area and a reply, and types.
-    Future<ConnectedApp> chosen(WidgetTester tester) async {
-      final app = await openHome(tester, wide, areas: true);
+    Future<ConnectedApp> chosen(
+      WidgetTester tester, [
+      Size window = wide,
+    ]) async {
+      final app = await openHome(tester, window, areas: true);
       await app.tap(row('c:1'));
       await app.tap(find.byKey(const ValueKey('chat-plus')));
       await app.tap(find.byKey(const ValueKey('area-toggle')));
@@ -324,6 +327,26 @@ void main() {
       await app.close();
     });
 
+    testWidgets('is there when a page was left and opened again', (
+      tester,
+    ) async {
+      final app = await chosen(tester, narrow);
+      await tester.pageBack();
+      await app.settle(20);
+      expect(page, findsNothing);
+      await app.tap(row('c:1'));
+      await app.settle();
+      await check(tester, app);
+      // The reply is done with, the limit stays.
+      await tester.pageBack();
+      await app.settle(20);
+      await app.tap(row('c:1'));
+      await app.settle();
+      expect(reply, findsNothing);
+      expect(limited, findsOneWidget);
+      await app.close();
+    });
+
     testWidgets('comes back after the cover, and not under it', (tester) async {
       final app = await chosen(tester);
       final chats = scope(tester).read(sideChatProvider.notifier);
@@ -337,25 +360,30 @@ void main() {
       await app.close();
     });
 
-    testWidgets('is not for another channel in the same place', (tester) async {
-      final app = await chosen(tester);
-      await app.tap(tab('Nodes'));
-      await app.run(
-        () => app.store.saveChannels(app.radioKey, [
-          for (final (index, name) in ['Public', '#lake'].indexed)
-            ChannelInfo(
-              index: index,
-              name: name,
-              secret: List.filled(16, 9 + index),
-            ),
-        ]),
-      );
-      await app.tap(tab('Chats'));
-      if (page.evaluate().isEmpty) await app.tap(row('c:1'));
-      expect(limited, findsNothing);
-      expect(reply, findsNothing);
-      await app.close();
-    });
+    for (final window in [narrow, wide]) {
+      testWidgets('is not for another channel in the same place, '
+          '${window.width} wide', (tester) async {
+        final app = await chosen(tester, window);
+        if (window == narrow) await tester.pageBack();
+        await app.settle(20);
+        await app.tap(tab('Nodes'));
+        await app.run(
+          () => app.store.saveChannels(app.radioKey, [
+            for (final (index, name) in ['Public', '#lake'].indexed)
+              ChannelInfo(
+                index: index,
+                name: name,
+                secret: List.filled(16, 9 + index),
+              ),
+          ]),
+        );
+        await app.tap(tab('Chats'));
+        if (page.evaluate().isEmpty) await app.tap(row('c:1'));
+        expect(limited, findsNothing);
+        expect(reply, findsNothing);
+        await app.close();
+      });
+    }
 
     testWidgets('a time picked while the window got narrow counts', (
       tester,

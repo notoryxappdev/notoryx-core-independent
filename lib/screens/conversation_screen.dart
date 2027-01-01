@@ -161,6 +161,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   /// The radio the draft in the box belongs to, once it has been loaded.
   String? _draftRadio;
 
+  /// Which chat this is, as a slot can hold another channel later. Null for
+  /// a channel that isn't on the radio.
+  String? _chatId;
+
   /// Tells whether another radio was put in use since this chat opened.
   late final int _radioSwitches;
   Timer? _draftSave;
@@ -312,18 +316,16 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     // Under the cover no stored draft is shown, and none is written.
     if (radioKey == null || ref.read(coverModeProvider)) return;
     final draft = await _store.draft(radioKey, widget.thread);
-    final kept = await _keptChoices(radioKey);
+    final id = await chatIdNow(_store, radioKey, widget.thread);
+    final kept = await _keptChoices(radioKey, id);
     if (!mounted) return;
+    _chatId = id;
     _draftRadio = radioKey;
     // Before the text shows, so it can't be sent without them.
     if (kept != null) {
       if (kept.inArea) _setInArea(true);
       if (kept.replyTo case final reply? when _replyTo == null) {
         setState(() => _replyTo = reply);
-      }
-      // A page starts afresh the next time, as it always did.
-      if (widget.onClose == null) {
-        _sideChats.forgetChoices(radioKey, widget.thread);
       }
     }
     _keepChoices();
@@ -335,33 +337,33 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     }
   }
 
-  /// What was chosen here while the chat was beside the list, as far as it
-  /// still holds: the slot can have another channel by now, and the message
+  /// What was chosen here when the chat was last open, as far as it still
+  /// holds: the slot can have another channel by now, and the message
   /// can be gone.
-  Future<ChatChoices?> _keptChoices(String radioKey) async {
+  Future<ChatChoices?> _keptChoices(String radioKey, String? id) async {
     final thread = widget.thread;
     final kept = _sideChats.choicesIn(radioKey, thread);
     if (kept == null) return null;
-    final id = await chatIdNow(_store, radioKey, thread);
-    if (kept.id != null && kept.id != id) {
+    if (kept.id != id) {
       _sideChats.forgetChoices(radioKey, thread);
       return null;
     }
     final reply = kept.replyTo;
     final there =
         reply != null && await _store.message(reply.message.id) != null;
-    return (inArea: kept.inArea, replyTo: there ? reply : null, id: kept.id);
+    return (inArea: kept.inArea, replyTo: there ? reply : null, id: id);
   }
 
-  /// Beside the list the chat can go at any time, without being left.
+  /// The draft stays when the chat goes, so these have to as well.
   void _keepChoices() {
     final radioKey = _draftRadio;
-    if (radioKey == null || widget.onClose == null) return;
+    if (radioKey == null) return;
     _sideChats.keep(
       radioKey,
       widget.thread,
       inArea: _inArea,
       replyTo: _replyTo,
+      id: _chatId,
     );
   }
 
@@ -379,7 +381,13 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     if (radioKey == null || answered == null) return;
     final kept = _sideChats.choicesIn(radioKey, thread);
     if (kept?.replyTo?.message.id != answered) return;
-    _sideChats.keep(radioKey, thread, inArea: kept!.inArea, replyTo: null);
+    _sideChats.keep(
+      radioKey,
+      thread,
+      inArea: kept!.inArea,
+      replyTo: null,
+      id: kept.id,
+    );
   }
 
   /// Runs [work], which ends in something this chat does. Beside the list
