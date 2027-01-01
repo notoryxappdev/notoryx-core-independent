@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../widgets/share_button.dart';
 import '../app/trip.dart';
 import '../l10n/l10n.dart';
 import '../theme/core_palette.dart';
@@ -57,7 +58,7 @@ class _TripLogViewState extends ConsumerState<TripLogView> {
     await trip.addNote(note.text, deadZone: note.deadZone, position: position);
   }
 
-  Future<void> _export() async {
+  Future<void> _export([ShareFrom? share]) async {
     final l10n = context.l10n;
     final sure = await showDialog<bool>(
       context: context,
@@ -72,7 +73,9 @@ class _TripLogViewState extends ConsumerState<TripLogView> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(context.l10n.tripExport),
+            child: Text(
+              share == null ? context.l10n.tripExport : context.l10n.gshrShare,
+            ),
           ),
         ],
       ),
@@ -80,11 +83,15 @@ class _TripLogViewState extends ConsumerState<TripLogView> {
     if (sure != true) return;
     try {
       final json = await _trip.export();
-      final saved = await ref.read(tripFileSaverProvider)(
+      final saved = await handOver(
+        share,
+        ref.read(tripFileSaverProvider),
         'trip-log.json',
         Uint8List.fromList(utf8.encode(json)),
       );
-      if (saved && mounted) showNotice(context, l10n.tripExportSaved);
+      if ((saved ?? false) && mounted) {
+        showNotice(context, l10n.tripExportSaved);
+      }
     } on Object catch (e) {
       if (mounted) showNotice(context, l10n.exportFailed('$e'));
     }
@@ -166,9 +173,13 @@ class _TripLogViewState extends ConsumerState<TripLogView> {
                 ),
                 OutlinedButton.icon(
                   key: const ValueKey('trip-export'),
-                  icon: const Icon(Icons.ios_share_rounded),
+                  icon: const Icon(Icons.save_alt),
                   label: Text(l10n.tripExport),
                   onPressed: all == null || all.isEmpty ? null : _export,
+                ),
+                ShareButton(
+                  key: const ValueKey('trip-share'),
+                  onShare: all == null || all.isEmpty ? null : _export,
                 ),
                 OutlinedButton.icon(
                   key: const ValueKey('trip-delete-log'),

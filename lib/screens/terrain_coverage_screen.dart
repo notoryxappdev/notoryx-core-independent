@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../app/units.dart';
 import '../app/range_rings.dart';
 import '../app/terrain_coverage.dart';
 import '../app/terrain_store.dart';
@@ -293,7 +294,7 @@ class _HeightAndRadius extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final choices = ref.watch(terrainChoicesProvider);
-    final unit = terrainUnit;
+    final unit = ref.watch(distanceUnitProvider);
     final title = Theme.of(context).textTheme.titleSmall;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -392,7 +393,7 @@ class _Results extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final unit = terrainUnit;
+    final unit = ref.watch(distanceUnitProvider);
     final small = Theme.of(context).textTheme.bodySmall;
     final estimate = drawn.estimate;
     if (drawn.on.ground.first == null) {
@@ -519,7 +520,7 @@ class _KeptList extends ConsumerWidget {
     final rated = ref.watch(ratedSpotsProvider).value ?? const [];
     if (rated.isEmpty) return const SizedBox.shrink();
     final l10n = context.l10n;
-    final unit = terrainUnit;
+    final unit = ref.watch(distanceUnitProvider);
     final theme = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -553,7 +554,7 @@ class _KeptTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final unit = terrainUnit;
+    final unit = ref.watch(distanceUnitProvider);
     final (:spot, :estimate) = rated;
     final unknown = estimate.share(CoverageGrade.unknown);
     final lines = [

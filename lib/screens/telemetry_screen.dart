@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/units.dart';
 import '../app/connection.dart';
 import '../app/telemetry.dart';
 import '../data/data.dart';
@@ -106,6 +107,8 @@ class _TelemetryScreenState extends ConsumerState<TelemetryScreen> {
       context: context,
       builder: (_) => _LimitDialog(
         title: seriesLabel(key, axis: false, l10n: context.l10n),
+        kind: key.kind,
+        units: ref.read(unitsProvider),
         current: current,
       ),
     );
@@ -248,15 +251,16 @@ class _TelemetryScreenState extends ConsumerState<TelemetryScreen> {
   }
 }
 
-class _Latest extends StatelessWidget {
+class _Latest extends ConsumerWidget {
   const _Latest({required this.sample});
 
   final TelemetrySample sample;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final readings = decodeLpp(sample.data);
+    final units = ref.watch(unitsProvider);
     final at = DateTime.fromMillisecondsSinceEpoch(sample.at);
     return Card(
       child: Padding(
@@ -280,7 +284,10 @@ class _Latest extends StatelessWidget {
                       ),
                     ),
                     Flexible(
-                      child: Text(readingText(r), textAlign: TextAlign.end),
+                      child: Text(
+                        readingText(r, units),
+                        textAlign: TextAlign.end,
+                      ),
                     ),
                   ],
                 ),
@@ -300,7 +307,7 @@ String _when(AppLocalizations l10n, DateTime at) {
   return l10n.agoDays(ago.inDays);
 }
 
-class _SeriesCard extends StatelessWidget {
+class _SeriesCard extends ConsumerWidget {
   const _SeriesCard({
     required this.seriesKey,
     required this.points,
@@ -316,17 +323,18 @@ class _SeriesCard extends StatelessWidget {
   final VoidCallback? onSetLimit;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final units = ref.watch(unitsProvider);
     final chart = HistoryChartCard(
       label: seriesLabel(seriesKey, l10n: context.l10n),
       points: points,
-      format: (v) => formatValue(seriesKey.kind, v),
+      format: (v) => formatValue(seriesKey.kind, v, units),
     );
     final set = onSetLimit;
     if (set == null) return chart;
     final l10n = context.l10n;
     final l = limit;
-    String f(double v) => formatValue(seriesKey.kind, v);
+    String f(double v) => formatValue(seriesKey.kind, v, units);
     final text = l == null
         ? l10n.telemetryNoAlert
         : [
@@ -366,9 +374,18 @@ class _SeriesCard extends StatelessWidget {
 
 /// Upper and lower limits for one value.
 class _LimitDialog extends StatefulWidget {
-  const _LimitDialog({required this.title, this.current});
+  const _LimitDialog({
+    required this.title,
+    required this.kind,
+    required this.units,
+    this.current,
+  });
 
   final String title;
+  final LppKind kind;
+
+  /// What the limits are typed in; they are kept in the sensor's own unit.
+  final Units units;
   final TelemetryLimit? current;
 
   @override
@@ -377,10 +394,10 @@ class _LimitDialog extends StatefulWidget {
 
 class _LimitDialogState extends State<_LimitDialog> {
   late final _above = TextEditingController(
-    text: widget.current?.above?.toString() ?? '',
+    text: _shown(widget.current?.above),
   );
   late final _below = TextEditingController(
-    text: widget.current?.below?.toString() ?? '',
+    text: _shown(widget.current?.below),
   );
 
   @override
@@ -390,12 +407,27 @@ class _LimitDialogState extends State<_LimitDialog> {
     super.dispose();
   }
 
-  double? _read(String t) => double.tryParse(t.trim().replaceAll(',', '.'));
+  String _shown(double? limit) => limit == null
+      ? ''
+      : fieldNumber(shownValue(widget.kind, limit, widget.units));
+
+  /// The limit in [text]. One that wasn't touched stays exactly as it was,
+  /// so opening and saving never moves it.
+  double? _read(String text, double? before) {
+    if (before != null && text == _shown(before)) return before;
+    final typed = double.tryParse(text.trim().replaceAll(',', '.'));
+    return typed == null || !typed.isFinite
+        ? null
+        : storedValue(widget.kind, typed, widget.units);
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final above = _read(_above.text), below = _read(_below.text);
+    final above = _read(_above.text, widget.current?.above);
+    final below = _read(_below.text, widget.current?.below);
+    final unit = shownUnit(widget.kind, widget.units);
+    final suffix = unit.isEmpty ? null : unit;
     final wrong = above != null && below != null && below >= above;
     const keys = TextInputType.numberWithOptions(decimal: true, signed: true);
     return AlertDialog(
@@ -408,7 +440,10 @@ class _LimitDialogState extends State<_LimitDialog> {
             key: const Key('limit-above'),
             controller: _above,
             keyboardType: keys,
-            decoration: InputDecoration(labelText: l10n.telemetryAbove),
+            decoration: InputDecoration(
+              labelText: l10n.telemetryAbove,
+              suffixText: suffix,
+            ),
             onChanged: (_) => setState(() {}),
           ),
           TextField(
@@ -417,6 +452,7 @@ class _LimitDialogState extends State<_LimitDialog> {
             keyboardType: keys,
             decoration: InputDecoration(
               labelText: l10n.telemetryBelow,
+              suffixText: suffix,
               errorText: wrong ? l10n.telemetryBelowMustBeLower : null,
             ),
             onChanged: (_) => setState(() {}),

@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../app/distance_text.dart';
 import '../app/connection.dart';
 import '../app/cover_mode.dart';
 import '../app/places.dart';
@@ -24,10 +25,6 @@ final trackPointsProvider = StreamProvider.family<List<TrackPoint>, int>(
     () => ref.watch(storeProvider).watchTrackPoints(id),
   ),
 );
-
-String _distanceText(double metres) => metres < 1000
-    ? '${metres.round()} m'
-    : '${(metres / 1000).toStringAsFixed(2)} km';
 
 String _dateText(int ms) =>
     DateTime.fromMillisecondsSinceEpoch(ms).toString().substring(0, 16);
@@ -201,7 +198,12 @@ class TrackDetailScreen extends ConsumerWidget {
       body: Column(
         children: [
           ListTile(
-            title: Text(_distanceText(trackLengthMetres(points))),
+            title: Text(
+              shownLength(
+                trackLengthMetres(points),
+                ref.watch(distanceUnitProvider),
+              ),
+            ),
             subtitle: Text(context.l10n.points(points.length)),
           ),
           Expanded(

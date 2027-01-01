@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../widgets/share_button.dart';
 import '../app/cover_mode.dart';
 import '../app/safety.dart' show safetyClockProvider;
 import '../app/support_file.dart';
@@ -27,7 +29,7 @@ class _SupportFileScreenState extends ConsumerState<SupportFileScreen> {
   /// Stays on the page: a notice at the bottom is easily missed.
   bool _failed = false;
 
-  Future<void> _save(String text) async {
+  Future<void> _save(String text, [ShareFrom? share]) async {
     final done = context.l10n.teamSaved;
     final day = ref
         .read(safetyClockProvider)()
@@ -41,10 +43,15 @@ class _SupportFileScreenState extends ConsumerState<SupportFileScreen> {
     var saved = false;
     var failed = false;
     try {
-      saved = await ref.read(supportFileSaverProvider)(
-        'notoryx-support-$day.txt',
-        text,
-      );
+      final save = ref.read(supportFileSaverProvider);
+      saved =
+          await handOver(
+            share,
+            (name, _) => save(name, text),
+            'notoryx-support-$day.txt',
+            utf8.encode(text),
+          ) ??
+          false;
     } on Object {
       failed = true;
     }
@@ -134,6 +141,12 @@ class _SupportFileScreenState extends ConsumerState<SupportFileScreen> {
                         : () => unawaited(_save(text)),
                     icon: const Icon(Icons.save_alt),
                     label: Text(l10n.diagFileSave),
+                  ),
+                  ShareButton(
+                    key: const ValueKey('support-share'),
+                    onShare: text == null || _saving
+                        ? null
+                        : (from) => _save(text, from),
                   ),
                   OutlinedButton.icon(
                     key: const ValueKey('support-copy'),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../widgets/share_button.dart';
 import '../app/bookmarks.dart';
 import '../app/connection.dart';
 import '../data/data.dart';
@@ -89,6 +90,12 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
                   bookmarksAsText(shown, l10n),
                   done: l10n.bookmarksCopied(shown.length),
                 ),
+              ),
+            if (shown.isNotEmpty)
+              ShareIconButton(
+                key: const ValueKey('bookmarks-share'),
+                onShare: (_) =>
+                    shareText(context, ref, bookmarksAsText(shown, l10n)),
               ),
           ],
         ),

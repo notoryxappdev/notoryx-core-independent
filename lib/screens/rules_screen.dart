@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/units.dart';
 import '../app/auto_send.dart' show autoSendHourlyLimit;
 import '../app/connection.dart';
 import '../app/cover_mode.dart';
@@ -235,7 +236,14 @@ class _RuleCard extends ConsumerWidget {
                       rule.name,
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
-                    Text(ruleConditionsText(l10n, rule), style: small),
+                    Text(
+                      ruleConditionsText(
+                        l10n,
+                        rule,
+                        ref.watch(distanceUnitProvider),
+                      ),
+                      style: small,
+                    ),
                     Text(
                       '→ ${[for (final a in rule.actions) ruleActionText(l10n, a)].join(', ')}',
                       semanticsLabel: [

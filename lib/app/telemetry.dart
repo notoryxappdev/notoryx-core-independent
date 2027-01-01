@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'units.dart';
 import '../data/data.dart';
 import '../radio/radio.dart';
 import '../l10n/l10n.dart';
@@ -103,8 +104,53 @@ String readingLabel(LppReading r, [AppLocalizations? l10n]) => seriesLabel(
   l10n: l10n,
 );
 
-/// [value] with the right precision and unit for [kind].
-String formatValue(LppKind kind, double value) {
+/// The unit [kind] is shown in.
+String shownUnit(LppKind kind, Units units) => switch (kind) {
+  LppKind.temperature => units.temperature.symbol,
+  LppKind.altitude || LppKind.distance => heightUnitName(units.distance),
+  _ => kind.unit,
+};
+
+/// A stored [value] of [kind] as the person reads it.
+double shownValue(LppKind kind, double value, Units units) =>
+    kind == LppKind.temperature &&
+        units.temperature == TemperatureUnit.fahrenheit
+    ? value * 9 / 5 + 32
+    : shownStep(kind, value, units);
+
+/// A number the person typed for [kind], as it is stored.
+double storedValue(LppKind kind, double shown, Units units) =>
+    kind == LppKind.temperature &&
+        units.temperature == TemperatureUnit.fahrenheit
+    ? (shown - 32) * 5 / 9
+    : storedStep(kind, shown, units);
+
+/// A difference between two values of [kind] as the person reads it. A
+/// degree Celsius is 1.8 degrees Fahrenheit, with no 32 added.
+double shownStep(LppKind kind, double step, Units units) => switch (kind) {
+  LppKind.temperature when units.temperature == TemperatureUnit.fahrenheit =>
+    step * 9 / 5,
+  LppKind.altitude || LppKind.distance => heightIn(step, units.distance),
+  _ => step,
+};
+
+/// The other way round from [shownStep].
+double storedStep(LppKind kind, double step, Units units) => switch (kind) {
+  LppKind.temperature when units.temperature == TemperatureUnit.fahrenheit =>
+    step * 5 / 9,
+  LppKind.altitude || LppKind.distance => heightToMetres(step, units.distance),
+  _ => step,
+};
+
+/// A stored [value] with the right precision and unit for [kind].
+String formatValue(LppKind kind, double value, [Units units = metricUnits]) =>
+    _written(kind, shownValue(kind, value, units), shownUnit(kind, units));
+
+/// A difference between two values of [kind], like "0.9°F".
+String formatStep(LppKind kind, double step, [Units units = metricUnits]) =>
+    _written(kind, shownStep(kind, step, units), shownUnit(kind, units));
+
+String _written(LppKind kind, double value, String unit) {
   final digits = switch (kind) {
     LppKind.voltage || LppKind.analogInput || LppKind.analogOutput => 2,
     LppKind.current || LppKind.accelerometer || LppKind.energy => 3,
@@ -112,25 +158,25 @@ String formatValue(LppKind kind, double value) {
     LppKind.gyrometer || LppKind.distance => 2,
     _ => 0,
   };
-  final unit = kind.unit;
   final text = value.toStringAsFixed(digits);
   if (unit.isEmpty) return text;
   return unit == '%' || unit.startsWith('°') ? '$text$unit' : '$text $unit';
 }
 
 /// One reading as a line of text, for the "latest" list.
-String readingText(LppReading r) => switch (r.kind) {
-  LppKind.gps =>
-    '${r.values[0].toStringAsFixed(5)}, ${r.values[1].toStringAsFixed(5)}'
-        ' · ${r.values[2].toStringAsFixed(0)} m',
-  LppKind.colour => 'RGB ${r.values.map((v) => v.toInt()).join(', ')}',
-  LppKind.unixTime => DateTime.fromMillisecondsSinceEpoch(
-    r.value.toInt() * 1000,
-  ).toLocal().toString().substring(0, 19),
-  LppKind.accelerometer ||
-  LppKind.gyrometer => r.values.map((v) => formatValue(r.kind, v)).join(' · '),
-  _ => formatValue(r.kind, r.value),
-};
+String readingText(LppReading r, [Units units = metricUnits]) =>
+    switch (r.kind) {
+      LppKind.gps =>
+        '${r.values[0].toStringAsFixed(5)}, ${r.values[1].toStringAsFixed(5)}'
+            ' · ${formatValue(LppKind.altitude, r.values[2], units)}',
+      LppKind.colour => 'RGB ${r.values.map((v) => v.toInt()).join(', ')}',
+      LppKind.unixTime => DateTime.fromMillisecondsSinceEpoch(
+        r.value.toInt() * 1000,
+      ).toLocal().toString().substring(0, 19),
+      LppKind.accelerometer || LppKind.gyrometer =>
+        r.values.map((v) => formatValue(r.kind, v)).join(' · '),
+      _ => formatValue(r.kind, r.value, units),
+    };
 
 /// How often the connected radio's own readings are saved while connected.
 /// They come over the cable or Bluetooth, so they cost no airtime.
@@ -189,12 +235,16 @@ String readingAge(DateTime at, DateTime now, [AppLocalizations? l10n]) {
 /// "Battery 3.91 V · Temperature 18.5°C", or null when there's nothing to
 /// show. The chip's own temperature is left out: it says little about the
 /// weather, and is still on the history screen.
-String? ownStatusText(TelemetrySample sample, [AppLocalizations? l10n]) {
+String? ownStatusText(
+  TelemetrySample sample, [
+  AppLocalizations? l10n,
+  Units units = metricUnits,
+]) {
   final parts = [
     for (final r in decodeLpp(sample.data))
       if (isChartable(r.kind) &&
           !(r.kind == LppKind.temperature && r.channel == 1))
-        '${readingLabel(r, l10n)} ${readingText(r)}',
+        '${readingLabel(r, l10n)} ${readingText(r, units)}',
   ];
   return parts.isEmpty ? null : parts.join(' · ');
 }
@@ -211,7 +261,11 @@ const telemetryBadgeMaxAge = Duration(hours: 24);
 
 /// Short text for a node's map marker, like "3.91 V · 18.5°C", or null
 /// when [sample] is too old or holds nothing worth showing.
-String? telemetryBadge(TelemetrySample sample, {DateTime? now}) {
+String? telemetryBadge(
+  TelemetrySample sample, {
+  DateTime? now,
+  Units units = metricUnits,
+}) {
   final at = DateTime.fromMillisecondsSinceEpoch(sample.at);
   if ((now ?? DateTime.now()).difference(at) > telemetryBadgeMaxAge) {
     return null;
@@ -225,7 +279,7 @@ String? telemetryBadge(TelemetrySample sample, {DateTime? now}) {
       battery ??= formatValue(r.kind, r.value);
     } else if (r.kind == LppKind.temperature && r.channel > 1) {
       // Channel 1 is the chip, which says little about the weather.
-      temperature ??= formatValue(r.kind, r.value);
+      temperature ??= formatValue(r.kind, r.value, units);
     }
   }
   final parts = [?battery, ?temperature];

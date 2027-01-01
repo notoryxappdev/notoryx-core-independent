@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/radio_connector.dart';
 import 'package:notoryx_core/app/safety.dart';
+import 'package:notoryx_core/app/units.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/l10n/l10n.dart';
 import 'package:notoryx_core/radio/radio.dart';
@@ -59,6 +60,8 @@ class ConnectedApp {
           databaseProvider.overrideWithValue(app.db),
           connectionProvider.overrideWith(() => app._connection),
           if (clock != null) safetyClockProvider.overrideWithValue(clock),
+          // The same figures whatever the machine is set to.
+          phoneRegionProvider.overrideWithValue(const Locale('de', 'DE')),
           ...overrides,
         ],
         child: MaterialApp(

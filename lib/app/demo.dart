@@ -73,6 +73,7 @@ import 'node_look.dart';
 import 'places_io.dart';
 import 'position.dart';
 import 'repeater_report.dart';
+import 'sharing.dart';
 import 'track_log.dart';
 import 'translate.dart';
 import 'trip.dart';
@@ -231,6 +232,7 @@ List<Override> demoOverrides(
   mapCacheProvider.overrideWith((ref) => throw NotInDemo()),
   backgroundDirProvider.overrideWithValue(() async => throw NotInDemo()),
   backupFilesProvider.overrideWithValue(const _NoBackupFiles()),
+  shareCacheProvider.overrideWithValue(() async => throw NotInDemo()),
   mapPackPickerProvider.overrideWith(_noFile),
   checklistFilePickerProvider.overrideWith(_noFile),
   coverageReportPickerProvider.overrideWith(_noFile),

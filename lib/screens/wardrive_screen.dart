@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../widgets/share_button.dart';
+import '../app/units.dart';
 import '../app/connection.dart';
 import '../app/cover_mode.dart';
 import '../app/range_rings.dart';
@@ -125,11 +127,11 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> {
     await deleteWardrive(ref.read(databaseProvider), drive.id);
   }
 
-  Future<void> _export(WardriveRow row) async {
+  Future<void> _export(WardriveRow row, [ShareFrom? share]) async {
     final l10n = context.l10n;
     final format = await pickChoice<WardriveFormat>(
       context,
-      title: l10n.wdExport,
+      title: share == null ? l10n.wdExport : l10n.gshrShare,
       value: null,
       choices: {
         WardriveFormat.geoJson: l10n.wdExportGeoJson,
@@ -146,10 +148,13 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> {
       final id = await driveFileId(ref.read(storeProvider), row.id);
       final drive = (await loadDrives(db, only: row.id)).single;
       final text = wardriveFile(drive, format, fileId: id);
-      final saved = await save(
+      final saved = await handOver(
+        share,
+        save,
         wardriveFileName(drive, format),
         Uint8List.fromList(utf8.encode(text)),
       );
+      if (saved == null) return;
       said = saved ? l10n.placesFileSaved : l10n.notSaved;
     } on Object catch (e) {
       said = l10n.exportFailed(e);
@@ -342,9 +347,10 @@ class _WardriveScreenState extends ConsumerState<WardriveScreen> {
                     children: [
                       IconButton(
                         tooltip: l10n.wdExport,
-                        icon: const Icon(Icons.ios_share),
+                        icon: const Icon(Icons.save_alt),
                         onPressed: () => _export(d),
                       ),
+                      ShareIconButton(onShare: (from) => _export(d, from)),
                       IconButton(
                         tooltip: l10n.deleteDrive,
                         icon: const Icon(Icons.delete_outline),
@@ -598,9 +604,7 @@ class _StatsTile extends ConsumerWidget {
     final known = ref.watch(knownRepeatersProvider);
     final stats = repeaterStats(records, square, known: known);
     if (stats.isEmpty) return const SizedBox.shrink();
-    final unit = distanceUnitFor(
-      WidgetsBinding.instance.platformDispatcher.locale,
-    );
+    final unit = ref.watch(distanceUnitProvider);
     return ExpansionTile(
       leading: const Icon(Icons.cell_tower),
       title: Text(l10n.wdStats),

@@ -103,6 +103,13 @@ const _known = <String, (int, _How)>{
     _Replaced('photoPickerProvider'),
   ),
   'screens/sarneg/sarneg_ui.dart#_SmallMapTilesState': (2, _Gated()),
+  'app/sharing.dart#_SystemSheet': (
+    1,
+    _Harmless('only reached through Sharing, which refuses in the demo'),
+  ),
+  'app/sharing.dart#shareCacheProvider': (1, _Replaced('shareCacheProvider')),
+  'app/sharing.dart#shareCleanupProvider': (1, _ChecksItself()),
+  'app/sharing.dart#Sharing': (4, _ChecksItself()),
   'app/support_file.dart#supportFileSaverProvider': (
     1,
     _Replaced('supportFileSaverProvider'),

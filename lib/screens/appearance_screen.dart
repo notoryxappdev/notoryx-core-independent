@@ -16,6 +16,7 @@ import 'coordinates_view.dart';
 import 'gif_view.dart';
 import '../app/demo_mode.dart';
 import 'demo_gate.dart';
+import 'units_tiles.dart';
 
 /// Pick a theme and the size of chat text.
 class AppearanceScreen extends ConsumerWidget {
@@ -44,6 +45,8 @@ class AppearanceScreen extends ConsumerWidget {
             const GifTile(),
             const _StaleAfterTile(),
             const CoordinateFormatTile(),
+            const DistanceUnitTile(),
+            const TemperatureUnitTile(),
             Padding(
               padding: const EdgeInsets.all(16),
               child: Column(

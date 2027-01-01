@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../widgets/share_button.dart';
 import '../app/field_stats.dart' show statsFileSaverProvider;
 import '../app/safety.dart' show safetyClockProvider;
 import '../app/signal_stats.dart';
@@ -31,8 +32,14 @@ class _SignalStatsScreenState extends ConsumerState<SignalStatsScreen> {
 
   TelemetryRange _range = TelemetryRange.hour;
 
-  Future<void> _export(List<SignalMinute> minutes) =>
-      exportStats(context, ref, 'signal-statistics.csv', signalCsv(minutes));
+  Future<void> _export(List<SignalMinute> minutes, [ShareFrom? share]) =>
+      exportStats(
+        context,
+        ref,
+        'signal-statistics.csv',
+        signalCsv(minutes),
+        share: share,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -50,10 +57,16 @@ class _SignalStatsScreenState extends ConsumerState<SignalStatsScreen> {
           IconButton(
             key: const ValueKey('signal-export'),
             tooltip: l10n.rcardExport,
-            icon: const Icon(Icons.ios_share),
+            icon: const Icon(Icons.save_alt),
             onPressed: shown.minutes.isEmpty
                 ? null
                 : () => _export(shown.minutes),
+          ),
+          ShareIconButton(
+            key: const ValueKey('signal-share'),
+            onShare: shown.minutes.isEmpty
+                ? null
+                : (from) => _export(shown.minutes, from),
           ),
           IconButton(
             key: const ValueKey('signal-clear'),
@@ -147,17 +160,20 @@ Future<void> exportStats(
   BuildContext context,
   WidgetRef ref,
   String name,
-  String csv,
-) async {
+  String csv, {
+  ShareFrom? share,
+}) async {
   final messenger = ScaffoldMessenger.of(context);
   final l10n = context.l10n;
   String? said;
   try {
-    final saved = await ref.read(statsFileSaverProvider)(
+    final saved = await handOver(
+      share,
+      ref.read(statsFileSaverProvider),
       name,
       Uint8List.fromList(utf8.encode(csv)),
     );
-    if (saved) said = l10n.statSaved;
+    if (saved ?? false) said = l10n.statSaved;
   } on Object catch (e) {
     said = l10n.exportFailed(e);
   }

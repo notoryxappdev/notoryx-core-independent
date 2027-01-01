@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../widgets/share_button.dart';
 import '../app/connection.dart';
 import '../app/cover_mode.dart';
 import '../app/field_log.dart';
@@ -142,6 +143,13 @@ class _TripBriefScreenState extends ConsumerState<TripBriefScreen> {
             icon: const Icon(Icons.send),
             label: Text(context.l10n.sendToMainChatAndTrip),
             onPressed: brief.isEmpty || tooLong || _sending ? null : _send,
+          ),
+          const SizedBox(height: 8),
+          ShareButton(
+            key: const ValueKey('trip-brief-share'),
+            onShare: brief.isEmpty
+                ? null
+                : (_) => shareText(context, ref, brief.text),
           ),
         ],
       ),

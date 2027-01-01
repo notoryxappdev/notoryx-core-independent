@@ -22,6 +22,7 @@ import 'app/radios.dart';
 import 'app/safety.dart';
 import 'app/sos_relay.dart';
 import 'app/scheduled_messages.dart';
+import 'app/sharing.dart';
 import 'app/signal_stats.dart';
 import 'app/team_tracking.dart';
 import 'app/telemetry.dart';
@@ -258,6 +259,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(gapRecorderProvider, (_, _) {});
     ref.listen(networkStatsRunnerProvider, (_, _) {});
     ref.listen(teamTrackingRunnerProvider, (_, _) {});
+    ref.listen(shareCleanupProvider, (_, _) {});
     // Connecting closes the connect screen, and disconnecting closes any
     // open conversation. While reconnecting the chats stay open.
     ref.listen(connectionProvider, (previous, next) {

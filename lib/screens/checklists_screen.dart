@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/sharing.dart' show shareSheetProvider;
+import '../widgets/share_button.dart';
 import '../app/checklists.dart';
 import '../l10n/l10n.dart';
 
@@ -55,14 +57,17 @@ class _ChecklistsScreenState extends ConsumerState<ChecklistsScreen> {
     MaterialPageRoute<void>(builder: (_) => ChecklistEditScreen(editing: list)),
   );
 
-  Future<void> _export(Checklist list) async {
+  Future<void> _export(Checklist list, [ShareFrom? share]) async {
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     try {
-      final saved = await ref.read(checklistFileSaverProvider)(
+      final saved = await handOver(
+        share,
+        ref.read(checklistFileSaverProvider),
         checklistFileName(list.name),
         Uint8List.fromList(utf8.encode(checklistJson(list))),
       );
+      if (saved == null) return;
       messenger.showSnackBar(
         SnackBar(
           content: Text(saved ? l10n.checklistFileSaved : l10n.notSaved),
@@ -189,6 +194,7 @@ class _ChecklistsScreenState extends ConsumerState<ChecklistsScreen> {
                     onSelected: (choice) => switch (choice) {
                       'edit' => _edit(list),
                       'export' => _export(list),
+                      'share' => _export(list, ShareFrom.of(context, ref)),
                       _ => _delete(list),
                     },
                     itemBuilder: (_) => [
@@ -200,6 +206,11 @@ class _ChecklistsScreenState extends ConsumerState<ChecklistsScreen> {
                         value: 'export',
                         child: Text(l10n.checklistExport),
                       ),
+                      if (ref.read(shareSheetProvider).exists)
+                        PopupMenuItem(
+                          value: 'share',
+                          child: Text(l10n.gshrShare),
+                        ),
                       PopupMenuItem(value: 'delete', child: Text(l10n.delete)),
                     ],
                   ),
@@ -478,16 +489,19 @@ class _ChecklistRunState extends ConsumerState<ChecklistRunScreen> {
     messenger.showSnackBar(SnackBar(content: Text(l10n.copied(run.name))));
   }
 
-  Future<void> _saveFile(ChecklistRun run) async {
+  Future<void> _saveFile(ChecklistRun run, [ShareFrom? share]) async {
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     try {
-      final saved = await ref.read(checklistFileSaverProvider)(
+      final saved = await handOver(
+        share,
+        ref.read(checklistFileSaverProvider),
         checklistFileName(
           '${run.name}-${checklistTime(run.startedAt).substring(0, 10)}',
         ),
         Uint8List.fromList(utf8.encode(checklistRunJson(run))),
       );
+      if (saved == null) return;
       messenger.showSnackBar(
         SnackBar(
           content: Text(saved ? l10n.checklistFileSaved : l10n.notSaved),
@@ -528,6 +542,10 @@ class _ChecklistRunState extends ConsumerState<ChecklistRunScreen> {
               tooltip: l10n.checklistSaveFile,
               icon: const Icon(Icons.save_alt),
               onPressed: () => _saveFile(run),
+            ),
+            ShareIconButton(
+              key: const ValueKey('checklist-run-share'),
+              onShare: (from) => _saveFile(run, from),
             ),
           ],
         ],

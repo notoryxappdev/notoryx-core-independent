@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../app/distance_text.dart';
 import '../app/connection.dart';
 import '../app/contact_groups.dart';
 import '../app/node_import.dart' show unprovenKeysProvider;
-import '../app/range_rings.dart' show metresBetween;
+import '../app/range_rings.dart' show DistanceUnit, metresBetween;
 import '../app/time_ago.dart';
 import '../data/data.dart';
 import '../presets/area_presets_provider.dart';
@@ -95,13 +96,9 @@ String routeText(int? outPathLength, [AppLocalizations? l10n]) {
       : '$hops hops';
 }
 
-/// "1.2 km" or "850 m" between two points.
-String distanceText(LatLng a, LatLng b) {
-  final metres = metresBetween(a, b);
-  return metres < 1000
-      ? '${metres.round()} m'
-      : '${(metres / 1000).toStringAsFixed(metres < 10000 ? 1 : 0)} km';
-}
+/// How far apart two points are: "1.2 km", "850 m", "0.7 mi".
+String distanceText(LatLng a, LatLng b, DistanceUnit unit) =>
+    shownDistance(metresBetween(a, b), unit);
 
 /// A sheet with a node's details and what you can do with it.
 /// [fromTheirChat] leaves out the button that opens their chat.
@@ -214,7 +211,11 @@ Future<void> showNodeDetails(
                 if (position != null && from != null)
                   _Row(
                     context.l10n.distanceFromYourRadio,
-                    distanceText(from, position),
+                    distanceText(
+                      from,
+                      position,
+                      sheetRef.watch(distanceUnitProvider),
+                    ),
                     icon: Icons.navigation_outlined,
                     iconLabel: l10n.compassButton,
                     onTap: openCompass,
