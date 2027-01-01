@@ -138,7 +138,13 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(key('connect-bluetooth-trouble'), findsOneWidget);
-    expect(find.text('adapter off'), findsOneWidget);
+    // What the system said is a tap away, not on the page itself.
+    expect(find.textContaining('Bluetooth isn’t ready yet'), findsOneWidget);
+    expect(find.textContaining('adapter off'), findsNothing);
+    await tester.tap(key('error-details'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('adapter off'), findsOneWidget);
     await close(tester);
   });
 

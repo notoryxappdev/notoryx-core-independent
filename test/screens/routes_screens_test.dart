@@ -22,6 +22,7 @@ import 'package:notoryx_core/screens/path_map_screen.dart';
 import 'package:notoryx_core/screens/route_screen.dart';
 import 'package:notoryx_core/screens/tools_screen.dart';
 import 'package:notoryx_core/screens/trace_pick_screen.dart';
+import 'package:notoryx_core/screens/node_page.dart';
 import 'package:notoryx_core/screens/typed_trace_screen.dart';
 
 import '../support/connected_app.dart';
@@ -601,7 +602,7 @@ void main() {
       await app.tap(row);
       expect(
         find.descendant(
-          of: find.byType(BottomSheet),
+          of: find.byType(NodePage),
           matching: find.textContaining('not verified'),
         ),
         findsOne,

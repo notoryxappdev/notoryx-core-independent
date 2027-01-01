@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/cover_mode.dart';
+import 'package:notoryx_core/app/demo.dart';
 import 'package:notoryx_core/app/troubleshooting.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/l10n/l10n.dart';
@@ -43,6 +44,8 @@ void main() {
       prepare: prepare,
       clock: () => now,
       overrides: [
+        // Not the USB ports of the computer the test runs on.
+        radioConnectorProvider.overrideWithValue(const DemoConnector()),
         bluetoothAccessProvider.overrideWithValue(() async => bluetooth),
         phoneSettingsProvider.overrideWithValue(() async => settingsOpened++),
       ],
