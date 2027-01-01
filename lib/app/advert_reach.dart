@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../radio/radio.dart';
 import 'connection.dart';
+import 'cover_mode.dart';
 import 'safety.dart';
 
 /// How long to listen after sending. An advert passed on several times takes
@@ -130,14 +131,25 @@ final advertReachProvider =
       AdvertReach.new,
     );
 
-/// Sends the advert and listens for it, for as long as its page is open.
+/// How long the result of an advert sent from elsewhere waits for the page
+/// that shows it.
+const advertKeepTime = Duration(minutes: 5);
+
+/// Sends the advert and listens for it, for as long as its page is open. One
+/// sent from elsewhere is listened for without the page.
 class AdvertReach extends Notifier<AdvertReachState> {
   StreamSubscription<RxLog>? _heard;
   Timer? _end;
+  Timer? _letGo;
 
   @override
   AdvertReachState build() {
-    ref.onDispose(_stopListening);
+    // What came back names repeaters, so none of it stays under the cover.
+    ref.watch(coverModeProvider);
+    ref.onDispose(() {
+      _stopListening();
+      _letGo?.cancel();
+    });
     return (
       stage: AdvertReachStage.notSent,
       sentAt: ref.watch(_lastSentProvider)[ref.watch(radioKeyProvider)],
@@ -157,6 +169,32 @@ class AdvertReach extends Notifier<AdvertReachState> {
     final lastSent = ref.read(_lastSentProvider);
     final clock = ref.read(safetyClockProvider);
     if (secondsLeft(lastSent[key], advertWaitTime, clock()) > 0) return;
+    await _send(connection);
+  }
+
+  /// Sends it from a button away from the page, which may be opened for the
+  /// result later. Those buttons never made anyone wait, so this doesn't
+  /// either, and listens for the newest advert only. Throws like [send].
+  Future<void> sendInPassing() async {
+    final connection = ref.read(connectionProvider);
+    if (connection is! Connected) return;
+    final link = ref.keepAlive();
+    try {
+      await _send(connection);
+    } on Object {
+      link.close();
+      rethrow;
+    }
+    if (!ref.mounted) return;
+    _letGo?.cancel();
+    _letGo = Timer(advertKeepTime, link.close);
+  }
+
+  Future<void> _send(Connected connection) async {
+    final ref = this.ref;
+    final key = connection.radio.key;
+    final lastSent = ref.read(_lastSentProvider);
+    final clock = ref.read(safetyClockProvider);
 
     // The radio dates its adverts by its own clock, not the phone's.
     final sync = connection.sync;
@@ -164,10 +202,14 @@ class AdvertReach extends Notifier<AdvertReachState> {
       const GetDeviceTime(),
     );
     if (!ref.mounted) return;
+    late final StreamSubscription<RxLog> heard;
     final copies = AdvertCopies(ownKey: key, sentAt: radioClock.unixSeconds);
-    _heard = sync.heard.listen(
+    // Of two adverts, only the one sent last may write the result.
+    bool listening() =>
+        identical(_heard, heard) && state.stage == AdvertReachStage.listening;
+    heard = sync.heard.listen(
       (packet) {
-        if (copies.add(packet) && state.stage == AdvertReachStage.listening) {
+        if (copies.add(packet) && listening()) {
           state = (
             stage: state.stage,
             sentAt: state.sentAt,
@@ -176,19 +218,22 @@ class AdvertReach extends Notifier<AdvertReachState> {
         }
       },
       onDone: () {
-        if (state.stage == AdvertReachStage.listening) {
-          _finish(AdvertReachStage.cutShort);
-        }
+        if (listening()) _finish(AdvertReachStage.cutShort);
       },
     );
     try {
       await sync.sendAdvert(flood: true);
     } on RadioRequestException {
-      _stopListening();
+      unawaited(heard.cancel());
       rethrow;
     }
     final sentAt = lastSent[key] = clock();
-    if (!ref.mounted) return;
+    if (!ref.mounted) {
+      unawaited(heard.cancel());
+      return;
+    }
+    _stopListening();
+    _heard = heard;
     state = (
       stage: AdvertReachStage.listening,
       sentAt: sentAt,

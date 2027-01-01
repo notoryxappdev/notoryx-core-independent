@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/advert_reach.dart';
 import '../app/connection.dart';
 import '../app/cover_mode.dart';
 import '../app/contact_room.dart';
@@ -13,6 +14,7 @@ import '../app/message_filters.dart';
 import '../app/node_import.dart' show maxHeardNodes;
 import '../data/data.dart';
 import '../radio/radio.dart';
+import 'advert_reach_screen.dart';
 import 'trusted_console_screen.dart';
 import 'channel_directory_screen.dart';
 import 'channel_key_dialog.dart';
@@ -169,10 +171,10 @@ Future<bool> _confirm(
     ) ??
     false;
 
-Future<String?> _pick(
+Future<T?> _pick<T extends Object>(
   BuildContext context,
-  List<(IconData, String, String)> options,
-) => showModalBottomSheet<String>(
+  List<(IconData, String, T)> options,
+) => showModalBottomSheet<T>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
@@ -474,18 +476,25 @@ Future<void> showContactsMenu(
     case 'advert' || 'flood':
       final sync = _syncOrNotice(context, ref);
       if (sync == null) return;
-      final flood = choice == 'flood';
-      await _run(
-        context,
-        () => sync.sendAdvert(flood: flood),
-        done: flood
-            ? context.l10n.advertSentAcrossMesh
-            : context.l10n.advertSentNearby,
-      );
+      if (choice == 'flood') return sendAdvertAcrossMesh(context, ref);
+      await _run(context, sync.sendAdvert, done: context.l10n.advertSentNearby);
   }
 }
 
-/// Holding a contact in the Contacts tab.
+/// Something to do with a contact.
+enum ContactAction {
+  favourite,
+  share,
+  card,
+  passOn,
+  forget,
+  readings,
+  theirCli,
+  allowCli,
+  remove,
+}
+
+/// Holding a contact in the Contacts tab, or right clicking it.
 Future<void> showContactActions(
   BuildContext context,
   WidgetRef ref, {
@@ -494,34 +503,47 @@ Future<void> showContactActions(
   final favourite = contact.flags & 1 == 1;
   final isPerson = contact.type == NodeType.chat.value;
   final remoteAllowed = contact.flags & contactFlagRemoteCommands != 0;
+  final l10n = context.l10n;
   final choice = await _pick(context, [
     favourite
-        ? (Icons.star, context.l10n.removeFromFavourites, 'favourite')
-        : (Icons.star_border, context.l10n.addToFavourites, 'favourite'),
-    (Icons.share_outlined, context.l10n.shareContactLink, 'share'),
-    (Icons.verified_outlined, context.l10n.contactCard, 'card'),
-    (Icons.cell_tower, context.l10n.passOnContact, 'pass_on'),
-    (Icons.update, context.l10n.forgetLastAdvertTime, 'forget'),
+        ? (Icons.star, l10n.removeFromFavourites, ContactAction.favourite)
+        : (Icons.star_border, l10n.addToFavourites, ContactAction.favourite),
+    (Icons.share_outlined, l10n.shareContactLink, ContactAction.share),
+    (Icons.verified_outlined, l10n.contactCard, ContactAction.card),
+    (Icons.cell_tower, l10n.passOnContact, ContactAction.passOn),
+    (Icons.update, l10n.forgetLastAdvertTime, ContactAction.forget),
     if (isPerson) ...[
-      (Icons.visibility_outlined, context.l10n.readingsFor, 'readings'),
-      (Icons.terminal, context.l10n.useTheirCommandLine, 'their_cli'),
+      (Icons.visibility_outlined, l10n.readingsFor, ContactAction.readings),
+      (Icons.terminal, l10n.useTheirCommandLine, ContactAction.theirCli),
       remoteAllowed
-          ? (Icons.lock, context.l10n.stopThemUsingMyCli, 'allow_cli')
-          : (Icons.lock_open, context.l10n.letThemUseMyCli, 'allow_cli'),
+          ? (Icons.lock, l10n.stopThemUsingMyCli, ContactAction.allowCli)
+          : (Icons.lock_open, l10n.letThemUseMyCli, ContactAction.allowCli),
     ],
-    (Icons.person_remove_outlined, context.l10n.removeContact, 'remove'),
+    (Icons.person_remove_outlined, l10n.removeContact, ContactAction.remove),
   ]);
   if (choice == null || !context.mounted) return;
+  await runContactAction(context, ref, contact, choice);
+}
+
+/// Does [action] with [contact], asking first where that is called for.
+Future<void> runContactAction(
+  BuildContext context,
+  WidgetRef ref,
+  Contact contact,
+  ContactAction action,
+) async {
+  final favourite = contact.flags & 1 == 1;
+  final remoteAllowed = contact.flags & contactFlagRemoteCommands != 0;
   final key = PublicKey.fromHex(contact.publicKey);
-  switch (choice) {
-    case 'share':
+  switch (action) {
+    case ContactAction.share:
       final link = ContactLink(
         name: contact.name,
         publicKey: key,
         type: NodeType.fromByte(contact.type),
       );
       await showLinkSheet(context, title: contact.name, link: link);
-    case 'card':
+    case ContactAction.card:
       final sync = _syncOrNotice(context, ref);
       if (sync == null) return;
       Uint8List? advert;
@@ -541,7 +563,7 @@ Future<void> showContactActions(
           SnackBar(content: Text(context.l10n.noAdvertYet(contact.name))),
         );
       }
-    case 'pass_on':
+    case ContactAction.passOn:
       final sync = _syncOrNotice(context, ref);
       if (sync == null) return;
       final messenger = ScaffoldMessenger.of(context);
@@ -559,7 +581,7 @@ Future<void> showContactActions(
         outcome = l10n.theRadioCouldNotSendIt;
       }
       messenger.showSnackBar(SnackBar(content: Text(outcome)));
-    case 'readings':
+    case ContactAction.readings:
       final sync = _syncOrNotice(context, ref);
       if (sync == null) return;
       final allowed = await showDialog<_Readings>(
@@ -576,17 +598,17 @@ Future<void> showContactActions(
           sensors: allowed.sensors,
         ),
       );
-    case 'favourite':
+    case ContactAction.favourite:
       final sync = _syncOrNotice(context, ref);
       if (sync == null) return;
       await _run(context, () => sync.setFavourite(key, !favourite));
-    case 'their_cli':
+    case ContactAction.theirCli:
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => TrustedConsoleScreen(contact: contact),
         ),
       );
-    case 'allow_cli':
+    case ContactAction.allowCli:
       final sync = _syncOrNotice(context, ref);
       if (sync == null) return;
       if (!remoteAllowed) {
@@ -605,7 +627,7 @@ Future<void> showContactActions(
             ? context.l10n.cliRevoked(contact.name)
             : context.l10n.cliGranted(contact.name),
       );
-    case 'forget':
+    case ContactAction.forget:
       final sync = _syncOrNotice(context, ref);
       if (sync == null) return;
       await _run(
@@ -613,7 +635,7 @@ Future<void> showContactActions(
         () => sync.forgetLastAdvert(key),
         done: context.l10n.nextAdvertAccepted(contact.name),
       );
-    case 'remove':
+    case ContactAction.remove:
       final sync = _syncOrNotice(context, ref);
       if (sync == null) return;
       final sure = await _confirm(
@@ -629,6 +651,26 @@ Future<void> showContactActions(
         done: context.l10n.removedName(contact.name),
       );
   }
+}
+
+/// Saves which readings [contact] may ask for, by the bits in [flags].
+Future<void> setContactReadings(
+  BuildContext context,
+  WidgetRef ref,
+  Contact contact,
+  int flags,
+) async {
+  final sync = _syncOrNotice(context, ref);
+  if (sync == null) return;
+  await _run(
+    context,
+    () => sync.setReadingsAllowed(
+      PublicKey.fromHex(contact.publicKey),
+      battery: flags & contactFlagBattery != 0,
+      location: flags & contactFlagLocation != 0,
+      sensors: flags & contactFlagSensors != 0,
+    ),
+  );
 }
 
 typedef _Readings = ({bool battery, bool location, bool sensors});
@@ -997,9 +1039,62 @@ Future<void> showAdvertChoice(BuildContext context, WidgetRef ref) async {
   if (flood == null || !context.mounted) return;
   final sync = _syncOrNotice(context, ref);
   if (sync == null) return;
-  await _run(
-    context,
-    () => sync.sendAdvert(flood: flood),
-    done: flood ? l10n.advertSentAcrossMesh : l10n.advertSentNearby,
-  );
+  if (flood) return sendAdvertAcrossMesh(context, ref);
+  await _run(context, sync.sendAdvert, done: l10n.advertSentNearby);
+}
+
+/// Sends this radio's advert across the mesh, and offers the page that lists
+/// who passes it on. The app listens from the moment it's sent, so opening
+/// the page later misses nothing and sends nothing.
+Future<void> sendAdvertAcrossMesh(BuildContext context, WidgetRef ref) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final navigator = Navigator.of(context);
+  final l10n = context.l10n;
+  final theme = Theme.of(context);
+  final readAloud = MediaQuery.accessibleNavigationOf(context);
+  try {
+    await ref.read(advertReachProvider.notifier).sendInPassing();
+  } on RadioRequestException {
+    messenger.showSnackBar(
+      SnackBar(content: Text(l10n.theRadioCouldNotSendIt)),
+    );
+    return;
+  }
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        // A button of the notice's own kind can't wrap, and would run off a
+        // narrow phone with large text.
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.advertSentAcrossMesh),
+            TextButton(
+              key: const ValueKey('advert-see-who'),
+              style: TextButton.styleFrom(
+                foregroundColor:
+                    theme.snackBarTheme.actionTextColor ??
+                    theme.colorScheme.inversePrimary,
+                padding: EdgeInsets.zero,
+              ),
+              onPressed: () {
+                messenger.hideCurrentSnackBar();
+                if (!navigator.mounted) return;
+                navigator.push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AdvertReachScreen(),
+                  ),
+                );
+              },
+              child: Text(l10n.uindSeeWho),
+            ),
+          ],
+        ),
+        duration: const Duration(seconds: 8),
+        // Stays only with a screen reader, which takes longer to get to it.
+        persist: readAloud,
+      ),
+    );
 }

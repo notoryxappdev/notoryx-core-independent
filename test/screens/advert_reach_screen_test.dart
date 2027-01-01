@@ -7,6 +7,7 @@ import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/l10n/l10n.dart';
 import 'package:notoryx_core/radio/radio.dart';
 import 'package:notoryx_core/screens/advert_reach_screen.dart';
+import 'package:notoryx_core/screens/manage_actions.dart';
 import 'package:notoryx_core/screens/who_repeats_me_screen.dart';
 
 import '../support/connected_app.dart';
@@ -186,6 +187,102 @@ void main() {
     expect(app.radio.adverts, [true]);
     await app.close();
   });
+
+  testWidgets('an advert sent elsewhere leads to who passes it on', (
+    tester,
+  ) async {
+    final app = await open(
+      tester,
+      home: Consumer(
+        builder: (context, ref, _) => Scaffold(
+          body: TextButton(
+            onPressed: () => showAdvertChoice(context, ref),
+            child: const Text('advert'),
+          ),
+        ),
+      ),
+    );
+    Future<void> flood() async {
+      await app.tap(find.text('advert'));
+      await app.tap(find.byKey(const Key('advert-flood')));
+    }
+
+    await flood();
+    expect(find.text('Advert sent across the mesh'), findsOneWidget);
+    // Heard before the page is open.
+    await hear(app, [0xC4]);
+    await app.tap(find.text('See who passes it on'));
+    expect(find.byType(AdvertReachScreen), findsOneWidget);
+    expect(find.text('C4'), findsOneWidget);
+    await hear(app, [0x1F]);
+    expect(find.text('1F'), findsOneWidget);
+    expect(app.radio.adverts, [true], reason: 'not sent a second time');
+
+    // The result waits for a while, and a new advert starts a new one.
+    Navigator.of(tester.element(find.byType(AdvertReachScreen))).pop();
+    await app.settle();
+    app.radio.deviceTime += 20;
+    await flood();
+    expect(app.radio.adverts, [true, true]);
+    await hear(app, [0xC4], older: 20);
+    await hear(app, [0x2E]);
+    await app.tap(find.text('See who passes it on'));
+    expect(find.text('2E'), findsOneWidget);
+    expect(find.text('C4'), findsNothing);
+    expect(find.text('1F'), findsNothing);
+    await app.close();
+  });
+
+  testWidgets('an advert the radio won’t send says so', (tester) async {
+    final app = await open(
+      tester,
+      home: Consumer(
+        builder: (context, ref, _) => Scaffold(
+          body: TextButton(
+            onPressed: () => sendAdvertAcrossMesh(context, ref),
+            child: const Text('advert'),
+          ),
+        ),
+      ),
+    );
+    app.radio.refuseAdvert = true;
+    await app.tap(find.text('advert'));
+    expect(find.text('The radio could not send it.'), findsOneWidget);
+    expect(find.text('See who passes it on'), findsNothing);
+    await app.close();
+  });
+
+  for (final language in ['en', 'de', 'hu']) {
+    testWidgets('its notice fits a small screen in $language', (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final app = await open(
+        tester,
+        home: Consumer(
+          builder: (context, ref, _) => Scaffold(
+            body: TextButton(
+              onPressed: () => sendAdvertAcrossMesh(context, ref),
+              child: const Text('advert'),
+            ),
+          ),
+        ),
+        locale: Locale(language),
+        textScale: 2,
+      );
+      await app.tap(find.text('advert'));
+      final see = find.byKey(const ValueKey('advert-see-who'));
+      expect(tester.takeException(), isNull);
+      final button = tester.getRect(see);
+      expect(button.left, greaterThanOrEqualTo(0));
+      expect(button.right, lessThanOrEqualTo(320));
+      await app.tap(see);
+      await app.settle();
+      expect(find.byType(AdvertReachScreen), findsOneWidget);
+      expect(see, findsNothing);
+      await app.close();
+    });
+  }
 
   testWidgets('a radio that won’t send leaves things as they were', (
     tester,

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/open_at_new.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/radio/radio.dart';
+import 'package:notoryx_core/screens/node_page.dart';
 import 'package:notoryx_core/screens/conversation_screen.dart';
 import 'package:notoryx_core/widgets/chat_scroll.dart';
 
@@ -371,18 +372,18 @@ void main() {
       final app = await openChat(tester, thread: alice);
       await tester.enterText(find.byType(TextField), 'half a');
       await app.tap(find.byKey(const ValueKey('chat-person')));
-      final sheet = find.byType(BottomSheet);
-      expect(sheet, findsOneWidget);
+      final page = find.byType(NodePage);
+      expect(page, findsOneWidget);
       Finder button(String text) =>
-          find.descendant(of: sheet, matching: find.text(text));
-      expect(button('Route'), findsWidgets);
-      expect(button('More'), findsOneWidget);
+          find.descendant(of: page, matching: find.text(text));
+      expect(button('Route'), findsOneWidget);
+      expect(button('Telemetry'), findsOneWidget);
       expect(
         button('Message'),
         findsNothing,
         reason: 'their chat is open already',
       );
-      Navigator.of(tester.element(sheet)).pop();
+      Navigator.of(tester.element(page)).pop();
       await app.settle();
       expect(find.text('half a'), findsOneWidget);
       await app.close();
