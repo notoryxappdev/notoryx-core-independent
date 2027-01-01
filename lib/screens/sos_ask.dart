@@ -50,14 +50,16 @@ Future<SosRecipient?> chooseSosRecipient(BuildContext context) =>
 
 /// Makes [to] the main chat and sends the SOS there. Keeping the choice
 /// must not hold up the SOS, or stop it: [onError] is told when it fails.
+/// [send] is the SOS button's, so that the page shows it under the cover too.
 Future<bool> sendFirstSos(
   Safety safety,
   SosRecipient to, {
+  required Future<bool> Function() send,
   required void Function(Object error) onError,
 }) {
   safety.moveTarget(to.thread);
   unawaited(safety.keepTarget().catchError(onError));
-  return safety.sendSos();
+  return send();
 }
 
 class _SosChooser extends ConsumerStatefulWidget {

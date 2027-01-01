@@ -941,16 +941,12 @@ class Wardrive extends Notifier<int?> {
     if (!going || _busy || connection is! Connected) return;
     // The radio's airtime belongs to the SOS, and pings on another network
     // would mean nothing.
-    final sos = ref.read(safetyProvider).value?.sosActive ?? false;
-    if (sos ||
+    // With one that the cover hides the drive goes on, as its standstill
+    // would tell of it. The SOS still goes first at the radio.
+    if (ref.read(shownSafetyProvider).sosActive ||
         ref.read(networkScanProvider).running ||
         connection.sync.session.away != null) {
-      // One that the cover hides isn't given as the reason.
-      final hidden =
-          sos &&
-          ref.read(coverModeProvider) &&
-          !ref.read(shownSafetyProvider).sosActive;
-      if (!hidden) _say(_l10n.wdPaused);
+      _say(_l10n.wdPaused);
       return;
     }
     _busy = true;

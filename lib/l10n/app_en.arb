@@ -7197,7 +7197,7 @@
   "hpinRead5": "It needs a connected radio. Without one it waits, and goes out when the radio is back while the app is running.",
   "hpinRead6": "Only your app PIN shows what was sent and lets you say that you are safe. Until then, the button for that ends nothing.",
   "hpinRead7": "A false alarm is possible. Tell the people who get it what it means, and practise it first.",
-  "hpinRead8": "Whoever holds the phone can still turn off the radio, and can change who gets your SOS on the Safety page.",
+  "hpinRead8": "Whoever holds the phone can still turn off the radio. Changing who gets your SOS on the Safety page doesn’t stop a call that has begun, but it counts for the next one.",
   "hpinNeverTried": "This was never tried in a real emergency. Don’t rely on it alone.",
   "hpinStart": "I understand, switch it on",
   "hpinTooCloseTitle": "The two PINs are too alike",
@@ -7381,5 +7381,8 @@
   "msndContactsRead": "Contacts read from the radio: {count}",
   "@msndContactsRead": {"placeholders": {"count": {"type": "int"}}},
   "msndContactsNotRead": "The radio didn’t send its contacts. Nothing was changed.",
-  "msndNoInternet": "No internet right now. It connects by itself when there is."
+  "msndNoInternet": "No internet right now. It connects by itself when there is.",
+  "hpinSendingNow": "It is being sent now.",
+  "hpinStillTrying": "Not sent yet to: {names}. The app keeps trying until you close this note.",
+  "@hpinStillTrying": {"placeholders": {"names": {"type": "String"}}}
 }

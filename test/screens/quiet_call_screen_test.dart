@@ -205,7 +205,8 @@ void main() {
         'a call for help', (tester) async {
       await open(tester);
 
-      Future<(List<String>, Uint8List, List<String>, Uint8List)> look() async {
+      Future<(List<String>, Uint8List, List<String>, Uint8List, bool)>
+      look() async {
         await lock(tester);
         await enter(tester, _second);
         await after(tester, const Duration(seconds: 17));
@@ -219,7 +220,23 @@ void main() {
         final safety = onScreen(tester), picture2 = await picture(tester);
         await tester.pageBack();
         await settle(tester);
-        return (home, homePicture, safety, picture2);
+        // Pulling a list down reads it again, also during a call.
+        await goTo(tester, 'Nodes', settle);
+        await tester.fling(
+          find.byType(Scrollable).last,
+          const Offset(0, 400),
+          1000,
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        final turns = find
+            .byType(RefreshProgressIndicator)
+            .evaluate()
+            .isNotEmpty;
+        await settle(tester);
+        await tester.pump(const Duration(seconds: 2));
+        await goTo(tester, 'Home', settle);
+        return (home, homePicture, safety, picture2, turns);
       }
 
       final without = await look();
@@ -240,6 +257,8 @@ void main() {
       expect(with0.$3, without.$3);
       expect(listEqualsBytes(with0.$2, without.$2), isTrue, reason: 'Home');
       expect(listEqualsBytes(with0.$4, without.$4), isTrue, reason: 'Safety');
+      expect(without.$5, isTrue);
+      expect(with0.$5, isTrue, reason: 'pulling a list down');
       // And nothing was announced.
       expect(notifier.shown.length, shown);
 

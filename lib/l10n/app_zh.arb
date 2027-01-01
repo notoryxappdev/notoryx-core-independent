@@ -4599,7 +4599,7 @@
   "hpinRead5": "需要已连接的电台。没有电台时会等待，只要应用在运行，电台恢复后就会发出。",
   "hpinRead6": "只有应用 PIN 才会显示发送了什么，并让你告诉大家你已安全。在此之前，按那个按钮不会结束任何事。",
   "hpinRead7": "可能会误报。请告诉会收到的人它是什么意思，并先练习一次。",
-  "hpinRead8": "拿着手机的人仍然可以关闭电台，也可以在“安全”页面更改谁会收到你的 SOS。",
+  "hpinRead8": "拿着手机的人仍然可以关闭电台。在“安全”页面更改谁会收到你的 SOS，不会停止已经开始的求救，但会影响下一次。",
   "hpinNeverTried": "从未在真正的紧急情况下试过。不要只依靠它。",
   "hpinStart": "我明白，开启",
   "hpinTooCloseTitle": "两个 PIN 太相似",
@@ -4735,5 +4735,7 @@
   "msndReadContacts": "重新从电台读取联系人",
   "msndContactsRead": "从电台读取的联系人：{count} 个",
   "msndContactsNotRead": "电台没有发送联系人。没有任何更改。",
-  "msndNoInternet": "现在没有互联网。恢复后会自动连接。"
+  "msndNoInternet": "现在没有互联网。恢复后会自动连接。",
+  "hpinSendingNow": "正在发送。",
+  "hpinStillTrying": "尚未发送给：{names}。在你关闭此提示之前，应用会继续尝试。"
 }

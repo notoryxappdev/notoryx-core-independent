@@ -49,14 +49,20 @@ final othersCanCallProvider = Provider<bool>(
       (ref.watch(sosOnAllProvider).value ?? false),
 );
 
+/// How many messages other radios sent, and which chats of the radio in use
+/// have the people and channels those went to.
+typedef ReachedElsewhere = ({int count, Set<String> threads});
+
+const ReachedElsewhere nobodyElsewhere = (count: 0, threads: {});
+
 /// Sends [text] to [recipients], chats of the radio in use, on the other
 /// connected radios that have the same people and channels. Does nothing
-/// unless the person turned that on. Says how many messages went out, and
-/// never throws: the radio in use matters more.
+/// unless the person turned that on. Says what went out, and never
+/// throws: the radio in use matters more.
 ///
 /// An SOS is noted for each radio it is tried on, with [isSos], as the same
 /// people have to hear when it is over. That waits for [noteAfter].
-Future<int> callOnOthers(
+Future<ReachedElsewhere> callOnOthers(
   Ref ref,
   String text,
   List<String> recipients, {
@@ -68,14 +74,17 @@ Future<int> callOnOthers(
       if ((r.sync, r.radioKey) case (final sync?, final key?))
         (sync: sync, key: key),
   ];
-  if (others.isEmpty) return 0;
+  if (others.isEmpty) return nobodyElsewhere;
   final log = ref.read(connectionLogProvider);
   final store = ref.read(storeProvider);
   final from = ref.read(radioKeyProvider);
   try {
-    if (from == null || !await ref.read(sosOnAllProvider.future)) return 0;
-    Future<int> callOn(({MeshSync sync, String key}) radio) async {
-      final threads = <String>[];
+    if (from == null || !await ref.read(sosOnAllProvider.future)) {
+      return nobodyElsewhere;
+    }
+    Future<List<String>> callOn(({MeshSync sync, String key}) radio) async {
+      // By the chat there, the one here.
+      final threads = <String, String>{};
       for (final thread in recipients) {
         try {
           final there = await sameChatOn(
@@ -84,25 +93,26 @@ Future<int> callOnOthers(
             thread: thread,
             to: radio.key,
           );
-          if (there != null) threads.add(there);
+          if (there != null) threads[there] = thread;
         } on Object catch (e) {
           log.add('call on another radio: $e');
         }
       }
-      if (threads.isEmpty) return 0;
+      if (threads.isEmpty) return const [];
       if (isSos) {
         await noteAfter;
-        await noteSosCarrier(ref, radio.key, threads);
+        await noteSosCarrier(ref, radio.key, threads.keys);
       }
-      final missed = await sayOn(ref, radio.sync, text, threads);
-      return threads.length - missed.length;
+      final missed = await sayOn(ref, radio.sync, text, threads.keys.toList());
+      missed.forEach(threads.remove);
+      return threads.values.toList();
     }
 
-    final sent = await Future.wait(others.map(callOn));
-    return sent.fold<int>(0, (sum, n) => sum + n);
+    final sent = (await Future.wait(others.map(callOn))).expand((t) => t);
+    return (count: sent.length, threads: sent.toSet());
   } on Object catch (e) {
     log.add('call on other radios: $e');
-    return 0;
+    return nobodyElsewhere;
   }
 }
 

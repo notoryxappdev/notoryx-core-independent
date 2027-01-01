@@ -450,7 +450,7 @@ void main() {
     expect(drive().lastResult, startsWith('Paused'));
   });
 
-  test('under the cover an SOS keeps the air free without a word', () async {
+  test('under the cover an SOS doesn’t stop the drive, which would tell of it', () async {
     await open();
     await app.container.read(safetyProvider.future);
     await drive().start();
@@ -458,11 +458,10 @@ void main() {
       SafetyState(sosSince: app.now),
     );
     app.container.read(coverModeProvider.notifier).raise();
-    final before = drive().lastResult;
     at(35, -83);
     await settle(150);
-    expect(app.radio.discoverPings, 0);
-    expect(drive().lastResult, before);
+    expect(app.radio.discoverPings, 1);
+    expect(drive().lastResult, isNot(startsWith('Paused')));
   });
 
   test('not while a scan has the radio elsewhere', () async {

@@ -4599,7 +4599,7 @@
   "hpinRead5": "Serve una radio connessa. Senza, aspetta e parte quando la radio torna, finché l’app è in funzione.",
   "hpinRead6": "Solo il PIN dell’app mostra cosa è stato inviato e ti lascia dire che sei al sicuro. Fino ad allora il pulsante per farlo non termina nulla.",
   "hpinRead7": "È possibile un falso allarme. Spiega a chi lo riceve cosa significa, e prima fai pratica.",
-  "hpinRead8": "Chi ha in mano il telefono può comunque spegnere la radio, e cambiare chi riceve il tuo SOS nella pagina Sicurezza.",
+  "hpinRead8": "Chi ha in mano il telefono può comunque spegnere la radio. Cambiare chi riceve il tuo SOS nella pagina Sicurezza non ferma una chiamata già iniziata, ma vale per la prossima.",
   "hpinNeverTried": "Non è mai stato provato in una vera emergenza. Non affidarti solo a questo.",
   "hpinStart": "Ho capito, attivalo",
   "hpinTooCloseTitle": "I due PIN sono troppo simili",
@@ -4735,5 +4735,7 @@
   "msndReadContacts": "Rileggi i contatti dalla radio",
   "msndContactsRead": "Contatti letti dalla radio: {count}",
   "msndContactsNotRead": "La radio non ha inviato i suoi contatti. Non è cambiato nulla.",
-  "msndNoInternet": "Ora non c’è internet. Si collega da solo quando torna."
+  "msndNoInternet": "Ora non c’è internet. Si collega da solo quando torna.",
+  "hpinSendingNow": "È in corso l’invio.",
+  "hpinStillTrying": "Non ancora inviato a: {names}. L’app continua a provare finché non chiudi questa nota."
 }

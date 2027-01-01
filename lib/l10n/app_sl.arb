@@ -4599,7 +4599,7 @@
   "hpinRead5": "Potrebuje povezan radio. Brez njega čaka in gre ven, ko se radio vrne, dokler aplikacija teče.",
   "hpinRead6": "Samo PIN aplikacije pokaže, kaj je bilo poslano, in vam dovoli povedati, da ste na varnem. Do takrat gumb za to ne konča ničesar.",
   "hpinRead7": "Mogoč je lažni alarm. Ljudem, ki ga dobijo, povejte, kaj pomeni, in najprej vadite.",
-  "hpinRead8": "Kdor drži telefon, lahko še vedno izklopi radio in na strani Varnost spremeni, kdo dobi vaš SOS.",
+  "hpinRead8": "Kdor drži telefon, lahko še vedno izklopi radio. Sprememba prejemnikov vašega SOS na strani Varnost ne ustavi že začetega klica, velja pa za naslednjega.",
   "hpinNeverTried": "To ni bilo nikoli preizkušeno v pravi sili. Ne zanašajte se samo na to.",
   "hpinStart": "Razumem, vklopi",
   "hpinTooCloseTitle": "Oba PIN sta si preveč podobna",
@@ -4735,5 +4735,7 @@
   "msndReadContacts": "Znova preberi stike z radia",
   "msndContactsRead": "Stiki, prebrani z radia: {count}",
   "msndContactsNotRead": "Radio ni poslal svojih stikov. Nič se ni spremenilo.",
-  "msndNoInternet": "Trenutno ni interneta. Poveže se samo, ko bo spet na voljo."
+  "msndNoInternet": "Trenutno ni interneta. Poveže se samo, ko bo spet na voljo.",
+  "hpinSendingNow": "Pravkar se pošilja.",
+  "hpinStillTrying": "Še ni poslano: {names}. Aplikacija poskuša naprej, dokler ne zaprete tega obvestila."
 }
