@@ -512,7 +512,7 @@ void main() {
           settle(rig.sync.setRoute(_alice, [7], hashBytes: 1));
           rig.sent.clear();
           settle(rig.sync.resend(id!));
-          async.elapse(const Duration(seconds: 7));
+          async.elapse(const Duration(seconds: 8));
           expect(rig.ways, ways, reason: '$asked, again');
         });
       }

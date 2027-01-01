@@ -1915,7 +1915,8 @@ class MeshSync {
       } finally {
         _resetting.remove(to.hex);
       }
-      onDone?.call(++done);
+      done++;
+      onDone?.call(done);
     }
     if (done > 0) await _trySyncContacts();
     return done;
