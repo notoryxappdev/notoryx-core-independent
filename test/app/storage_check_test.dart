@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -122,7 +123,11 @@ void main() {
     expect(kept.values, [old], reason: 'put aside with its file');
     expect(kept, isNot(contains('notoryx_db_key')));
 
-    // Encrypted once, encrypted again, whatever this system does by default.
+    // Encrypted once, encrypted again, also where that isn't the default, and
+    // also once the app was closed since.
+    databaseSetAside = false;
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     expect(
       await app.read(dbEncryptionDefaultProvider.future),
       EncryptionDefault.encrypted,
