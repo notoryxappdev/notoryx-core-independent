@@ -941,13 +941,16 @@ class _MoreActions extends ConsumerWidget {
           titleColour: CorePalette.of(context).alert,
           onTap: () async {
             final store = ref.read(storeProvider);
+            // This row goes with the contact, maybe before the answer is in.
+            final navigator = Navigator.of(context);
+            final page = ModalRoute.of(context);
             await act(ContactAction.remove);
             final left = await store.contact(
               contact.radioKey,
               contact.publicKey,
             );
             // Nothing here is about them any more.
-            if (left == null && context.mounted) Navigator.of(context).pop();
+            if (left == null && (page?.isCurrent ?? false)) navigator.pop();
           },
         ),
       ],

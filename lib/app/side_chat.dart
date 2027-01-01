@@ -40,9 +40,30 @@ final class SideChat {
   final String? id;
 }
 
+/// What was chosen in a chat for the next message, besides its text.
+///
+/// [inArea] limits it to the area around the radio. [id] is the
+/// [InboxEntry.id] of the chat it was chosen in, when that is known.
+typedef ChatChoices = ({
+  bool inArea,
+  ({Message message, String name})? replyTo,
+  String? id,
+});
+
 final sideChatProvider = NotifierProvider<SideChats, SideChat?>(SideChats.new);
 
 class SideChats extends Notifier<SideChat?> {
+  /// What was chosen in the chats beside the list, by radio and thread. What
+  /// was typed is stored, so what goes with it mustn't be lost either when
+  /// the chat makes way for another tab, another chat or a narrow window.
+  final _choices = <(String, String), ChatChoices>{};
+
+  Future<void>? _busy;
+
+  /// Done once nothing that [hold] was given is going on any more. Null when
+  /// nothing is.
+  Future<void>? get busy => _busy;
+
   @override
   SideChat? build() {
     // The cover and another radio both start with no chat open.
@@ -56,6 +77,49 @@ class SideChats extends Notifier<SideChat?> {
   }
 
   void close() => state = null;
+
+  /// Keeps what was chosen in [thread], for when that chat is shown again.
+  void keep(
+    String radioKey,
+    String thread, {
+    required bool inArea,
+    required ({Message message, String name})? replyTo,
+  }) {
+    if (!ref.mounted || ref.read(coverModeProvider)) return;
+    final key = (radioKey, thread);
+    final open = state;
+    _choices[key] = (
+      inArea: inArea,
+      replyTo: replyTo,
+      id: open != null && (open.radioKey, open.thread) == key
+          ? open.id
+          : _choices[key]?.id,
+    );
+  }
+
+  /// What was chosen in [thread]. Nothing while the cover is up.
+  ChatChoices? choicesIn(String radioKey, String thread) =>
+      !ref.mounted || ref.read(coverModeProvider)
+      ? null
+      : _choices[(radioKey, thread)];
+
+  void forgetChoices(String radioKey, String thread) =>
+      _choices.remove((radioKey, thread));
+
+  /// Keeps the open chat from being turned into a page until [work], which
+  /// still needs it, is done.
+  Future<T> hold<T>(Future<T> work) {
+    late final Future<void> all;
+    all =
+        Future.wait<void>([
+          ?_busy,
+          work.then<void>((_) {}, onError: (Object _) {}),
+        ]).whenComplete(() {
+          if (identical(_busy, all)) _busy = null;
+        });
+    _busy = all;
+    return work;
+  }
 }
 
 /// What the chat [thread] is kept by on the radio [radioKey] now.

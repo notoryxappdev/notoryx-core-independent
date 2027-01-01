@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notoryx_core/app/advert_reach.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/l10n/l10n.dart';
@@ -108,6 +111,30 @@ void main() {
     await wait(tester, app, 300);
     expect(find.text('3 repeaters passed it on'), findsOneWidget);
     expect(find.text('Hill'), findsOneWidget);
+    await app.close();
+  });
+
+  testWidgets('a result no page asks for goes, also after a second advert', (
+    tester,
+  ) async {
+    final app = await open(tester, home: const Scaffold());
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(Scaffold)),
+    );
+    Future<void> send() async {
+      unawaited(container.read(advertReachProvider.notifier).sendInPassing());
+      await app.settle();
+    }
+
+    await send();
+    await wait(tester, app, 60);
+    await send();
+    expect(app.radio.adverts, [true, true]);
+    // Longer than the first one is kept for.
+    await wait(tester, app, 270);
+    expect(container.exists(advertReachProvider), isTrue);
+    await wait(tester, app, 60);
+    expect(container.exists(advertReachProvider), isFalse);
     await app.close();
   });
 

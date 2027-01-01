@@ -104,6 +104,12 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
   /// What is looked for, while the search is open in place of the chips.
   TextEditingController? _query;
 
+  /// Whether the cover was up when this was last built.
+  bool? _covered;
+
+  /// The chat beside the list, kept as it is while the layout changes.
+  final _besideKey = GlobalKey();
+
   /// Every chat, as last shown.
   List<InboxEntry> _everything = const [];
 
@@ -189,18 +195,33 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
     );
   }
 
+  /// Nothing typed or opened on one side of the cover shows on the other.
+  void _atCover(bool up) {
+    final before = _covered;
+    _covered = up;
+    if (before == null || before == up) return;
+    _held = null;
+    _filter = InboxFilter.all;
+    if (_query case final query?) _dropSearch(query);
+  }
+
   void _search() => setState(() => _query = TextEditingController());
 
   void _endSearch() {
     final query = _query;
     if (query == null) return;
-    setState(() => _query = null);
+    setState(() => _dropSearch(query));
+  }
+
+  void _dropSearch(TextEditingController query) {
+    _query = null;
     // The box still uses it in this frame.
     WidgetsBinding.instance.addPostFrameCallback((_) => query.dispose());
   }
 
   @override
   Widget build(BuildContext context) {
+    _atCover(ref.watch(coverModeProvider));
     final everything = _everything = watchInbox(
       ref,
       context.l10n,
@@ -220,10 +241,35 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
               onClose: _endSearch,
             ),
           );
+    final beside = chat == null
+        ? null
+        : BackCloses(
+            key: _besideKey,
+            onBack: _closeBeside,
+            child: ConversationScreen(
+              key: ValueKey((chat.radioKey, chat.thread, chat.id)),
+              thread: chat.thread,
+              title: chat.title,
+              isChannel: chat.isChannel,
+              onClose: _closeBeside,
+            ),
+          );
     if (!chatsSideBySide(context)) {
-      if (chat != null && (ModalRoute.isCurrentOf(context) ?? true)) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => _toPage());
+      if (beside == null) return list;
+      // What was asked on top of the chat, such as when to send a message,
+      // still has to reach it.
+      final busy = ref.read(sideChatProvider.notifier).busy;
+      if (busy != null) {
+        unawaited(
+          busy.whenComplete(() {
+            if (mounted) setState(() {});
+          }),
+        );
       }
+      if (busy != null || !(ModalRoute.isCurrentOf(context) ?? true)) {
+        return beside;
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) => _toPage());
       return list;
     }
     return Row(
@@ -234,20 +280,7 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
           child: list,
         ),
         const VerticalDivider(width: 1),
-        Expanded(
-          child: chat == null
-              ? CentredNote(context.l10n.uichPickChat)
-              : BackCloses(
-                  onBack: _closeBeside,
-                  child: ConversationScreen(
-                    key: ValueKey((chat.radioKey, chat.thread, chat.id)),
-                    thread: chat.thread,
-                    title: chat.title,
-                    isChannel: chat.isChannel,
-                    onClose: _closeBeside,
-                  ),
-                ),
-        ),
+        Expanded(child: beside ?? CentredNote(context.l10n.uichPickChat)),
       ],
     );
   }
@@ -605,6 +638,12 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
       case 'read':
         await _markRead(e);
       case 'unread':
+        // While it is open it would be read again at once.
+        final open = ref.read(sideChatProvider);
+        if (open?.radioKey == widget.radioKey && open?.thread == e.thread) {
+          _closeBeside();
+          await WidgetsBinding.instance.endOfFrame;
+        }
         await store.markUnread(widget.radioKey, e.thread);
       case 'alerts':
         await pickChatAlerts(
