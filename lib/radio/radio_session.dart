@@ -112,6 +112,10 @@ class RadioSession {
   /// The command going out in a region now, from setting the region until
   /// it is cleared again.
   _Regional? _regional;
+
+  /// The radio didn't say that it left the last region, so it may still be
+  /// in it. It is asked again before anything else goes on the air.
+  bool _regionStuck = false;
   bool _closed = false;
   bool _syncing = false;
   bool _syncAgain = false;
@@ -213,6 +217,17 @@ class RadioSession {
   /// region up. Says whether the radio took the region; one that doesn't
   /// know regions sends to the whole mesh. Throws when [command] fails.
   Future<bool> runInRegion(RadioCommand command, Uint8List key) async {
+    final (_, taken) = await requestInRegion<OkReply>(command, key);
+    return taken;
+  }
+
+  /// As [runInRegion], for a command that the radio answers with a [T]
+  /// rather than OK. Gives that answer, and whether the radio took the
+  /// region.
+  Future<(T, bool)> requestInRegion<T extends ReplyFrame>(
+    RadioCommand command,
+    Uint8List key,
+  ) async {
     if (_closed) throw const RadioDisconnected();
     if (_held(command)) throw const RadioAway();
     final request = _Request(command, command.encode(), timeout, _anyReply);
@@ -220,8 +235,8 @@ class RadioSession {
     (Zone.current[_urgentPass] == true ? _urgent : _queue).add(request);
     _pump();
     final reply = await request.completer.future;
-    if (reply is! OkReply) throw RadioUnexpectedReply(reply);
-    return job.taken;
+    if (reply is! T) throw RadioUnexpectedReply(reply);
+    return (reply, job.taken);
   }
 
   static bool _anyReply(ReplyFrame reply, _Request request) => true;
@@ -322,7 +337,23 @@ class RadioSession {
     if (_regional case final job?) {
       _nextOf(job);
     } else if (_urgent.isNotEmpty || _queue.isNotEmpty) {
-      final request = (_urgent.isNotEmpty ? _urgent : _queue).removeFirst();
+      final waiting = _urgent.isNotEmpty ? _urgent : _queue;
+      final next = waiting.first;
+      if (_regionStuck &&
+          next.command.goesOnAir &&
+          next.regional == null &&
+          !next.askedToLeave) {
+        // Asked once for each, so a radio that stays silent about it can't
+        // keep a call for help from going out.
+        next.askedToLeave = true;
+        _put(
+          _Request.step(const SetFloodScope(null), timeout, (_, error) {
+            _regionStuck = error is RadioTimeout;
+          }),
+        );
+        return;
+      }
+      final request = waiting.removeFirst();
       if (request.regional case final job?) {
         _regional = job;
         _nextOf(job);
@@ -355,7 +386,8 @@ class RadioSession {
         _put(
           _Request.step(const SetFloodScope(null), timeout, (_, error) {
             // One more try when no answer came.
-            job.mayBeSet = error is RadioTimeout && !job.clearedTwice;
+            _regionStuck = error is RadioTimeout;
+            job.mayBeSet = _regionStuck && !job.clearedTwice;
             job.clearedTwice = true;
           }),
         );
@@ -538,6 +570,9 @@ class _Request {
   final bool Function(ReplyFrame reply, _Request request) isFinal;
   final _OnDone? onDone;
   _Regional? regional;
+
+  /// Whether the radio was asked to leave a region just before this one.
+  bool askedToLeave = false;
   final completer = Completer<ReplyFrame>();
   Timer? _timer;
 

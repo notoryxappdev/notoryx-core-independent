@@ -27,6 +27,7 @@ class NodeQueries {
     required this._radioKey,
     required this._firmwareLevel,
     required this._wait,
+    this._send,
     Random? random,
   }) : _random = random ?? Random();
 
@@ -35,6 +36,10 @@ class NodeQueries {
   final String Function() _radioKey;
   final int Function() _firmwareLevel;
   final Duration Function(SentReply sent) _wait;
+
+  /// Sends a question to a node the way the person chose for it. Without
+  /// it, as the radio is set up.
+  final Future<SentReply> Function(PublicKey node, RadioCommand command)? _send;
   final Random _random;
 
   Future<void> _last = Future.value();
@@ -127,6 +132,7 @@ class NodeQueries {
           : contact.outPath.sublist(0, (length & 0x3F) * hashBytes);
     }
     final answer = await _ask<BinaryResponse>(
+      repeater,
       SendAnonRequest(
         repeater,
         regionsRequest(
@@ -145,6 +151,7 @@ class NodeQueries {
   Future<PathDiscovered?> findPath(PublicKey contact) {
     final prefix = toHex(contact.prefix());
     return _ask<PathDiscovered>(
+      contact,
       SendPathDiscovery(contact),
       (push, _) => toHex(push.contactPrefix) == prefix,
     );
@@ -163,20 +170,23 @@ class NodeQueries {
 
   Future<List<int>?> _request(PublicKey node, List<int> data) async =>
       (await _ask<BinaryResponse>(
+        node,
         SendBinaryRequest(node, data),
         (push, sent) => push.tag == sent.ackCode,
       ))?.data;
 
   Future<T?> _ask<T extends PushFrame>(
+    PublicKey node,
     RadioCommand command,
     bool Function(T push, SentReply sent) matches,
   ) {
-    final turn = _last.then((_) => _askNow(command, matches));
+    final turn = _last.then((_) => _askNow(node, command, matches));
     _last = turn.then<void>((_) {}, onError: (_) {});
     return turn;
   }
 
   Future<T?> _askNow<T extends PushFrame>(
+    PublicKey node,
     RadioCommand command,
     bool Function(T push, SentReply sent) matches,
   ) async {
@@ -202,7 +212,9 @@ class NodeQueries {
       },
     );
     try {
-      final reply = sent = await _session.request<SentReply>(command);
+      final reply = sent = await (_send == null
+          ? _session.request<SentReply>(command)
+          : _send(node, command));
       early.forEach(check);
       return await answer.future.timeout(_wait(reply), onTimeout: () => null);
     } finally {
