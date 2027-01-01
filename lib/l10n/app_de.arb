@@ -4742,5 +4742,9 @@
   "pdevNotEncrypted": "Deine Chats sind auf diesem Gerät unverschlüsselt gespeichert, weil das Einschalten der Verschlüsselung nicht geklappt hat. Du kannst es in den Einstellungen der App-Sperre noch einmal versuchen.",
   "pdevPinUnreadable": "Die PIN kann gerade nicht geprüft werden: Der sichere Speicher dieses Geräts antwortet nicht. Starte das Gerät neu und versuche es noch einmal.",
   "pdevWordsUnreadable": "Gespeicherte Codewörter können gerade nicht gelesen werden: Der sichere Speicher dieses Geräts antwortet nicht. Es wurde nichts gelöscht. Starte das Gerät neu und versuche es noch einmal. Ein neues Wort würde das Gespeicherte ersetzen.",
-  "pdevUsbOther": "Ein anderes USB-Funkgerät ist angeschlossen. Um es zu benutzen, wähle es in der Liste der Funkgeräte."
+  "pdevUsbOther": "Ein anderes USB-Funkgerät ist angeschlossen. Um es zu benutzen, wähle es in der Liste der Funkgeräte.",
+  "newsPages": "Chats, Kontakte, Repeater und Karte sind leichter zu bedienen, auch auf breiten Bildschirmen",
+  "newsQuietPin": "Deine zweite PIN kann unbemerkt Hilfe rufen, wenn du das einschaltest",
+  "newsSending": "Nachrichten gehen der Reihe nach raus, und durch eine verpasste Antwort geht nichts mehr verloren",
+  "newsFixes": "Zurück lässt dein Funkgerät verbunden, und eine Benachrichtigung pro Chat"
 }

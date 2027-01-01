@@ -206,10 +206,26 @@ phone or car.
 - [x] More trip checks, health score with noise, bookmarks for one chat
 - [x] Copying your own signed advert, undoing an added node
 
-## Batch 10
+## Batch 10: behaviour and looks, compared once more
 
-- [ ] A PIN that quietly calls for help, off by default, with a way to practise
-- [ ] What the next fresh comparison with Core finds
+Tested against scripted radios, not yet on a real radio or phone.
+
+- [x] A PIN that quietly calls for help, off by default, with a way to practise
+- [x] Chats: swipe to reply, one plus menu, Enter sends, the chat list beside
+      the open chat on wide screens
+- [x] A full page for each contact, and who may read battery and position
+- [x] Nodes: last heard on every row, and "Show all" when filters hide some
+- [x] Repeater pages in sections, with the repeater's own clock
+- [x] Back goes Home first and keeps the radio connected
+- [x] The SOS button with a screen reader, a keyboard and no animations
+- [x] Map zoom buttons, quick filters and a card for each node
+- [x] Settings first under More, one search, and a clearer Connect page
+- [x] One signal colour scale for both apps
+- [x] Direct messages in order, and waiting times learned from each contact
+- [x] Missed answers while connecting no longer end the connection
+- [x] One notification for each chat, unread number on the icon (Apple)
+- [x] Plain words for Bluetooth, USB and storage errors
+- [x] USB radios on Windows, and telling two of the same model apart
 
 Later: a version for the web browser, and updating repeaters over LoRa through
 a second radio once the app has been tried on real radios.

@@ -4742,5 +4742,9 @@
   "pdevNotEncrypted": "Vos discussions sont enregistrées sur cet appareil sans chiffrement, car son activation n’a pas fonctionné. Vous pouvez réessayer dans les réglages du verrouillage de l’application.",
   "pdevPinUnreadable": "Le code PIN ne peut pas être vérifié pour le moment : le stockage sécurisé de cet appareil ne répond pas. Redémarrez l’appareil et réessayez.",
   "pdevWordsUnreadable": "Les mots de code enregistrés ne peuvent pas être lus pour le moment : le stockage sécurisé de cet appareil ne répond pas. Rien n’a été supprimé. Redémarrez l’appareil et réessayez. Un nouveau mot remplacerait ce qui est enregistré.",
-  "pdevUsbOther": "Une autre radio USB est branchée. Pour l’utiliser, choisissez-la dans la liste des radios."
+  "pdevUsbOther": "Une autre radio USB est branchée. Pour l’utiliser, choisissez-la dans la liste des radios.",
+  "newsPages": "Discussions, contacts, répéteurs et carte sont plus simples à utiliser, aussi sur grand écran",
+  "newsQuietPin": "Votre second code PIN peut appeler à l’aide discrètement, si vous l’activez",
+  "newsSending": "Les messages partent dans l’ordre, et une réponse manquée ne fait plus rien perdre",
+  "newsFixes": "Retour garde la radio connectée, et une seule notification par discussion"
 }

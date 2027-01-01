@@ -4742,5 +4742,9 @@
   "pdevNotEncrypted": "A csevegéseid titkosítás nélkül vannak mentve ezen az eszközön, mert a bekapcsolása nem sikerült. Az alkalmazászár beállításaiban újra megpróbálhatod.",
   "pdevPinUnreadable": "A PIN most nem ellenőrizhető: az eszköz biztonságos tárolója nem válaszol. Indítsd újra az eszközt, és próbáld újra.",
   "pdevWordsUnreadable": "A mentett kódszavak most nem olvashatók: az eszköz biztonságos tárolója nem válaszol. Semmi sem törlődött. Indítsd újra az eszközt, és próbáld újra. Egy új szó felülírná a mentetteket.",
-  "pdevUsbOther": "Másik USB rádió van csatlakoztatva. A használatához válaszd ki a rádiók listájában."
+  "pdevUsbOther": "Másik USB rádió van csatlakoztatva. A használatához válaszd ki a rádiók listájában.",
+  "newsPages": "Könnyebb használni a csevegéseket, névjegyeket, átjátszókat és a térképet, széles képernyőn is",
+  "newsQuietPin": "A második PIN-kódod csendben segítséget hívhat, ha bekapcsolod",
+  "newsSending": "Az üzenetek sorban mennek ki, és egy elmaradt válasz miatt már nem vész el semmi",
+  "newsFixes": "A Vissza gomb nem bontja a rádió kapcsolatát, és csevegésenként egy értesítés jön"
 }

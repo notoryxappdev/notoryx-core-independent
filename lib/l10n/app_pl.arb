@@ -4742,5 +4742,9 @@
   "pdevNotEncrypted": "Czaty są zapisane na tym urządzeniu bez szyfrowania, ponieważ nie udało się go włączyć. Możesz spróbować ponownie w ustawieniach blokady aplikacji.",
   "pdevPinUnreadable": "Nie można teraz sprawdzić kodu PIN: bezpieczna pamięć tego urządzenia nie odpowiada. Uruchom urządzenie ponownie i spróbuj jeszcze raz.",
   "pdevWordsUnreadable": "Nie można teraz odczytać zapisanych słów kodowych: bezpieczna pamięć tego urządzenia nie odpowiada. Nic nie usunięto. Uruchom urządzenie ponownie i spróbuj jeszcze raz. Nowe słowo zastąpiłoby to, co jest zapisane.",
-  "pdevUsbOther": "Podłączono inne radio USB. Aby go użyć, wybierz je z listy radiów."
+  "pdevUsbOther": "Podłączono inne radio USB. Aby go użyć, wybierz je z listy radiów.",
+  "newsPages": "Czaty, kontakty, przekaźniki i mapa są łatwiejsze w użyciu, także na szerokich ekranach",
+  "newsQuietPin": "Drugi PIN może po cichu wezwać pomoc, jeśli to włączysz",
+  "newsSending": "Wiadomości wychodzą po kolei, a brak odpowiedzi radia niczego już nie kasuje",
+  "newsFixes": "Wstecz nie rozłącza radia, a każdy czat ma jedno powiadomienie"
 }

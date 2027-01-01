@@ -4742,5 +4742,9 @@
   "pdevNotEncrypted": "Vaši klepeti so v tej napravi shranjeni brez šifriranja, ker ga ni bilo mogoče vklopiti. Znova lahko poskusite v nastavitvah zaklepa aplikacije.",
   "pdevPinUnreadable": "Kode PIN zdaj ni mogoče preveriti: varna shramba te naprave se ne odziva. Znova zaženite napravo in poskusite še enkrat.",
   "pdevWordsUnreadable": "Shranjenih kodnih besed zdaj ni mogoče prebrati: varna shramba te naprave se ne odziva. Nič ni bilo izbrisano. Znova zaženite napravo in poskusite še enkrat. Nova beseda bi nadomestila shranjeno.",
-  "pdevUsbOther": "Priključen je drug radio USB. Če ga želite uporabiti, ga izberite na seznamu radijev."
+  "pdevUsbOther": "Priključen je drug radio USB. Če ga želite uporabiti, ga izberite na seznamu radijev.",
+  "newsPages": "Klepeti, stiki, repetitorji in zemljevid so lažji za uporabo, tudi na širokih zaslonih",
+  "newsQuietPin": "Vaš drugi PIN lahko neopazno pokliče pomoč, če to vklopite",
+  "newsSending": "Sporočila gredo po vrsti in zaradi zgrešenega odgovora ne izgubite ničesar več",
+  "newsFixes": "Nazaj ohrani povezavo z radiem, za vsak klepet pa je eno obvestilo"
 }

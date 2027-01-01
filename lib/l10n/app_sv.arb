@@ -4742,5 +4742,9 @@
   "pdevNotEncrypted": "Dina chattar sparas på enheten utan kryptering, eftersom det inte gick att slå på den. Du kan försöka igen i inställningarna för applåset.",
   "pdevPinUnreadable": "PIN-koden kan inte kontrolleras nu: enhetens säkra lagring svarar inte. Starta om enheten och försök igen.",
   "pdevWordsUnreadable": "Sparade kodord kan inte läsas nu: enhetens säkra lagring svarar inte. Inget har raderats. Starta om enheten och försök igen. Ett nytt ord skulle ersätta det som är sparat.",
-  "pdevUsbOther": "En annan USB-radio är ansluten. Välj den i listan över radior för att använda den."
+  "pdevUsbOther": "En annan USB-radio är ansluten. Välj den i listan över radior för att använda den.",
+  "newsPages": "Chattar, kontakter, repeatrar och kartan är enklare att använda, även på breda skärmar",
+  "newsQuietPin": "Din andra PIN-kod kan kalla på hjälp i det tysta, om du slår på det",
+  "newsSending": "Meddelanden skickas i ordning, och ett missat svar gör inte längre att något går förlorat",
+  "newsFixes": "Bakåt behåller anslutningen till radion, och en avisering per chatt"
 }

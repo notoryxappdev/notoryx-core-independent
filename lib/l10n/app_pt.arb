@@ -4742,5 +4742,9 @@
   "pdevNotEncrypted": "Suas conversas estão salvas neste dispositivo sem criptografia, porque não foi possível ativá-la. Você pode tentar de novo nas configurações do bloqueio do app.",
   "pdevPinUnreadable": "Não é possível verificar o PIN agora: o armazenamento seguro deste dispositivo não responde. Reinicie o dispositivo e tente de novo.",
   "pdevWordsUnreadable": "Não é possível ler agora as palavras-código salvas: o armazenamento seguro deste dispositivo não responde. Nada foi apagado. Reinicie o dispositivo e tente de novo. Uma palavra nova substituiria o que está salvo.",
-  "pdevUsbOther": "Outro rádio USB está conectado. Para usá-lo, escolha-o na lista de rádios."
+  "pdevUsbOther": "Outro rádio USB está conectado. Para usá-lo, escolha-o na lista de rádios.",
+  "newsPages": "Conversas, contactos, repetidores e mapa são mais fáceis de usar, também em ecrãs largos",
+  "newsQuietPin": "O seu segundo PIN pode pedir ajuda discretamente, se ativar essa opção",
+  "newsSending": "As mensagens saem por ordem, e uma resposta perdida já não faz perder nada",
+  "newsFixes": "Voltar mantém o rádio ligado, e há uma só notificação por conversa"
 }

@@ -4742,5 +4742,9 @@
   "pdevNotEncrypted": "Tus chats están guardados en este dispositivo sin cifrar, porque no se pudo activar el cifrado. Puedes volver a intentarlo en los ajustes del bloqueo de la app.",
   "pdevPinUnreadable": "Ahora no se puede comprobar el PIN: el almacenamiento seguro de este dispositivo no responde. Reinicia el dispositivo e inténtalo de nuevo.",
   "pdevWordsUnreadable": "Ahora no se pueden leer las palabras clave guardadas: el almacenamiento seguro de este dispositivo no responde. No se ha borrado nada. Reinicia el dispositivo e inténtalo de nuevo. Una palabra nueva sustituiría lo guardado.",
-  "pdevUsbOther": "Hay otra radio USB conectada. Para usarla, elígela en la lista de radios."
+  "pdevUsbOther": "Hay otra radio USB conectada. Para usarla, elígela en la lista de radios.",
+  "newsPages": "Los chats, contactos, repetidores y el mapa son más fáciles de usar, también en pantallas anchas",
+  "newsQuietPin": "Tu segundo PIN puede pedir ayuda sin que se note, si lo activas",
+  "newsSending": "Los mensajes salen en orden y ya no pierdes nada si falta una respuesta de la radio",
+  "newsFixes": "Atrás mantiene la radio conectada, y una sola notificación por chat"
 }
