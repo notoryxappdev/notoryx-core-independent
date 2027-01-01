@@ -4202,5 +4202,9 @@
   "clangSwap": "Accorcia le lettere cirilliche",
   "clangSwapDetail": "Le lettere cirilliche identiche a quelle latine vengono inviate come latine, che occupano la metà. La ricerca e i lettori di schermo di altre app possono inciampare in queste parole. Nomi, link, comandi e richieste di aiuto restano come sono.",
   "cmsgLevelUnclear": "Messaggio di emergenza",
-  "newsTalk": "Tocca una citazione per andare al messaggio, trova le chat per nome, scegli tra molte più emoji e fai leggere o tradurre i nuovi messaggi. Anche i messaggi di emergenza di altre app fanno scattare l’allarme."
+  "newsTalk": "Tocca una citazione per andare al messaggio, trova le chat per nome, scegli tra molte più emoji e fai leggere o tradurre i nuovi messaggi. Anche i messaggi di emergenza di altre app fanno scattare l’allarme.",
+  "gautRadioUnusable": "Questa radio non ha impostazioni di frequenza utilizzabili, quindi non sente nessuno e nessuno la sente. Scegli le impostazioni usate dalla tua rete.",
+  "gautRadioUnknown": "La tua radio è su {settings}, che non è in nessun elenco noto a questa app. Si sentono solo le radio con le stesse impostazioni. Se il tuo gruppo le ha scelte apposta, va tutto bene.",
+  "gautRadioFine": "Va bene così",
+  "gautRadioPick": "Scegli impostazioni"
 }

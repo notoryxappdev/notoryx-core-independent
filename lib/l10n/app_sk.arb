@@ -4202,5 +4202,9 @@
   "clangSwap": "Skracovať písmená cyriliky",
   "clangSwapDetail": "Písmená cyriliky, ktoré vyzerajú presne ako latinské, sa posielajú ako latinské a zaberú polovicu miesta. Vyhľadávanie a čítačky obrazovky v iných aplikáciách môžu na takých slovách zakopnúť. Mená, odkazy, príkazy a volania o pomoc ostávajú bez zmeny.",
   "cmsgLevelUnclear": "Núdzová správa",
-  "newsTalk": "Ťuknutím na citát prejdete na správu, čety nájdete podľa mena, vyberáte z oveľa viac emoji a nové správy si môžete dať prečítať alebo preložiť. Aj núdzové správy z iných aplikácií spustia poplach."
+  "newsTalk": "Ťuknutím na citát prejdete na správu, čety nájdete podľa mena, vyberáte z oveľa viac emoji a nové správy si môžete dať prečítať alebo preložiť. Aj núdzové správy z iných aplikácií spustia poplach.",
+  "gautRadioUnusable": "Toto rádio nemá použiteľné nastavenia frekvencie, takže nikoho nepočuje a nikto nepočuje jeho. Vyber nastavenia, ktoré používa tvoja sieť.",
+  "gautRadioUnknown": "Tvoje rádio je na {settings}, čo nie je v žiadnom zozname, ktorý aplikácia pozná. Počujú sa iba rádiá s rovnakým nastavením. Ak si ho tvoja skupina zvolila zámerne, všetko je v poriadku.",
+  "gautRadioFine": "Je to správne",
+  "gautRadioPick": "Vybrať nastavenia"
 }

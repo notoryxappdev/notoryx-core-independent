@@ -4202,5 +4202,9 @@
   "clangSwap": "Acortar letras cirílicas",
   "clangSwapDetail": "Las letras cirílicas que se ven igual que las latinas se envían como latinas, que ocupan la mitad. La búsqueda y los lectores de pantalla de otras apps pueden tropezar con esas palabras. Nombres, enlaces, comandos y llamadas de auxilio quedan como están.",
   "cmsgLevelUnclear": "Mensaje de emergencia",
-  "newsTalk": "Toca una cita para ir al mensaje, busca chats por nombre, elige entre muchos más emojis y haz que los mensajes nuevos se lean en voz alta o se traduzcan. Los mensajes de emergencia de otras apps también activan la alarma."
+  "newsTalk": "Toca una cita para ir al mensaje, busca chats por nombre, elige entre muchos más emojis y haz que los mensajes nuevos se lean en voz alta o se traduzcan. Los mensajes de emergencia de otras apps también activan la alarma.",
+  "gautRadioUnusable": "Esta radio no tiene ajustes de frecuencia utilizables, así que no oye a nadie y nadie la oye. Elige los ajustes que usa tu red.",
+  "gautRadioUnknown": "Tu radio está en {settings}, que no figura en ninguna lista que esta app conozca. Solo se oyen las radios con los mismos ajustes. Si tu grupo los eligió a propósito, todo está bien.",
+  "gautRadioFine": "Está bien así",
+  "gautRadioPick": "Elegir ajustes"
 }

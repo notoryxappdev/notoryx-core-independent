@@ -4202,5 +4202,9 @@
   "clangSwap": "Cirill betűk rövidítése",
   "clangSwapDetail": "A latin betűkkel teljesen egyforma cirill betűk latinként mennek el, így feleannyi helyet foglalnak. Más alkalmazások keresője és képernyőolvasója megakadhat az ilyen szavakon. A nevek, hivatkozások, parancsok és segélyhívások változatlanok maradnak.",
   "cmsgLevelUnclear": "Vészüzenet",
-  "newsTalk": "Koppints egy idézetre, hogy az üzenethez ugorj, keress csevegést név szerint, válassz sokkal több emojiból, és hallgasd meg vagy fordíttasd le az új üzeneteket. Más alkalmazások vészüzenetei is riasztanak."
+  "newsTalk": "Koppints egy idézetre, hogy az üzenethez ugorj, keress csevegést név szerint, válassz sokkal több emojiból, és hallgasd meg vagy fordíttasd le az új üzeneteket. Más alkalmazások vészüzenetei is riasztanak.",
+  "gautRadioUnusable": "Ennek a rádiónak nincs használható frekvenciabeállítása, ezért senkit sem hall, és őt sem hallja senki. Válaszd ki a hálózatod beállításait.",
+  "gautRadioUnknown": "A rádiód beállítása {settings}, és ez egyik ismert listában sincs benne. Csak az azonos beállítású rádiók hallják egymást. Ha a csoportod szándékosan választotta, minden rendben.",
+  "gautRadioFine": "Ez így jó",
+  "gautRadioPick": "Beállítás választása"
 }

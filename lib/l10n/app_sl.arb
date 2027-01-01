@@ -4202,5 +4202,9 @@
   "clangSwap": "Skrajšaj cirilične črke",
   "clangSwapDetail": "Cirilične črke, ki so videti povsem enake latiničnim, se pošljejo kot latinične in zasedejo pol manj prostora. Iskanje in bralniki zaslona v drugih aplikacijah se lahko ob takih besedah zmotijo. Imena, povezave, ukazi in klici na pomoč ostanejo, kot so.",
   "cmsgLevelUnclear": "Nujno sporočilo",
-  "newsTalk": "Tapnite citat, da skočite na sporočilo, poiščite klepete po imenu, izbirajte med veliko več emojiji ter nova sporočila poslušajte ali prevedite. Alarm sprožijo tudi nujna sporočila iz drugih aplikacij."
+  "newsTalk": "Tapnite citat, da skočite na sporočilo, poiščite klepete po imenu, izbirajte med veliko več emojiji ter nova sporočila poslušajte ali prevedite. Alarm sprožijo tudi nujna sporočila iz drugih aplikacij.",
+  "gautRadioUnusable": "Ta radio nima uporabnih nastavitev frekvence, zato ne sliši nikogar in nihče ne sliši njega. Izberi nastavitve, ki jih uporablja tvoje omrežje.",
+  "gautRadioUnknown": "Tvoj radio je na {settings}, česar ni na nobenem seznamu, ki ga aplikacija pozna. Slišijo se samo radii z enakimi nastavitvami. Če jih je tvoja skupina izbrala namenoma, je vse v redu.",
+  "gautRadioFine": "Tako je prav",
+  "gautRadioPick": "Izberi nastavitve"
 }

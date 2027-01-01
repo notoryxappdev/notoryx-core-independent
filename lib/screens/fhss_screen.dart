@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
 import '../app/fhss.dart';
+import '../app/radio_check.dart';
 import '../l10n/l10n.dart';
 
 /// Frequency hopping for the connected radio, on firmware built with it.
@@ -30,7 +31,15 @@ class FhssScreen extends ConsumerWidget {
     // A new connection starts the screen again with that radio's answers.
     return FhssSettingsView(
       key: ObjectKey(state.sync),
-      run: state.sync.runRadioCommand,
+      run: (command) async {
+        // Asked for now: the page may be gone when the radio answers.
+        final container = ProviderScope.containerOf(context, listen: false);
+        final reply = await state.sync.runRadioCommand(command);
+        if (command != FhssPlan.getCommand) {
+          container.invalidate(radioHoppingProvider);
+        }
+        return reply;
+      },
     );
   }
 }

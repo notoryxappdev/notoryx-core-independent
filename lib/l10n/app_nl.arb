@@ -4202,5 +4202,9 @@
   "clangSwap": "Cyrillische letters verkorten",
   "clangSwapDetail": "Cyrillische letters die er precies zo uitzien als Latijnse worden als Latijnse verstuurd, die half zoveel ruimte innemen. Zoeken en schermlezers in andere apps kunnen over zulke woorden struikelen. Namen, links, opdrachten en hulproepen blijven zoals ze zijn.",
   "cmsgLevelUnclear": "Noodbericht",
-  "newsTalk": "Tik op een citaat om naar het bericht te gaan, vind chats op naam, kies uit veel meer emoji en laat nieuwe berichten voorlezen of vertalen. Noodberichten uit andere apps laten het alarm ook afgaan."
+  "newsTalk": "Tik op een citaat om naar het bericht te gaan, vind chats op naam, kies uit veel meer emoji en laat nieuwe berichten voorlezen of vertalen. Noodberichten uit andere apps laten het alarm ook afgaan.",
+  "gautRadioUnusable": "Deze radio heeft geen bruikbare frequentie-instellingen. Hij hoort niemand en niemand hoort hem. Kies de instellingen die jouw mesh gebruikt.",
+  "gautRadioUnknown": "Je radio staat op {settings}. Dat staat in geen enkele lijst die deze app kent. Alleen radio’s met dezelfde instellingen horen elkaar. Heeft je groep dit bewust gekozen, dan is alles goed.",
+  "gautRadioFine": "Dit klopt",
+  "gautRadioPick": "Instellingen kiezen"
 }

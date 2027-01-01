@@ -4202,5 +4202,9 @@
   "clangSwap": "Raccourcir les lettres cyrilliques",
   "clangSwapDetail": "Les lettres cyrilliques identiques aux latines sont envoyées comme des latines, qui prennent deux fois moins de place. La recherche et les lecteurs d’écran d’autres apps peuvent buter sur ces mots. Noms, liens, commandes et appels à l’aide restent tels quels.",
   "cmsgLevelUnclear": "Message d’urgence",
-  "newsTalk": "Touchez une citation pour aller au message, trouvez une discussion par son nom, choisissez parmi bien plus d’emojis et faites lire ou traduire les nouveaux messages. Les messages d’urgence d’autres applis déclenchent aussi l’alarme."
+  "newsTalk": "Touchez une citation pour aller au message, trouvez une discussion par son nom, choisissez parmi bien plus d’emojis et faites lire ou traduire les nouveaux messages. Les messages d’urgence d’autres applis déclenchent aussi l’alarme.",
+  "gautRadioUnusable": "Cette radio n’a pas de réglages de fréquence utilisables : elle n’entend personne et personne ne l’entend. Choisis les réglages de ton réseau.",
+  "gautRadioUnknown": "Ta radio est sur {settings}, qui n’est dans aucune liste connue de l’appli. Seules les radios aux mêmes réglages s’entendent. Si ton groupe les a choisis exprès, tout va bien.",
+  "gautRadioFine": "C’est voulu",
+  "gautRadioPick": "Choisir des réglages"
 }

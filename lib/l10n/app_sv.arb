@@ -4202,5 +4202,9 @@
   "clangSwap": "Korta kyrilliska bokstäver",
   "clangSwapDetail": "Kyrilliska bokstäver som ser precis ut som latinska skickas som latinska, som tar hälften så mycket plats. Sökning och skärmläsare i andra appar kan snubbla på sådana ord. Namn, länkar, kommandon och rop på hjälp lämnas som de är.",
   "cmsgLevelUnclear": "Nödmeddelande",
-  "newsTalk": "Tryck på ett citat för att gå till meddelandet, hitta chattar efter namn, välj bland många fler emojier och få nya meddelanden upplästa eller översatta. Nödmeddelanden från andra appar utlöser också larmet."
+  "newsTalk": "Tryck på ett citat för att gå till meddelandet, hitta chattar efter namn, välj bland många fler emojier och få nya meddelanden upplästa eller översatta. Nödmeddelanden från andra appar utlöser också larmet.",
+  "gautRadioUnusable": "Den här radion har inga användbara frekvensinställningar. Den hör ingen och ingen hör den. Välj inställningarna som ditt nät använder.",
+  "gautRadioUnknown": "Din radio står på {settings}, som inte finns i någon lista som appen känner till. Bara radior med samma inställningar hör varandra. Om din grupp valt dem med flit är allt bra.",
+  "gautRadioFine": "Det stämmer",
+  "gautRadioPick": "Välj inställningar"
 }

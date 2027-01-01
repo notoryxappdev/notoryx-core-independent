@@ -4202,5 +4202,9 @@
   "clangSwap": "Kyrillische Buchstaben verkürzen",
   "clangSwapDetail": "Kyrillische Buchstaben, die genau wie lateinische aussehen, werden als lateinische gesendet und brauchen halb so viel Platz. Suche und Vorlesefunktionen in anderen Apps können über solche Wörter stolpern. Namen, Links, Befehle und Hilferufe bleiben, wie sie sind.",
   "cmsgLevelUnclear": "Notfallnachricht",
-  "newsTalk": "Tippe auf ein Zitat, um zur Nachricht zu springen, finde Chats nach Namen, wähle aus viel mehr Emojis und lass neue Nachrichten vorlesen oder übersetzen. Auch Notrufe aus anderen Apps lösen den Alarm aus."
+  "newsTalk": "Tippe auf ein Zitat, um zur Nachricht zu springen, finde Chats nach Namen, wähle aus viel mehr Emojis und lass neue Nachrichten vorlesen oder übersetzen. Auch Notrufe aus anderen Apps lösen den Alarm aus.",
+  "gautRadioUnusable": "Dieses Funkgerät hat keine brauchbaren Frequenzeinstellungen. Es hört niemanden und niemand hört es. Wähle die Einstellungen, die dein Mesh benutzt.",
+  "gautRadioUnknown": "Dein Funkgerät steht auf {settings}. Das steht in keiner Liste, die diese App kennt. Nur Funkgeräte mit gleichen Einstellungen hören sich. Wenn deine Gruppe das absichtlich so gewählt hat, ist alles gut.",
+  "gautRadioFine": "Das ist richtig so",
+  "gautRadioPick": "Einstellungen wählen"
 }
