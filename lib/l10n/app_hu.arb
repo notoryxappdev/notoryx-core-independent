@@ -4558,5 +4558,20 @@
   "newsRoutes": "Állandó útvonal egy névjegyhez, régió minden átjátszóhoz és jobb csomagnapló",
   "newsWeather": "Több botparancs és amerikai időjárási riasztások, ha bekapcsolod",
   "gshrTrackPausedLost": "Szünetel, amíg ez a rádió újra nem csatlakozik.",
-  "gshrTrackPausedGps": "Szünetel, amíg a rádió GPS-e újra be nem kapcsol."
+  "gshrTrackPausedGps": "Szünetel, amíg a rádió GPS-e újra be nem kapcsol.",
+  "msndWaitsTurn": "Várja, hogy sorra kerüljön",
+  "msndWaitsTurnDetail": "Az üzenetek egymás után mennek ki, hogy sorrendben érkezzenek, és a rádió bírja az iramot. Ez magától kimegy, ha az előtte lévők végeztek.",
+  "msndHeldDetail": "Leállítottad, túl sokáig várt, vagy ez a csevegés megváltozott a rádión, ezért nem ment ki. Küldd el most, ha még fontos.",
+  "msndSlotsUnread": "{count, plural, =1{A rádió 1 csatornáról nem válaszolt.} other{A rádió {count} csatornáról nem válaszolt.}} Semmi sem veszett el. Ami itt el volt mentve, megmarad, és az app újra megkérdezi.",
+  "msndForgetRoutes": "Minden útvonal elfelejtése",
+  "msndForgetRoutesTitle": "Elfelejtsem az összes névjegyhez vezető útvonalat?",
+  "msndForgetRoutesBody": "Hasznos, ha a rádió máshová került. A következő üzenet minden névjegynek az egész hálózaton átmegy, és új útvonalat talál.",
+  "msndForgetKeptToo": "A megtartásra kiválasztott útvonalakat is felejtse el ({count})",
+  "msndForget": "Elfelejtés",
+  "msndRoutesForgotten": "{count, plural, =0{Nem volt elfelejthető útvonal} =1{1 útvonal elfelejtve} other{{count} útvonal elfelejtve}}",
+  "msndRoutesStopped": "A rádió már nem válaszol. Eddig elfelejtett útvonalak: {count}.",
+  "msndReadContacts": "Névjegyek újraolvasása a rádióról",
+  "msndContactsRead": "A rádióról beolvasott névjegyek: {count}",
+  "msndContactsNotRead": "A rádió nem küldte el a névjegyeit. Semmi sem változott.",
+  "msndNoInternet": "Most nincs internet. Magától csatlakozik, amint újra lesz."
 }

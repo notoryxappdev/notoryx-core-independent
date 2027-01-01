@@ -52,8 +52,13 @@ Future<void> setTryCounts(MeshStore store, TryCounts counts) async {
 }
 
 /// The least time until a message that nobody confirms counts as failed,
-/// after [tries] tries. The radio may ask for more, over long routes.
+/// after [tries] tries with the pauses between them. The radio may ask for
+/// more, over long routes.
 Duration leastWait(int tries) {
   const usual = RetryPolicy();
-  return (usual.minWait + usual.extraWait) * tries;
+  var wait = (usual.minWait + usual.extraWait) * tries;
+  for (var i = 1; i < tries; i++) {
+    wait += RetryPolicy.pauseAfter(i);
+  }
+  return wait;
 }

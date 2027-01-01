@@ -4558,5 +4558,20 @@
   "newsRoutes": "Een vaste route per contact, een regio per repeater en een beter pakketlogboek",
   "newsWeather": "Meer botopdrachten, en weerwaarschuwingen voor de VS als je ze aanzet",
   "gshrTrackPausedLost": "Gepauzeerd tot deze radio weer verbonden is.",
-  "gshrTrackPausedGps": "Gepauzeerd tot de gps van de radio weer aan staat."
+  "gshrTrackPausedGps": "Gepauzeerd tot de gps van de radio weer aan staat.",
+  "msndWaitsTurn": "Wacht op zijn beurt",
+  "msndWaitsTurnDetail": "Berichten gaan na elkaar weg, zodat ze op volgorde aankomen en de radio het bijhoudt. Dit bericht gaat vanzelf weg als de vorige klaar zijn.",
+  "msndHeldDetail": "Je hebt het gestopt, het wachtte te lang of deze chat is op de radio veranderd. Daarom is het niet verstuurd. Verstuur het nu als het nog belangrijk is.",
+  "msndSlotsUnread": "{count, plural, =1{De radio gaf geen antwoord over 1 kanaal.} other{De radio gaf geen antwoord over {count} kanalen.}} Er is niets verloren. Wat hier bewaard was blijft, en de app vraagt het opnieuw.",
+  "msndForgetRoutes": "Alle routes vergeten",
+  "msndForgetRoutesTitle": "De routes naar alle contacten vergeten?",
+  "msndForgetRoutesBody": "Handig nadat je radio is verplaatst. Het volgende bericht aan elk contact gaat door het hele mesh en vindt een nieuwe route.",
+  "msndForgetKeptToo": "Vergeet ook de routes die je wilde bewaren ({count})",
+  "msndForget": "Vergeten",
+  "msndRoutesForgotten": "{count, plural, =0{Er waren geen routes om te vergeten} =1{1 route vergeten} other{{count} routes vergeten}}",
+  "msndRoutesStopped": "De radio geeft geen antwoord meer. Routes tot nu toe vergeten: {count}.",
+  "msndReadContacts": "Contacten opnieuw van de radio lezen",
+  "msndContactsRead": "Contacten gelezen van de radio: {count}",
+  "msndContactsNotRead": "De radio stuurde zijn contacten niet. Er is niets veranderd.",
+  "msndNoInternet": "Nu geen internet. Het verbindt vanzelf zodra het er weer is."
 }

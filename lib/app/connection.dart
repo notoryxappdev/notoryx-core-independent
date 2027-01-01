@@ -981,6 +981,29 @@ final retryingProvider = StreamProvider<Set<int>>((ref) async* {
   yield* state.sync.retryingChanges;
 });
 
+/// Ids of direct messages that wait for their turn on the connected radio.
+final queuedProvider = StreamProvider<Set<int>>((ref) async* {
+  final state = ref.watch(connectionProvider);
+  if (state is! Connected) {
+    yield const {};
+    return;
+  }
+  yield state.sync.queued;
+  yield* state.sync.queuedChanges;
+});
+
+/// Channel slots the connected radio didn't answer about, for which what was
+/// saved here still counts.
+final unreadSlotsProvider = StreamProvider<Set<int>>((ref) async* {
+  final state = ref.watch(connectionProvider);
+  if (state is! Connected) {
+    yield const {};
+    return;
+  }
+  yield state.sync.unreadSlots;
+  yield* state.sync.unreadSlotChanges;
+});
+
 /// Unread incoming messages per thread.
 final unreadCountsProvider = StreamProvider.family<Map<String, int>, String>(
   (ref, radioKey) => uncovered(

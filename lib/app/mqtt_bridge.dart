@@ -31,6 +31,7 @@ import 'mqtt_backlog.dart';
 import 'mqtt_client.dart';
 import 'mqtt_packets.dart';
 import 'mqtt_servers.dart';
+import 'network_look.dart';
 import 'network_stats_share.dart' show OwnRadio, readHeard;
 import 'safety.dart';
 
@@ -554,6 +555,26 @@ final class MqttSession {
     unawaited(_connect());
   }
 
+  /// Starts over with short waits, now that the phone has a network again.
+  /// With [cutOff] the one it was connected over is gone.
+  void networkBack({required bool cutOff}) {
+    if (_closed) return;
+    final sink = _sink;
+    if (sink != null) {
+      if (!cutOff) return;
+      _drop();
+      unawaited(sink.close());
+      _failures = 0;
+      unawaited(_connect());
+      return;
+    }
+    _failures = 0;
+    if (_status.phase == MqttPhase.retrying ||
+        _status.phase == MqttPhase.waitingForWifi) {
+      tryNow();
+    }
+  }
+
   // Connecting
 
   Future<void> _connect({String? token}) async {
@@ -956,6 +977,18 @@ final class MqttSession {
   }
 }
 
+/// Whether the phone has no network at all, as far as the servers care.
+final mqttOfflineProvider = NotifierProvider<MqttOffline, bool>(
+  MqttOffline.new,
+);
+
+class MqttOffline extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void set({required bool offline}) => state = offline;
+}
+
 // All of them
 
 /// Runs a session for every server that is switched on, while a radio is
@@ -992,6 +1025,20 @@ class MqttBridge {
   List<Channel>? _known;
   final _names = <String>{};
   bool _stopped = false;
+
+  /// Watches for the internet to come back, while there is a server to
+  /// connect to.
+  NetworkLook? _look;
+
+  void _networkChanged(NetworkChange change) {
+    if (_stopped) return;
+    final gone = change == NetworkChange.gone;
+    _ref.read(mqttOfflineProvider.notifier).set(offline: gone);
+    if (gone) return;
+    for (final s in _sessions.values) {
+      s.session.networkBack(cutOff: change == NetworkChange.replaced);
+    }
+  }
 
   /// Tries server [id] now instead of waiting.
   void tryNow(String id) => _sessions[id]?.session.tryNow();
@@ -1038,6 +1085,16 @@ class MqttBridge {
     }
     for (final id in _ref.read(mqttStatusProvider).keys.toList()) {
       if (!servers.any((s) => s.id == id)) status.set(id, null);
+    }
+    if (wanted.isEmpty) {
+      _look?.close();
+      _look = null;
+      _ref.read(mqttOfflineProvider.notifier).set(offline: false);
+    } else {
+      _look ??= NetworkLook(
+        _ref.read(networkAddressesProvider),
+        _networkChanged,
+      );
     }
     if (radio == null) return;
     for (final s in wanted.values) {
@@ -1154,6 +1211,7 @@ class MqttBridge {
 
   void _stop() {
     _stopped = true;
+    _look?.close();
     unawaited(_heard?.cancel());
     unawaited(_channels?.cancel());
     unawaited(_posts?.close());

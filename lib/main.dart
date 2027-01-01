@@ -13,6 +13,7 @@ import 'app/demo.dart';
 import 'app/coverage_gaps.dart';
 import 'app/coverage_sharing.dart';
 import 'app/gps_advert.dart';
+import 'app/heard_limit.dart';
 import 'app/home_widget.dart';
 import 'app/keep_alive.dart';
 import 'app/language.dart';
@@ -254,6 +255,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(homeWidgetSyncProvider, (_, _) {});
     ref.listen(scheduledSenderProvider, (_, _) {});
     ref.listen(outboxSenderProvider, (_, _) {});
+    ref.listen(heardLimitProvider, (_, _) {});
     ref.listen(notificationRepliesProvider, (_, _) {});
     ref.listen(filterKeeperProvider, (_, _) {});
     ref.listen(botRunnerProvider, (_, _) {});

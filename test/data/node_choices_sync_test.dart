@@ -401,7 +401,7 @@ void main() {
         settle(rig.sync.setRoute(_alice, [7], hashBytes: 1));
         choose(const NodeRoute.keep([7], hashBytes: 1));
         settle(rig.sync.sendDirect(_alice, 'hello', now: _now));
-        async.elapse(const Duration(seconds: 7));
+        async.elapse(const Duration(seconds: 8)); // with a pause of 1 s
         expect(rig.ways, ['route [7]', 'route [7]']);
         choose(const NodeRoute.flood());
         async.elapse(const Duration(seconds: 7));
@@ -411,7 +411,7 @@ void main() {
         expect(rig.ways.last, 'route [9]');
         // Not being able to read the choice is no new choice.
         (rig.store as _OddStore).trouble = nodeRoutePrefix;
-        async.elapse(const Duration(seconds: 7));
+        async.elapse(const Duration(seconds: 8));
         expect(rig.ways.last, 'route [9]');
       });
     });
@@ -493,7 +493,7 @@ void main() {
           settle(
             rig.sync.sendDirect(_alice, 'No', now: _now).then((v) => id = v),
           );
-          async.elapse(const Duration(seconds: 7));
+          async.elapse(const Duration(seconds: 8));
           expect(rig.ways, ways, reason: '$asked');
           // Sent again it still answers what it did then.
           settle(rig.sync.stopTrying(id!));
@@ -606,9 +606,10 @@ void main() {
       for (final trouble in [nodeRegionPrefix, 'region_left']) {
         rig.sent.clear();
         (rig.store as _OddStore).trouble = trouble;
-        await rig.sync.sendDirect(_room, 'hello all', now: _now);
+        final id = await rig.sync.sendDirect(_room, 'hello all', now: _now);
         await rig.sync.sendCommand(_tower, 'ver');
         expect(rig.sent.map((s) => s.region), [null, null], reason: trouble);
+        await rig.sync.stopTrying(id);
       }
       await rig.sync.stop();
       await rig.db.close();
@@ -622,7 +623,7 @@ void main() {
       _onFakeClock(rig, (rig, async, settle) {
         rig.routes[1] = [7];
         settle(rig.sync.sendDirect(_alice, 'hello', now: _now));
-        async.elapse(const Duration(seconds: 7 * 4 + 1));
+        async.elapse(const Duration(seconds: 7 * 4 + 1 + 2 + 4 + 8 + 1));
         expect(rig.ways, [
           'route [7]',
           'route [7]',

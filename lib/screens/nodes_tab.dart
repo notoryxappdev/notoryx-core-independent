@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,6 +24,7 @@ import 'background_layer.dart';
 import 'chats_tab.dart';
 import 'contact_cleanup_screen.dart';
 import 'contact_groups_screen.dart';
+import 'contact_actions.dart';
 import 'contacts_export_screen.dart';
 import 'manage_actions.dart';
 import 'node_avatar.dart';
@@ -194,6 +197,16 @@ class _NodesTabState extends ConsumerState<NodesTab> {
                         _push(ContactCleanupScreen(radioKey: radioKey)),
                     child: Text(l10n.makeRoomForContacts),
                   ),
+                  if (state is Connected && !ref.read(coverModeProvider)) ...[
+                    PopupMenuItem(
+                      onTap: () => unawaited(readContactsAgain(context, ref)),
+                      child: Text(l10n.msndReadContacts),
+                    ),
+                    PopupMenuItem(
+                      onTap: () => unawaited(forgetAllRoutes(context, ref)),
+                      child: Text(l10n.msndForgetRoutes),
+                    ),
+                  ],
                   if (!ref.read(coverModeProvider)) ...[
                     PopupMenuItem(
                       onTap: () => _push(const NodeImportScreen()),

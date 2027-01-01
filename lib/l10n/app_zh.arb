@@ -4558,5 +4558,20 @@
   "newsRoutes": "为联系人固定路线、为每个中继器设置区域，数据包日志也更好用",
   "newsWeather": "更多机器人命令，开启后还有美国天气警报",
   "gshrTrackPausedLost": "已暂停，直到这台电台重新连接。",
-  "gshrTrackPausedGps": "已暂停，直到电台的 GPS 再次打开。"
+  "gshrTrackPausedGps": "已暂停，直到电台的 GPS 再次打开。",
+  "msndWaitsTurn": "正在排队",
+  "msndWaitsTurnDetail": "消息会一条接一条地发出，这样能按顺序到达，电台也跟得上。前面的消息处理完后，这条会自动发出。",
+  "msndHeldDetail": "你停止了它，或者它等得太久，或者电台上的这个聊天变了，所以没有发送。如果仍然需要，请现在发送。",
+  "msndSlotsUnread": "{count, plural, other{电台没有回答 {count} 个频道的情况。}}没有丢失任何内容。这里保存的内容会保留，应用会再次询问。",
+  "msndForgetRoutes": "忘记所有路由",
+  "msndForgetRoutesTitle": "要忘记到所有联系人的路由吗？",
+  "msndForgetRoutesBody": "电台换了位置后很有用。发给每个联系人的下一条消息会传遍整个网络，并找到新的路由。",
+  "msndForgetKeptToo": "也忘记你选择保留的路由（{count} 条）",
+  "msndForget": "忘记",
+  "msndRoutesForgotten": "{count, plural, =0{没有可忘记的路由} other{已忘记 {count} 条路由}}",
+  "msndRoutesStopped": "电台不再回应。到目前为止已忘记的路由：{count} 条。",
+  "msndReadContacts": "重新从电台读取联系人",
+  "msndContactsRead": "从电台读取的联系人：{count} 个",
+  "msndContactsNotRead": "电台没有发送联系人。没有任何更改。",
+  "msndNoInternet": "现在没有互联网。恢复后会自动连接。"
 }

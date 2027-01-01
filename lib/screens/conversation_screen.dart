@@ -984,6 +984,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     ChatItem item,
     String sender, {
     required bool retrying,
+    required bool queued,
     required bool canWrite,
     Bookmark? bookmark,
     Contact? contact,
@@ -1012,7 +1013,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         if (message.status == MessageStatus.held) MessageAction.sendNow,
         if (message.status == MessageStatus.failed && connected)
           MessageAction.sendAgain,
-        if (retrying && connected) MessageAction.stopTrying,
+        if ((retrying || queued) && connected) MessageAction.stopTrying,
         if (!isPhoto) MessageAction.forward,
         if (!isPicture) ...[
           MessageAction.copy,
@@ -1066,7 +1067,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         );
         if (mounted) Navigator.of(context).pop();
       case MessageAction.details:
-        await _showDetails(message, retrying: retrying, contact: contact);
+        await _showDetails(
+          message,
+          retrying: retrying,
+          queued: queued,
+          contact: contact,
+        );
       case MessageAction.whoHeard:
         await showWhoHeard(context, packetId!);
       case MessageAction.path:
@@ -1098,12 +1104,14 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   Future<void> _showDetails(
     Message message, {
     required bool retrying,
+    required bool queued,
     Contact? contact,
   }) => showDeliveryHelp(
     context,
     ref,
     message,
     retrying: retrying,
+    queued: queued,
     contact: contact,
     onSend: () => _sendAgain(message),
   );
@@ -1460,6 +1468,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     // A full page means there may be older messages still to load.
     final hasOlder = messages.length >= _shown;
     final retrying = ref.watch(retryingProvider).value ?? const <int>{};
+    final queued = ref.watch(queuedProvider).value ?? const <int>{};
     final allContacts = radioKey == null
         ? null
         : ref.watch(contactsProvider(radioKey)).value;
@@ -1828,9 +1837,11 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                                 onAddLink: (link) =>
                                     addLink(context, ref, link),
                                 retrying: retrying.contains(message.id),
+                                queued: queued.contains(message.id),
                                 onDetails: () => _showDetails(
                                   message,
                                   retrying: retrying.contains(message.id),
+                                  queued: queued.contains(message.id),
                                   contact: _contact(contacts),
                                 ),
                                 onReact: canWrite && connected && !_sending
@@ -1840,6 +1851,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                                   item,
                                   senderOf(message),
                                   retrying: retrying.contains(message.id),
+                                  queued: queued.contains(message.id),
                                   canWrite: canWrite,
                                   bookmark: bookmark,
                                   contact: _contact(contacts),
@@ -1965,6 +1977,7 @@ class _Bubble extends StatelessWidget {
     required this.body,
     required this.showSender,
     this.retrying = false,
+    this.queued = false,
     this.onLongPress,
     this.onDetails,
     this.onReact,
@@ -2007,6 +2020,9 @@ class _Bubble extends StatelessWidget {
   /// The moderators' ban on the sender, shown as a label (advisory).
   final SentinelBan? flagged;
   final bool retrying;
+
+  /// Whether it waits for those before it.
+  final bool queued;
   final VoidCallback? onLongPress;
 
   /// Shows how far your own message got.
@@ -2049,6 +2065,7 @@ class _Bubble extends StatelessWidget {
       ?signedBy,
       if (!mine) ?_arrivedVia(context.l10n, message.pathLength),
       if (mine && retrying) context.l10n.tryNumber(message.attempts),
+      if (mine && queued) context.l10n.msndWaitsTurn,
       if (message.status == MessageStatus.failed ||
           message.status == MessageStatus.held)
         context.l10n.holdForDetails,
@@ -2163,7 +2180,7 @@ class _Bubble extends StatelessWidget {
                             ),
                             if (mine) ...[
                               const SizedBox(width: 4),
-                              MessageStatusIcon(message.status),
+                              MessageStatusIcon(message.status, queued: queued),
                             ],
                             if (bookmarked) ...[
                               const SizedBox(width: 4),

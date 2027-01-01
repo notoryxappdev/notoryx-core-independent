@@ -4558,5 +4558,20 @@
   "newsRoutes": "Stała trasa dla kontaktu, region dla każdego przekaźnika i lepszy dziennik pakietów",
   "newsWeather": "Więcej poleceń bota i ostrzeżenia pogodowe dla USA, jeśli je włączysz",
   "gshrTrackPausedLost": "Wstrzymano, dopóki to radio znów się nie połączy.",
-  "gshrTrackPausedGps": "Wstrzymano, dopóki GPS w radiu znów się nie włączy."
+  "gshrTrackPausedGps": "Wstrzymano, dopóki GPS w radiu znów się nie włączy.",
+  "msndWaitsTurn": "Czeka na swoją kolej",
+  "msndWaitsTurnDetail": "Wiadomości wychodzą jedna po drugiej, żeby dotarły po kolei, a radio nadążało. Ta wyjdzie sama, gdy poprzednie się zakończą.",
+  "msndHeldDetail": "Zatrzymano ją, czekała zbyt długo albo ten czat zmienił się w radiu, więc nie została wysłana. Wyślij ją teraz, jeśli nadal jest ważna.",
+  "msndSlotsUnread": "{count, plural, one{Radio nie odpowiedziało o {count} kanale.} few{Radio nie odpowiedziało o {count} kanałach.} many{Radio nie odpowiedziało o {count} kanałach.} other{Radio nie odpowiedziało o {count} kanału.}} Nic nie przepadło. To, co było tu zapisane, zostaje, a aplikacja zapyta ponownie.",
+  "msndForgetRoutes": "Zapomnij wszystkie trasy",
+  "msndForgetRoutesTitle": "Zapomnieć trasy do wszystkich kontaktów?",
+  "msndForgetRoutesBody": "Przydatne, gdy radio zmieniło miejsce. Następna wiadomość do każdego kontaktu przejdzie przez całą sieć i znajdzie nową trasę.",
+  "msndForgetKeptToo": "Zapomnij też trasy, które chcesz zachować ({count})",
+  "msndForget": "Zapomnij",
+  "msndRoutesForgotten": "{count, plural, =0{Nie było tras do zapomnienia} one{Zapomniano {count} trasę} few{Zapomniano {count} trasy} many{Zapomniano {count} tras} other{Zapomniano {count} trasy}}",
+  "msndRoutesStopped": "Radio przestało odpowiadać. Zapomniane dotąd trasy: {count}.",
+  "msndReadContacts": "Odczytaj kontakty z radia ponownie",
+  "msndContactsRead": "Kontakty odczytane z radia: {count}",
+  "msndContactsNotRead": "Radio nie przesłało kontaktów. Nic nie zmieniono.",
+  "msndNoInternet": "Teraz nie ma internetu. Połączy się samo, gdy wróci."
 }

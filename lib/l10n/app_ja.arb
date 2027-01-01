@@ -4558,5 +4558,20 @@
   "newsRoutes": "連絡先ごとの固定ルート、リピーターごとの地域、使いやすくなったパケットログ",
   "newsWeather": "ボットコマンドの追加と、オンにすると届く米国の気象警報",
   "gshrTrackPausedLost": "この無線機が再びつながるまで一時停止中です。",
-  "gshrTrackPausedGps": "無線機のGPSが再びオンになるまで一時停止中です。"
+  "gshrTrackPausedGps": "無線機のGPSが再びオンになるまで一時停止中です。",
+  "msndWaitsTurn": "順番を待っています",
+  "msndWaitsTurnDetail": "メッセージは1件ずつ送られます。順番どおりに届き、無線機も追いつけます。このメッセージは、前のものが終わると自動で送られます。",
+  "msndHeldDetail": "自分で止めたか、待ち時間が長すぎたか、無線機でこのチャットが変わったため、送信されませんでした。まだ必要なら今送ってください。",
+  "msndSlotsUnread": "{count, plural, other{無線機から{count}件のチャンネルについて返事がありませんでした。}}何も失われていません。ここに保存した内容はそのまま残り、アプリがもう一度確認します。",
+  "msndForgetRoutes": "すべての経路を忘れる",
+  "msndForgetRoutesTitle": "すべての連絡先への経路を忘れますか？",
+  "msndForgetRoutesBody": "無線機の場所を変えた後に役立ちます。各連絡先への次のメッセージはメッシュ全体に送られ、新しい経路を見つけます。",
+  "msndForgetKeptToo": "固定した経路も忘れる（{count}件）",
+  "msndForget": "忘れる",
+  "msndRoutesForgotten": "{count, plural, =0{忘れる経路はありませんでした} other{{count}件の経路を忘れました}}",
+  "msndRoutesStopped": "無線機が応答しなくなりました。これまでに忘れた経路: {count}件。",
+  "msndReadContacts": "無線機から連絡先をもう一度読み込む",
+  "msndContactsRead": "無線機から読み込んだ連絡先: {count}件",
+  "msndContactsNotRead": "無線機が連絡先を送りませんでした。何も変わっていません。",
+  "msndNoInternet": "今はインターネットがありません。つながると自動で接続します。"
 }

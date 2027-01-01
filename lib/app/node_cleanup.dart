@@ -324,8 +324,11 @@ class NodeCleaner {
 
     final zones = ZoneSettings.decode(await _store.setting(ZoneSettings.key));
     final kept = {
-      // The second holds what the app worked out by itself.
-      ...await _store.inUse(quiet.keys, except: [_prefix, hopNamesSetting]),
+      // The others hold what the app worked out by itself.
+      ...await _store.inUse(
+        quiet.keys,
+        except: [_prefix, hopNamesSetting, AnswerTimes.settings],
+      ),
       if (zones.enabled)
         for (final person in watchedPeople(zones, contacts)) person.key,
     };

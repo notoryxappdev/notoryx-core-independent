@@ -83,7 +83,7 @@ class ChannelCleanupTile extends ConsumerWidget {
           builder: (dialog) => SimpleDialog(
             title: Text(context.l10n.keepChannelMessages),
             children: [
-              for (final d in const [0, 7, 30, 90])
+              for (final d in const [0, 7, 30, 90, 365])
                 SimpleDialogOption(
                   onPressed: () => Navigator.of(dialog).pop(d),
                   child: Text(_label(context.l10n, d)),

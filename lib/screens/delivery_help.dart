@@ -38,6 +38,7 @@ Future<void> showDeliveryHelp(
   WidgetRef ref,
   Message message, {
   required bool retrying,
+  bool queued = false,
   required VoidCallback onSend,
   Contact? contact,
 }) async {
@@ -90,6 +91,7 @@ Future<void> showDeliveryHelp(
         message,
         l10n: l10n,
         retrying: retrying,
+        queued: queued,
         contact: contact,
         mostTries: mostTries,
       ),

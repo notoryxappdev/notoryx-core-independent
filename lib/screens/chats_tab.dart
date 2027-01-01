@@ -29,6 +29,7 @@ import 'manage_actions.dart';
 import 'message_status_icon.dart';
 import 'node_avatar.dart';
 import 'scheduled_screen.dart';
+import 'unread_slots_note.dart';
 import 'unsent_strip.dart';
 
 /// Opens the chat [thread].
@@ -140,7 +141,8 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
     final everything = _everything = watchInbox(ref, l10n, key);
     final mismatches =
         ref.watch(channelMismatchesProvider(widget.radioKey)).value ?? const [];
-    if (everything.isEmpty && mismatches.isEmpty) {
+    final unread = ref.watch(unreadSlotsProvider).value ?? const <int>{};
+    if (everything.isEmpty && mismatches.isEmpty && unread.isEmpty) {
       return CentredNote(l10n.noChatsYet);
     }
     ref.listen(chatOrderProvider(key), (_, _) => _moved = null);
@@ -168,6 +170,7 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
     if (oldestUnread != null && !canDrag) _goToOldestUnread();
     final notes = [
       ChannelMismatchBanner(radioKey: widget.radioKey),
+      const UnreadSlotsNote(),
       const ScheduledStrip(),
       UnsentStrip(radioKey: widget.radioKey, onOpen: _openByThread),
       if (shown.isEmpty)
@@ -404,11 +407,10 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
     if (sure != true || !mounted) return;
     final store = ref.read(storeProvider);
     if (ref.read(connectionProvider) case Connected(:final sync)) {
-      for (final id in await store.messagesIn(
-        widget.radioKey,
-        e.thread,
-        sync.retrying,
-      )) {
+      for (final id in await store.messagesIn(widget.radioKey, e.thread, {
+        ...sync.queued,
+        ...sync.retrying,
+      })) {
         await sync.stopTrying(id);
       }
     }
@@ -800,7 +802,7 @@ class _ChatRow extends StatelessWidget {
                                 padding: const EdgeInsetsDirectional.only(
                                   end: 4,
                                 ),
-                                child: MessageStatusIcon(message.status),
+                                child: _HowFar(message),
                               ),
                             ),
                           TextSpan(text: said),
@@ -927,6 +929,21 @@ class CentredNote extends StatelessWidget {
         textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.bodyLarge,
       ),
+    ),
+  );
+}
+
+/// How far the newest message of a chat has got, when you wrote it.
+class _HowFar extends ConsumerWidget {
+  const _HowFar(this.message);
+
+  final Message message;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => MessageStatusIcon(
+    message.status,
+    queued: ref.watch(
+      queuedProvider.select((q) => q.value?.contains(message.id) ?? false),
     ),
   );
 }
