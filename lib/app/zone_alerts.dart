@@ -199,12 +199,12 @@ class ZoneSettings {
   final String? routeId;
 
   /// Whether anything is watched as the trail.
-  bool get hasTrail => trackId != null || routeId != null;
+  bool get hasTrail => trailMark != null;
 
   /// What tells this trail from another one.
   String? get trailMark => trackId != null
       ? 'track:$trackId'
-      : routeId != null
+      : routeId != null && !routeGone
       ? 'route:$routeId'
       : null;
 
@@ -332,8 +332,8 @@ class ZoneSettingsNotifier extends AsyncNotifier<ZoneSettings> {
   static ZoneSettings _withRoute(ZoneSettings s, List<PlaceRoute> routes) {
     final route = routes.where((r) => r.id == s.routeId).firstOrNull;
     return route == null
-        ? s.copyWith(routeId: () => null, trail: const [], routeGone: true)
-        : s.copyWith(trail: _line(route));
+        ? s.copyWith(trail: const [], routeGone: true)
+        : s.copyWith(trail: _line(route), routeGone: false);
   }
 
   static List<({double lat, double lon})> _line(PlaceRoute route) => [
@@ -347,7 +347,7 @@ class ZoneSettingsNotifier extends AsyncNotifier<ZoneSettings> {
     final all = await ref.read(placesEditorProvider).all();
     if (!ref.mounted || state.value?.routeId != now!.routeId) return;
     final next = _withRoute(state.value!, all.routes);
-    if (next.routeGone) await _set(next);
+    if (next.routeGone != state.value!.routeGone) await _set(next);
   }
 
   Future<List<({double lat, double lon})>> _points(int id) async => [

@@ -34,11 +34,13 @@ void main() {
     Widget Function(ConnectedApp app)? home,
     Future<void> Function(ConnectedApp app)? before,
     List<List<int>> extra = const [],
+    int policy = 0,
   }) => ConnectedApp.open(
     tester,
     home: home ?? (app) => Scaffold(body: MapTab(radioKey: app.radioKey)),
     prepare: (radio) {
       radio
+        ..locationPolicy = policy
         ..latitude = 35.20
         ..longitude = -80.80
         ..contacts.addAll([
@@ -222,6 +224,48 @@ void main() {
       await app.close();
     });
 
+    testWidgets('the pin stays when the next call has no position', (
+      tester,
+    ) async {
+      final app = await open(
+        tester,
+        before: (app) async {
+          await heard(app, 'Sam: SOS 35.17000,-80.82000');
+          await heard(app, 'Sam: SOS Position unknown.');
+        },
+      );
+      await app.tap(find.bySemanticsLabel('Call for help from Sam'));
+      expect(find.text('SOS Position unknown.'), findsOneWidget);
+      expect(find.text('35.17000, -80.82000'), findsOneWidget);
+      expect(find.textContaining('last position '), findsOneWidget);
+      await app.close();
+    });
+
+    testWidgets('a hidden guess is counted and found', (tester) async {
+      final app = await open(
+        tester,
+        before: (app) async {
+          final now = DateTime.now().millisecondsSinceEpoch;
+          await app.store.saveSetting('map.view.guesses', '1');
+          await app.store.saveSetting('map.filter', '{"people":false}');
+          await app.store.saveSetting(
+            'map.nearest_hops:${app.radioKey}',
+            '{"${'09' * 32}":{"02":$now}}',
+          );
+        },
+      );
+      expect(find.text('Shown: 1 · Hidden: 2 · Repeaters: 1'), findsOneWidget);
+      await app.tap(find.byKey(const Key('map-search')));
+      expect(find.text('Person · Hidden by a filter · Guess'), findsOneWidget);
+      await app.tap(find.text('Kim'));
+      expect(find.text('Hidden by a filter'), findsOneWidget);
+      expect(find.textContaining('Guess ~35.2'), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await app.settle();
+      expect(find.bySemanticsLabel('Kim, Guess'), findsOneWidget);
+      await app.close();
+    });
+
     testWidgets('the list on its own page has the same filter', (tester) async {
       final app = await open(
         tester,
@@ -334,6 +378,20 @@ void main() {
       await app.close();
     });
 
+    testWidgets('warns whenever the position could be shared', (tester) async {
+      for (final policy in [0, 1, 2]) {
+        final app = await open(tester, policy: policy);
+        await hold(tester, app);
+        await app.tap(find.byKey(const Key('map-place-radio')));
+        expect(
+          find.textContaining('Your radio shares its position'),
+          policy == 0 ? findsNothing : findsOneWidget,
+          reason: '$policy',
+        );
+        await app.close();
+      }
+    });
+
     testWidgets('sets nothing with the radio away', (tester) async {
       final app = await open(tester);
       await app.setConnected(false);
@@ -413,6 +471,29 @@ void main() {
       );
       expect(find.textContaining('Ridge camp'), findsOneWidget);
       expect(find.textContaining('|poi'), findsNothing);
+      await app.close();
+    });
+
+    testWidgets('a chat shows all of one that holds a call for help', (
+      tester,
+    ) async {
+      final app = await open(
+        tester,
+        home: (_) => ConversationScreen(
+          thread: Threads.channel(1),
+          title: '#trail',
+          isChannel: true,
+        ),
+        before: (app) async {
+          await heard(app, 'Sam: m:46.5,8.25|Camp|SOS broken leg');
+          await heard(app, 'Kim: m:46.5,8.25|Kim|t SOS lost');
+        },
+      );
+      expect(
+        find.textContaining('SOS broken leg', findRichText: true),
+        findsWidgets,
+      );
+      expect(find.textContaining('SOS lost', findRichText: true), findsWidgets);
       await app.close();
     });
 

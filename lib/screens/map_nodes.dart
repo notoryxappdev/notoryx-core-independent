@@ -22,7 +22,14 @@ typedef MapNodes = ({
   List<NodeSummary> shown,
   List<NodeSummary> hidden,
   List<GuessedNode> guesses,
+  List<GuessedNode> hiddenGuesses,
 });
+
+/// How many of them there are, guesses included.
+extension MapNodeCounts on MapNodes {
+  int get shownCount => shown.length + guesses.length;
+  int get hiddenCount => hidden.length + hiddenGuesses.length;
+}
 
 /// A node without a position, and a guess where it is. The node itself
 /// stays without one.
@@ -42,7 +49,7 @@ MapNodes watchMapNodes(WidgetRef ref, String radioKey) {
       g.node.publicKey: g,
   };
   final shown = <NodeSummary>[], hidden = <NodeSummary>[];
-  final guesses = <GuessedNode>[];
+  final guesses = <GuessedNode>[], hiddenGuesses = <GuessedNode>[];
   void sort(NodeSummary n) {
     final fits =
         (!favouritesOnly || n.favourite) &&
@@ -60,8 +67,8 @@ MapNodes watchMapNodes(WidgetRef ref, String radioKey) {
     if (lat != null && lon != null && realPlace(LatLng(lat, lon))) {
       (drawn ? shown : hidden).add(n);
     } else if (guessed[n.publicKey.toLowerCase()] case final guess?
-        when drawn && lat == null) {
-      guesses.add((node: n, guess: guess));
+        when lat == null) {
+      (drawn ? guesses : hiddenGuesses).add((node: n, guess: guess));
     }
   }
 
@@ -71,7 +78,12 @@ MapNodes watchMapNodes(WidgetRef ref, String radioKey) {
   for (final d in ref.watch(discoveredProvider(radioKey)).value ?? const []) {
     sort(nodeFromDiscovered(d));
   }
-  return (shown: shown, hidden: hidden, guesses: guesses);
+  return (
+    shown: shown,
+    hidden: hidden,
+    guesses: guesses,
+    hiddenGuesses: hiddenGuesses,
+  );
 }
 
 /// The short IDs that more than one repeater or room has, by the key of each
@@ -116,20 +128,19 @@ class MapNodeCount extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final repeaters = nodes.shown.where((n) => n.type == NodeType.repeater);
+    final repeaters = [
+      ...nodes.shown,
+      for (final g in nodes.guesses) g.node,
+    ].where((n) => n.type == NodeType.repeater);
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 8,
       children: [
         Text(
-          l10n.gmapCount(
-            nodes.shown.length,
-            nodes.hidden.length,
-            repeaters.length,
-          ),
+          l10n.gmapCount(nodes.shownCount, nodes.hiddenCount, repeaters.length),
           key: const Key('map-node-count'),
         ),
-        if (nodes.hidden.isNotEmpty)
+        if (nodes.hiddenCount > 0)
           TextButton(
             key: const Key('map-show-all'),
             onPressed: () => showEveryNode(ref),

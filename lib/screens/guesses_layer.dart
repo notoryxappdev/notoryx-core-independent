@@ -93,10 +93,12 @@ class GuessesLayer extends StatelessWidget {
 Future<void> showGuessedNode(
   BuildContext context,
   WidgetRef ref,
-  GuessedNode guessed,
-) => showNodeDetails(
+  GuessedNode guessed, {
+  String? note,
+}) => showNodeDetails(
   context,
   ref,
   guessed.node,
+  note: note,
   guessed: guessText(context.l10n, guessed.guess),
 );

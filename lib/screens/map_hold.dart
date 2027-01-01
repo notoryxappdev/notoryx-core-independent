@@ -256,7 +256,8 @@ Future<void> setRadioPosition(
             Text(l10n.gmapSetRadioAsk(old, writePosition(at, format))),
             const SizedBox(height: 12),
             Text(
-              self.advertLocationPolicy == 1
+              // Anything but 0 can put it in adverts.
+              self.advertLocationPolicy != 0
                   ? l10n.gmapSetRadioSharing
                   : l10n.gmapSetRadioNotSharing,
             ),

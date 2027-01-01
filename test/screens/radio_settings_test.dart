@@ -56,7 +56,11 @@ void main() {
     }
   }
 
-  Future<void> openSettings(WidgetTester tester, {int? versionCode}) async {
+  Future<void> openSettings(
+    WidgetTester tester, {
+    int? versionCode,
+    int locationPolicy = 0,
+  }) async {
     db = MeshDatabase.inMemory();
     await tester.pumpWidget(
       ProviderScope(
@@ -65,7 +69,7 @@ void main() {
           radioConnectorProvider.overrideWithValue(
             _Connector(() {
               final link = FakeRadioLink();
-              radio = ScriptedRadio(link);
+              radio = ScriptedRadio(link)..locationPolicy = locationPolicy;
               if (versionCode != null) radio.versionCode = versionCode;
               return link;
             }),
@@ -257,6 +261,21 @@ void main() {
     await settle(tester);
     expect(radio.latitude, 35.25);
     expect(find.text('35.25000, -80.50000'), findsOneWidget);
+    await cleanUp(tester);
+  });
+
+  testWidgets('a position shared in a way not known here shows as on', (
+    tester,
+  ) async {
+    await openSettings(tester, locationPolicy: 2);
+    final tile = find.widgetWithText(
+      SwitchListTile,
+      'Share position in adverts',
+    );
+    expect(tester.widget<SwitchListTile>(tile).value, isTrue);
+    await tester.tap(tile);
+    await settle(tester);
+    expect(radio.locationPolicy, 0);
     await cleanUp(tester);
   });
 

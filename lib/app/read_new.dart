@@ -71,7 +71,10 @@ final _sos = RegExp(r'\bSOS\b', caseSensitive: false);
 /// What was [written] as it is said: links and positions by what they are, names without
 /// their brackets, and SOS as its letters.
 String spokenBody(String written, AppLocalizations l10n) {
-  if (parsePlacePost(written) case final place?) {
+  final help = helpInPlace(written);
+  if (help != null) {
+    written = help;
+  } else if (parsePlacePost(written) case final place?) {
     return place.label.isEmpty || place.tracked
         ? l10n.clangSaidPosition
         : l10n.gmapSaidPlace(spokenBody(place.label, l10n));

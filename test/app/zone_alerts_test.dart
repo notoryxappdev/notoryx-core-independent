@@ -149,10 +149,24 @@ void main() {
     await editor.removeRoute(route.id);
     await pumpEventQueue(times: 200);
     s = container.read(zoneSettingsProvider).value!;
-    expect((s.routeId, s.routeGone), (null, true));
+    expect((s.trailMark, s.hasTrail, s.routeGone), (null, false, true));
     expect(s.trail, isEmpty);
     final saved = await MeshStore(db).setting(ZoneSettings.key);
     expect(ZoneSettings.decode(saved).routeGone, isTrue);
+
+    // An undo brings it back, also after a restart in between.
+    container.invalidate(zoneSettingsProvider);
+    s = await container.read(zoneSettingsProvider.future);
+    expect(s.routeGone, isTrue);
+    await editor.restoreRoute(route, 0);
+    await pumpEventQueue(times: 200);
+    s = container.read(zoneSettingsProvider).value!;
+    expect((s.trailMark, s.routeGone), ('route:${route.id}', false));
+    expect(s.trail, hasLength(2));
+    final back = ZoneSettings.decode(
+      await MeshStore(db).setting(ZoneSettings.key),
+    );
+    expect(back.routeGone, isFalse);
   });
 
   test('who is watched', () {

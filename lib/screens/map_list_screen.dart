@@ -114,7 +114,9 @@ class _MapListScreenState extends ConsumerState<MapListScreen> {
                   : me != null
                   ? l10n.mapdlListFromPhone
                   : l10n.mapdlListByName,
-              below: sorted.hidden.isEmpty ? null : MapNodeCount(nodes: sorted),
+              below: sorted.hiddenCount == 0
+                  ? null
+                  : MapNodeCount(nodes: sorted),
             );
           }
           if (i > sure && i <= nodeRows) {
