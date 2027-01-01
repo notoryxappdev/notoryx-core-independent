@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/cover_mode.dart';
 import 'package:notoryx_core/app/repeater_command_line.dart';
 import 'package:notoryx_core/app/repeater_logins.dart';
+import 'package:notoryx_core/app/repeater_report.dart';
 import 'package:notoryx_core/app/safety.dart';
 import 'package:notoryx_core/app/server_history.dart';
 import 'package:notoryx_core/app/status_check.dart';
@@ -176,6 +177,41 @@ void main() {
     expect(asked(app), statusTries);
     expect(key('uipg-progress'), findsNothing);
     expect(key('uipg-trouble'), findsOneWidget);
+    await app.close();
+  });
+
+  testWidgets('a repeating check asks a silent repeater once a round', (
+    tester,
+  ) async {
+    final app = await open(
+      tester,
+      overrides: [
+        reportRepeatEveryProvider.overrideWithValue(
+          const Duration(seconds: 30),
+        ),
+      ],
+    );
+    app.radio.servers.remove(0x42);
+    await app.tap(key('rcard-repeat'));
+    Future<void> seconds(int count) async {
+      for (var i = 0; i < count; i++) {
+        await tester.pump(const Duration(seconds: 1));
+        await app.settle(1);
+      }
+    }
+
+    for (var round = 1; round <= 2; round++) {
+      // Long enough for the round to begin and for three tries.
+      await seconds(round == 1 ? 40 : 28);
+      expect(asked(app), round);
+      expect(key('uipg-progress'), findsNothing);
+      expect(key('uipg-trouble'), findsOneWidget);
+    }
+    // The button still tries as often as before.
+    await app.tap(key('rcard-repeat'));
+    await app.tap(find.text('Get status'));
+    await seconds(10);
+    expect(asked(app), 2 + statusTries);
     await app.close();
   });
 

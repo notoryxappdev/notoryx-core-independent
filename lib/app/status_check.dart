@@ -14,7 +14,8 @@ import 'repeater_report.dart' show noteRepeaterChecked;
 import 'safety.dart' show safetyClockProvider;
 import 'server_history.dart';
 
-/// How many times one check asks before giving up.
+/// How many times a check asks before giving up when a person is waiting for
+/// it. One that repeats by itself asks once each round, to save airtime.
 const statusTries = 3;
 
 /// Why a status check brought nothing.
@@ -22,8 +23,9 @@ enum StatusTrouble { notConnected, notSent, noAnswer }
 
 /// One question for the status that is under way.
 typedef StatusTry = ({
-  /// Which try this is, from 1.
+  /// Which try this is, from 1, and how many there are at most.
   int number,
+  int of,
 
   /// Whether it went out by flood. Null until the radio has sent it.
   bool? flooded,
@@ -85,9 +87,9 @@ class StatusCheck extends Notifier<StatusCheckState> {
     await check();
   }
 
-  /// Asks for the status, up to [statusTries] times while no answer comes.
+  /// Asks for the status, up to [tries] times while no answer comes.
   /// Does nothing while a check is under way.
-  Future<void> check() async {
+  Future<void> check({int tries = statusTries}) async {
     if (state.busy) return;
     _asked = true;
     final connection = ref.read(connectionProvider);
@@ -100,7 +102,7 @@ class StatusCheck extends Notifier<StatusCheckState> {
     final server = PublicKey.fromHex(publicKey);
     ServerStatus? status;
     try {
-      for (var n = 1; n <= statusTries && status == null; n++) {
+      for (var n = 1; n <= tries && status == null; n++) {
         // Asking again is the app's own doing, so that keeps still for what
         // matters more, and ends with the page or the connection.
         if (n > 1) {
@@ -108,12 +110,14 @@ class StatusCheck extends Notifier<StatusCheckState> {
           if (await autoSendHold(ref) != null || !ref.mounted) break;
           if (!identical(ref.read(connectionProvider), connection)) break;
         }
-        _show(trying: (number: n, flooded: null, wait: null));
+        _show(trying: (number: n, of: tries, flooded: null, wait: null));
         status = await connection.sync.requestStatus(
           server,
           onSent: (sent, wait) {
             if (!ref.mounted) return;
-            _show(trying: (number: n, flooded: sent.flooded, wait: wait));
+            _show(
+              trying: (number: n, of: tries, flooded: sent.flooded, wait: wait),
+            );
           },
         );
       }

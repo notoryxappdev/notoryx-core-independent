@@ -178,8 +178,9 @@ class _ServerScreenState extends ConsumerState<ServerScreen>
     // How it is getting on shows on the page, so the spinner can go.
   }
 
-  Future<void> _checkStatus() =>
-      ref.read(statusCheckProvider(widget.node.publicKey).notifier).check();
+  Future<void> _checkStatus({int tries = statusTries}) => ref
+      .read(statusCheckProvider(widget.node.publicKey).notifier)
+      .check(tries: tries);
 
   void _push(Widget page) =>
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
@@ -285,7 +286,8 @@ class _ServerScreenState extends ConsumerState<ServerScreen>
         nodeKey: widget.node.publicKey,
         name: widget.node.name,
         version: checks,
-        onCheck: _checkStatus,
+        // Goes on by itself, so a silent repeater is asked once a round.
+        onCheck: () => _checkStatus(tries: 1),
       ),
       BatteryWatchCard(
         radioKey: radioKey,

@@ -210,7 +210,7 @@ class _Progress extends ConsumerWidget {
     final text = [
       if (trying.flooded case final flooded?)
         flooded ? l10n.rloginRouteFlood : routeText(route, l10n),
-      l10n.rloginAttempt(trying.number, statusTries),
+      if (trying.of > 1) l10n.rloginAttempt(trying.number, trying.of),
       if (wait != null)
         l10n.uipgWaitUpTo(spanText((wait.inMilliseconds / 1000).ceil())),
     ].join(' · ');
