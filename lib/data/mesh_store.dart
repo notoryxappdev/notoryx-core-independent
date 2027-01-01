@@ -179,6 +179,22 @@ class MeshStore {
       .into(_db.contacts)
       .insert(_contactRow(radioKey, contact), mode: InsertMode.insertOrReplace);
 
+  /// Notes that the radio has no route to [key] any more. Touches nothing,
+  /// and wakes nobody, when that is what the contact says already.
+  Future<void> forgetRoute(String radioKey, PublicKey key) =>
+      (_db.update(_db.contacts)..where(
+            (c) =>
+                c.radioKey.equals(radioKey) &
+                c.publicKey.equals(key.hex) &
+                c.outPathLength.equals(pathUnknown).not(),
+          ))
+          .write(
+            ContactsCompanion(
+              outPathLength: const Value(pathUnknown),
+              outPath: Value(Uint8List(0)),
+            ),
+          );
+
   Future<void> removeContact(String radioKey, PublicKey key) =>
       (_db.delete(_db.contacts)..where(
             (c) => c.radioKey.equals(radioKey) & c.publicKey.equals(key.hex),
@@ -442,14 +458,30 @@ SELECT k FROM asked WHERE short IN (
         final signer = frame.signerPrefix;
         final author = signer == null ? null : toHex(signer);
         // Room posts from different members can share a time and text.
-        identity = 'd:$prefix:${author ?? ''}:${frame.timestamp}:${frame.text}';
+        final thread = Threads.direct(contact?.publicKey ?? prefix);
+        String as(String text) =>
+            'd:$prefix:${author ?? ''}:${frame.timestamp}:$text';
+        var said = frame.text;
+        if (frame.type == TextType.cliData) {
+          // A repeater spells out a password when it takes or tells it.
+          said = (await _secretsIn(radioKey, thread)).received(frame.text);
+          // The same answer once more, after its question was settled.
+          if (said == frame.text &&
+              await _alreadyHad(
+                radioKey,
+                _dedupeKey(radioKey, as(maskedAnswer(frame.text))),
+              )) {
+            return null;
+          }
+        }
+        // Nor may what it is known by hold the password.
+        identity = as(said);
         row = _incoming(
           radioKey,
           kind: MessageKind.direct,
-          thread: Threads.direct(contact?.publicKey ?? prefix),
-          // A repeater spells out a new password when it takes it.
+          thread: thread,
           body: frame.type == TextType.cliData
-              ? withoutSecret(frame.text)
+              ? said
               : smazUnwrap(frame.text) ?? frame.text,
           sentAt: frame.timestamp,
           pathLength: frame.pathLength,
@@ -486,6 +518,95 @@ SELECT k FROM asked WHERE short IN (
       await setHiddenBy({stored.id: reason});
       return stored.copyWith(hiddenBy: Value(reason));
     });
+  }
+
+  /// What was asked lately at the command line in [thread].
+  Future<SecretAnswers> _secretsIn(String radioKey, String thread) async {
+    final lines =
+        await (_db.select(_db.messages)
+              ..where(
+                (m) =>
+                    m.radioKey.equals(radioKey) &
+                    m.thread.equals(thread) &
+                    m.textType.equals(TextType.cliData.value),
+              )
+              ..orderBy([(m) => OrderingTerm.desc(m.id)])
+              ..limit(60))
+            .get();
+    final secrets = SecretAnswers();
+    for (final m in lines.reversed) {
+      m.outgoing ? secrets.sent(m.body) : secrets.received(m.body);
+    }
+    return secrets;
+  }
+
+  static const _secretsMasked = 'secrets_masked';
+
+  /// Puts dots over the passwords and keys that earlier versions kept in
+  /// console lines. Done once, a few lines at a time, so that nothing else
+  /// waits long; when it is cut short it starts over the next time. [again]
+  /// does it even if it was done before.
+  Future<void> maskStoredSecrets({bool again = false, int step = 200}) async {
+    if (!again && await setting(_secretsMasked) != null) return;
+    final chats = <(String, String), SecretAnswers>{};
+    var after = 0;
+    while (true) {
+      final lines =
+          await (_db.select(_db.messages)
+                ..where(
+                  (m) =>
+                      m.textType.equals(TextType.cliData.value) &
+                      m.id.isBiggerThanValue(after),
+                )
+                ..orderBy([(m) => OrderingTerm.asc(m.id)])
+                ..limit(step))
+              .get();
+      if (lines.isEmpty) break;
+      after = lines.last.id;
+      final changed = <(Message, String)>[];
+      for (final m in lines) {
+        final secrets = chats.putIfAbsent((
+          m.radioKey,
+          m.thread,
+        ), SecretAnswers.new);
+        final String body;
+        if (m.outgoing) {
+          body = withoutSecret(m.body);
+          secrets.sent(body);
+        } else {
+          body = secrets.received(m.body);
+        }
+        if (body != m.body) changed.add((m, body));
+      }
+      if (changed.isEmpty) continue;
+      await _db.transaction(() async {
+        for (final (m, body) in changed) {
+          await _maskLine(m, body);
+        }
+      });
+    }
+    await saveSetting(_secretsMasked, '1');
+  }
+
+  Future<void> _maskLine(Message m, String body) async {
+    // The mark a repeat is known by ends in what was said.
+    final was = m.dedupeKey;
+    final mark = was != null && was.endsWith(m.body)
+        ? was.substring(0, was.length - m.body.length) + body
+        : was;
+    if (mark != was) {
+      final twin = await (_db.select(
+        _db.messages,
+      )..where((o) => o.dedupeKey.equals(mark!))).getSingleOrNull();
+      if (twin != null) {
+        // The same line, already stored without it.
+        await (_db.delete(_db.messages)..where((o) => o.id.equals(m.id))).go();
+        return;
+      }
+    }
+    await (_db.update(_db.messages)..where((o) => o.id.equals(m.id))).write(
+      MessagesCompanion(body: Value(body), dedupeKey: Value(mark)),
+    );
   }
 
   /// Names the radio too: two radios can both hand over the same post, and
@@ -720,6 +841,10 @@ SELECT k FROM asked WHERE short IN (
         if (id != null) added++;
       }
     });
+    // They come with whatever was typed there.
+    if (messages.any((m) => m.textType == TextType.cliData.value)) {
+      await maskStoredSecrets(again: true);
+    }
     return (added: added, skippedRadios: skipped.length);
   }
 

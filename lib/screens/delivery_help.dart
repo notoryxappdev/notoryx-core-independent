@@ -136,10 +136,12 @@ Future<void> showDeliveryHelp(
   if (reset && !await confirmFlood(context, contact!.name)) return;
   final state = ref.read(connectionProvider);
   if (state is! Connected) return;
+  final store = ref.read(storeProvider);
   String said;
   try {
     if (reset) {
       await state.sync.resetRoute(PublicKey.fromHex(contact!.publicKey));
+      await releaseKeptRoute(store, state.radio.key, contact.publicKey);
     } else {
       await state.sync.sendAdvert(flood: true);
     }

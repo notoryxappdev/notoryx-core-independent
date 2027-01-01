@@ -38,7 +38,6 @@ const ruokHelpBaseId = 0x7FFF0200;
 enum RuokReply { ok, help, other }
 
 const _okStarts = {'ok', 'okay', 'yes', 'fine', 'safe'};
-const _helpWords = {'help', 'sos', 'no', 'injured', 'emergency'};
 const _urgentWords = {'sos', 'injured', 'emergency'};
 const _notWords = {'no', 'not', 'dont', "don't", 'without'};
 
@@ -76,7 +75,7 @@ RuokReply classifyRuokReply(String text) {
       lower.startsWith('👍') ||
       (words.isNotEmpty && _okStarts.contains(words.first));
   if (startsOk) return callsForHelp() ? RuokReply.help : RuokReply.ok;
-  if (words.any(_helpWords.contains)) return RuokReply.help;
+  if (words.any(helpWords.contains)) return RuokReply.help;
   return RuokReply.other;
 }
 

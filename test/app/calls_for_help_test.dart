@@ -6,7 +6,7 @@ import 'package:notoryx_core/app/bots.dart' show isSafetyTraffic;
 import 'package:notoryx_core/app/calls_for_help.dart';
 import 'package:notoryx_core/app/collected.dart';
 import 'package:notoryx_core/app/message_filters.dart';
-import 'package:notoryx_core/app/safety.dart' show answersSos;
+import 'package:notoryx_core/app/safety.dart';
 import 'package:notoryx_core/app/sos_relay.dart';
 import 'package:notoryx_core/app/trip_ruok.dart';
 import 'package:notoryx_core/data/data.dart';
@@ -29,6 +29,48 @@ Message _post(String body, {int id = 1, int sentAt = 1700000000}) => Message(
 );
 
 void main() {
+  test('a bare answer for help is safety text and raises no alarm', () {
+    for (final said in [
+      'HELP',
+      'help!',
+      ' Help. ',
+      'HELP HELP',
+      'no',
+      'Injured',
+      '@[Sam] HELP',
+    ]) {
+      expect(isSafetyText(said), isTrue, reason: said);
+      expect(classifyRuokReply(said), RuokReply.help, reason: said);
+      expect(raisesSosAlarm(said), isFalse, reason: said);
+      expect(isCallForHelp(said), isFalse, reason: said);
+      expect(neverHidden(said), isFalse, reason: said);
+    }
+    for (final said in [
+      'OK',
+      'no help',
+      'know',
+      'help me carry this',
+      'no thanks',
+      '',
+    ]) {
+      expect(isSafetyText(said), isFalse, reason: said);
+    }
+  });
+
+  test('all the app says for safety is known by its words when sent again', () {
+    for (final said in [
+      sosText(null),
+      sosText(null, send: 3),
+      safeText(null),
+      for (final kind in CheckInKind.values) checkInText(null, kind: kind),
+      missedText(null),
+      missedText(null, due: DateTime(2026)),
+      ruokQuestion,
+    ]) {
+      expect(isSafetyText(said), isTrue, reason: said);
+    }
+  });
+
   test('reads the severity and the codes, and nothing more', () {
     final m = EmergencyText.parse('MECP/0/M01 P05 broken leg at A10 bridge')!;
     expect(m.severity, EmergencySeverity.mayday);

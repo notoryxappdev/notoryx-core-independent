@@ -281,8 +281,14 @@ final stationClientProvider = Provider<http.Client Function()>(
 /// A page to sign in on, by its address and by what is on it.
 final _login = RegExp('log-?in|sign-?in|auth|sso', caseSensitive: false);
 final _passwordField = RegExp(
-  '<input[^>]*type=["\']?password',
+  '<input[^>]{0,300}type=["\']?password',
   caseSensitive: false,
+);
+
+/// Whether [body] is a page with a password to fill in. Only its start is
+/// looked at, so that a huge odd answer can't keep the phone busy.
+bool _asksPassword(String body) => _passwordField.hasMatch(
+  body.length > 64 * 1024 ? body.substring(0, 64 * 1024) : body,
 );
 
 /// Asks a station, one page at a time.
@@ -320,16 +326,19 @@ final class StationReader {
     final moved = status >= 300 && status < 400;
     if (status == 401 ||
         status == 403 ||
-        (moved && _login.hasMatch(answer.headers['location'] ?? '')) ||
-        _passwordField.hasMatch(body)) {
+        (moved && _login.hasMatch(answer.headers['location'] ?? ''))) {
       throw StationProblem.signIn;
     }
-    if (status != 200) throw StationProblem.notStation;
+    final Object? json;
     try {
-      return jsonDecode(body);
+      json = jsonDecode(body);
     } on FormatException {
-      throw StationProblem.notStation;
+      throw _asksPassword(body)
+          ? StationProblem.signIn
+          : StationProblem.notStation;
     }
+    if (status != 200) throw StationProblem.notStation;
+    return json;
   }
 
   Future<List<StationRepeater>> fleet() async =>

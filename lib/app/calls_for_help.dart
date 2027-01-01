@@ -5,6 +5,7 @@ library;
 import '../radio/protocol/emergency_text.dart';
 import '../radio/protocol/open_check_in.dart';
 import 'bots.dart' show isSafetyTraffic;
+import 'reactions.dart' show parseReply;
 import 'text_folding.dart';
 
 /// SOS as a word of its own, also with dots or spaces between the letters or
@@ -55,7 +56,26 @@ bool neverHidden(String body) =>
     EmergencyText.startsUrgent(body) ||
     _plainWords.hasMatch(foldText(body));
 
+/// The words that say someone needs help when they answer whether they are
+/// OK.
+const helpWords = {'help', 'sos', 'no', 'injured', 'emergency'};
+
+/// One of the [helpWords] and nothing else, said once or several times.
+final _bareHelp = RegExp(
+  '^[^\\p{L}\\p{N}]*(${helpWords.join('|')})'
+  r'(?:[^\p{L}\p{N}]+\1)*[^\p{L}\p{N}]*$',
+  unicode: true,
+);
+
+/// Whether [body] is the bare answer that someone needs help, also as a
+/// reply that names who it answers.
+bool _answersHelp(String body) =>
+    _bareHelp.hasMatch(foldText(parseReply(body.trim())?.text ?? body));
+
 /// Whether [body] belongs to anyone's safety: a call for help, a check-in,
-/// or a question whether someone is OK. Such a text goes out exactly as it
-/// was written, because other phones read it by its words.
-bool isSafetyText(String body) => neverHidden(body) || isSafetyTraffic(body);
+/// a question whether someone is OK, or the bare answer that they aren't.
+/// Such a text goes out exactly as it was written, because other phones read
+/// it by its words, and it floods when its first try fails. It raises no
+/// alarm by this alone.
+bool isSafetyText(String body) =>
+    neverHidden(body) || isSafetyTraffic(body) || _answersHelp(body);
