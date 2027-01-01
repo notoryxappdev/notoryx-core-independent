@@ -4564,5 +4564,11 @@
   "tclkAsking": "正在询问…",
   "tclkAsk": "询问时间",
   "tclkAhead": "快 {time}",
-  "tclkBehind": "慢 {time}"
+  "tclkBehind": "慢 {time}",
+  "uipgLastCheck": "上次检查",
+  "uipgGuest": "访客",
+  "uipgWaitUpTo": "最多等待 {time}",
+  "uipgNeighboursLogin": "登录后可查看它能听到哪些节点。",
+  "uipgSettingsAdmin": "要更改设置，请以管理员身份登录。",
+  "uipgCommandsAdmin": "要使用命令行，请以管理员身份登录。"
 }

@@ -4564,5 +4564,11 @@
   "tclkAsking": "Запит…",
   "tclkAsk": "Запитати час",
   "tclkAhead": "Поспішає на {time}",
-  "tclkBehind": "Відстає на {time}"
+  "tclkBehind": "Відстає на {time}",
+  "uipgLastCheck": "Остання перевірка",
+  "uipgGuest": "Гість",
+  "uipgWaitUpTo": "Очікування до {time}",
+  "uipgNeighboursLogin": "Увійдіть, щоб побачити, які вузли він чує.",
+  "uipgSettingsAdmin": "Увійдіть як адміністратор, щоб змінити налаштування.",
+  "uipgCommandsAdmin": "Увійдіть як адміністратор, щоб користуватися командним рядком."
 }

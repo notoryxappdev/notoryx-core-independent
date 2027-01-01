@@ -7157,5 +7157,12 @@
   "tclkAhead": "Ahead by {time}",
   "@tclkAhead": {"placeholders": {"time": {"type": "String"}}},
   "tclkBehind": "Behind by {time}",
-  "@tclkBehind": {"placeholders": {"time": {"type": "String"}}}
+  "@tclkBehind": {"placeholders": {"time": {"type": "String"}}},
+  "uipgLastCheck": "Last check",
+  "uipgGuest": "Guest",
+  "uipgWaitUpTo": "Waiting up to {time}",
+  "@uipgWaitUpTo": {"placeholders": {"time": {"type": "String"}}},
+  "uipgNeighboursLogin": "Log in to see which nodes it hears.",
+  "uipgSettingsAdmin": "Log in as an admin to change its settings.",
+  "uipgCommandsAdmin": "Log in as an admin to use the command line."
 }

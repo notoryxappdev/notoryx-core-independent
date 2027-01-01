@@ -4564,5 +4564,11 @@
   "tclkAsking": "Lekérdezés…",
   "tclkAsk": "Idő lekérdezése",
   "tclkAhead": "Ennyivel siet: {time}",
-  "tclkBehind": "Ennyivel késik: {time}"
+  "tclkBehind": "Ennyivel késik: {time}",
+  "uipgLastCheck": "Utolsó lekérdezés",
+  "uipgGuest": "Vendég",
+  "uipgWaitUpTo": "Várakozás legfeljebb {time}",
+  "uipgNeighboursLogin": "Jelentkezz be, hogy lásd, mely csomópontokat hallja.",
+  "uipgSettingsAdmin": "Jelentkezz be adminként a beállítások módosításához.",
+  "uipgCommandsAdmin": "Jelentkezz be adminként a parancssor használatához."
 }

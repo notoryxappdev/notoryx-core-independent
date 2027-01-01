@@ -4564,5 +4564,11 @@
   "tclkAsking": "A perguntar…",
   "tclkAsk": "Perguntar a hora",
   "tclkAhead": "Adiantado {time}",
-  "tclkBehind": "Atrasado {time}"
+  "tclkBehind": "Atrasado {time}",
+  "uipgLastCheck": "Última verificação",
+  "uipgGuest": "Convidado",
+  "uipgWaitUpTo": "À espera até {time}",
+  "uipgNeighboursLogin": "Inicie sessão para ver que nós ouve.",
+  "uipgSettingsAdmin": "Inicie sessão como administrador para mudar as definições.",
+  "uipgCommandsAdmin": "Inicie sessão como administrador para usar a linha de comandos."
 }

@@ -4564,5 +4564,11 @@
   "tclkAsking": "Zisťuje sa…",
   "tclkAsk": "Zistiť čas",
   "tclkAhead": "Idú dopredu o {time}",
-  "tclkBehind": "Meškajú o {time}"
+  "tclkBehind": "Meškajú o {time}",
+  "uipgLastCheck": "Posledná kontrola",
+  "uipgGuest": "Hosť",
+  "uipgWaitUpTo": "Čaká najviac {time}",
+  "uipgNeighboursLogin": "Prihláste sa a uvidíte, ktoré uzly počuje.",
+  "uipgSettingsAdmin": "Na zmenu nastavení sa prihláste ako správca.",
+  "uipgCommandsAdmin": "Na použitie príkazového riadka sa prihláste ako správca."
 }

@@ -575,6 +575,7 @@ void main() {
 
     testWidgets('an admin opens the settings form', (tester) async {
       final app = await page(tester);
+      await app.tap(find.byKey(const ValueKey('uipg-settings')));
       await show(tester, app, find.text('Repeater settings'));
       await tester.tap(find.text('Repeater settings'));
       await app.settle(4);
@@ -588,6 +589,7 @@ void main() {
     ) async {
       repeater.answers['ver'] = 'v1.18.0';
       final app = await page(tester);
+      await app.tap(find.byKey(const ValueKey('uipg-commands')));
       final sendButton = find.byTooltip('Send command');
       await show(tester, app, sendButton);
       final box = find.byType(TextField).last;
@@ -607,6 +609,7 @@ void main() {
       tester,
     ) async {
       final app = await page(tester);
+      await app.tap(find.byKey(const ValueKey('uipg-commands')));
       final sendButton = find.byTooltip('Send command');
       await show(tester, app, sendButton);
       final box = find.byType(TextField).last;
@@ -631,6 +634,7 @@ void main() {
       tester,
     ) async {
       final app = await page(tester);
+      await app.tap(find.byKey(const ValueKey('uipg-commands')));
       await show(tester, app, find.text('Path width filter'));
       await tester.tap(find.text('Path width filter'));
       await app.settle(4);

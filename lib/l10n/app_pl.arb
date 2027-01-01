@@ -4564,5 +4564,11 @@
   "tclkAsking": "Pytanie…",
   "tclkAsk": "Zapytaj o godzinę",
   "tclkAhead": "Spieszy się o {time}",
-  "tclkBehind": "Spóźnia się o {time}"
+  "tclkBehind": "Spóźnia się o {time}",
+  "uipgLastCheck": "Ostatnie sprawdzenie",
+  "uipgGuest": "Gość",
+  "uipgWaitUpTo": "Czeka do {time}",
+  "uipgNeighboursLogin": "Zaloguj się, aby zobaczyć, które węzły słyszy.",
+  "uipgSettingsAdmin": "Zaloguj się jako administrator, aby zmienić ustawienia.",
+  "uipgCommandsAdmin": "Zaloguj się jako administrator, aby użyć wiersza poleceń."
 }

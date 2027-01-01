@@ -4564,5 +4564,11 @@
   "tclkAsking": "Demande en cours…",
   "tclkAsk": "Demander l’heure",
   "tclkAhead": "En avance de {time}",
-  "tclkBehind": "En retard de {time}"
+  "tclkBehind": "En retard de {time}",
+  "uipgLastCheck": "Dernière vérification",
+  "uipgGuest": "Invité",
+  "uipgWaitUpTo": "Attente jusqu’à {time}",
+  "uipgNeighboursLogin": "Connectez-vous pour voir quels nœuds il entend.",
+  "uipgSettingsAdmin": "Connectez-vous en administrateur pour changer ses réglages.",
+  "uipgCommandsAdmin": "Connectez-vous en administrateur pour utiliser la ligne de commande."
 }

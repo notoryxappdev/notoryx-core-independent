@@ -4564,5 +4564,11 @@
   "tclkAsking": "Poizvedovanje…",
   "tclkAsk": "Vprašaj za čas",
   "tclkAhead": "Prehiteva za {time}",
-  "tclkBehind": "Zaostaja za {time}"
+  "tclkBehind": "Zaostaja za {time}",
+  "uipgLastCheck": "Zadnje preverjanje",
+  "uipgGuest": "Gost",
+  "uipgWaitUpTo": "Čaka največ {time}",
+  "uipgNeighboursLogin": "Prijavite se, da vidite, katera vozlišča sliši.",
+  "uipgSettingsAdmin": "Za spreminjanje nastavitev se prijavite kot skrbnik.",
+  "uipgCommandsAdmin": "Za uporabo ukazne vrstice se prijavite kot skrbnik."
 }

@@ -1630,16 +1630,22 @@ class MeshSync {
   Future<void> logout(PublicKey server) => _session.run(Logout(server));
 
   /// Asks a repeater or room server for its status. Null if it doesn't
-  /// answer in time.
-  Future<ServerStatus?> requestStatus(PublicKey server) async {
+  /// answer in time. [onSent] hears how the request left the radio and how
+  /// long the answer is waited for.
+  Future<ServerStatus?> requestStatus(
+    PublicKey server, {
+    void Function(SentReply sent, Duration wait)? onSent,
+  }) async {
     final prefix = server.prefix();
     final reply = _session.pushes
         .where((p) => p is StatusResponse && _sameBytes(p.serverPrefix, prefix))
         .first;
     reply.ignore();
     final sent = await _toNode(server, SendStatusRequest(server));
+    final wait = _replyWait(sent);
+    onSent?.call(sent, wait);
     try {
-      final push = await reply.timeout(_replyWait(sent)) as StatusResponse;
+      final push = await reply.timeout(wait) as StatusResponse;
       return ServerStatus.parse(push.data);
     } on TimeoutException {
       return null;

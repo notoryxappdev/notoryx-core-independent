@@ -348,6 +348,26 @@ final clockReadingProvider = Provider.autoDispose
       return ref.watch(repeaterClocksProvider.select((all) => all[place]));
     });
 
+/// Whether the clock of the repeater with this public key is set after each
+/// login.
+final clockSwitchProvider = AsyncNotifierProvider.autoDispose
+    .family<ClockSwitch, bool, String>(ClockSwitch.new);
+
+class ClockSwitch extends AsyncNotifier<bool> {
+  ClockSwitch(this.publicKey);
+
+  final String publicKey;
+
+  @override
+  Future<bool> build() =>
+      syncsClockAfterLogin(ref.watch(storeProvider), publicKey);
+
+  Future<void> set({required bool on}) {
+    state = AsyncData(on);
+    return setSyncClockAfterLogin(ref.read(storeProvider), publicKey, on: on);
+  }
+}
+
 /// What is going on with a repeater's clock on its page.
 enum ClockWork {
   idle,

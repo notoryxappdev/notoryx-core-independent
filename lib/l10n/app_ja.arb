@@ -4564,5 +4564,11 @@
   "tclkAsking": "問い合わせ中…",
   "tclkAsk": "時刻を問い合わせる",
   "tclkAhead": "{time} 進んでいます",
-  "tclkBehind": "{time} 遅れています"
+  "tclkBehind": "{time} 遅れています",
+  "uipgLastCheck": "最後の確認",
+  "uipgGuest": "ゲスト",
+  "uipgWaitUpTo": "最大 {time} 待ちます",
+  "uipgNeighboursLogin": "ログインすると、受信しているノードが表示されます。",
+  "uipgSettingsAdmin": "設定を変更するには管理者としてログインしてください。",
+  "uipgCommandsAdmin": "コマンドラインを使うには管理者としてログインしてください。"
 }

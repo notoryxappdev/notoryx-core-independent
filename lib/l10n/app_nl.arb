@@ -4564,5 +4564,11 @@
   "tclkAsking": "Wordt opgevraagd…",
   "tclkAsk": "Tijd opvragen",
   "tclkAhead": "Loopt {time} voor",
-  "tclkBehind": "Loopt {time} achter"
+  "tclkBehind": "Loopt {time} achter",
+  "uipgLastCheck": "Laatste controle",
+  "uipgGuest": "Gast",
+  "uipgWaitUpTo": "Wacht hooguit {time}",
+  "uipgNeighboursLogin": "Log in om te zien welke nodes hij hoort.",
+  "uipgSettingsAdmin": "Log in als beheerder om de instellingen te wijzigen.",
+  "uipgCommandsAdmin": "Log in als beheerder om de opdrachtregel te gebruiken."
 }

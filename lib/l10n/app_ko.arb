@@ -4564,5 +4564,11 @@
   "tclkAsking": "묻는 중…",
   "tclkAsk": "시간 묻기",
   "tclkAhead": "{time} 빠름",
-  "tclkBehind": "{time} 느림"
+  "tclkBehind": "{time} 느림",
+  "uipgLastCheck": "마지막 확인",
+  "uipgGuest": "손님",
+  "uipgWaitUpTo": "최대 {time} 기다림",
+  "uipgNeighboursLogin": "로그인하면 어떤 노드를 듣는지 볼 수 있습니다.",
+  "uipgSettingsAdmin": "설정을 바꾸려면 관리자로 로그인하세요.",
+  "uipgCommandsAdmin": "명령줄을 쓰려면 관리자로 로그인하세요."
 }

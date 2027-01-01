@@ -4564,5 +4564,11 @@
   "tclkAsking": "Frågar…",
   "tclkAsk": "Fråga efter tiden",
   "tclkAhead": "Går {time} före",
-  "tclkBehind": "Går {time} efter"
+  "tclkBehind": "Går {time} efter",
+  "uipgLastCheck": "Senaste kontroll",
+  "uipgGuest": "Gäst",
+  "uipgWaitUpTo": "Väntar högst {time}",
+  "uipgNeighboursLogin": "Logga in för att se vilka noder den hör.",
+  "uipgSettingsAdmin": "Logga in som administratör för att ändra inställningarna.",
+  "uipgCommandsAdmin": "Logga in som administratör för att använda kommandoraden."
 }

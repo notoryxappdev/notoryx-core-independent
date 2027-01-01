@@ -4564,5 +4564,11 @@
   "tclkAsking": "Wird abgefragt …",
   "tclkAsk": "Uhrzeit abfragen",
   "tclkAhead": "Geht {time} vor",
-  "tclkBehind": "Geht {time} nach"
+  "tclkBehind": "Geht {time} nach",
+  "uipgLastCheck": "Letzte Abfrage",
+  "uipgGuest": "Gast",
+  "uipgWaitUpTo": "Wartet bis zu {time}",
+  "uipgNeighboursLogin": "Melde dich an, um zu sehen, welche Knoten er hört.",
+  "uipgSettingsAdmin": "Melde dich als Admin an, um die Einstellungen zu ändern.",
+  "uipgCommandsAdmin": "Melde dich als Admin an, um die Befehlszeile zu nutzen."
 }
