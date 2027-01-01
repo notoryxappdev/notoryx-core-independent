@@ -43,6 +43,7 @@ void main() {
     WidgetTester tester,
     Size window, {
     bool areas = false,
+    int more = 0,
   }) async {
     size(tester, window);
     addTearDown(tester.view.reset);
@@ -67,6 +68,12 @@ void main() {
           await app.store.saveIncoming(
             app.radioKey,
             channelPost(text, 1700000000, slot: slot),
+          );
+        }
+        for (var i = 1; i <= more; i++) {
+          await app.store.saveIncoming(
+            app.radioKey,
+            channelPost('Sam: post $i', 1700000000 + i, slot: 1),
           );
         }
       },
@@ -139,6 +146,26 @@ void main() {
     await app.settle();
     expect(page, findsNothing);
     expect(find.byType(ChatsTab), findsOneWidget);
+    await app.close();
+  });
+
+  testWidgets('pulling down reads the channels again in the list only', (
+    tester,
+  ) async {
+    final app = await openHome(tester, wide, more: 30);
+    await app.tap(row('c:1'));
+    int asked() =>
+        app.radio.link.sent.where((f) => f[0] == CommandCode.getChannel).length;
+    final before = asked();
+    for (var i = 0; i < 6; i++) {
+      await tester.fling(page, const Offset(0, 400), 3000);
+      await app.settle(10);
+    }
+    expect(asked(), before);
+
+    await tester.fling(row('c:0'), const Offset(0, 400), 1000);
+    await app.settle(20);
+    expect(asked(), greaterThan(before));
     await app.close();
   });
 

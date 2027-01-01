@@ -8,6 +8,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:notoryx_core/app/cover_mode.dart';
 import 'package:notoryx_core/app/deep_link_handler.dart';
 import 'package:notoryx_core/app/map_filter.dart';
+import 'package:notoryx_core/app/map_place.dart';
 import 'package:notoryx_core/radio/radio.dart';
 import 'package:notoryx_core/screens/home_screen.dart';
 import 'package:notoryx_core/screens/map_tab.dart';
@@ -44,6 +45,7 @@ void main() {
   Future<ConnectedApp> open(
     WidgetTester tester, {
     bool home = false,
+    void Function(ScriptedRadio radio)? prepare,
     double textScale = 1,
     Size size = const Size(390, 800),
   }) async {
@@ -56,7 +58,7 @@ void main() {
       home: (app) => home
           ? HomeScreen(radioKey: app.radioKey, radioName: 'Base')
           : Scaffold(body: MapTab(radioKey: app.radioKey)),
-      prepare: nodes,
+      prepare: prepare ?? nodes,
       overrides: [
         mapTilesProvider.overrideWithValue(null),
         deepLinkProvider.overrideWith((_) => const Stream.empty()),
@@ -146,6 +148,48 @@ void main() {
         .raise();
     await app.settle();
     expect(camera(tester).center.latitude, isNot(closeTo(47, 1)));
+    await app.close();
+  });
+
+  testWidgets('opened before any node had a place, it fits the nodes later', (
+    tester,
+  ) async {
+    final app = await open(tester, home: true, prepare: (_) {});
+    await app.tap(tab('Map'));
+    expect(camera(tester).zoom, lessThan(3));
+    await app.tap(tab('Nodes'));
+    nodes(app.radio);
+    await app.run(() => app.sync.readAllContacts());
+    await app.tap(tab('Map'));
+    expect(camera(tester).center.latitude, closeTo(35.2, 0.1));
+    expect(camera(tester).zoom, greaterThan(9));
+    await app.close();
+  });
+
+  testWidgets('another radio while the map is open gets a place of its own', (
+    tester,
+  ) async {
+    final app = await open(tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(MapTab)),
+    );
+    void move(double latitude) => tester
+        .widget<FlutterMap>(find.byType(FlutterMap))
+        .mapController!
+        .move(LatLng(latitude, 11), 9);
+    move(47);
+    final before = container.read(mapPlaceProvider);
+    expect(before.last!.centre.latitude, 47);
+    // What a change of radio does.
+    container.invalidate(mapPlaceProvider);
+    await app.settle();
+    final after = container.read(mapPlaceProvider);
+    expect(after, isNot(same(before)));
+    expect(after.last, isNull);
+    move(48);
+    await app.settle();
+    expect(after.last!.centre.latitude, 48);
+    expect(before.last!.centre.latitude, 47);
     await app.close();
   });
 

@@ -24,6 +24,9 @@ import 'app_lock_screen.dart' show BackStaysOnTop;
 import 'home_screen.dart';
 import 'page_ground.dart';
 
+/// The pages of the demo, for Back.
+final demoNavigator = GlobalKey<NavigatorState>();
+
 /// Shows the demo over the app while it runs. The app under it keeps its
 /// state and its radio, but can't be seen, tapped or read out.
 class DemoLayer extends ConsumerWidget {
@@ -87,6 +90,7 @@ class _DemoAppState extends ConsumerState<_DemoApp> {
     });
     final themes = appThemes(ref.watch(appearanceProvider));
     return MaterialApp(
+      navigatorKey: demoNavigator,
       scaffoldMessengerKey: _messenger,
       theme: grounded(themes.light),
       darkTheme: grounded(themes.dark),
