@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../app/map_app.dart';
+import '../widgets/share_button.dart';
 import '../app/connection.dart';
 import '../app/grid.dart';
 import '../l10n/l10n.dart';
@@ -52,14 +54,14 @@ Future<void> showCoordinatesSheet(BuildContext context, LatLng at) {
   );
 }
 
-class _CoordinatesSheet extends StatelessWidget {
+class _CoordinatesSheet extends ConsumerWidget {
   const _CoordinatesSheet({required this.at, required this.messenger});
 
   final LatLng at;
   final ScaffoldMessengerState messenger;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final grid = toUtm(at) != null;
     return SafeArea(
@@ -89,6 +91,19 @@ class _CoordinatesSheet extends StatelessWidget {
                     : writePosition(at, format),
                 messenger: messenger,
               ),
+            _MapAppTile(at: at, messenger: messenger),
+            ShareTile(
+              key: const ValueKey('share-coordinates'),
+              onShare: (_) => shareText(
+                context,
+                ref,
+                writePosition(
+                  at,
+                  ref.read(coordinateFormatProvider).value ??
+                      CoordinateFormat.decimal,
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -130,6 +145,57 @@ class _CopyTile extends StatelessWidget {
             },
     );
   }
+}
+
+/// Opens the position in the phone's map app, after saying once that the
+/// other app then knows it.
+class _MapAppTile extends ConsumerWidget {
+  const _MapAppTile({required this.at, required this.messenger});
+
+  final LatLng at;
+  final ScaffoldMessengerState messenger;
+
+  Future<void> _open(BuildContext context, WidgetRef ref) async {
+    final failed = context.l10n.gshrMapOpenFailed;
+    final navigator = Navigator.of(context);
+    final open = ref.read(openInMapAppProvider);
+    if (!await mapAppTold(ref.read(storeProvider))) {
+      if (!context.mounted) return;
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: Text(dialog.l10n.gshrMapOpen),
+          content: Text(dialog.l10n.gshrMapOpenBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialog).pop(false),
+              child: Text(dialog.l10n.cancel),
+            ),
+            FilledButton(
+              key: const ValueKey('map-app-go'),
+              onPressed: () => Navigator.of(dialog).pop(true),
+              child: Text(dialog.l10n.open),
+            ),
+          ],
+        ),
+      );
+      if (!(go ?? false) || !context.mounted) return;
+      await rememberMapAppTold(ref);
+    }
+    if (!context.mounted) return;
+    navigator.pop();
+    if (!await open(at)) {
+      messenger.showSnackBar(SnackBar(content: Text(failed)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => ListTile(
+    key: const ValueKey('open-in-map-app'),
+    leading: const Icon(Icons.map_outlined),
+    title: Text(context.l10n.gshrMapOpen),
+    onTap: () => _open(context, ref),
+  );
 }
 
 /// The setting for how positions are written.

@@ -4213,5 +4213,9 @@
   "gshrFailed": "Delen is niet gelukt.",
   "gshrShareAll": "Alles delen",
   "gshrShareBackup": "Back-up delen",
-  "gshrSharePicture": "Afbeelding delen"
+  "gshrSharePicture": "Afbeelding delen",
+  "gshrMapOpen": "Openen in de kaartenapp",
+  "gshrMapOpenBody": "De andere app krijgt deze plek en kan die naar zijn server sturen. Dit wordt maar één keer gevraagd.",
+  "gshrMapOpenFailed": "Geen enkele app kon de kaart openen.",
+  "gshrPrivMap": "Als je een plek in de kaartenapp opent, krijgt die app de coördinaten. Op een computer zonder zo’n app opent de kaart in de browser, van openstreetmap.org."
 }

@@ -230,6 +230,7 @@ const _known = <String, (int, _How)>{
     1,
     _Replaced('linkImageFetcherProvider'),
   ),
+  'app/map_app.dart#mapAppLauncherProvider': (1, _ChecksItself()),
   'app/map_cache.dart#mapCacheProvider': (1, _Replaced('mapCacheProvider')),
   'app/map_cache.dart#OfflineTileClient': (1, _Replaced('mapCacheProvider')),
   'app/map_download.dart#_SecureMapKey': (1, _Replaced('mapKeyStoreProvider')),

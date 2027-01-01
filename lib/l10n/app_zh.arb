@@ -4213,5 +4213,9 @@
   "gshrFailed": "分享失败。",
   "gshrShareAll": "全部分享",
   "gshrShareBackup": "分享备份",
-  "gshrSharePicture": "分享图片"
+  "gshrSharePicture": "分享图片",
+  "gshrMapOpen": "在地图应用中打开",
+  "gshrMapOpenBody": "另一个应用会得到这个位置，并可能把它发送到自己的服务器。此提示只出现一次。",
+  "gshrMapOpenFailed": "没有应用能打开地图。",
+  "gshrPrivMap": "在地图应用中打开某个位置时，该应用会得到坐标。电脑上没有地图应用时，地图会在浏览器中打开，来自 openstreetmap.org。"
 }

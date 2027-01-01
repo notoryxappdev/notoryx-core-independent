@@ -4213,5 +4213,9 @@
   "gshrFailed": "La condivisione non è riuscita.",
   "gshrShareAll": "Condividi tutto",
   "gshrShareBackup": "Condividi backup",
-  "gshrSharePicture": "Condividi immagine"
+  "gshrSharePicture": "Condividi immagine",
+  "gshrMapOpen": "Apri nell’app delle mappe",
+  "gshrMapOpenBody": "L’altra app riceve questo luogo e può inviarlo al suo server. Questa domanda appare una sola volta.",
+  "gshrMapOpenFailed": "Nessuna app è riuscita ad aprire la mappa.",
+  "gshrPrivMap": "Quando apri un luogo nell’app delle mappe, quell’app riceve le coordinate. Su un computer che non ne ha una, la mappa si apre nel browser, da openstreetmap.org."
 }

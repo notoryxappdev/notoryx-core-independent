@@ -4213,5 +4213,9 @@
   "gshrFailed": "Det gick inte att dela.",
   "gshrShareAll": "Dela alla",
   "gshrShareBackup": "Dela säkerhetskopian",
-  "gshrSharePicture": "Dela bilden"
+  "gshrSharePicture": "Dela bilden",
+  "gshrMapOpen": "Öppna i kartappen",
+  "gshrMapOpenBody": "Den andra appen får den här platsen och kan skicka den till sin server. Du får frågan bara en gång.",
+  "gshrMapOpenFailed": "Ingen app kunde öppna kartan.",
+  "gshrPrivMap": "När du öppnar en plats i kartappen får den koordinaterna. På en dator utan en sådan öppnas kartan i webbläsaren, från openstreetmap.org."
 }

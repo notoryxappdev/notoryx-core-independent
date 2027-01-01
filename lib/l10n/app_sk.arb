@@ -4213,5 +4213,9 @@
   "gshrFailed": "Zdieľanie sa nepodarilo.",
   "gshrShareAll": "Zdieľať všetko",
   "gshrShareBackup": "Zdieľať zálohu",
-  "gshrSharePicture": "Zdieľať obrázok"
+  "gshrSharePicture": "Zdieľať obrázok",
+  "gshrMapOpen": "Otvoriť v mapovej aplikácii",
+  "gshrMapOpenBody": "Druhá aplikácia dostane toto miesto a môže ho poslať na svoj server. Táto otázka sa zobrazí iba raz.",
+  "gshrMapOpenFailed": "Mapu nedokázala otvoriť žiadna aplikácia.",
+  "gshrPrivMap": "Keď otvoríte miesto v mapovej aplikácii, dostane súradnice. Na počítači bez takej aplikácie sa mapa otvorí v prehliadači, z openstreetmap.org."
 }

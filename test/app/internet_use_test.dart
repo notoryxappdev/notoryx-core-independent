@@ -30,6 +30,7 @@ const _connects = {
   'app/elevation.dart': 'heights',
   'app/hop_names.dart': 'hop-names',
   'app/link_preview.dart': 'links',
+  'app/map_app.dart': 'map-app',
   'app/map_cache.dart': 'map',
   'app/map_download.dart': 'map-download',
   'app/mqtt_bridge.dart': 'mqtt',

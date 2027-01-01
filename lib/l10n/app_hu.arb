@@ -4213,5 +4213,9 @@
   "gshrFailed": "A megosztás nem sikerült.",
   "gshrShareAll": "Összes megosztása",
   "gshrShareBackup": "Biztonsági mentés megosztása",
-  "gshrSharePicture": "Kép megosztása"
+  "gshrSharePicture": "Kép megosztása",
+  "gshrMapOpen": "Megnyitás a térképalkalmazásban",
+  "gshrMapOpenBody": "A másik alkalmazás megkapja ezt a helyet, és elküldheti a kiszolgálójának. Ez a kérdés csak egyszer jelenik meg.",
+  "gshrMapOpenFailed": "Egyik alkalmazás sem tudta megnyitni a térképet.",
+  "gshrPrivMap": "Amikor egy helyet a térképalkalmazásban nyit meg, az megkapja a koordinátákat. Olyan számítógépen, ahol nincs ilyen, a térkép a böngészőben nyílik meg, az openstreetmap.org oldaláról."
 }

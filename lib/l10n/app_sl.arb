@@ -4213,5 +4213,9 @@
   "gshrFailed": "Deljenje ni uspelo.",
   "gshrShareAll": "Deli vse",
   "gshrShareBackup": "Deli varnostno kopijo",
-  "gshrSharePicture": "Deli sliko"
+  "gshrSharePicture": "Deli sliko",
+  "gshrMapOpen": "Odpri v aplikaciji za zemljevide",
+  "gshrMapOpenBody": "Druga aplikacija dobi ta kraj in ga lahko pošlje na svoj strežnik. To vprašanje se pokaže samo enkrat.",
+  "gshrMapOpenFailed": "Nobena aplikacija ni mogla odpreti zemljevida.",
+  "gshrPrivMap": "Ko kraj odprete v aplikaciji za zemljevide, ta dobi koordinate. Na računalniku brez nje se zemljevid odpre v brskalniku, z openstreetmap.org."
 }

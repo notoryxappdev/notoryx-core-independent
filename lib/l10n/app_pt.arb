@@ -4213,5 +4213,9 @@
   "gshrFailed": "Não foi possível partilhar.",
   "gshrShareAll": "Partilhar tudo",
   "gshrShareBackup": "Partilhar cópia de segurança",
-  "gshrSharePicture": "Partilhar imagem"
+  "gshrSharePicture": "Partilhar imagem",
+  "gshrMapOpen": "Abrir na aplicação de mapas",
+  "gshrMapOpenBody": "A outra aplicação recebe este local e pode enviá-lo ao seu servidor. Esta pergunta só aparece uma vez.",
+  "gshrMapOpenFailed": "Nenhuma aplicação conseguiu abrir o mapa.",
+  "gshrPrivMap": "Quando abre um local na aplicação de mapas, ela recebe as coordenadas. Num computador sem essa aplicação, o mapa abre no navegador, a partir de openstreetmap.org."
 }

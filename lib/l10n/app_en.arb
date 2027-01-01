@@ -6583,5 +6583,9 @@
   "gshrFailed": "Sharing didn’t work.",
   "gshrShareAll": "Share all",
   "gshrShareBackup": "Share backup",
-  "gshrSharePicture": "Share picture"
+  "gshrSharePicture": "Share picture",
+  "gshrMapOpen": "Open in the map app",
+  "gshrMapOpenBody": "The other app gets this place and may send it to its server. You are asked this only once.",
+  "gshrMapOpenFailed": "No app could open the map.",
+  "gshrPrivMap": "When you open a place in the map app, that app gets the coordinates. On a computer without one the map opens in the browser, from openstreetmap.org."
 }

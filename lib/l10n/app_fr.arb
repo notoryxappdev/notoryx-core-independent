@@ -4213,5 +4213,9 @@
   "gshrFailed": "Le partage n’a pas fonctionné.",
   "gshrShareAll": "Tout partager",
   "gshrShareBackup": "Partager la sauvegarde",
-  "gshrSharePicture": "Partager l’image"
+  "gshrSharePicture": "Partager l’image",
+  "gshrMapOpen": "Ouvrir dans l’appli de cartes",
+  "gshrMapOpenBody": "L’autre application reçoit ce lieu et peut l’envoyer à son serveur. Cette question n’est posée qu’une fois.",
+  "gshrMapOpenFailed": "Aucune application n’a pu ouvrir la carte.",
+  "gshrPrivMap": "Quand vous ouvrez un lieu dans l’appli de cartes, elle reçoit les coordonnées. Sur un ordinateur qui n’en a pas, la carte s’ouvre dans le navigateur, depuis openstreetmap.org."
 }
