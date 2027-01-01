@@ -47,9 +47,35 @@ class NodeAvatar extends ConsumerWidget {
           _ => Icon(fallback),
         },
       ),
-      _ => CircleAvatar(radius: radius, child: Icon(fallback)),
+      _ => CircleAvatar(
+        radius: radius,
+        child: switch (type == NodeType.chat ? emojiInName(name) : null) {
+          final emoji? => NameEmoji(emoji, size: radius ?? 20),
+          null => Icon(fallback),
+        },
+      ),
     };
   }
+}
+
+/// An emoji from a name, as a picture for it. The name is read out beside it.
+class NameEmoji extends StatelessWidget {
+  const NameEmoji(this.emoji, {required this.size, super.key});
+
+  final String emoji;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: ExcludeSemantics(
+      child: Text(
+        emoji,
+        // It has to fit the mark it is in.
+        textScaler: TextScaler.noScaling,
+        style: TextStyle(fontSize: size, height: 1),
+      ),
+    ),
+  );
 }
 
 /// Lets the person pick a colour or a photo for a node, or clear it.

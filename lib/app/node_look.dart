@@ -9,7 +9,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/painting.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image/image.dart' as img;
 
@@ -173,4 +173,18 @@ String nodeInitials(String name) {
   return words.length == 1
       ? first(words.first)
       : first(words.first) + first(words[1]);
+}
+
+/// The first emoji in [name], or null when there is none. Letters, digits
+/// and signs such as © are not one.
+String? emojiInName(String name) {
+  for (final sign in name.characters) {
+    final rune = sign.runes.first;
+    if ((rune >= 0x1F000 && rune <= 0x1FAFF) ||
+        (rune >= 0x2600 && rune <= 0x27BF) ||
+        sign.contains('\uFE0F') && rune > 0x2000) {
+      return sign;
+    }
+  }
+  return null;
 }

@@ -638,109 +638,81 @@ final chatElsewhereProvider = Provider.autoDispose
       ];
     });
 
-/// Goes on with a chat on another radio, with what's in the message box.
-/// Only there when another connected radio has the same chat.
-class ContinueElsewhereButton extends ConsumerWidget {
-  const ContinueElsewhereButton({
-    required this.thread,
-    required this.title,
-    required this.takeText,
-    required this.putBack,
-    super.key,
-  });
+String _wayThere(AppLocalizations l10n, Contact? contact) => switch (contact) {
+  null => l10n.mradioSameChannel,
+  Contact(outPathLength: pathUnknown) => l10n.mradioRouteNone,
+  Contact(:final outPathLength) when outPathLength & 0x3F == 0 =>
+    l10n.mradioRouteDirect,
+  Contact(:final outPathLength) => l10n.mradioRouteVia(outPathLength & 0x3F),
+};
 
-  final String thread;
-  final String title;
-
-  /// Empties the message box and gives what was in it.
-  final String Function() takeText;
-
-  /// Puts text back in the box, when this chat stays after all.
-  final ValueChanged<String> putBack;
-
-  static String _route(AppLocalizations l10n, Contact? contact) =>
-      switch (contact) {
-        null => l10n.mradioSameChannel,
-        Contact(outPathLength: pathUnknown) => l10n.mradioRouteNone,
-        Contact(:final outPathLength) when outPathLength & 0x3F == 0 =>
-          l10n.mradioRouteDirect,
-        Contact(:final outPathLength) => l10n.mradioRouteVia(
-          outPathLength & 0x3F,
-        ),
-      };
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final places = ref.watch(chatElsewhereProvider(thread));
-    if (places.isEmpty) return const SizedBox.shrink();
-    return IconButton(
-      key: const ValueKey('continue-elsewhere'),
-      tooltip: context.l10n.mradioContinue,
-      icon: const Icon(Icons.swap_horiz),
-      onPressed: () => _choose(context, ref, places),
-    );
+/// Goes on with the chat [thread] on another radio, with what's in the
+/// message box. Only there when [chatElsewhereProvider] has a place for it.
+///
+/// [takeText] empties the message box and gives what was in it, and
+/// [putBack] puts text back when this chat stays after all.
+Future<void> continueElsewhere(
+  BuildContext context,
+  WidgetRef ref, {
+  required String thread,
+  required String Function() takeText,
+  required ValueChanged<String> putBack,
+}) async {
+  final places = ref.read(chatElsewhereProvider(thread));
+  final titles = ref.read(radioTitlesProvider);
+  final chosen = await showModalBottomSheet<ChatElsewhere>(
+    context: context,
+    useSafeArea: true,
+    builder: (context) => SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        children: [
+          SectionLabel(context.l10n.mradioContinue),
+          for (final place in places)
+            ListTile(
+              minTileHeight: 56,
+              leading: const Icon(Icons.sensors),
+              title: Text(_nameOf(context.l10n, titles, place.radio)),
+              subtitle: Text(_wayThere(context.l10n, place.contact)),
+              onTap: () => Navigator.pop(context, place),
+            ),
+        ],
+      ),
+    ),
+  );
+  if (chosen == null || !context.mounted) return;
+  // This page closes on the way, so keep hold of what comes after.
+  final navigator = Navigator.of(context);
+  final drafts = ref.read(chatDraftsProvider);
+  final radios = ref.read(radiosProvider);
+  final from = ref.read(radioKeyProvider);
+  final l10n = context.l10n;
+  final text = takeText();
+  final refused = await radios.use(chosen.radio.id);
+  if (refused != null) {
+    if (context.mounted) {
+      putBack(text);
+      showNotice(context, radioRefusalText(l10n, refused));
+    } else if (from != null && text.trim().isNotEmpty) {
+      await drafts.add(from, thread, text);
+    }
+    return;
   }
-
-  Future<void> _choose(
-    BuildContext context,
-    WidgetRef ref,
-    List<ChatElsewhere> places,
-  ) async {
-    final titles = ref.read(radioTitlesProvider);
-    final chosen = await showModalBottomSheet<ChatElsewhere>(
-      context: context,
-      useSafeArea: true,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            SectionLabel(context.l10n.mradioContinue),
-            for (final place in places)
-              ListTile(
-                minTileHeight: 56,
-                leading: const Icon(Icons.sensors),
-                title: Text(_nameOf(context.l10n, titles, place.radio)),
-                subtitle: Text(_route(context.l10n, place.contact)),
-                onTap: () => Navigator.pop(context, place),
-              ),
-          ],
+  if (text.trim().isNotEmpty) {
+    await drafts.add(chosen.radio.radioKey!, chosen.thread, text);
+  }
+  if (!navigator.mounted) return;
+  unawaited(
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) => ConversationScreen(
+          thread: chosen.thread,
+          title: chosen.title,
+          isChannel: chosen.contact == null,
         ),
       ),
-    );
-    if (chosen == null || !context.mounted) return;
-    // This page closes on the way, so keep hold of what comes after.
-    final navigator = Navigator.of(context);
-    final drafts = ref.read(chatDraftsProvider);
-    final radios = ref.read(radiosProvider);
-    final from = ref.read(radioKeyProvider);
-    final l10n = context.l10n;
-    final text = takeText();
-    final refused = await radios.use(chosen.radio.id);
-    if (refused != null) {
-      if (context.mounted) {
-        putBack(text);
-        showNotice(context, radioRefusalText(l10n, refused));
-      } else if (from != null && text.trim().isNotEmpty) {
-        await drafts.add(from, thread, text);
-      }
-      return;
-    }
-    if (text.trim().isNotEmpty) {
-      await drafts.add(chosen.radio.radioKey!, chosen.thread, text);
-    }
-    if (!navigator.mounted) return;
-    unawaited(
-      navigator.push(
-        MaterialPageRoute<void>(
-          builder: (_) => ConversationScreen(
-            thread: chosen.thread,
-            title: chosen.title,
-            isChannel: chosen.contact == null,
-          ),
-        ),
-      ),
-    );
-  }
+    ),
+  );
 }
 
 /// Finds a radio to connect beside the one in use.

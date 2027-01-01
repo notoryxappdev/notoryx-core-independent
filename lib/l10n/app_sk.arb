@@ -4558,5 +4558,15 @@
   "newsRoutes": "Stála trasa pre kontakt, región pre každý opakovač a lepší záznam paketov",
   "newsWeather": "Viac príkazov bota a výstrahy počasia pre USA, ak ich zapnete",
   "gshrTrackPausedLost": "Pozastavené, kým sa toto rádio znova nepripojí.",
-  "gshrTrackPausedGps": "Pozastavené, kým sa GPS rádia znova nezapne."
+  "gshrTrackPausedGps": "Pozastavené, kým sa GPS rádia znova nezapne.",
+  "uichAreaLimit": "Obmedziť na oblasť",
+  "uichChatMenu": "Ponuka četu",
+  "uichCloseChat": "Zavrieť tento čet",
+  "uichDetails": "Podrobnosti, merania a príkazy",
+  "uichPublic": "Verejný",
+  "uichPrivate": "Súkromný",
+  "uichPlus": "Pridať k správe",
+  "uichPickChat": "Vyberte čet zo zoznamu.",
+  "uichCloseSearch": "Zavrieť hľadanie",
+  "uichYesterday": "Včera"
 }

@@ -4558,5 +4558,15 @@
   "newsRoutes": "Stała trasa dla kontaktu, region dla każdego przekaźnika i lepszy dziennik pakietów",
   "newsWeather": "Więcej poleceń bota i ostrzeżenia pogodowe dla USA, jeśli je włączysz",
   "gshrTrackPausedLost": "Wstrzymano, dopóki to radio znów się nie połączy.",
-  "gshrTrackPausedGps": "Wstrzymano, dopóki GPS w radiu znów się nie włączy."
+  "gshrTrackPausedGps": "Wstrzymano, dopóki GPS w radiu znów się nie włączy.",
+  "uichAreaLimit": "Ogranicz do obszaru",
+  "uichChatMenu": "Menu czatu",
+  "uichCloseChat": "Zamknij ten czat",
+  "uichDetails": "Szczegóły, odczyty i polecenia",
+  "uichPublic": "Publiczny",
+  "uichPrivate": "Prywatny",
+  "uichPlus": "Dodaj do wiadomości",
+  "uichPickChat": "Wybierz czat z listy.",
+  "uichCloseSearch": "Zamknij wyszukiwanie",
+  "uichYesterday": "Wczoraj"
 }

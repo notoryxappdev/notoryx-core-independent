@@ -4558,5 +4558,15 @@
   "newsRoutes": "連絡先ごとの固定ルート、リピーターごとの地域、使いやすくなったパケットログ",
   "newsWeather": "ボットコマンドの追加と、オンにすると届く米国の気象警報",
   "gshrTrackPausedLost": "この無線機が再びつながるまで一時停止中です。",
-  "gshrTrackPausedGps": "無線機のGPSが再びオンになるまで一時停止中です。"
+  "gshrTrackPausedGps": "無線機のGPSが再びオンになるまで一時停止中です。",
+  "uichAreaLimit": "範囲を限定",
+  "uichChatMenu": "チャットのメニュー",
+  "uichCloseChat": "このチャットを閉じる",
+  "uichDetails": "詳細、測定値、コマンド",
+  "uichPublic": "公開",
+  "uichPrivate": "非公開",
+  "uichPlus": "メッセージに追加",
+  "uichPickChat": "リストからチャットを選んでください。",
+  "uichCloseSearch": "検索を閉じる",
+  "uichYesterday": "昨日"
 }

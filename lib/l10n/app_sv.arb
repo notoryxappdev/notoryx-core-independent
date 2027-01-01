@@ -4558,5 +4558,15 @@
   "newsRoutes": "En fast rutt per kontakt, en region för varje repeater och en bättre paketlogg",
   "newsWeather": "Fler botkommandon, och vädervarningar för USA om du slår på dem",
   "gshrTrackPausedLost": "Pausad tills den här radion är ansluten igen.",
-  "gshrTrackPausedGps": "Pausad tills radions GPS är på igen."
+  "gshrTrackPausedGps": "Pausad tills radions GPS är på igen.",
+  "uichAreaLimit": "Begränsa till ett område",
+  "uichChatMenu": "Chattmeny",
+  "uichCloseChat": "Stäng den här chatten",
+  "uichDetails": "Detaljer, mätvärden och kommandon",
+  "uichPublic": "Offentlig",
+  "uichPrivate": "Privat",
+  "uichPlus": "Lägg till i meddelandet",
+  "uichPickChat": "Välj en chatt i listan.",
+  "uichCloseSearch": "Stäng sökningen",
+  "uichYesterday": "I går"
 }

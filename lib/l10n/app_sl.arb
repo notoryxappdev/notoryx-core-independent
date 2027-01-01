@@ -4558,5 +4558,15 @@
   "newsRoutes": "Stalna pot za stik, regija za vsak repetitor in boljši dnevnik paketov",
   "newsWeather": "Več ukazov za bota in vremenska opozorila za ZDA, če jih vklopite",
   "gshrTrackPausedLost": "Začasno ustavljeno, dokler se ta radio znova ne poveže.",
-  "gshrTrackPausedGps": "Začasno ustavljeno, dokler GPS radia ni spet vklopljen."
+  "gshrTrackPausedGps": "Začasno ustavljeno, dokler GPS radia ni spet vklopljen.",
+  "uichAreaLimit": "Omeji na območje",
+  "uichChatMenu": "Meni klepeta",
+  "uichCloseChat": "Zapri ta klepet",
+  "uichDetails": "Podrobnosti, meritve in ukazi",
+  "uichPublic": "Javni",
+  "uichPrivate": "Zasebni",
+  "uichPlus": "Dodaj sporočilu",
+  "uichPickChat": "Izberite klepet s seznama.",
+  "uichCloseSearch": "Zapri iskanje",
+  "uichYesterday": "Včeraj"
 }

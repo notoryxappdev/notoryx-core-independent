@@ -4558,5 +4558,15 @@
   "newsRoutes": "연락처별 고정 경로, 리피터별 지역, 더 나아진 패킷 기록",
   "newsWeather": "더 많은 봇 명령과, 켜면 받는 미국 기상 경보",
   "gshrTrackPausedLost": "이 무전기가 다시 연결될 때까지 일시 중지됩니다.",
-  "gshrTrackPausedGps": "무전기의 GPS가 다시 켜질 때까지 일시 중지됩니다."
+  "gshrTrackPausedGps": "무전기의 GPS가 다시 켜질 때까지 일시 중지됩니다.",
+  "uichAreaLimit": "지역으로 제한",
+  "uichChatMenu": "채팅 메뉴",
+  "uichCloseChat": "이 채팅 닫기",
+  "uichDetails": "세부 정보, 측정값 및 명령",
+  "uichPublic": "공개",
+  "uichPrivate": "비공개",
+  "uichPlus": "메시지에 추가",
+  "uichPickChat": "목록에서 채팅을 선택하세요.",
+  "uichCloseSearch": "검색 닫기",
+  "uichYesterday": "어제"
 }

@@ -4558,5 +4558,15 @@
   "newsRoutes": "Une route fixe par contact, une région par répéteur et un meilleur journal des paquets",
   "newsWeather": "Plus de commandes de bot et les alertes météo des États-Unis si vous les activez",
   "gshrTrackPausedLost": "En pause jusqu’à ce que cette radio soit de nouveau connectée.",
-  "gshrTrackPausedGps": "En pause jusqu’à ce que le GPS de la radio soit rallumé."
+  "gshrTrackPausedGps": "En pause jusqu’à ce que le GPS de la radio soit rallumé.",
+  "uichAreaLimit": "Limiter à une zone",
+  "uichChatMenu": "Menu de la discussion",
+  "uichCloseChat": "Fermer cette discussion",
+  "uichDetails": "Détails, relevés et commandes",
+  "uichPublic": "Public",
+  "uichPrivate": "Privé",
+  "uichPlus": "Ajouter au message",
+  "uichPickChat": "Choisissez une discussion dans la liste.",
+  "uichCloseSearch": "Fermer la recherche",
+  "uichYesterday": "Hier"
 }

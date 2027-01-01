@@ -4558,5 +4558,15 @@
   "newsRoutes": "Een vaste route per contact, een regio per repeater en een beter pakketlogboek",
   "newsWeather": "Meer botopdrachten, en weerwaarschuwingen voor de VS als je ze aanzet",
   "gshrTrackPausedLost": "Gepauzeerd tot deze radio weer verbonden is.",
-  "gshrTrackPausedGps": "Gepauzeerd tot de gps van de radio weer aan staat."
+  "gshrTrackPausedGps": "Gepauzeerd tot de gps van de radio weer aan staat.",
+  "uichAreaLimit": "Beperken tot een gebied",
+  "uichChatMenu": "Chatmenu",
+  "uichCloseChat": "Deze chat sluiten",
+  "uichDetails": "Details, metingen en opdrachten",
+  "uichPublic": "Openbaar",
+  "uichPrivate": "Privé",
+  "uichPlus": "Toevoegen aan het bericht",
+  "uichPickChat": "Kies een chat uit de lijst.",
+  "uichCloseSearch": "Zoeken sluiten",
+  "uichYesterday": "Gisteren"
 }

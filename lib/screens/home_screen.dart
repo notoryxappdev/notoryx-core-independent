@@ -12,6 +12,7 @@ import 'link_question.dart';
 import '../app/connection.dart';
 import '../app/demo.dart';
 import '../app/getting_started.dart';
+import '../app/side_chat.dart';
 import '../app/troubleshooting.dart' show Trouble;
 import '../l10n/l10n.dart';
 import '../widgets/backdrop.dart';
@@ -163,15 +164,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
           ),
-          IconButton(
-            tooltip: l10n.searchMessages,
-            icon: const Icon(Icons.search),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => SearchScreen(radioKey: widget.radioKey),
-              ),
-            ),
-          ),
         ],
       ],
     );
@@ -203,6 +195,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // A link opened from outside is asked about once the lock is open.
     ref.listen(incomingLinkProvider, (_, _) => _offerLink());
     ref.listen(appLockProvider, (_, _) => _offerLink());
+    // A chat can open beside the list from a notification.
+    ref.listen(sideChatProvider, (_, chat) {
+      if (chat != null && _tab != HomeSection.chats) _show(HomeSection.chats);
+    });
+    // With a chat beside the list, neither the bar nor the button may cover
+    // where it is written.
+    final sideBySide = _tab == HomeSection.chats && chatsSideBySide(context);
     final connection = ref.watch(connectionProvider);
     final onHome = _tab == HomeSection.home;
     final appBar = _appBar(l10n);
@@ -211,7 +210,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       child: Scaffold(
         // The bar floats over the lists. The map keeps clear of it, since
         // its own buttons sit along the bottom.
-        extendBody: _tab != HomeSection.map,
+        extendBody: _tab != HomeSection.map && !sideBySide,
         appBar: appBar,
         body: SafeArea(
           top: appBar == null,
@@ -249,6 +248,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ),
         floatingActionButton: _addButton(l10n),
+        floatingActionButtonLocation: sideBySide
+            ? FloatingActionButtonLocation.startFloat
+            : null,
         bottomNavigationBar: CoreNavBar(
           selected: _tab.index,
           onSelected: (i) => _show(HomeSection.values[i]),

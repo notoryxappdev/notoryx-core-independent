@@ -10,38 +10,116 @@ import '../app/inbox.dart';
 import '../data/data.dart';
 import '../radio/radio.dart';
 import 'chats_tab.dart';
-import 'conversation_screen.dart';
 import '../l10n/l10n.dart';
 
-/// Searches the chats stored on this device for the connected radio: first
-/// their names, and the people there is no chat with yet, then every message.
-class SearchScreen extends ConsumerStatefulWidget {
+/// Opens a chat that was found.
+typedef OpenFound = void Function({
+  required String thread,
+  required String title,
+  required bool isChannel,
+});
+
+/// Searches the chats stored on this device for the connected radio.
+class SearchScreen extends StatefulWidget {
   const SearchScreen({required this.radioKey, super.key});
 
   final String radioKey;
 
   @override
-  ConsumerState<SearchScreen> createState() => _SearchScreenState();
+  State<SearchScreen> createState() => _SearchScreenState();
 }
 
-class _SearchScreenState extends ConsumerState<SearchScreen> {
+class _SearchScreenState extends State<SearchScreen> {
   final _query = TextEditingController();
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: ChatSearchField(controller: _query)),
+    body: ValueListenableBuilder(
+      valueListenable: _query,
+      builder: (context, query, _) => ChatSearchResults(
+        radioKey: widget.radioKey,
+        query: query.text,
+        onOpen: ({required thread, required title, required isChannel}) =>
+            openThread(
+              context,
+              thread: thread,
+              title: title,
+              isChannel: isChannel,
+            ),
+      ),
+    ),
+  );
+}
+
+/// The box to type in what to look for in the chats.
+class ChatSearchField extends StatelessWidget {
+  const ChatSearchField({required this.controller, super.key});
+
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) => TextField(
+    controller: controller,
+    autofocus: true,
+    textInputAction: TextInputAction.search,
+    decoration: InputDecoration(
+      hintText: context.l10n.cviewSearchHint,
+      border: InputBorder.none,
+      enabledBorder: InputBorder.none,
+      focusedBorder: InputBorder.none,
+      filled: false,
+    ),
+  );
+}
+
+/// What was found for [query]: first chats by their names, and the people
+/// there is no chat with yet, then every message.
+class ChatSearchResults extends ConsumerStatefulWidget {
+  const ChatSearchResults({
+    required this.radioKey,
+    required this.query,
+    required this.onOpen,
+    this.bottom = 0,
+    super.key,
+  });
+
+  final String radioKey;
+  final String query;
+  final OpenFound onOpen;
+
+  /// Room to leave below the last one.
+  final double bottom;
+
+  @override
+  ConsumerState<ChatSearchResults> createState() => _ChatSearchResultsState();
+}
+
+class _ChatSearchResultsState extends ConsumerState<ChatSearchResults> {
   Timer? _debounce;
   List<Message> _results = const [];
   String _searched = '';
 
   @override
-  void dispose() {
+  void didUpdateWidget(ChatSearchResults old) {
+    super.didUpdateWidget(old);
+    if (old.query == widget.query) return;
     _debounce?.cancel();
-    _query.dispose();
-    super.dispose();
+    // Wait for a pause in typing so each keystroke isn't a query.
+    final text = widget.query;
+    _debounce = Timer(const Duration(milliseconds: 250), () => _search(text));
   }
 
-  void _changed(String text) {
+  @override
+  void dispose() {
     _debounce?.cancel();
-    setState(() {}); // names are looked through at once
-    // Wait for a pause in typing so each keystroke isn't a query.
-    _debounce = Timer(const Duration(milliseconds: 250), () => _search(text));
+    super.dispose();
   }
 
   Future<void> _search(String text) async {
@@ -52,10 +130,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               .searchMessages(
                 widget.radioKey,
                 text,
-                stillWanted: () => mounted && text == _query.text,
+                stillWanted: () => mounted && text == widget.query,
               );
     // A slow answer to what was typed before says nothing now.
-    if (!mounted || text != _query.text) return;
+    if (!mounted || text != widget.query) return;
     setState(() {
       _results = results;
       _searched = text.trim();
@@ -80,7 +158,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     }
 
     final covered = ref.watch(coverModeProvider);
-    final typed = _query.text.trim();
+    final typed = widget.query.trim();
     final inbox = watchInbox(ref, context.l10n, widget.radioKey);
     final chats = [
       for (final e in arrangeInbox(inbox))
@@ -105,80 +183,61 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             name: e.title,
             isChannel: e.isChannel,
             query: typed,
+            onOpen: widget.onOpen,
           ),
         for (final c in people)
           _ChatHit(
             thread: Threads.direct(c.publicKey),
             name: c.name,
             query: typed,
+            onOpen: widget.onOpen,
             isNew: true,
           ),
         if (messages.isNotEmpty) _Heading(context.l10n.cviewMessagesHeading),
       ],
     ];
 
-    return Scaffold(
-      appBar: AppBar(
-        title: TextField(
-          controller: _query,
-          autofocus: true,
-          textInputAction: TextInputAction.search,
-          decoration: InputDecoration(
-            hintText: context.l10n.cviewSearchHint,
-            border: InputBorder.none,
-            filled: false,
-          ),
-          onChanged: _changed,
-          onSubmitted: _search,
-        ),
-      ),
-      body: typed.isEmpty
-          ? Center(child: Text(context.l10n.typeToSearchYourChats))
-          : rows.isEmpty && messages.isEmpty
-          // Until the messages have been looked through, nothing is known.
-          ? _searched != typed
-                ? const SizedBox()
-                : Center(child: Text(context.l10n.nothingFoundFor(typed)))
-          : ListView.builder(
-              itemCount: rows.length + messages.length,
-              itemBuilder: (context, i) {
-                if (i < rows.length) return rows[i];
-                final m = messages[i - rows.length];
-                final title = titleFor(m.thread);
-                final when = DateTime.fromMillisecondsSinceEpoch(
-                  m.sentAt * 1000,
-                );
-                return ListTile(
-                  leading: Icon(
-                    m.kind == MessageKind.channel
-                        ? Icons.tag
-                        : Icons.person_outline,
-                  ),
-                  title: Text(title),
-                  subtitle: _Highlighted(
-                    text: [
-                      if (m.outgoing) context.l10n.youLabel else ?m.senderName,
-                      previewText(m.body),
-                    ].join(': '),
-                    query: _searched,
-                  ),
-                  trailing: Text(
-                    MaterialLocalizations.of(context).formatShortDate(when),
-                    style: Theme.of(context).textTheme.labelSmall,
-                  ),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => ConversationScreen(
-                        thread: m.thread,
-                        title: title,
-                        isChannel: m.kind == MessageKind.channel,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-    );
+    return typed.isEmpty
+        ? Center(child: Text(context.l10n.typeToSearchYourChats))
+        : rows.isEmpty && messages.isEmpty
+        // Until the messages have been looked through, nothing is known.
+        ? _searched != typed
+              ? const SizedBox()
+              : Center(child: Text(context.l10n.nothingFoundFor(typed)))
+        : ListView.builder(
+            padding: EdgeInsets.only(bottom: widget.bottom),
+            itemCount: rows.length + messages.length,
+            itemBuilder: (context, i) {
+              if (i < rows.length) return rows[i];
+              final m = messages[i - rows.length];
+              final title = titleFor(m.thread);
+              final when = DateTime.fromMillisecondsSinceEpoch(m.sentAt * 1000);
+              return ListTile(
+                leading: Icon(
+                  m.kind == MessageKind.channel
+                      ? Icons.tag
+                      : Icons.person_outline,
+                ),
+                title: Text(title),
+                subtitle: _Highlighted(
+                  text: [
+                    if (m.outgoing) context.l10n.youLabel else ?m.senderName,
+                    previewText(m.body),
+                  ].join(': '),
+                  query: _searched,
+                ),
+                trailing: Text(
+                  MaterialLocalizations.of(context).formatShortDate(when),
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+                onTap: () => widget.onOpen(
+                  thread: m.thread,
+                  title: title,
+                  isChannel: m.kind == MessageKind.channel,
+                ),
+              );
+            },
+          );
   }
 }
 
@@ -203,6 +262,7 @@ class _ChatHit extends StatelessWidget {
     required this.thread,
     required this.name,
     required this.query,
+    required this.onOpen,
     this.isChannel = false,
     this.isNew = false,
   });
@@ -210,6 +270,7 @@ class _ChatHit extends StatelessWidget {
   final String thread;
   final String name;
   final String query;
+  final OpenFound onOpen;
   final bool isChannel;
 
   /// There is no chat with them yet.
@@ -221,8 +282,7 @@ class _ChatHit extends StatelessWidget {
     leading: Icon(isChannel ? Icons.tag : Icons.person_outline),
     title: _Highlighted(text: name, query: query),
     subtitle: isNew ? Text(context.l10n.cviewNoChatYet) : null,
-    onTap: () =>
-        openThread(context, thread: thread, title: name, isChannel: isChannel),
+    onTap: () => onOpen(thread: thread, title: name, isChannel: isChannel),
   );
 }
 

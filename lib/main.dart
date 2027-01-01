@@ -57,6 +57,7 @@ import 'screens/demo_layer.dart';
 import 'screens/home_screen.dart';
 import 'screens/radios_screen.dart' show radioRefusalText;
 import 'screens/reading_bar.dart';
+import 'app/side_chat.dart';
 import 'screens/safety_screen.dart';
 import 'widgets/notice.dart';
 import 'app/telemetry_alerts.dart';
@@ -204,6 +205,25 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     }
     if (!mounted) return;
     if (!await replies.canOpen(tapped, showing: showing) || !mounted) return;
+    if (chatsSideBySide(context)) {
+      final id = await chatIdNow(ref.read(storeProvider), showing, chat.thread);
+      if (!mounted) return;
+      if (id != null && chatsSideBySide(context)) {
+        _navigator.currentState?.popUntil((route) => route.isFirst);
+        ref
+            .read(sideChatProvider.notifier)
+            .open(
+              SideChat(
+                radioKey: showing,
+                thread: chat.thread,
+                title: chat.title,
+                isChannel: chat.isChannel,
+                id: id,
+              ),
+            );
+        return;
+      }
+    }
     _navigator.currentState?.popUntil((route) => route.isFirst);
     _navigator.currentState?.push(
       MaterialPageRoute<void>(

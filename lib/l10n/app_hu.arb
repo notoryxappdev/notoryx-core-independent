@@ -4558,5 +4558,15 @@
   "newsRoutes": "Állandó útvonal egy névjegyhez, régió minden átjátszóhoz és jobb csomagnapló",
   "newsWeather": "Több botparancs és amerikai időjárási riasztások, ha bekapcsolod",
   "gshrTrackPausedLost": "Szünetel, amíg ez a rádió újra nem csatlakozik.",
-  "gshrTrackPausedGps": "Szünetel, amíg a rádió GPS-e újra be nem kapcsol."
+  "gshrTrackPausedGps": "Szünetel, amíg a rádió GPS-e újra be nem kapcsol.",
+  "uichAreaLimit": "Korlátozás egy területre",
+  "uichChatMenu": "Csevegés menüje",
+  "uichCloseChat": "Csevegés bezárása",
+  "uichDetails": "Részletek, mérések és parancsok",
+  "uichPublic": "Nyilvános",
+  "uichPrivate": "Privát",
+  "uichPlus": "Hozzáadás az üzenethez",
+  "uichPickChat": "Válassz egy csevegést a listából.",
+  "uichCloseSearch": "Keresés bezárása",
+  "uichYesterday": "Tegnap"
 }
