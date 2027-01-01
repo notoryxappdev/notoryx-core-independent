@@ -23,6 +23,7 @@ import 'battery_banner.dart';
 import 'bookmarks_screen.dart';
 import 'chats_tab.dart';
 import 'connect_screen.dart';
+import 'connection_error_help.dart';
 import 'contacts_full_banner.dart';
 import 'home_tab.dart';
 import 'manage_actions.dart';
@@ -332,6 +333,10 @@ class _ReconnectBanner extends ConsumerWidget {
                     Text(
                       connectionErrorText(context.l10n, error),
                       style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  if (isBluetoothOff(error))
+                    BluetoothOnButton(
+                      onDone: ref.read(connectionProvider.notifier).retryNow,
                     ),
                 ],
               ),

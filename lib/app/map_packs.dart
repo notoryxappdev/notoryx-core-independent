@@ -21,6 +21,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'connection.dart';
 import 'demo_mode.dart';
+import 'language.dart';
 import 'picture_check.dart';
 
 /// Setting holding the file name of the pack in use, or nothing.
@@ -123,7 +124,9 @@ final mapPackDirProvider = FutureProvider<Directory>((ref) async {
 /// backed out. Tests replace this.
 final mapPackPickerProvider = Provider<Future<String?> Function()>(
   (ref) => () async {
-    final picked = await FilePicker.pickFile(dialogTitle: 'Import map pack');
+    final picked = await FilePicker.pickFile(
+      dialogTitle: ref.read(appL10nProvider).pdevChooseFile,
+    );
     return picked?.path;
   },
 );

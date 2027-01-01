@@ -14,6 +14,7 @@ import 'app/coverage_gaps.dart';
 import 'app/coverage_sharing.dart';
 import 'app/gps_advert.dart';
 import 'app/home_widget.dart';
+import 'app/icon_badge.dart';
 import 'app/keep_alive.dart';
 import 'app/language.dart';
 import 'app/packet_log.dart';
@@ -58,13 +59,14 @@ import 'screens/home_screen.dart';
 import 'screens/radios_screen.dart' show radioRefusalText;
 import 'screens/reading_bar.dart';
 import 'screens/safety_screen.dart';
+import 'screens/storage_problem.dart';
 import 'widgets/notice.dart';
 import 'app/telemetry_alerts.dart';
 import 'app/db_encryption_control.dart';
 
 void main() {
   LicenseRegistry.addLicense(_fontLicenses);
-  runApp(const ProviderScope(child: NotoryxApp()));
+  runApp(const AppRoot(child: NotoryxApp()));
 }
 
 /// The licences of the bundled fonts, for the licence page.
@@ -129,8 +131,10 @@ class NotoryxApp extends ConsumerWidget {
       locale: ref.watch(languageProvider).value,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      builder: (_, child) => AppLockGate(
-        child: DemoLayer(child: ReadingBar(child: child!)),
+      builder: (_, child) => StorageGate(
+        child: AppLockGate(
+          child: DemoLayer(child: ReadingBar(child: child!)),
+        ),
       ),
       home: const _RadioGate(),
     );
@@ -252,6 +256,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(fleetSchedulerProvider, (_, _) {});
     ref.listen(takRunnerProvider, (_, _) {});
     ref.listen(homeWidgetSyncProvider, (_, _) {});
+    ref.listen(iconBadgeProvider, (_, _) {});
     ref.listen(scheduledSenderProvider, (_, _) {});
     ref.listen(outboxSenderProvider, (_, _) {});
     ref.listen(notificationRepliesProvider, (_, _) {});

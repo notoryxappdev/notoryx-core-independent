@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_about">显示电台连接、电量和未读消息，并有报平安和 SOS 按钮</string>
+    <string name="widget_sample_status">已连接</string>
+    <string name="widget_sample_counts">电量 80% · 未读：2</string>
+    <string name="widget_check_in">报平安</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_about">Conexión con la radio, batería y mensajes sin leer, con botones para avisar y SOS</string>
+    <string name="widget_sample_status">Conectada</string>
+    <string name="widget_sample_counts">Batería 80 % · Sin leer: 2</string>
+    <string name="widget_check_in">Avisar</string>
+</resources>

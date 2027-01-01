@@ -15,6 +15,7 @@ import 'connection.dart';
 import 'demo_mode.dart';
 import 'inbox.dart';
 import 'language.dart';
+import '../l10n/l10n.dart';
 import 'db_encryption_control.dart';
 import 'message_filters.dart';
 import 'mqtt_servers.dart';
@@ -36,26 +37,29 @@ abstract interface class BackupFiles {
 }
 
 final class SystemBackupFiles implements BackupFiles {
-  const SystemBackupFiles();
+  SystemBackupFiles(this._l10n);
+
+  /// The app's texts in its current language.
+  final AppLocalizations Function() _l10n;
 
   @override
   Future<bool> save(String name, Uint8List bytes) async =>
       await FilePicker.saveFile(
         fileName: name,
         bytes: bytes,
-        dialogTitle: 'Save NOTORYX backup',
+        dialogTitle: _l10n().pdevSaveFile,
       ) !=
       null;
 
   @override
   Future<Uint8List?> pick() async {
-    final file = await FilePicker.pickFile(dialogTitle: 'Choose a backup');
+    final file = await FilePicker.pickFile(dialogTitle: _l10n().pdevChooseFile);
     return file?.readAsBytes();
   }
 }
 
 final backupFilesProvider = Provider<BackupFiles>(
-  (ref) => const SystemBackupFiles(),
+  (ref) => SystemBackupFiles(() => ref.read(appL10nProvider)),
 );
 
 /// Where backups are put together before saving. Tests replace this.
@@ -162,7 +166,7 @@ class BackupService {
     final state = _ref.read(connectionProvider);
     if (state is! Disconnected && state is! ViewingSaved ||
         _ref.read(otherRadiosProvider).any((r) => r.live)) {
-      throw BackupException(_ref.read(appL10nProvider).disconnectRadioFirst);
+      throw const BackupException(BackupProblem.connected);
     }
     // While it can still be told which server it is for.
     await _ref.read(mqttServerEditorProvider).bindEarlierPassword();

@@ -23,6 +23,7 @@ sealed class RadioTarget {
       'usb' when json['id'] is String && label is String => UsbTarget.saved(
         id: json['id']! as String,
         label: label,
+        identity: UsbIdentity.fromJson(json),
       ),
       'tcp' when json['host'] is String && json['port'] is int => TcpTarget(
         host: json['host']! as String,
@@ -56,19 +57,33 @@ final class BleTarget extends RadioTarget {
 }
 
 final class UsbTarget extends RadioTarget {
-  UsbTarget(UsbRadioPort this.port) : id = port.id, label = port.label;
+  UsbTarget(UsbRadioPort this.port)
+    : id = port.id,
+      label = port.label,
+      identity = port.identity;
 
-  /// A USB device remembered from before; it's looked up again by [id] when
-  /// connecting, since the port object doesn't survive a restart.
-  const UsbTarget.saved({required this.id, required this.label}) : port = null;
+  /// A USB device remembered from before; it's looked up again by [identity]
+  /// or, without one, by [id] when connecting, since the port object doesn't
+  /// survive a restart.
+  const UsbTarget.saved({required this.id, required this.label, this.identity})
+    : port = null;
 
   final String id;
   @override
   final String label;
   final UsbRadioPort? port;
 
+  /// Maker, product and serial number. What was saved by an earlier version
+  /// has none.
+  final UsbIdentity? identity;
+
   @override
-  Map<String, Object?> toJson() => {'kind': 'usb', 'id': id, 'label': label};
+  Map<String, Object?> toJson() => {
+    'kind': 'usb',
+    'id': id,
+    'label': label,
+    ...?identity?.toJson(),
+  };
 }
 
 final class TcpTarget extends RadioTarget {
@@ -109,7 +124,15 @@ abstract interface class RadioConnector {
   Future<RadioLink> open(RadioTarget target);
 }
 
-final class DeviceRadioConnector implements RadioConnector {
+/// A connector that can say more about a radio once it is connected.
+abstract interface class TargetKeeper {
+  /// How to find the radio at [target] again. A USB device may only tell its
+  /// serial number after it was opened, and what an earlier version saved
+  /// says nothing but where it was.
+  Future<RadioTarget> toKeep(RadioTarget target);
+}
+
+final class DeviceRadioConnector implements RadioConnector, TargetKeeper {
   const DeviceRadioConnector({this.log});
 
   /// Where link-level events go, for the connection log.
@@ -137,8 +160,8 @@ final class DeviceRadioConnector implements RadioConnector {
   @override
   Future<RadioLink> open(RadioTarget target) => switch (target) {
     BleTarget(:final deviceId) => _openBle(deviceId),
-    UsbTarget(:final port?) => UsbRadioPorts.connect(port),
-    UsbTarget(:final id) => _openSavedUsb(id),
+    // Looked up again each time: it may have been unplugged since.
+    UsbTarget(:final id, :final identity) => _openUsb(id, identity),
     TcpTarget(:final host, :final port) => TcpRadioLink.connect(
       host,
       port: port,
@@ -162,10 +185,16 @@ final class DeviceRadioConnector implements RadioConnector {
     }
   }
 
-  Future<RadioLink> _openSavedUsb(String id) async {
-    for (final port in await UsbRadioPorts.list()) {
-      if (port.id == id) return UsbRadioPorts.connect(port);
-    }
-    throw const LinkClosedException('the USB radio is not plugged in');
+  Future<RadioLink> _openUsb(String id, UsbIdentity? identity) async {
+    final port = await UsbRadioPorts.find(id, identity);
+    if (port == null) throw const UsbUnavailable(UsbProblem.gone);
+    return UsbRadioPorts.connect(port);
+  }
+
+  @override
+  Future<RadioTarget> toKeep(RadioTarget target) async {
+    if (target is! UsbTarget) return target;
+    final port = await UsbRadioPorts.find(target.id, target.identity);
+    return port?.identity == null ? target : UsbTarget(port!);
   }
 }

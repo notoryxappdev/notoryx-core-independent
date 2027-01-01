@@ -11,6 +11,7 @@ import '../widgets/core_widgets.dart';
 import 'pin_pad.dart';
 import 'safety_screen.dart';
 import '../app/demo_mode.dart';
+import 'connection_error_help.dart' show showErrorDetails;
 import 'demo_gate.dart';
 
 /// Covers the app while it is locked, and asks to unlock at launch.
@@ -604,6 +605,7 @@ class _EncryptHistoryTileState extends ConsumerState<_EncryptHistoryTile> {
 
   Future<void> _change(bool on) async {
     final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
     if (on) {
       final sure = await showDialog<bool>(
         context: context,
@@ -628,7 +630,26 @@ class _EncryptHistoryTileState extends ConsumerState<_EncryptHistoryTile> {
     try {
       await ref.read(dbEncryptionProvider.notifier).set(on);
     } on DbEncryptionException catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(switch (e.problem) {
+            DbEncryptionProblem.noSecureStorage => l10n.pdevEncryptNoStorage,
+            DbEncryptionProblem.notChanged => l10n.pdevEncryptFailed,
+          }),
+        ),
+      );
+    } on Object catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(l10n.pdevEncryptFailed),
+          action: SnackBarAction(
+            label: l10n.pdevDetails,
+            onPressed: () {
+              if (mounted) showErrorDetails(context, '$e');
+            },
+          ),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _working = false);
     }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_about">Зв’язок із радіо, батарея та непрочитані повідомлення, з кнопками відмітки та SOS</string>
+    <string name="widget_sample_status">Підключено</string>
+    <string name="widget_sample_counts">Батарея 80% · Непрочитані: 2</string>
+    <string name="widget_check_in">Відмітитися</string>
+</resources>

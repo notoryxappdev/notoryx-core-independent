@@ -98,21 +98,19 @@ Future<Uint8List> backupPayload(
       exportedAt: DateTime.parse(json['exportedAt']! as String),
     );
     if (info.schemaVersion > currentSchema) {
-      throw const BackupException(
-        'This backup was made by a newer version of the app. Update it first.',
-      );
+      throw const BackupException(BackupProblem.newerVersion);
     }
     final sqlite = Uint8List.fromList(gzip.decode(payload.sublist(4 + length)));
     if (sqlite.length < 16 ||
         ascii.decode(sqlite.sublist(0, 15), allowInvalid: true) !=
             'SQLite format 3') {
-      throw const BackupException('That backup file is damaged.');
+      throw const BackupException(BackupProblem.damaged);
     }
     return (info: info, sqlite: sqlite);
   } on BackupException {
     rethrow;
   } on Object {
-    throw const BackupException('That backup file is damaged.');
+    throw const BackupException(BackupProblem.damaged);
   }
 }
 

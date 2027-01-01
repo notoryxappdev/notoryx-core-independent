@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_about">Collegamento alla radio, batteria e messaggi non letti, con pulsanti per il check-in e l’SOS</string>
+    <string name="widget_sample_status">Connessa</string>
+    <string name="widget_sample_counts">Batteria 80% · Non letti: 2</string>
+    <string name="widget_check_in">Check-in</string>
+</resources>

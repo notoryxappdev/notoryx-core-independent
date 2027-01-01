@@ -259,7 +259,12 @@ final allUnreadProvider = Provider<int>(
 /// Whether [a] and [b] lead to the same device.
 bool sameTarget(RadioTarget a, RadioTarget b) => switch ((a, b)) {
   (BleTarget(deviceId: final x), BleTarget(deviceId: final y)) => x == y,
-  (UsbTarget(id: final x), UsbTarget(id: final y)) => x == y,
+  (final UsbTarget x, final UsbTarget y) =>
+    findUsb(
+          [(id: x.id, identity: x.identity)],
+          (id: y.id, identity: y.identity),
+        ) !=
+        null,
   (final TcpTarget x, final TcpTarget y) =>
     x.port == y.port && x.host.toLowerCase() == y.host.toLowerCase(),
   _ => false,

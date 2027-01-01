@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_about">無線機との接続、バッテリー、未読メッセージを表示し、チェックインと SOS のボタンがあります</string>
+    <string name="widget_sample_status">接続済み</string>
+    <string name="widget_sample_counts">バッテリー 80% · 未読: 2</string>
+    <string name="widget_check_in">チェックイン</string>
+</resources>
