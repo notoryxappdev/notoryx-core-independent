@@ -231,7 +231,8 @@ void main() {
       sync.sendDirect(_alice, 'SOS ${'y' * 155}', now: _now);
       async.flushMicrotasks();
       async.elapse(const Duration(minutes: 2));
-      expect(radio.textAttempts, [0, 1, 0, 1, 2, 3, 2, 3]);
+      // One along the route, then floods with numbers of their own.
+      expect(radio.textAttempts, [0, 1, 2, 3, 1, 2, 3, 1]);
     });
   });
 

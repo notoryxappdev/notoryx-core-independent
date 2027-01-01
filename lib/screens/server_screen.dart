@@ -5,6 +5,7 @@ import 'region_setup_screen.dart';
 import 'repeater_region_switches_card.dart';
 
 import '../app/connection.dart';
+import '../app/console_help.dart';
 import '../app/repeater_command_line.dart';
 import '../app/repeater_logins.dart';
 import '../app/repeater_report.dart';
@@ -12,11 +13,13 @@ import '../app/risky_commands.dart';
 import '../data/data.dart';
 import '../radio/radio.dart';
 import 'antenna_hunt_screen.dart';
+import 'console_parts.dart';
 import 'conversation_screen.dart';
 import 'key_loss_guard.dart';
 import 'node_avatar.dart';
 import 'node_details.dart';
 import 'path_filter_sheet.dart';
+import 'ping_card.dart';
 import 'repeater_settings_screen.dart';
 import 'repeater_login_card.dart';
 import 'repeater_report_card.dart';
@@ -141,7 +144,9 @@ class _ServerScreenState extends ConsumerState<ServerScreen> {
       );
       if (sure != true || !mounted) return;
     }
+    if (_sending) return;
     setState(() => _sending = true);
+    ref.read(consoleHistoryProvider(ConsoleKind.repeater).notifier).add(text);
     try {
       await sendTypedCommand(
         sync,
@@ -375,26 +380,13 @@ class _ServerScreenState extends ConsumerState<ServerScreen> {
                       radioKey: radioKey,
                       thread: Threads.direct(widget.node.publicKey),
                     ),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _command,
-                            enabled: !_sending,
-                            autocorrect: false,
-                            style: const TextStyle(fontFamily: 'monospace'),
-                            decoration: InputDecoration(
-                              hintText: context.l10n.commandEGVerOrClock,
-                            ),
-                            onSubmitted: (_) => _sendCommand(),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: context.l10n.sendCommand,
-                          onPressed: _sending ? null : _sendCommand,
-                          icon: const Icon(Icons.send),
-                        ),
-                      ],
+                    const SizedBox(height: 8),
+                    ConsoleInput(
+                      kind: ConsoleKind.repeater,
+                      controller: _command,
+                      busy: _sending,
+                      hint: context.l10n.commandEGVerOrClock,
+                      onSend: _sendCommand,
                     ),
                   ],
                 ),
@@ -489,6 +481,7 @@ class _Console extends ConsumerWidget {
         child: Text(context.l10n.commandsAndRepliesShowHere),
       );
     }
+    final shown = consoleLines(lines);
     return Container(
       constraints: const BoxConstraints(maxHeight: 260),
       decoration: BoxDecoration(
@@ -499,18 +492,9 @@ class _Console extends ConsumerWidget {
       child: ListView.builder(
         reverse: true,
         shrinkWrap: true,
-        itemCount: lines.length,
+        itemCount: shown.length,
         itemBuilder: (context, i) {
-          final m = lines[lines.length - 1 - i];
-          return SelectableText(
-            // The tag in front only pairs an answer with its command.
-            '${m.outgoing ? '> ' : ''}${splitTag(m.body).text}',
-            style: TextStyle(
-              fontFamily: 'monospace',
-              fontSize: 12,
-              color: m.outgoing ? Theme.of(context).colorScheme.primary : null,
-            ),
-          );
+          return ConsoleLineText(shown[shown.length - 1 - i], size: 12);
         },
       ),
     );

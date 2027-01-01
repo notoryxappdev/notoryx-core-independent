@@ -30,6 +30,7 @@ const _connects = {
   'app/capped_fetch.dart': 'links', // used by the others
   'app/coverage_sharing.dart': 'coverage',
   'app/elevation.dart': 'heights',
+  'app/fleet_station.dart': 'fleet-station',
   'app/hop_names.dart': 'hop-names',
   'app/link_preview.dart': 'links',
   'app/map_app.dart': 'map-app',

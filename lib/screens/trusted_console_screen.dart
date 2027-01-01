@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/console_help.dart';
 import '../app/risky_commands.dart';
 import '../data/data.dart';
 import '../radio/radio.dart';
 import '../l10n/l10n.dart';
+import 'console_parts.dart';
 import 'key_loss_guard.dart';
 
 /// Runs commands on a trusted contact's radio, if they've allowed you.
@@ -59,6 +61,7 @@ class _TrustedConsoleScreenState extends ConsumerState<TrustedConsoleScreen> {
       if (confirmed != true) return;
     }
     setState(() => _sending = true);
+    ref.read(consoleHistoryProvider(ConsoleKind.contact).notifier).add(text);
     try {
       await state.sync.sendCommand(
         PublicKey.fromHex(widget.contact.publicKey),
@@ -94,6 +97,7 @@ class _TrustedConsoleScreenState extends ConsumerState<TrustedConsoleScreen> {
                   )
                   .value ??
               const <Message>[];
+    final shown = consoleLines(lines);
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
@@ -111,40 +115,25 @@ class _TrustedConsoleScreenState extends ConsumerState<TrustedConsoleScreen> {
           Expanded(
             child: ListView.builder(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: lines.length,
+              itemCount: shown.length,
               itemBuilder: (_, i) => Padding(
                 padding: const EdgeInsets.only(bottom: 6),
-                child: SelectableText(
-                  '${lines[i].outgoing ? '> ' : ''}${lines[i].body}',
-                  style: const TextStyle(fontFamily: 'monospace'),
-                ),
+                child: ConsoleLineText(shown[i]),
               ),
             ),
           ),
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.all(8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _command,
-                      enabled: connected,
-                      autocorrect: false,
-                      onSubmitted: (_) => _send(),
-                      decoration: InputDecoration(
-                        labelText: connected
-                            ? context.l10n.command
-                            : context.l10n.connectRadioToSendCommands,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: context.l10n.sendCommand,
-                    icon: const Icon(Icons.send),
-                    onPressed: connected && !_sending ? _send : null,
-                  ),
-                ],
+              child: ConsoleInput(
+                kind: ConsoleKind.contact,
+                controller: _command,
+                enabled: connected,
+                busy: _sending,
+                hint: connected
+                    ? context.l10n.command
+                    : context.l10n.connectRadioToSendCommands,
+                onSend: _send,
               ),
             ),
           ),

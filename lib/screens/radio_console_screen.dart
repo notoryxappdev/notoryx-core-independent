@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/console_help.dart';
 import '../app/risky_commands.dart';
+import '../app/secret_commands.dart';
 import '../radio/radio.dart';
 import '../l10n/l10n.dart';
+import 'console_parts.dart';
 import 'key_loss_guard.dart';
 
 /// The first firmware version code whose radios answer command-line frames.
@@ -30,8 +33,8 @@ class _RadioConsoleScreenState extends ConsumerState<RadioConsoleScreen> {
     super.dispose();
   }
 
-  /// Runs [command], showing it as [shown] so passwords stay off the screen.
-  Future<void> _run(String command, {String? shown}) async {
+  /// Runs [command]. Passwords and keys in it stay off the screen.
+  Future<void> _run(String command) async {
     final l10n = context.l10n;
     final state = ref.read(connectionProvider);
     if (state is! Connected) {
@@ -40,7 +43,7 @@ class _RadioConsoleScreenState extends ConsumerState<RadioConsoleScreen> {
     }
     setState(() {
       _busy = true;
-      _lines.add('> ${shown ?? command}');
+      _lines.add('> ${withoutSecret(command)}');
     });
     String reply;
     try {
@@ -51,7 +54,7 @@ class _RadioConsoleScreenState extends ConsumerState<RadioConsoleScreen> {
     if (mounted) {
       setState(() {
         _busy = false;
-        _lines.add(reply);
+        _lines.add(withoutSecret(reply));
       });
     }
   }
@@ -91,6 +94,7 @@ class _RadioConsoleScreenState extends ConsumerState<RadioConsoleScreen> {
       );
       if (confirmed != true) return;
     }
+    ref.read(consoleHistoryProvider(ConsoleKind.radio).notifier).add(text);
     _command.clear();
     await _run(text);
   }
@@ -102,7 +106,7 @@ class _RadioConsoleScreenState extends ConsumerState<RadioConsoleScreen> {
     );
     if (details == null) return;
     await _run('set wifi.ssid ${details.$1}');
-    await _run('set wifi.pwd ${details.$2}', shown: 'set wifi.pwd ••••••');
+    await _run('set wifi.pwd ${details.$2}');
     if (mounted) {
       setState(() => _lines.add(context.l10n.restartRadioToApply));
     }
@@ -183,25 +187,11 @@ class _RadioConsoleScreenState extends ConsumerState<RadioConsoleScreen> {
             ),
             Padding(
               padding: const EdgeInsets.all(8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _command,
-                      autocorrect: false,
-                      style: const TextStyle(fontFamily: 'monospace'),
-                      decoration: InputDecoration(
-                        hintText: context.l10n.command,
-                      ),
-                      onSubmitted: (_) => _send(),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: context.l10n.runCommand,
-                    onPressed: _busy ? null : _send,
-                    icon: const Icon(Icons.send),
-                  ),
-                ],
+              child: ConsoleInput(
+                kind: ConsoleKind.radio,
+                controller: _command,
+                busy: _busy,
+                onSend: _send,
               ),
             ),
           ],

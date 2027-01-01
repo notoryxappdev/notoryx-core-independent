@@ -15,6 +15,7 @@ import '../radio/protocol/packet_header.dart';
 import '../radio/radio.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
+import 'path_days.dart';
 import 'safety.dart';
 
 /// A path as stored: hop hashes in hex, oldest first, joined by '>'.
@@ -76,7 +77,9 @@ final pathRecorderProvider = Provider<void>((ref) {
       return;
     }
     final hops = pathKey(header.hops);
-    final now = ref.read(safetyClockProvider)().millisecondsSinceEpoch;
+    final at = ref.read(safetyClockProvider)();
+    final now = at.millisecondsSinceEpoch;
+    final days = ref.read(pathDaysProvider(key).notifier);
     try {
       await db.customStatement(
         'INSERT INTO heard_paths '
@@ -88,8 +91,11 @@ final pathRecorderProvider = Provider<void>((ref) {
         [key, hops, header.hashBytes, rx.snr, now],
       );
       db.notifyUpdates({TableUpdate.onTable(db.heardPaths)});
+      await days.heard(hops, hashBytes: header.hashBytes, snr: rx.snr, now: at);
     } on Object catch (e) {
-      ref.read(connectionLogProvider).add('path graph: $e');
+      if (ref.mounted) {
+        ref.read(connectionLogProvider).add('path graph: $e');
+      }
     }
   });
   ref.onDispose(sub.cancel);

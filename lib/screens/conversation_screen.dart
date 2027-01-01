@@ -95,6 +95,7 @@ import 'who_heard_sheet.dart';
 import 'translation_views.dart';
 import 'mesh_photo_view.dart';
 import 'photo_composer_screen.dart';
+import 'route_note_strip.dart';
 import 'sarneg/sarneg.dart';
 import 'sarneg/sarneg_ui.dart';
 import '../app/demo_mode.dart';
@@ -1892,6 +1893,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                   radioName: ref.read(radioNameProvider) ?? '',
                 ),
               ),
+            if (person != null && canWrite && !widget.isChannel)
+              RouteNoteStrip(contact: person, controller: _text),
             if (_replyTo case final reply? when canWrite)
               _ReplyBanner(
                 name: reply.name,

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/route_history.dart';
 import 'package:notoryx_core/app/connection.dart';
+import 'package:notoryx_core/app/node_choices.dart';
 import 'package:notoryx_core/app/path_graph.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/radio/radio.dart';
@@ -57,6 +58,7 @@ void main() {
           routeHistoryProvider.overrideWith(
             (ref, _) => Stream.value(const RouteHistory()),
           ),
+          nodeRoutesProvider.overrideWith((ref, _) => Stream.value(const {})),
           heardPathsProvider.overrideWith(
             (ref, _) => Stream.value([
               HeardPathRow(

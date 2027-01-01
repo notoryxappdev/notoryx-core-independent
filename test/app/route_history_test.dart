@@ -23,7 +23,12 @@ Contact contact({
   lastModified: 0,
 );
 
-Message message(MessageStatus status, {int id = 1, bool? flooded}) => Message(
+Message message(
+  MessageStatus status, {
+  int id = 1,
+  bool? flooded,
+  int attempts = 1,
+}) => Message(
   id: id,
   radioKey: 'r',
   thread: Threads.direct('42aa'.padRight(64, '0')),
@@ -33,7 +38,7 @@ Message message(MessageStatus status, {int id = 1, bool? flooded}) => Message(
   sentAt: 0,
   storedAt: 0,
   status: status,
-  attempts: 1,
+  attempts: attempts,
   textType: 0,
   flooded: flooded,
 );
@@ -183,5 +188,23 @@ void main() {
     );
     // Nothing is made up for one that was already over when first seen.
     expect(counter.take([message(MessageStatus.failed, id: 3)], to), isEmpty);
+  });
+
+  test('a later try on another route gets the credit, the first the blame', () {
+    final counter = DeliveryCounter();
+    final to = {contact().publicKey: contact()};
+    final moved = {
+      contact().publicKey: contact(path: [0x33]),
+    };
+    counter.take([message(MessageStatus.sent)], to);
+    expect(counter.take([message(MessageStatus.sent, attempts: 3)], moved), [
+      (key: routeKey(contact().publicKey, ['11', '22'], 1), worked: false),
+    ]);
+    expect(
+      counter.take([message(MessageStatus.delivered, attempts: 3)], moved),
+      [
+        (key: routeKey(contact().publicKey, ['33'], 1), worked: true),
+      ],
+    );
   });
 }

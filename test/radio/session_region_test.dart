@@ -124,4 +124,30 @@ void main() {
     expect(await out, isTrue);
     await lost;
   });
+
+  test('a radio that never said it left is asked again before anything else '
+      'goes on the air, and a call for help still goes out', () async {
+    final post = session.runInRegion(_text('post'), _region);
+    await answer();
+    await answer();
+    // Two clears without an answer.
+    await Future<void>.delayed(const Duration(milliseconds: 130));
+    await post;
+    expect(log(), ['+', 'post', '-', '-']);
+
+    final sos = RadioSession.urgently(() => session.run(_text('sos')));
+    await Future<void>.delayed(const Duration(milliseconds: 70));
+    expect(log().skip(4), ['-', 'sos']);
+    await answer();
+    await sos;
+
+    final next = session.run(_text('next'));
+    await answer();
+    await answer();
+    await next;
+    final last = session.run(_text('last'));
+    await answer();
+    await last;
+    expect(log().skip(6), ['-', 'next', 'last']);
+  });
 }

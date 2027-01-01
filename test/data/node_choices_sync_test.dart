@@ -1,0 +1,421 @@
+// What the person chose for one contact, as it reaches the radio: the way
+// its messages travel, and the region of a repeater or room.
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:notoryx_core/app/channel_regions.dart';
+import 'package:notoryx_core/app/node_region.dart';
+import 'package:notoryx_core/app/node_routes.dart';
+import 'package:notoryx_core/data/data.dart';
+import 'package:notoryx_core/radio/protocol/region_scope.dart';
+import 'package:notoryx_core/radio/radio.dart';
+
+import '../support/fake_radio_link.dart';
+import '../support/radio_frames.dart';
+import '../support/scripted_radio.dart';
+
+final _alice = PublicKey(List.filled(32, 1));
+final _tower = PublicKey(List.filled(32, 2));
+final _room = PublicKey(List.filled(32, 3));
+final _now = DateTime.utc(2026, 12, 31);
+
+/// A radio that really keeps routes, and what went on the air from it.
+class _Rig {
+  _Rig({
+    Future<({Uint8List path, int hashBytes})?> Function(Contact contact)?
+    otherRoute,
+    RetryPolicy retry = const RetryPolicy(),
+  }) {
+    radio.contacts
+      ..add(
+        contactFrame(
+          'Tower',
+          keyByte: 2,
+          type: NodeType.repeater,
+          lastModified: 20,
+        ),
+      )
+      ..add(
+        contactFrame('Den', keyByte: 3, type: NodeType.room, lastModified: 30),
+      );
+    radio.servers[2] = (password: 'pw', status: List.filled(56, 0));
+    final answer = link.onSend!;
+    link.onSend = (f) {
+      final to = switch (f[0]) {
+        CommandCode.sendTextMessage => f[7],
+        CommandCode.sendLogin ||
+        CommandCode.sendStatusRequest ||
+        CommandCode.sendBinaryRequest ||
+        CommandCode.sendAnonRequest => f[1],
+        CommandCode.sendTelemetryRequest => f.length > 4 ? f[4] : null,
+        _ => null,
+      };
+      if (f[0] == CommandCode.resetPath) {
+        routes.remove(f[1]);
+      } else if (f[0] == CommandCode.addUpdateContact) {
+        // Key, type and flags, then the length of the route and the route.
+        f[35] == pathUnknown
+            ? routes.remove(f[1])
+            : routes[f[1]] = f.sublist(36, 36 + (f[35] & 0x3F));
+      }
+      if (to != null) {
+        radio.routed = routes.containsKey(to);
+        sent.add((to: to, route: routes[to], region: radio.floodScope));
+      }
+      return answer(f);
+    };
+    sync = MeshSync(
+      RadioSession(link),
+      store,
+      otherRoute: otherRoute,
+      readRetry: () async => retry,
+      serverReplyFloor: const Duration(milliseconds: 20),
+      serverReplyGrace: Duration.zero,
+    );
+  }
+
+  final link = FakeRadioLink();
+  late final radio = ScriptedRadio(link);
+  final db = MeshDatabase.inMemory();
+  late final store = MeshStore(db);
+  late final MeshSync sync;
+
+  /// The routes the radio knows, by first key byte.
+  final routes = <int, List<int>>{};
+  final sent = <({int to, List<int>? route, List<int>? region})>[];
+
+  String get key => sync.radio!.key;
+
+  List<String> get ways => [
+    for (final s in sent) s.route == null ? 'flood' : 'route ${s.route}',
+  ];
+}
+
+void _onFakeClock(
+  _Rig Function() make,
+  void Function(
+    _Rig rig,
+    FakeAsync async,
+    void Function(Future<void> work) settle,
+  )
+  body,
+) => fakeAsync((async) {
+  // Made in here, so that its timers and streams run on this clock.
+  final rig = make();
+  void settle(Future<void> work) {
+    Object? error;
+    var done = false;
+    work.then<void>(
+      (_) => done = true,
+      onError: (Object e) {
+        error = e;
+      },
+    );
+    async.elapse(const Duration(milliseconds: 50));
+    if (error != null) fail('$error');
+    expect(done, isTrue);
+  }
+
+  settle(rig.sync.start(now: _now));
+  body(rig, async, settle);
+  rig.sync.stop();
+  async.flushMicrotasks();
+  rig.db.close();
+  async.flushMicrotasks();
+});
+
+void main() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+
+  Future<Message> only(_Rig rig, PublicKey to) async =>
+      (await rig.store.threadSnapshot(rig.key, Threads.direct(to.hex))).single;
+
+  group('the way messages travel', () {
+    test('always flood drops a route before the first try', () {
+      _Rig rig() => _Rig();
+      _onFakeClock(rig, (rig, async, settle) {
+        rig.routes[1] = [7];
+        settle(
+          setNodeRoute(rig.store, rig.key, _alice.hex, const NodeRoute.flood()),
+        );
+        settle(rig.sync.sendDirect(_alice, 'hello', now: _now));
+        async.elapse(const Duration(minutes: 2));
+        expect(rig.ways, ['flood', 'flood', 'flood', 'flood']);
+      });
+    });
+
+    test('always flood still sends when the radio keeps its route', () {
+      _onFakeClock(_Rig.new, (rig, async, settle) {
+        final answer = rig.link.onSend!;
+        rig.link.onSend = (f) => f[0] == CommandCode.resetPath
+            ? [errorFrame(RadioErrorCode.notFound)]
+            : answer(f);
+        rig.routes[1] = [7];
+        settle(
+          setNodeRoute(rig.store, rig.key, _alice.hex, const NodeRoute.flood()),
+        );
+        settle(rig.sync.sendDirect(_alice, 'SOS', now: _now));
+        async.elapse(const Duration(minutes: 5));
+        // It ends, too.
+        expect(rig.ways, List.filled(8, 'route [7]'));
+        expect(rig.sync.retrying, isEmpty);
+      });
+    });
+
+    test('a kept route is given back, and never followed by a flood', () {
+      _Rig rig() =>
+          _Rig(retry: const RetryPolicy(directAttempts: 3, floodAttempts: 2));
+      _onFakeClock(rig, (rig, async, settle) {
+        rig.routes[1] = [7];
+        settle(
+          setNodeRoute(
+            rig.store,
+            rig.key,
+            _alice.hex,
+            const NodeRoute.keep([9, 8], hashBytes: 1),
+          ),
+        );
+        int? id;
+        settle(
+          rig.sync.sendDirect(_alice, 'hello', now: _now).then((v) => id = v),
+        );
+        expect(rig.sync.mostTries(id!), 3);
+        // An answer teaches the radio another route between two tries.
+        rig.link.onSend!(
+          Uint8List.fromList([
+            CommandCode.addUpdateContact,
+            ...rig.radio.contacts.firstWhere((c) => c[1] == 1).sublist(1, 35),
+            1,
+            5,
+            ...List.filled(63, 0),
+            ...rig.radio.contacts.firstWhere((c) => c[1] == 1).sublist(100),
+          ]),
+        );
+        expect(rig.routes[1], [5]);
+        async.elapse(const Duration(minutes: 2));
+        expect(rig.ways, List.filled(3, 'route [9, 8]'));
+        Message? message;
+        settle(only(rig, _alice).then((m) => message = m));
+        expect(message!.status, MessageStatus.failed);
+      });
+    });
+
+    for (final (name, route) in [
+      ('automatic', const NodeRoute.automatic()),
+      ('a kept route', const NodeRoute.keep([7], hashBytes: 1)),
+    ]) {
+      test('a call for help floods after its first try: $name', () {
+        // Few tries were chosen. It never has fewer than usual.
+        _Rig rig() =>
+            _Rig(retry: const RetryPolicy(directAttempts: 1, floodAttempts: 1));
+        _onFakeClock(rig, (rig, async, settle) {
+          rig.routes[1] = [7];
+          settle(setNodeRoute(rig.store, rig.key, _alice.hex, route));
+          settle(rig.sync.sendDirect(_alice, 'SOS at the ford', now: _now));
+          async.elapse(const Duration(minutes: 3));
+          expect(rig.ways, ['route [7]', ...List.filled(7, 'flood')]);
+        });
+      });
+    }
+
+    test('an answer marked as safety floods after its first try', () {
+      _Rig rig() =>
+          _Rig(retry: const RetryPolicy(directAttempts: 2, floodAttempts: 4));
+      _onFakeClock(rig, (rig, async, settle) {
+        rig.routes[1] = [7];
+        settle(
+          setNodeRoute(
+            rig.store,
+            rig.key,
+            _alice.hex,
+            const NodeRoute.keep([7], hashBytes: 1),
+          ),
+        );
+        settle(rig.sync.sendDirect(_alice, 'fine', now: _now, safety: true));
+        async.elapse(const Duration(seconds: 8));
+        expect(rig.ways, ['route [7]', 'flood']);
+        // The next ordinary message is back on the route that was fixed.
+        settle(rig.sync.sendDirect(_alice, 'hello', now: _now));
+        expect(rig.ways.last, 'route [7]');
+      });
+    });
+
+    test('the third try takes another route that is known to work', () {
+      _Rig rig() => _Rig(
+        otherRoute: (_) async =>
+            (path: Uint8List.fromList([4, 5]), hashBytes: 1),
+      );
+      _onFakeClock(rig, (rig, async, settle) {
+        rig.routes[1] = [7];
+        settle(rig.sync.sendDirect(_alice, 'hello', now: _now));
+        async.elapse(const Duration(seconds: 7 * 4 + 1));
+        expect(rig.ways, [
+          'route [7]',
+          'route [7]',
+          'route [4, 5]',
+          'route [4, 5]',
+          'flood',
+        ]);
+      });
+    });
+
+    test('logins and commands go the chosen way too', () async {
+      final rig = _Rig();
+      await rig.sync.start(now: _now);
+      rig.routes[2] = [7];
+      await setNodeRoute(
+        rig.store,
+        rig.key,
+        _tower.hex,
+        const NodeRoute.flood(),
+      );
+      await rig.sync.login(_tower, 'pw');
+      expect(rig.ways, ['flood']);
+      await setNodeRoute(
+        rig.store,
+        rig.key,
+        _tower.hex,
+        const NodeRoute.keep([9], hashBytes: 1),
+      );
+      await rig.sync.sendCommand(_tower, 'ver');
+      expect(rig.ways.last, 'route [9]');
+      await rig.sync.stop();
+      await rig.db.close();
+    });
+  });
+
+  group('the region of a repeater or room', () {
+    late _Rig rig;
+    final ny = regionKey('ny');
+
+    setUp(() async {
+      rig = _Rig();
+      await rig.sync.start(now: _now);
+      for (final node in [_alice, _tower, _room]) {
+        await setNodeRegion(rig.store, rig.key, node.hex, 'ny');
+      }
+    });
+    tearDown(() async {
+      await rig.sync.stop();
+      await rig.db.close();
+    });
+
+    test('goes with every question, and is put back after each', () async {
+      final answers = <Future<void> Function()>[
+        () => rig.sync.login(_tower, 'pw'),
+        () => rig.sync.sendCommand(_tower, 'ver'),
+        () => rig.sync.requestStatus(_tower),
+        () => rig.sync.requestTelemetry(_tower),
+        () => rig.sync.nodes.neighbours(_tower),
+        () => rig.sync.nodes.regions(_tower, inRange: true),
+      ];
+      for (final ask in answers) {
+        rig.sent.clear();
+        await ask();
+        expect(rig.sent.map((s) => s.region), everyElement(ny));
+        expect(rig.sent, isNotEmpty);
+        expect(rig.radio.floodScope, isNull);
+      }
+    });
+
+    test('goes with a post in a room, but not with a call for help, a '
+        'check-in or a message to a person', () async {
+      await rig.sync.sendDirect(_room, 'hello all', now: _now);
+      await rig.sync.sendDirect(_room, 'SOS at the ford', now: _now);
+      await rig.sync.sendDirect(_room, 'Check-in: fine', now: _now);
+      await rig.sync.sendDirect(_room, 'fine', now: _now, safety: true);
+      await rig.sync.sendDirect(_alice, 'hello', now: _now);
+      expect(rig.sent.map((s) => s.region), [ny, null, null, null, null]);
+    });
+
+    test('is never around for what is sent beside it', () async {
+      await Future.wait([
+        rig.sync.login(_tower, 'pw'),
+        rig.sync.sendDirect(_alice, 'hello', now: _now),
+        RadioSession.urgently(
+          () => rig.sync.sendDirect(_alice, 'SOS', now: _now),
+        ),
+        rig.sync.sendCommand(_tower, 'ver'),
+      ]);
+      for (final s in rig.sent) {
+        expect(s.region, s.to == 2 ? ny : isNull);
+      }
+      expect(rig.sent, hasLength(4));
+    });
+
+    test('is put back after the radio refused', () async {
+      rig.radio.refuseLogin = true;
+      await expectLater(
+        rig.sync.login(_tower, 'pw'),
+        throwsA(isA<RadioRejected>()),
+      );
+      expect(rig.sent.single.region, ny);
+      expect(rig.radio.floodScope, isNull);
+    });
+
+    test('is cleared on the next connection after the link was lost', () async {
+      final answer = rig.link.onSend!;
+      rig.link.onSend = (f) {
+        if (f[0] == CommandCode.sendLogin) {
+          scheduleMicrotask(rig.link.drop);
+          return [];
+        }
+        return answer(f);
+      };
+      await expectLater(
+        rig.sync.login(_tower, 'pw'),
+        throwsA(isA<RadioDisconnected>()),
+      );
+      expect(rig.radio.floodScope, ny);
+
+      final link = FakeRadioLink();
+      final radio = ScriptedRadio(link)..floodScope = ny;
+      final again = MeshSync(RadioSession(link), rig.store);
+      await again.start(now: _now);
+      expect(radio.floodScope, isNull);
+      await again.stop();
+    });
+
+    test('goes when the region is deleted from the list', () async {
+      await addMyRegion(rig.store, 'ny');
+      await setNodeRegion(rig.store, 'other radio', _tower.hex, 'ny');
+      await setNodeRegion(rig.store, 'other radio', _room.hex, 'ct');
+      expect(await nodesUsingRegion(rig.store, 'ny'), 4);
+      await removeMyRegion(rig.store, 'ny');
+      expect(await nodesUsingRegion(rig.store, 'ny'), 0);
+      expect(await nodeRegion(rig.store, 'other radio', _room.hex), 'ct');
+    });
+
+    test('a radio without regions is told apart from a silent one', () async {
+      expect(await rig.sync.knowsRegions(), isTrue);
+      final link = FakeRadioLink();
+      ScriptedRadio(link);
+      final answer = link.onSend!;
+      link.onSend = (f) => f[0] == CommandCode.setFloodScope
+          ? [errorFrame(RadioErrorCode.unsupportedCommand)]
+          : answer(f);
+      final old = MeshSync(RadioSession(link), rig.store);
+      await old.start(now: _now);
+      expect(await old.knowsRegions(), isFalse);
+      await old.stop();
+    });
+  });
+
+  test('odd stored choices count as none', () async {
+    for (final raw in [
+      'x',
+      '[]',
+      '{"a":"b"}',
+      '{"a":{"path":"abc","size":1}}',
+      '{"a":{"path":"abcd","size":3}}',
+      '{"a":{"path":"","size":0}}',
+    ]) {
+      expect(decodeNodeRoutes(raw), isEmpty, reason: raw);
+    }
+    expect(decodeNodeRegions('{"a":1,"b":"not ok!","c":"ny"}'), {'c': 'ny'});
+    expect(decodeNodeRegions('nope'), isEmpty);
+  });
+}

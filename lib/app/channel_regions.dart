@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/data.dart';
 import '../radio/protocol/region_scope.dart';
 import 'connection.dart';
+import 'node_region.dart';
 import 'region_tag.dart';
 
 export 'region_tag.dart'
@@ -61,8 +62,8 @@ Future<int> addMyRegions(MeshStore store, Iterable<String> names) async {
   return added;
 }
 
-/// Takes [name] off the list and clears it from every channel, on every
-/// radio, that was sending in it.
+/// Takes [name] off the list and clears it from every channel, repeater and
+/// room, on every radio, that was using it.
 Future<void> removeMyRegion(MeshStore store, String name) async {
   final clean = cleanMyRegionName(name);
   await store.changeSetting(myRegionsSetting, (raw) {
@@ -77,6 +78,7 @@ Future<void> removeMyRegion(MeshStore store, String name) async {
       await store.removeSetting('$channelRegionPrefix$key');
     }
   }
+  await dropNodeRegion(store, clean);
 }
 
 /// How many channels, over all radios, send in [name].

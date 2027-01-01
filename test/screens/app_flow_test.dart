@@ -1328,7 +1328,8 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Ping'));
     await settle(tester);
-    expect(find.textContaining('It heard you at'), findsOneWidget);
+    // Five pings in a row, each with its own line.
+    expect(find.textContaining('It heard you at'), findsNWidgets(5));
     await cleanUp(tester);
   });
 
@@ -1671,8 +1672,9 @@ void main() {
     await settle(tester);
     await tester.tap(find.byTooltip('Packets heard'));
     await settle(tester);
-    expect(find.text('Packets heard (1)'), findsOneWidget);
-    expect(find.text('Channel message'), findsOneWidget);
+    expect(find.text('Packets heard'), findsOneWidget);
+    expect(find.text('1 shown of 1 heard'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Channel message'), findsOneWidget);
     expect(find.textContaining('via 11'), findsOneWidget);
     expect(find.textContaining('SNR 6.0 dB · RSSI -90 dBm'), findsOneWidget);
     await cleanUp(tester);

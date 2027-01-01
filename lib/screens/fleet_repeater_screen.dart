@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app/fleet.dart';
 import '../app/fleet_poll.dart';
 import '../app/fleet_radio.dart';
+import '../app/fleet_station.dart';
 import '../app/safety.dart';
 import '../app/telemetry.dart' show TelemetryPoint;
 import '../l10n/l10n.dart';
@@ -12,6 +13,7 @@ import '../widgets/core_nav_bar.dart';
 import '../widgets/notice.dart';
 import 'fleet_cards.dart';
 import 'fleet_screen.dart';
+import 'fleet_station_screen.dart';
 import 'history_chart.dart';
 
 /// How far back the fleet charts can reach, in days.
@@ -133,13 +135,24 @@ class _FleetRepeaterScreenState extends ConsumerState<FleetRepeaterScreen> {
               const <FleetPoint>[])
         if (!p.at.isBefore(cutoff)) p,
     ];
+    final fromStation = [
+      for (final r
+          in ref.watch(stationRecordProvider(_key)).value?.readings ??
+              const <StationReading>[])
+        if (!r.at.isBefore(cutoff)) r,
+    ];
+    int byTime(TelemetryPoint a, TelemetryPoint b) => a.at.compareTo(b.at);
     final battery = <TelemetryPoint>[
       for (final p in history)
         if (p.batteryMv > 0) (at: p.at, value: p.batteryMv / 1000),
-    ];
+      for (final r in fromStation)
+        if (r.batteryMv case final mv?) (at: r.at, value: mv / 1000),
+    ]..sort(byTime);
     final noise = <TelemetryPoint>[
       for (final p in history) (at: p.at, value: p.noiseFloor.toDouble()),
-    ];
+      for (final r in fromStation)
+        if (r.noiseFloor case final floor?) (at: r.at, value: floor.toDouble()),
+    ]..sort(byTime);
     final lowLine = battery.isEmpty
         ? fleetLowCellVolts
         : fleetLowCellVolts * fleetCells(battery.last.value);
@@ -276,7 +289,25 @@ class _FleetRepeaterScreenState extends ConsumerState<FleetRepeaterScreen> {
                   ],
                 ),
               ),
-              if (history.isEmpty)
+              if (fromStation.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(
+                    l10n.grepStationMixed(
+                      fromStation.length,
+                      fromStation.length + history.length,
+                    ),
+                  ),
+                ),
+              if (ref.watch(stationRecordProvider(_key)).value
+                  case StationRecord(:final firmware?))
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(
+                    '${l10n.grepStationFrom}: ${l10n.fleetFirmware} $firmware',
+                  ),
+                ),
+              if (history.isEmpty && fromStation.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(24),
                   child: Text(l10n.fleetNoHistory, textAlign: TextAlign.center),
@@ -303,6 +334,23 @@ class _FleetRepeaterScreenState extends ConsumerState<FleetRepeaterScreen> {
                   label: l10n.noiseFloor,
                   points: noise,
                   format: (v) => '${v.round()} dBm',
+                ),
+              if (history.isNotEmpty || fromStation.isNotEmpty)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    key: const ValueKey('fleet-readings'),
+                    icon: const Icon(Icons.list),
+                    label: Text(l10n.grepStationAll),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => FleetReadingsScreen(
+                          repeaterKey: _key,
+                          name: repeater.label,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               const SizedBox(height: 16),
               Align(

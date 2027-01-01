@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import '../app/distance_text.dart';
 import '../app/connection.dart';
 import '../app/contact_groups.dart';
+import '../app/node_choices.dart';
 import '../app/node_import.dart' show unprovenKeysProvider;
 import '../app/range_rings.dart' show DistanceUnit, metresBetween;
 import '../app/time_ago.dart';
@@ -20,6 +21,7 @@ import 'server_screen.dart';
 import 'telemetry_screen.dart';
 import 'node_avatar.dart';
 import 'node_compass_screen.dart';
+import 'node_way.dart';
 import 'node_journal_screen.dart';
 import 'route_screen.dart';
 import 'terrain_profile_screen.dart';
@@ -197,7 +199,19 @@ Future<void> showNodeDetails(
                   timeAgo(node.lastAdvert, DateTime.now(), l10n),
                 ),
                 if (node.isContact)
-                  _Row(l10n.routeLabel, routeText(node.outPathLength, l10n)),
+                  _Row(
+                    l10n.routeLabel,
+                    [
+                      routeText(node.outPathLength, l10n),
+                      if (radioKey != null)
+                        ?routeModeMark(
+                          l10n,
+                          sheetRef
+                              .watch(nodeRoutesProvider(radioKey))
+                              .value?[node.publicKey],
+                        ),
+                    ].join(' · '),
+                  ),
                 if (reachability != null)
                   _Row(l10n.reachabilityLabel, switch (reachability) {
                     ContactReachability.twoWay => l10n.reachabilityTwoWay,
