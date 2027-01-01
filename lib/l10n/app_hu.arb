@@ -4201,5 +4201,6 @@
   "clangCompressDetail": "Csak ha így rövidebbek lesznek. Az SMAZ-t nem ismerő alkalmazások olvashatatlan szöveget mutatnak. Az SOS és a bejelentkezések mindig tömörítés nélkül mennek.",
   "clangSwap": "Cirill betűk rövidítése",
   "clangSwapDetail": "A latin betűkkel teljesen egyforma cirill betűk latinként mennek el, így feleannyi helyet foglalnak. Más alkalmazások keresője és képernyőolvasója megakadhat az ilyen szavakon. A nevek, hivatkozások, parancsok és segélyhívások változatlanok maradnak.",
-  "cmsgLevelUnclear": "Vészüzenet"
+  "cmsgLevelUnclear": "Vészüzenet",
+  "newsTalk": "Koppints egy idézetre, hogy az üzenethez ugorj, keress csevegést név szerint, válassz sokkal több emojiból, és hallgasd meg vagy fordíttasd le az új üzeneteket. Más alkalmazások vészüzenetei is riasztanak."
 }

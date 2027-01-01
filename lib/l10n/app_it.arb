@@ -4201,5 +4201,6 @@
   "clangCompressDetail": "Solo quando così diventano più corti. Le app che non conoscono SMAZ mostrano testo illeggibile. Gli SOS e le conferme di stato partono sempre in chiaro.",
   "clangSwap": "Accorcia le lettere cirilliche",
   "clangSwapDetail": "Le lettere cirilliche identiche a quelle latine vengono inviate come latine, che occupano la metà. La ricerca e i lettori di schermo di altre app possono inciampare in queste parole. Nomi, link, comandi e richieste di aiuto restano come sono.",
-  "cmsgLevelUnclear": "Messaggio di emergenza"
+  "cmsgLevelUnclear": "Messaggio di emergenza",
+  "newsTalk": "Tocca una citazione per andare al messaggio, trova le chat per nome, scegli tra molte più emoji e fai leggere o tradurre i nuovi messaggi. Anche i messaggi di emergenza di altre app fanno scattare l’allarme."
 }

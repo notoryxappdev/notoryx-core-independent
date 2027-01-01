@@ -4201,5 +4201,6 @@
   "clangCompressDetail": "Len keď sa tým skrátia. Aplikácie, ktoré nepoznajú SMAZ, zobrazia nečitateľný text. SOS a hlásenia idú vždy bez kompresie.",
   "clangSwap": "Skracovať písmená cyriliky",
   "clangSwapDetail": "Písmená cyriliky, ktoré vyzerajú presne ako latinské, sa posielajú ako latinské a zaberú polovicu miesta. Vyhľadávanie a čítačky obrazovky v iných aplikáciách môžu na takých slovách zakopnúť. Mená, odkazy, príkazy a volania o pomoc ostávajú bez zmeny.",
-  "cmsgLevelUnclear": "Núdzová správa"
+  "cmsgLevelUnclear": "Núdzová správa",
+  "newsTalk": "Ťuknutím na citát prejdete na správu, čety nájdete podľa mena, vyberáte z oveľa viac emoji a nové správy si môžete dať prečítať alebo preložiť. Aj núdzové správy z iných aplikácií spustia poplach."
 }

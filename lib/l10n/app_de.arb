@@ -4201,5 +4201,6 @@
   "clangCompressDetail": "Nur wenn sie dadurch kürzer werden. Apps, die SMAZ nicht kennen, zeigen unlesbaren Text. SOS und Meldungen gehen immer unverändert raus.",
   "clangSwap": "Kyrillische Buchstaben verkürzen",
   "clangSwapDetail": "Kyrillische Buchstaben, die genau wie lateinische aussehen, werden als lateinische gesendet und brauchen halb so viel Platz. Suche und Vorlesefunktionen in anderen Apps können über solche Wörter stolpern. Namen, Links, Befehle und Hilferufe bleiben, wie sie sind.",
-  "cmsgLevelUnclear": "Notfallnachricht"
+  "cmsgLevelUnclear": "Notfallnachricht",
+  "newsTalk": "Tippe auf ein Zitat, um zur Nachricht zu springen, finde Chats nach Namen, wähle aus viel mehr Emojis und lass neue Nachrichten vorlesen oder übersetzen. Auch Notrufe aus anderen Apps lösen den Alarm aus."
 }

@@ -4201,5 +4201,6 @@
   "clangCompressDetail": "Solo cuando así quedan más cortos. Las apps que no conocen SMAZ muestran texto ilegible. Los SOS y los avisos de estado siempre van sin comprimir.",
   "clangSwap": "Acortar letras cirílicas",
   "clangSwapDetail": "Las letras cirílicas que se ven igual que las latinas se envían como latinas, que ocupan la mitad. La búsqueda y los lectores de pantalla de otras apps pueden tropezar con esas palabras. Nombres, enlaces, comandos y llamadas de auxilio quedan como están.",
-  "cmsgLevelUnclear": "Mensaje de emergencia"
+  "cmsgLevelUnclear": "Mensaje de emergencia",
+  "newsTalk": "Toca una cita para ir al mensaje, busca chats por nombre, elige entre muchos más emojis y haz que los mensajes nuevos se lean en voz alta o se traduzcan. Los mensajes de emergencia de otras apps también activan la alarma."
 }

@@ -4201,5 +4201,6 @@
   "clangCompressDetail": "Bara när de blir kortare så. Appar som inte känner till SMAZ visar oläslig text. SOS och incheckningar skickas alltid som vanlig text.",
   "clangSwap": "Korta kyrilliska bokstäver",
   "clangSwapDetail": "Kyrilliska bokstäver som ser precis ut som latinska skickas som latinska, som tar hälften så mycket plats. Sökning och skärmläsare i andra appar kan snubbla på sådana ord. Namn, länkar, kommandon och rop på hjälp lämnas som de är.",
-  "cmsgLevelUnclear": "Nödmeddelande"
+  "cmsgLevelUnclear": "Nödmeddelande",
+  "newsTalk": "Tryck på ett citat för att gå till meddelandet, hitta chattar efter namn, välj bland många fler emojier och få nya meddelanden upplästa eller översatta. Nödmeddelanden från andra appar utlöser också larmet."
 }

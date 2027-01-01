@@ -4201,5 +4201,6 @@
   "clangCompressDetail": "Tylko gdy dzięki temu są krótsze. Aplikacje, które nie znają SMAZ, pokazują nieczytelny tekst. SOS i meldunki zawsze idą bez kompresji.",
   "clangSwap": "Skracaj litery cyrylicy",
   "clangSwapDetail": "Litery cyrylicy wyglądające dokładnie jak łacińskie są wysyłane jako łacińskie, które zajmują połowę miejsca. Wyszukiwanie i czytniki ekranu w innych aplikacjach mogą się potykać na takich słowach. Nazwy, linki, polecenia i wołania o pomoc zostają bez zmian.",
-  "cmsgLevelUnclear": "Wiadomość alarmowa"
+  "cmsgLevelUnclear": "Wiadomość alarmowa",
+  "newsTalk": "Dotknij cytatu, aby przejść do wiadomości, znajduj czaty po nazwie, wybieraj z wielu nowych emoji i słuchaj lub tłumacz nowe wiadomości. Wiadomości alarmowe z innych aplikacji też włączają alarm."
 }

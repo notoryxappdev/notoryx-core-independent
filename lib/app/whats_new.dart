@@ -24,6 +24,7 @@ final versionNews = <VersionNews>[
     news: [
       (l) => l.newsLook,
       (l) => l.newsChats,
+      (l) => l.newsTalk,
       (l) => l.newsTrips,
       (l) => l.newsFleet,
       (l) => l.newsCoverage,

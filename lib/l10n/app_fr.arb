@@ -4201,5 +4201,6 @@
   "clangCompressDetail": "Seulement si cela les raccourcit. Les apps qui ne connaissent pas SMAZ affichent un texte illisible. Les SOS et les pointages partent toujours en clair.",
   "clangSwap": "Raccourcir les lettres cyrilliques",
   "clangSwapDetail": "Les lettres cyrilliques identiques aux latines sont envoyées comme des latines, qui prennent deux fois moins de place. La recherche et les lecteurs d’écran d’autres apps peuvent buter sur ces mots. Noms, liens, commandes et appels à l’aide restent tels quels.",
-  "cmsgLevelUnclear": "Message d’urgence"
+  "cmsgLevelUnclear": "Message d’urgence",
+  "newsTalk": "Touchez une citation pour aller au message, trouvez une discussion par son nom, choisissez parmi bien plus d’emojis et faites lire ou traduire les nouveaux messages. Les messages d’urgence d’autres applis déclenchent aussi l’alarme."
 }

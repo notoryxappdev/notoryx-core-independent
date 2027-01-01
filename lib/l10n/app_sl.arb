@@ -4201,5 +4201,6 @@
   "clangCompressDetail": "Samo če so tako krajša. Aplikacije, ki ne poznajo SMAZ, pokažejo neberljivo besedilo. SOS in javljanja gredo vedno brez stiskanja.",
   "clangSwap": "Skrajšaj cirilične črke",
   "clangSwapDetail": "Cirilične črke, ki so videti povsem enake latiničnim, se pošljejo kot latinične in zasedejo pol manj prostora. Iskanje in bralniki zaslona v drugih aplikacijah se lahko ob takih besedah zmotijo. Imena, povezave, ukazi in klici na pomoč ostanejo, kot so.",
-  "cmsgLevelUnclear": "Nujno sporočilo"
+  "cmsgLevelUnclear": "Nujno sporočilo",
+  "newsTalk": "Tapnite citat, da skočite na sporočilo, poiščite klepete po imenu, izbirajte med veliko več emojiji ter nova sporočila poslušajte ali prevedite. Alarm sprožijo tudi nujna sporočila iz drugih aplikacij."
 }

@@ -4201,5 +4201,6 @@
   "clangCompressDetail": "Alleen als ze daar korter van worden. Apps die SMAZ niet kennen tonen onleesbare tekst. SOS en statusmeldingen gaan altijd gewoon.",
   "clangSwap": "Cyrillische letters verkorten",
   "clangSwapDetail": "Cyrillische letters die er precies zo uitzien als Latijnse worden als Latijnse verstuurd, die half zoveel ruimte innemen. Zoeken en schermlezers in andere apps kunnen over zulke woorden struikelen. Namen, links, opdrachten en hulproepen blijven zoals ze zijn.",
-  "cmsgLevelUnclear": "Noodbericht"
+  "cmsgLevelUnclear": "Noodbericht",
+  "newsTalk": "Tik op een citaat om naar het bericht te gaan, vind chats op naam, kies uit veel meer emoji en laat nieuwe berichten voorlezen of vertalen. Noodberichten uit andere apps laten het alarm ook afgaan."
 }
