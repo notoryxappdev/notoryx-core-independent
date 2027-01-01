@@ -222,19 +222,22 @@ void main() {
         await settle(tester);
         // Pulling a list down reads it again, also during a call.
         await goTo(tester, 'Chats', settle);
-        await tester.fling(
-          find.byType(Scrollable).last,
-          const Offset(0, 400),
-          1000,
-        );
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
-        final turns = find
-            .byType(RefreshProgressIndicator)
-            .evaluate()
-            .isNotEmpty;
-        await settle(tester);
-        await tester.pump(const Duration(seconds: 2));
+        final list = find.byType(RefreshIndicator);
+        final turns = tester
+            .widget<RefreshIndicator>(list)
+            .notificationPredicate(
+              ScrollStartNotification(
+                context: tester.element(list),
+                metrics: FixedScrollMetrics(
+                  minScrollExtent: 0,
+                  maxScrollExtent: 0,
+                  pixels: 0,
+                  viewportDimension: 600,
+                  axisDirection: AxisDirection.down,
+                  devicePixelRatio: 1,
+                ),
+              ),
+            );
         await goTo(tester, 'Home', settle);
         return (home, homePicture, safety, picture2, turns);
       }

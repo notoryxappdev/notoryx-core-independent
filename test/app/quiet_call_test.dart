@@ -885,6 +885,9 @@ void main() {
       await p.enter(_real);
       p.radio.refusePosts = false;
       await p.wait(() => p.calls.endSos(allClear: true));
+      // Nor does a radio that comes back start it again.
+      await p.connect(false);
+      await p.connect(true);
       await p.after(const Duration(minutes: 10));
       final posts = p.radio.sentTexts.where((t) => t.startsWith('SOS'));
       final stored = await p.wait(() => p.db.select(p.db.messages).get());
