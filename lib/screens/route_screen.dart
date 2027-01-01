@@ -3,16 +3,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
 import '../app/hop_names.dart';
+import '../app/node_routes.dart';
 import '../app/path_graph.dart';
 import '../app/path_walk.dart' show usablePosition;
 import '../app/route_history.dart';
 import '../app/route_planner.dart';
 import '../app/safety.dart' show safetyClockProvider;
 import '../app/trace.dart';
+import '../app/typed_trace.dart' show readTypedPath;
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
 import 'flood_confirm.dart';
+import 'node_way.dart';
 import 'path_map_screen.dart';
 
 /// The route to a contact, hop by hop with how well each link works, and
@@ -132,7 +135,7 @@ class _RouteScreenState extends ConsumerState<RouteScreen> {
     setState(() => _saving = true);
     try {
       if (hops == null) {
-        await connection.sync.resetRoute(key);
+        await connection.sync.resetRoute(key, letGo: true);
       } else {
         await connection.sync.setRoute(key, routeBytes(hops), hashBytes: size);
       }
@@ -141,6 +144,10 @@ class _RouteScreenState extends ConsumerState<RouteScreen> {
       if (!took) {
         messenger.showSnackBar(SnackBar(content: Text(l10n.rankNotSet)));
         return;
+      }
+      if (hops != null) {
+        await _keepUp(connection.radio.key, hops, size);
+        if (!mounted) return;
       }
       setState(() {
         _custom = null;
@@ -160,6 +167,19 @@ class _RouteScreenState extends ConsumerState<RouteScreen> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  /// A route picked by hand counts for what was chosen too: a fixed route
+  /// becomes this one, and always flooding would never use it.
+  Future<void> _keepUp(String radioKey, List<String> hops, int size) async {
+    final store = ref.read(storeProvider);
+    final to = widget.contact.publicKey;
+    final next = switch ((await nodeRoute(store, radioKey, to)).mode) {
+      RouteMode.keep => NodeRoute.keep(routeBytes(hops), hashBytes: size),
+      RouteMode.flood => const NodeRoute.automatic(),
+      RouteMode.automatic => null,
+    };
+    if (next != null) await setNodeRoute(store, radioKey, to, next);
   }
 
   /// Why [option] is the one to switch to.
@@ -323,6 +343,13 @@ class _RouteScreenState extends ConsumerState<RouteScreen> {
                     ),
             ),
           const Divider(height: 32),
+          NodeWayChoice(
+            radioKey: radioKey,
+            contact: contact,
+            hops: hops,
+            name: name,
+          ),
+          const Divider(height: 32),
           _PathSearch(
             state: _search,
             found: _found,
@@ -370,6 +397,10 @@ class _RouteScreenState extends ConsumerState<RouteScreen> {
             onChanged: (hops) => setState(() {
               _custom = hops;
               _customSize = hops == null ? null : customSize;
+            }),
+            onTyped: (hops, size) => setState(() {
+              _custom = hops;
+              _customSize = size;
             }),
             onSave: (hops) => _apply(contact, hops, customSize),
           ),
@@ -736,6 +767,7 @@ class _CustomRoute extends StatelessWidget {
     required this.name,
     required this.enabled,
     required this.onChanged,
+    required this.onTyped,
     required this.onSave,
   });
 
@@ -746,6 +778,9 @@ class _CustomRoute extends StatelessWidget {
   final String Function(String hash) name;
   final bool enabled;
   final ValueChanged<List<String>?> onChanged;
+
+  /// IDs typed in place of picking, and how many bytes each has.
+  final void Function(List<String> hops, int hashBytes) onTyped;
   final ValueChanged<List<String>> onSave;
 
   /// Every repeater hash this route could use: contacts first, then
@@ -830,6 +865,20 @@ class _CustomRoute extends StatelessWidget {
                     ? () => _pick(context, hops)
                     : null,
               ),
+              ActionChip(
+                key: const ValueKey('route-type-ids'),
+                avatar: const Icon(Icons.keyboard_outlined),
+                label: Text(l10n.grepTypeIds),
+                onPressed: () async {
+                  final typed =
+                      await showDialog<({List<String> ids, int size})>(
+                        context: context,
+                        builder: (_) =>
+                            _TypeIdsDialog(hops: hops, hashBytes: hashBytes),
+                      );
+                  if (typed != null) onTyped(typed.ids, typed.size);
+                },
+              ),
             ],
           ),
           const SizedBox(height: 4),
@@ -858,6 +907,73 @@ class _CustomRoute extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Takes the repeaters of a route as typed IDs.
+class _TypeIdsDialog extends StatefulWidget {
+  const _TypeIdsDialog({required this.hops, required this.hashBytes});
+
+  final List<String> hops;
+  final int hashBytes;
+
+  @override
+  State<_TypeIdsDialog> createState() => _TypeIdsDialogState();
+}
+
+class _TypeIdsDialogState extends State<_TypeIdsDialog> {
+  late final _text = TextEditingController(text: widget.hops.join(', '));
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return ValueListenableBuilder(
+      valueListenable: _text,
+      builder: (context, value, _) {
+        final typed = readTypedPath(value.text, radioIdBytes: widget.hashBytes);
+        final problem =
+            typedPathProblemText(l10n, typed.problem, widget.hashBytes) ??
+            (routeFits(typed.ids, typed.idBytes) ? null : l10n.routeTooLong);
+        void done() =>
+            Navigator.pop(context, (ids: typed.ids, size: typed.idBytes));
+        return AlertDialog(
+          title: Text(l10n.grepTypeIds),
+          content: TextField(
+            key: const ValueKey('route-ids'),
+            controller: _text,
+            autofocus: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            style: const TextStyle(fontFamily: 'monospace'),
+            decoration: InputDecoration(
+              helperText: l10n.grepTypeIdsHint,
+              helperMaxLines: 4,
+              errorText: typed.ids.isEmpty && typed.problem == null
+                  ? null
+                  : problem,
+              errorMaxLines: 4,
+            ),
+            onSubmitted: problem == null ? (_) => done() : null,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: problem == null ? done : null,
+              child: Text(MaterialLocalizations.of(context).okButtonLabel),
+            ),
+          ],
+        );
+      },
     );
   }
 }

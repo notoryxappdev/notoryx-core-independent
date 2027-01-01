@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/units.dart';
 import '../app/connection.dart';
 import '../app/telemetry.dart';
 import 'telemetry_screen.dart';
@@ -50,7 +51,9 @@ class _OwnStatusStripState extends ConsumerState<OwnStatusStrip> {
   Widget build(BuildContext context) {
     final latest = ref.watch(latestTelemetryProvider(widget.radioKey)).value;
     final sample = latest?[widget.radioKey];
-    final text = sample == null ? null : ownStatusText(sample, context.l10n);
+    final text = sample == null
+        ? null
+        : ownStatusText(sample, context.l10n, ref.watch(unitsProvider));
     if (sample == null || text == null) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final age = readingAge(

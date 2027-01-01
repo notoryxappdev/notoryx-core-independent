@@ -8,14 +8,18 @@ import 'dart:ui' show Locale, PlatformDispatcher;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'distance_text.dart';
+import 'range_rings.dart' show DistanceUnit;
 import '../data/data.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../radio/radio.dart';
 import 'connection.dart';
 import 'contact_room.dart' show isFavourite;
+import 'cover_mode.dart';
 import 'language.dart';
 import 'notifications.dart';
 import 'own_position.dart';
+import 'places.dart';
 
 /// When a zone alerts.
 enum ZoneAlertOn {
@@ -88,11 +92,6 @@ double? metresFromTrail(
   }
   return best;
 }
-
-/// "120 m" or "1.5 km".
-String shortDistance(double metres) => metres < 1000
-    ? '${metres.round()} m'
-    : '${(metres / 1000).toStringAsFixed(metres < 10000 ? 1 : 0)} km';
 
 /// Turns positions into alerts. The first position seen for someone only
 /// records; zone edges have 10% slack (at least 15 m) and the trail needs
@@ -182,8 +181,10 @@ class ZoneSettings {
     this.includeRadio = true,
     this.zones = const [],
     this.trackId,
+    this.routeId,
     this.trail = const [],
     this.offTrailMetres = 100,
+    this.routeGone = false,
   });
 
   final bool enabled;
@@ -194,9 +195,25 @@ class ZoneSettings {
   /// The recorded track watched as the trail, or null.
   final int? trackId;
 
+  /// The saved route watched as the trail instead of a track, or null.
+  final String? routeId;
+
+  /// Whether anything is watched as the trail.
+  bool get hasTrail => trailMark != null;
+
+  /// What tells this trail from another one.
+  String? get trailMark => trackId != null
+      ? 'track:$trackId'
+      : routeId != null && !routeGone
+      ? 'route:$routeId'
+      : null;
+
   /// Its points, loaded when chosen.
   final List<({double lat, double lon})> trail;
   final double offTrailMetres;
+
+  /// Whether the watched route was deleted, which turned the trail off.
+  final bool routeGone;
 
   static const key = 'zones.v1';
   static const maxZones = 50;
@@ -207,16 +224,20 @@ class ZoneSettings {
     bool? includeRadio,
     List<Zone>? zones,
     int? Function()? trackId,
+    String? Function()? routeId,
     List<({double lat, double lon})>? trail,
     double? offTrailMetres,
+    bool? routeGone,
   }) => ZoneSettings(
     enabled: enabled ?? this.enabled,
     favouritesOnly: favouritesOnly ?? this.favouritesOnly,
     includeRadio: includeRadio ?? this.includeRadio,
     zones: zones ?? this.zones,
     trackId: trackId == null ? this.trackId : trackId(),
+    routeId: routeId == null ? this.routeId : routeId(),
     trail: trail ?? this.trail,
     offTrailMetres: offTrailMetres ?? this.offTrailMetres,
+    routeGone: routeGone ?? this.routeGone,
   );
 
   String encode() => jsonEncode({
@@ -224,6 +245,8 @@ class ZoneSettings {
     'fav': favouritesOnly,
     'radio': includeRadio,
     'track': trackId,
+    'route': ?routeId,
+    if (routeGone) 'gone': true,
     'off': offTrailMetres,
     'zones': [
       for (final z in zones)
@@ -245,11 +268,14 @@ class ZoneSettings {
       if (j is! Map) return const ZoneSettings();
       final off = j['off'];
       final track = j['track'];
+      final route = j['route'];
       return ZoneSettings(
         enabled: j['on'] == true,
         favouritesOnly: j['fav'] != false,
         includeRadio: j['radio'] != false,
         trackId: track is int ? track : null,
+        routeGone: j['gone'] == true,
+        routeId: track is! int && route is String ? route : null,
         offTrailMetres: off is num && off > 0 ? off.toDouble() : 100,
         zones: [
           for (final z in j['zones'] as List? ?? const [])
@@ -289,8 +315,39 @@ class ZoneSettingsNotifier extends AsyncNotifier<ZoneSettings> {
   @override
   Future<ZoneSettings> build() async {
     final s = ZoneSettings.decode(await _store.setting(ZoneSettings.key));
-    final id = s.trackId;
-    return id == null ? s : s.copyWith(trail: await _points(id));
+    // A route can be deleted while it's watched.
+    ref.listen(placesProvider, (_, next) {
+      if (next.value case final places?) unawaited(_routesChanged(places));
+    });
+    if (s.trackId case final id?) return s.copyWith(trail: await _points(id));
+    if (s.routeId != null) {
+      final places = await ref.read(placesEditorProvider).all();
+      return _withRoute(s, places.routes);
+    }
+    return s;
+  }
+
+  /// [s] watching its route as it is in [routes] now. When it's gone,
+  /// nothing is watched and [ZoneSettings.routeGone] says so.
+  static ZoneSettings _withRoute(ZoneSettings s, List<PlaceRoute> routes) {
+    final route = routes.where((r) => r.id == s.routeId).firstOrNull;
+    return route == null
+        ? s.copyWith(trail: const [], routeGone: true)
+        : s.copyWith(trail: _line(route), routeGone: false);
+  }
+
+  static List<({double lat, double lon})> _line(PlaceRoute route) => [
+    for (final p in route.points) (lat: p.latitude, lon: p.longitude),
+  ];
+
+  Future<void> _routesChanged(Places places) async {
+    final now = state.value;
+    // The cover shows no routes, but they are still there.
+    if (now?.routeId == null || ref.read(coverModeProvider)) return;
+    final all = await ref.read(placesEditorProvider).all();
+    if (!ref.mounted || state.value?.routeId != now!.routeId) return;
+    final next = _withRoute(state.value!, all.routes);
+    if (next.routeGone != state.value!.routeGone) await _set(next);
   }
 
   Future<List<({double lat, double lon})>> _points(int id) async => [
@@ -313,9 +370,22 @@ class ZoneSettingsNotifier extends AsyncNotifier<ZoneSettings> {
   Future<void> setOffTrailMetres(double m) =>
       _set(_now.copyWith(offTrailMetres: m));
 
+  /// Watches the saved [route] as the trail.
+  Future<void> setRoute(PlaceRoute route) => _set(
+    _now.copyWith(
+      trackId: () => null,
+      routeId: () => route.id,
+      trail: _line(route),
+      routeGone: false,
+    ),
+  );
+
+  /// Watches a recorded track as the trail, or nothing.
   Future<void> setTrack(int? id) async => _set(
     _now.copyWith(
       trackId: () => id,
+      routeId: () => null,
+      routeGone: false,
       trail: id == null ? const [] : await _points(id),
     ),
   );
@@ -369,27 +439,32 @@ AppLocalizations alertStrings(Locale? chosen) {
   );
 }
 
-({String title, String body}) zoneAlertText(AppLocalizations l, ZoneAlert a) =>
-    switch (a.kind) {
-      ZoneAlertKind.entered => (
-        title: l.zoneEnteredTitle(a.zone!.name),
-        body: l.zoneEnteredBody(a.name, a.zone!.name),
-      ),
-      ZoneAlertKind.left => (
-        title: l.zoneLeftTitle(a.zone!.name),
-        body: l.zoneLeftBody(a.name, a.zone!.name),
-      ),
-      ZoneAlertKind.offTrail => (
-        title: l.offTrailTitle,
-        body: l.offTrailBody(a.name, shortDistance(a.metres ?? 0)),
-      ),
-    };
+({String title, String body}) zoneAlertText(
+  AppLocalizations l,
+  ZoneAlert a, [
+  DistanceUnit unit = DistanceUnit.metric,
+]) => switch (a.kind) {
+  ZoneAlertKind.entered => (
+    title: l.zoneEnteredTitle(a.zone!.name),
+    body: l.zoneEnteredBody(a.name, a.zone!.name),
+  ),
+  ZoneAlertKind.left => (
+    title: l.zoneLeftTitle(a.zone!.name),
+    body: l.zoneLeftBody(a.name, a.zone!.name),
+  ),
+  ZoneAlertKind.offTrail => (
+    title: l.offTrailTitle,
+    body: l.offTrailBody(a.name, shownDistance(a.metres ?? 0, unit)),
+  ),
+};
 
 /// Watches positions while a radio is connected and notifies.
 final zoneWatcherProvider = Provider<void>((ref) {
   final watcher = ZoneWatcher();
+  // Loaded now, so that the first alert is already in the right unit.
+  ref.listen(distanceUnitProvider, (_, _) {});
   String? radioKey;
-  var lastTrack = ref.read(zoneSettingsProvider).value?.trackId;
+  var lastTrail = ref.read(zoneSettingsProvider).value?.trailMark;
 
   void check() {
     final s = ref.read(zoneSettingsProvider).value;
@@ -400,8 +475,8 @@ final zoneWatcherProvider = Provider<void>((ref) {
       radioKey = state.radio.key;
       watcher.reset();
     }
-    if (s.trackId != lastTrack) {
-      lastTrack = s.trackId;
+    if (s.trailMark != lastTrail) {
+      lastTrail = s.trailMark;
       watcher.forgetTrail();
     }
     final self = state.radio.self;
@@ -425,7 +500,7 @@ final zoneWatcherProvider = Provider<void>((ref) {
     final l = alertStrings(ref.read(languageProvider).value);
     final notifier = ref.read(messageNotifierProvider);
     for (final a in alerts) {
-      final text = zoneAlertText(l, a);
+      final text = zoneAlertText(l, a, ref.read(distanceUnitProvider));
       unawaited(
         notifier.show(
           id: '${a.kind.name}|${a.key}|${a.zone?.id}'.hashCode & 0x7fffffff,

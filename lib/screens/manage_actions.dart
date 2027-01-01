@@ -1,18 +1,24 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/cover_mode.dart';
 import '../app/contact_room.dart';
 import '../app/internet_posts.dart' show channelMark;
 import '../app/mesh_links.dart';
 import '../app/message_filters.dart';
+import '../app/node_import.dart' show maxHeardNodes;
 import '../data/data.dart';
 import '../radio/radio.dart';
 import 'trusted_console_screen.dart';
 import 'channel_directory_screen.dart';
+import 'channel_key_dialog.dart';
 import 'qr_widgets.dart';
 import '../l10n/l10n.dart';
+import '../widgets/notice.dart';
 
 /// The live sync, or null with a notice when the radio isn't connected.
 MeshSync? _syncOrNotice(BuildContext context, WidgetRef ref) {
@@ -195,6 +201,9 @@ Future<void> showAddChannel(BuildContext context, WidgetRef ref) async {
     (Icons.travel_explore, context.l10n.findChannels, 'find'),
     (Icons.tag, context.l10n.joinHashtagChannel, 'hashtag'),
     (Icons.lock_outline, context.l10n.createPrivateChannel, 'private'),
+    // Typing a key would tell which channels are kept here.
+    if (!ref.read(coverModeProvider))
+      (Icons.key_outlined, context.l10n.gautKeyAdd, 'key'),
     (Icons.link, context.l10n.addFromALink, 'link'),
     if (canScanQr) (Icons.qr_code_scanner, context.l10n.scanAQRCode, 'scan'),
   ]);
@@ -208,6 +217,7 @@ Future<void> showAddChannel(BuildContext context, WidgetRef ref) async {
 
   if (choice == 'link') return addFromLink(context, ref);
   if (choice == 'scan') return addFromQr(context, ref);
+  if (choice == 'key') return _channelKey(context, ref);
   final sync = _syncOrNotice(context, ref);
   if (sync == null) return;
 
@@ -235,6 +245,32 @@ Future<void> showAddChannel(BuildContext context, WidgetRef ref) async {
   final ok = await _run(context, () => sync.addChannel(name, secret));
   if (!ok || !context.mounted) return;
   await _shareChannel(context, ChannelLink(name: name, secret: secret));
+}
+
+/// Adds a channel by the name and key the person types. With [channel] it
+/// shows that one's key, and another key makes another channel of it.
+Future<void> _channelKey(
+  BuildContext context,
+  WidgetRef ref, [
+  Channel? channel,
+]) async {
+  final radioKey = channel?.radioKey ?? ref.read(radioKeyProvider);
+  if (radioKey == null) {
+    _syncOrNotice(context, ref);
+    return;
+  }
+  final known = await ref.read(storeProvider).channels(radioKey);
+  if (!context.mounted) return;
+  final typed = await askChannelKey(context, known: known, channel: channel);
+  if (typed == null || !context.mounted) return;
+  final sync = _syncOrNotice(context, ref);
+  if (sync == null) return;
+  await _run(
+    context,
+    // In a place of its own, so the messages of the two stay apart.
+    () => sync.addChannel(typed.name, typed.key),
+    done: context.l10n.joinedChannel(typed.name),
+  );
 }
 
 /// Joins the hashtag channel [input] (with or without the #).
@@ -274,6 +310,8 @@ Future<void> showChannelActions(
   if (!context.mounted) return;
   final choice = await _pick(context, [
     (Icons.share_outlined, context.l10n.shareChannelLink, 'share'),
+    if (!ref.read(coverModeProvider))
+      (Icons.key_outlined, context.l10n.gautKeyShow, 'key'),
     (Icons.edit_outlined, context.l10n.renameAction, 'rename'),
     if (filtered)
       (Icons.filter_alt_off_outlined, context.l10n.clangFilterOff, 'filter')
@@ -290,6 +328,8 @@ Future<void> showChannelActions(
         context,
         ChannelLink(name: channel.name, secret: channel.secret),
       );
+    case 'key':
+      await _channelKey(context, ref, channel);
     case 'rename':
       final sync = _syncOrNotice(context, ref);
       if (sync == null) return;
@@ -393,11 +433,33 @@ Future<void> showContactsMenu(
     (Icons.link, context.l10n.addFromALink, 'link'),
     if (canScanQr) (Icons.qr_code_scanner, context.l10n.scanAQRCode, 'scan'),
     (Icons.qr_code_2, context.l10n.shareMyContact, 'share'),
+    (Icons.verified_outlined, context.l10n.gshrSignedCard, 'signed'),
     (Icons.campaign_outlined, context.l10n.advertiseNearby, 'advert'),
     (Icons.public, context.l10n.advertiseAcrossMesh, 'flood'),
   ]);
   if (choice == null || !context.mounted) return;
   switch (choice) {
+    case 'signed':
+      final sync = _syncOrNotice(context, ref);
+      if (sync == null) return;
+      Uint8List? advert;
+      final asked = await _run(
+        context,
+        () async => advert = await sync.exportAdvert(),
+      );
+      if (!asked || !context.mounted) return;
+      if (advert case final packet?) {
+        await showLinkSheet(
+          context,
+          title: context.l10n.gshrSignedCard,
+          link: AdvertLink(packet),
+          warning: context.l10n.gshrSignedWarning,
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.noAdvertYet(radioName))),
+        );
+      }
     case 'link':
       await addFromLink(context, ref);
     case 'scan':
@@ -655,6 +717,7 @@ Future<void> addDiscovered(
 ) async {
   final sync = _syncOrNotice(context, ref);
   if (sync == null) return;
+  final store = ref.read(storeProvider);
   await _addMakingRoom(
     context,
     ref,
@@ -668,6 +731,72 @@ Future<void> addDiscovered(
       longitude: node.longitude,
       lastAdvert: node.lastAdvert,
     ),
+    undo: () => _unadd(sync, store, [node]),
+  );
+}
+
+/// Takes nodes just added off the radio again and puts them back in the list
+/// of nodes heard nearby.
+Future<void> _unadd(
+  MeshSync sync,
+  MeshStore store,
+  List<DiscoveredData> nodes,
+) async {
+  for (final node in nodes) {
+    await sync.removeContact(PublicKey.fromHex(node.publicKey));
+    await store.mergeDiscovered(node.radioKey, [node], keep: maxHeardNodes);
+  }
+}
+
+/// The button that takes back what was just added.
+SnackBarAction _undoAction(
+  ScaffoldMessengerState messenger,
+  AppLocalizations l10n,
+  Future<void> Function() undo,
+) => SnackBarAction(
+  label: l10n.undo,
+  onPressed: () async {
+    try {
+      await undo();
+    } on Object {
+      if (messenger.mounted) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(l10n.theRadioCouldNotMakeThat)),
+        );
+      }
+    }
+  },
+);
+
+/// Empties the list of nodes heard nearby, after asking. It can be undone.
+Future<void> deleteAllHeard(
+  BuildContext context,
+  WidgetRef ref,
+  String radioKey,
+) async {
+  final store = ref.read(storeProvider);
+  final l10n = context.l10n;
+  final shown = (await store.watchDiscovered(radioKey).first).length;
+  if (!context.mounted) return;
+  final sure = await _confirm(
+    context,
+    l10n.gautHeardDeleteAll,
+    l10n.gautHeardDeleteBody(shown),
+    l10n.delete,
+  );
+  if (!sure || !context.mounted) return;
+  final gone = await store.watchDiscovered(radioKey).first;
+  await store.inOneStep(() async {
+    for (final node in gone) {
+      await store.removeDiscovered(radioKey, node.publicKey);
+    }
+  });
+  if (!context.mounted) return;
+  showNotice(
+    context,
+    l10n.gautHeardDeleted(gone.length),
+    undo: () =>
+        unawaited(store.mergeDiscovered(radioKey, gone, keep: maxHeardNodes)),
   );
 }
 
@@ -688,6 +817,8 @@ Future<void> addSeveralDiscovered(
   final sync = _syncOrNotice(context, ref);
   if (sync == null) return;
   var added = 0;
+  final readAloud = MediaQuery.accessibleNavigationOf(context);
+  final store = ref.read(storeProvider);
   try {
     for (final node in picked) {
       await sync.addContact(
@@ -700,7 +831,14 @@ Future<void> addSeveralDiscovered(
       );
       added++;
     }
-    messenger.showSnackBar(SnackBar(content: Text(l10n.added2(added))));
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(l10n.added2(added)),
+        // Stays only with a screen reader, which takes longer to get to it.
+        persist: readAloud,
+        action: _undoAction(messenger, l10n, () => _unadd(sync, store, picked)),
+      ),
+    );
   } on RadioRequestException {
     messenger.showSnackBar(
       SnackBar(
@@ -770,13 +908,22 @@ Future<void> _addMakingRoom(
   WidgetRef ref,
   MeshSync sync,
   String name,
-  Future<void> Function() add,
-) async {
+  Future<void> Function() add, {
+  Future<void> Function()? undo,
+}) async {
   final messenger = ScaffoldMessenger.of(context);
+  final readAloud = MediaQuery.accessibleNavigationOf(context);
   final l10n = context.l10n;
   try {
     await add();
-    messenger.showSnackBar(SnackBar(content: Text(l10n.added(name))));
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(l10n.added(name)),
+        // Stays only with a screen reader, which takes longer to get to it.
+        persist: readAloud,
+        action: undo == null ? null : _undoAction(messenger, l10n, undo),
+      ),
+    );
     return;
   } on RadioRejected catch (e) {
     if (e.code != RadioErrorCode.tableFull) {

@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../app/units.dart';
 import '../app/range_rings.dart';
 import '../app/safety.dart' show safetyClockProvider;
 import '../app/time_ago.dart';
@@ -274,9 +275,7 @@ class _SquareSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final known = ref.watch(knownRepeatersProvider);
-    final unit = distanceUnitFor(
-      WidgetsBinding.instance.platformDispatcher.locale,
-    );
+    final unit = ref.watch(distanceUnitProvider);
     const distance = Distance(roundResult: false);
     final middle = _middle(square.square);
     final found = square.repeaters.entries.toList()

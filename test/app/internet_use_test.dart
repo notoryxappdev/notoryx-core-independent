@@ -25,11 +25,15 @@ const _notHosts = {
 const _connects = {
   'app/analyzer_server.dart': 'who-heard', // and missed-posts
   'app/missed_posts.dart': 'missed-posts',
+  'app/bot_weather.dart': 'bot-weather',
+  'app/weather_warnings.dart': 'weather-warnings',
   'app/capped_fetch.dart': 'links', // used by the others
   'app/coverage_sharing.dart': 'coverage',
   'app/elevation.dart': 'heights',
+  'app/fleet_station.dart': 'fleet-station',
   'app/hop_names.dart': 'hop-names',
   'app/link_preview.dart': 'links',
+  'app/map_app.dart': 'map-app',
   'app/map_cache.dart': 'map',
   'app/map_download.dart': 'map-download',
   'app/mqtt_bridge.dart': 'mqtt',

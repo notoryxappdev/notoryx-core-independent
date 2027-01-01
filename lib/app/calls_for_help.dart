@@ -5,6 +5,7 @@ library;
 import '../radio/protocol/emergency_text.dart';
 import '../radio/protocol/open_check_in.dart';
 import 'bots.dart' show isSafetyTraffic;
+import 'reactions.dart' show parseReply;
 import 'text_folding.dart';
 
 /// SOS as a word of its own, also with dots or spaces between the letters or
@@ -55,7 +56,42 @@ bool neverHidden(String body) =>
     EmergencyText.startsUrgent(body) ||
     _plainWords.hasMatch(foldText(body));
 
+/// The words that say someone needs help when they answer whether they are
+/// OK.
+const helpWords = {'help', 'sos', 'no', 'injured', 'emergency'};
+
+/// One of [words] and nothing else, said once or several times.
+RegExp _only(Iterable<String> words) => RegExp(
+  '^[^\\p{L}\\p{N}]*(${words.join('|')})'
+  r'(?:[^\p{L}\p{N}]+\1)*[^\p{L}\p{N}]*$',
+  unicode: true,
+);
+
+/// The [helpWords] but "no", which answers a great many other questions.
+final _bareHelp = _only(helpWords.where((word) => word != 'no'));
+final _bareNo = _only(['no']);
+
+final _asksIfOk = RegExp(
+  r'(?<![\p{L}\p{N}])are you ok(?:ay)?\s*(?:[^\p{L}\p{N}\s]|$)',
+  unicode: true,
+);
+
+/// Whether [body] is a bare "no", also as a reply that names who it answers.
+bool isBareNo(String body) => _isOnly(_bareNo, body);
+
+/// Whether [body] asks if someone is OK.
+bool asksIfOk(String body) => _asksIfOk.hasMatch(foldText(body));
+
+bool _isOnly(RegExp words, String body) =>
+    words.hasMatch(foldText(parseReply(body.trim())?.text ?? body));
+
 /// Whether [body] belongs to anyone's safety: a call for help, a check-in,
-/// or a question whether someone is OK. Such a text goes out exactly as it
-/// was written, because other phones read it by its words.
-bool isSafetyText(String body) => neverHidden(body) || isSafetyTraffic(body);
+/// a question whether someone is OK, or the bare answer that they aren't.
+/// Such a text goes out exactly as it was written, because other phones read
+/// it by its words, and it floods when its first try fails. It raises no
+/// alarm by this alone.
+///
+/// A bare "no" isn't one by its word: it depends on what was asked, see
+/// [isBareNo] and [asksIfOk].
+bool isSafetyText(String body) =>
+    neverHidden(body) || isSafetyTraffic(body) || _isOnly(_bareHelp, body);

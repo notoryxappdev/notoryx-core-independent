@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../widgets/share_button.dart';
 import '../app/connection.dart';
 import '../app/team_bundle.dart';
 import '../data/data.dart';
@@ -197,18 +198,21 @@ class _ShareTabState extends ConsumerState<_ShareTab>
     });
   }
 
-  Future<void> _saveFile(String code) async {
+  Future<void> _saveFile(String code, [ShareFrom? share]) async {
     final l10n = context.l10n;
-    final bool saved;
+    final bool? saved;
     try {
-      saved = await ref
-          .read(teamFilesProvider)
-          .save(teamBundleFileName, Uint8List.fromList(utf8.encode(code)));
+      saved = await handOver(
+        share,
+        ref.read(teamFilesProvider).save,
+        teamBundleFileName,
+        utf8.encode(code),
+      );
     } on Object {
       if (mounted) showNotice(context, l10n.teamCreateFailed);
       return;
     }
-    if (saved && mounted) showNotice(context, l10n.teamSaved);
+    if ((saved ?? false) && mounted) showNotice(context, l10n.teamSaved);
   }
 
   @override
@@ -347,6 +351,10 @@ class _ShareTabState extends ConsumerState<_ShareTab>
                 icon: const Icon(Icons.save_alt),
                 label: Text(l10n.teamSaveFile),
                 onPressed: () => _saveFile(code),
+              ),
+              ShareButton(
+                key: const Key('team-share'),
+                onShare: (from) => _saveFile(code, from),
               ),
               OutlinedButton.icon(
                 key: const Key('team-copy'),

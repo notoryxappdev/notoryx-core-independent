@@ -150,9 +150,12 @@ List<RememberedNode> mergeNodes({
 /// The last position each node in the journal gave.
 final _journalPlacesProvider = StreamProvider.autoDispose
     .family<Map<String, LatLng>, String>((ref, radioKey) async* {
+      // This starts a moment later, and by then it may not be wanted.
+      if (!ref.mounted) return;
+      final db = ref.watch(databaseProvider);
       // Empty while the cover is up, because the journal is.
       await ref.watch(journalNodesProvider(radioKey).future);
-      final db = ref.watch(databaseProvider);
+      if (!ref.mounted) return;
       if (ref.read(journalNodesProvider(radioKey)).value?.isEmpty ?? true) {
         yield const {};
         return;

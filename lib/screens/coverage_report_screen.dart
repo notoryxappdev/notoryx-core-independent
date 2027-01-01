@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../widgets/share_button.dart';
 import '../app/coverage_report.dart';
 import '../app/coverage_sharing.dart';
 import '../app/safety.dart' show safetyClockProvider;
@@ -50,8 +51,8 @@ class _CoverageReportScreenState extends ConsumerState<CoverageReportScreen> {
   }
 
   /// Makes the report and hands it to [use], which gives what to tell the
-  /// person.
-  Future<void> _make(Future<String> Function(String report) use) async {
+  /// person, or null when there is nothing to tell.
+  Future<void> _make(Future<String?> Function(String report) use) async {
     if (_busy) return;
     final l10n = context.l10n;
     setState(() => _busy = true);
@@ -59,7 +60,8 @@ class _CoverageReportScreenState extends ConsumerState<CoverageReportScreen> {
       final report = await ref
           .read(coverageSharingProvider.notifier)
           .signedReport();
-      _say(report == null ? l10n.covReportEmpty : await use(report));
+      final said = report == null ? l10n.covReportEmpty : await use(report);
+      if (said != null) _say(said);
       await _loadKey();
     } on Object catch (e) {
       _say(l10n.covFailed('$e'));
@@ -68,12 +70,15 @@ class _CoverageReportScreenState extends ConsumerState<CoverageReportScreen> {
     }
   }
 
-  Future<String> _save(String report) async {
+  Future<String?> _save(String report, [ShareFrom? share]) async {
     final l10n = context.l10n;
-    final saved = await ref.read(coverageFileSaverProvider)(
+    final saved = await handOver(
+      share,
+      ref.read(coverageFileSaverProvider),
       coverageReportFileName,
       utf8.encode(report),
     );
+    if (saved == null) return null;
     return saved ? l10n.placesFileSaved : l10n.notSaved;
   }
 
@@ -145,6 +150,12 @@ class _CoverageReportScreenState extends ConsumerState<CoverageReportScreen> {
                 onPressed: empty || _busy
                     ? null
                     : () => unawaited(_make(_save)),
+              ),
+              ShareButton(
+                key: const ValueKey('report-share'),
+                onShare: empty || _busy
+                    ? null
+                    : (from) => _make((report) => _save(report, from)),
               ),
               OutlinedButton.icon(
                 key: const ValueKey('report-copy'),

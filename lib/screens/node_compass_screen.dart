@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 
+import '../app/units.dart';
 import '../app/compass.dart';
 import '../app/position.dart';
 import '../l10n/l10n.dart';
@@ -133,7 +134,9 @@ class _NodeCompassScreenState extends ConsumerState<NodeCompassScreen> {
     final turn = bearing == null || !compass
         ? null
         : turnDegrees(heading, bearing);
-    final distance = at == null ? null : distanceText(at, widget.target);
+    final distance = at == null
+        ? null
+        : distanceText(at, widget.target, ref.watch(distanceUnitProvider));
     final bearingText = bearing == null
         ? null
         : l10n.compassBearing(

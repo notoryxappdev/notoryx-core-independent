@@ -13,6 +13,7 @@ import 'fleet_add_screen.dart';
 import 'fleet_bulk_screen.dart';
 import 'fleet_cards.dart';
 import 'fleet_repeater_screen.dart';
+import 'fleet_station_screen.dart';
 
 /// When each repeater was last heard: by a poll, or by an advert the
 /// connected radio stored, whichever is later.
@@ -91,6 +92,12 @@ class _FleetScreenState extends ConsumerState<FleetScreen> {
             onPressed: fleet.isEmpty
                 ? null
                 : () => _open(const FleetBulkScreen()),
+          ),
+          IconButton(
+            key: const ValueKey('fleet-station'),
+            tooltip: l10n.grepStationTitle,
+            icon: const Icon(Icons.dns_outlined),
+            onPressed: () => _open(const FleetStationScreen()),
           ),
           IconButton(
             key: const ValueKey('fleet-add'),

@@ -110,6 +110,9 @@ enum DeliveryAction {
 
   /// Lets you pick the route the next try takes.
   chooseRoute,
+
+  /// Gives up the one route that was fixed for them.
+  automaticRoute,
 }
 
 /// One thing to try, and the button that does it, if any.
@@ -117,7 +120,8 @@ typedef DeliveryTip = ({String text, DeliveryAction? action});
 
 /// What to try when [message] failed, the likeliest help first. [wroteBack]
 /// says whether anything ever came from them in this chat, and [lastHeard]
-/// when their radio was last heard.
+/// when their radio was last heard. [keptRoute] says that messages to them
+/// keep to one route.
 List<DeliveryTip> deliveryTips(
   Message message, {
   required AppLocalizations l10n,
@@ -125,6 +129,7 @@ List<DeliveryTip> deliveryTips(
   required DateTime now,
   Contact? contact,
   DateTime? lastHeard,
+  bool keptRoute = false,
 }) {
   if (message.status != MessageStatus.failed) return const [];
   const again = DeliveryAction.sendAgain;
@@ -135,6 +140,9 @@ List<DeliveryTip> deliveryTips(
       contact?.name ?? l10n.unknownThread(message.thread.substring(2, 8));
   final quietFor = lastHeard == null ? null : now.difference(lastHeard);
   return [
+    // The likeliest reason: nothing else was tried.
+    if (keptRoute)
+      (text: l10n.grepKeptFailed(name), action: DeliveryAction.automaticRoute),
     if (!wroteBack)
       (text: l10n.deliveryTryAdvert(name), action: DeliveryAction.advertise),
     if (quietFor == null)

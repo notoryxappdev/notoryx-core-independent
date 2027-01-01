@@ -131,6 +131,8 @@ class _RepeaterLoginDialogState extends ConsumerState<RepeaterLoginDialog> {
           final result = await radio.login(
             _key,
             password,
+            // Dropped above, so it mustn't be put back for the flood.
+            asItIs: flood,
             extraWait: extra,
             onSent: (sent) => flooded = sent.flooded,
           );

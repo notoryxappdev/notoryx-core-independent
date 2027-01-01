@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -12,6 +13,12 @@ typedef HeardPacket = ({
   int rssi,
   PacketHeader? header,
   int length,
+
+  /// The packet as it came over the air.
+  Uint8List raw,
+
+  /// The key of the radio that heard it, or null when not known.
+  String? radioKey,
 });
 
 /// The packets heard while connected this run, newest last. Keeps the
@@ -21,7 +28,13 @@ final packetLogProvider = NotifierProvider<PacketLog, List<HeardPacket>>(
 );
 
 class PacketLog extends Notifier<List<HeardPacket>> {
-  static const capacity = 500;
+  static const capacity = 2000;
+
+  /// How many were heard since the start or the last [clear], also those
+  /// that are no longer kept.
+  int get heard => _heard;
+  int _heard = 0;
+  String? _radioKey;
 
   StreamSubscription<RxLog>? _sub;
 
@@ -44,6 +57,7 @@ class PacketLog extends Notifier<List<HeardPacket>> {
     unawaited(_sub?.cancel());
     _sub = null;
     if (state is! Connected) return;
+    _radioKey = state.radio.key;
     _sub = state.sync.heard.listen(add);
   }
 
@@ -56,14 +70,20 @@ class PacketLog extends Notifier<List<HeardPacket>> {
       rssi: log.rssi,
       header: PacketHeader.parse(log.packet),
       length: log.packet.length,
+      raw: log.packet,
+      radioKey: _radioKey,
     );
+    _heard++;
     final next = [...state, entry];
     state = next.length > capacity
         ? next.sublist(next.length - capacity)
         : next;
   }
 
-  void clear() => state = const [];
+  void clear() {
+    _heard = 0;
+    state = const [];
+  }
 
   void setPaused(bool value) {
     paused = value;

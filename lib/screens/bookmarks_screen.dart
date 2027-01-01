@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../widgets/share_button.dart';
 import '../app/bookmarks.dart';
 import '../app/connection.dart';
+import '../app/place_post.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../theme/core_palette.dart';
@@ -31,6 +33,7 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
   static const _few = 5;
 
   final _search = TextEditingController();
+  BookmarkKind _kind = BookmarkKind.all;
 
   @override
   void dispose() {
@@ -74,7 +77,13 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
     final l10n = context.l10n;
     final all = ref.watch(bookmarksProvider(widget.radioKey)).value;
     final query = _search.text.trim();
-    final shown = findBookmarks(all ?? const [], query, l10n);
+    // Only worth choosing when there are both.
+    final both =
+        (all ?? const []).any(BookmarkKind.direct.has) &&
+        (all ?? const []).any(BookmarkKind.channel.has);
+    final kind = both ? _kind : BookmarkKind.all;
+    final found = findBookmarks(all ?? const [], query, l10n);
+    final shown = [...found.where(kind.has)];
     return BackgroundLayer(
       scene: BackdropScene.chats,
       child: Scaffold(
@@ -89,6 +98,12 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
                   bookmarksAsText(shown, l10n),
                   done: l10n.bookmarksCopied(shown.length),
                 ),
+              ),
+            if (shown.isNotEmpty)
+              ShareIconButton(
+                key: const ValueKey('bookmarks-share'),
+                onShare: (_) =>
+                    shareText(context, ref, bookmarksAsText(shown, l10n)),
               ),
           ],
         ),
@@ -112,11 +127,33 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
                     ),
                   ),
                 ),
+              if (both)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final k in BookmarkKind.values)
+                        ChoiceChip(
+                          key: ValueKey('bookmarks-${k.name}'),
+                          label: Text(switch (k) {
+                            BookmarkKind.all => l10n.filterAll,
+                            BookmarkKind.direct => l10n.filterDirect,
+                            BookmarkKind.channel => l10n.filterChannels,
+                          }),
+                          selected: kind == k,
+                          onSelected: (_) => setState(() => _kind = k),
+                        ),
+                    ],
+                  ),
+                ),
               if (shown.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(Gap.xl),
                   child: Text(
-                    l10n.nothingFoundFor(query),
+                    query.isEmpty
+                        ? l10n.gautBookmarksNone
+                        : l10n.nothingFoundFor(query),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -187,7 +224,10 @@ class _BookmarkCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: Gap.xs),
-              Text(bookmark.body, style: TextStyle(color: p.ink, fontSize: 15)),
+              Text(
+                placeWords(bookmark.body) ?? bookmark.body,
+                style: TextStyle(color: p.ink, fontSize: 15),
+              ),
               SizedBox(
                 width: double.infinity,
                 child: OverflowBar(

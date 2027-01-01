@@ -244,6 +244,8 @@ void main() {
       int? battery = 80,
       bool notifications = true,
       bool position = true,
+      bool map = true,
+      bool background = true,
     }) => tripReadiness(
       roster: roster ?? [sam],
       contacts: contacts ?? [(key: sam, name: 'Sam', hasPath: true)],
@@ -251,9 +253,20 @@ void main() {
       batteryPercent: battery,
       notificationsAllowed: notifications,
       hasPosition: position,
+      hasOfflineMap: map,
+      mayRunInBackground: background,
     );
 
     test('nothing wrong means ready', () => expect(check(), isEmpty));
+
+    test('no offline map and a battery saver only warn', () {
+      final found = check(map: false, background: false);
+      expect(found.map((c) => c.kind), [
+        TripCheckKind.backgroundLimited,
+        TripCheckKind.noOfflineMap,
+      ]);
+      expect(found.any((c) => c.blocker), isFalse);
+    });
 
     test('nobody to reach blocks the trip', () {
       final found = check(roster: [], contacts: []);

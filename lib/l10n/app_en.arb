@@ -1335,10 +1335,10 @@
     }
   },
   "evidenceInfrastructure": "Advertises as a repeater or room server",
-  "evidencePositionSpread": "Positions up to {km} km apart, from {places} places",
+  "evidencePositionSpread": "Positions up to {distance} apart, from {places} places",
   "@evidencePositionSpread": {
     "placeholders": {
-      "km": {
+      "distance": {
         "type": "Object"
       },
       "places": {
@@ -1551,16 +1551,16 @@
     }
   },
   "coverage": "Coverage",
-  "coverageIntro": "Every wardrive ping, grouped into hexagons about 250 m across and coloured by the best two-way link heard there. Pick a repeater to see where it heard you.",
+  "coverageIntro": "Every wardrive ping, grouped into hexagons about {size} across and coloured by the best two-way link heard there. Pick a repeater to see where it heard you.",
   "allRepeaters": "All repeaters",
   "noCoverageYet": "No wardrive pings yet. Go for a wardrive first.",
   "lineOfSight": "Line of sight",
   "lineOfSightIntro": "A quick check using the curve of the earth. It doesn’t know about hills, buildings or trees.",
-  "yourAntennaHeight": "Your antenna (m)",
-  "otherAntennaHeight": "Other antenna (m)",
-  "distanceKm": "Distance (km)",
-  "withinHorizon": "Within the radio horizon of {horizon} km. Keep about {clear} m clear around the middle of the path.",
-  "beyondHorizon": "Beyond the radio horizon of {horizon} km. Higher antennas, or a repeater between, would be needed.",
+  "yourAntennaHeight": "Your antenna ({unit})",
+  "otherAntennaHeight": "Other antenna ({unit})",
+  "distanceKm": "Distance ({unit})",
+  "withinHorizon": "Within the radio horizon of {horizon}. Keep about {clear} clear around the middle of the path.",
+  "beyondHorizon": "Beyond the radio horizon of {horizon}. Higher antennas, or a repeater between, would be needed.",
   "@withinHorizon": {
     "placeholders": {
       "horizon": {
@@ -2078,10 +2078,10 @@
       }
     }
   },
-  "reachKmAway": "{km} km away",
+  "reachKmAway": "{distance} away",
   "@reachKmAway": {
     "placeholders": {
-      "km": {
+      "distance": {
         "type": "String"
       }
     }
@@ -2113,10 +2113,10 @@
   "areaSupportNo": "Standard firmware: no area limits. Posts go out normally.",
   "areaSupportUnknown": "Can't tell: connect a radio. Until then, posts go out normally.",
   "areaRadius": "Circle size",
-  "areaRadiusValue": "{km} km around your radio",
+  "areaRadiusValue": "{distance} around your radio",
   "@areaRadiusValue": {
     "placeholders": {
-      "km": {
+      "distance": {
         "type": "String"
       }
     }
@@ -2126,18 +2126,18 @@
   "areaMessagesHowTo": "The circle is centred on the position your radio advertises, so set one in Radio settings first. Repeaters that don't know their own position still pass the post on.",
   "areaNotOnThisFirmware": "Area limits need corridor capable firmware",
   "areaNeedsPosition": "Area limits need your radio's position",
-  "areaLimitOn": "Limited to {km} km around you: tap to send to everyone",
+  "areaLimitOn": "Limited to {distance} around you: tap to send to everyone",
   "@areaLimitOn": {
     "placeholders": {
-      "km": {
+      "distance": {
         "type": "String"
       }
     }
   },
-  "areaMessageHint": "Message (within {km} km)",
+  "areaMessageHint": "Message (within {distance})",
   "@areaMessageHint": {
     "placeholders": {
-      "km": {
+      "distance": {
         "type": "String"
       }
     }
@@ -2579,8 +2579,8 @@
   "areaFromMapNote": "Reported by node owners on the MeshCore map, not checked on air.",
   "meshcoreMapNodes": "MeshCore map, {count} nodes",
   "@meshcoreMapNodes": {"placeholders": {"count": {"type": "Object"}}},
-  "kmAway": "{km} km away",
-  "@kmAway": {"placeholders": {"km": {"type": "Object"}}},
+  "kmAway": "{distance} away",
+  "@kmAway": {"placeholders": {"distance": {"type": "Object"}}},
   "tripGoingToHint": "Trail, area or route",
   "tripBackByHint": "Sat 6 pm",
   "tripWhosGoingHint": "Sam, Alex",
@@ -3335,7 +3335,7 @@
   "coverageShareIntro": "Help show where the mesh reaches. While a wardrive runs, what your radio hears is added to the public NOTORYX coverage map. Nothing is shared until you agree.",
   "coverageShareStart": "Start sharing",
   "coverageConsentTitle": "Share coverage?",
-  "coverageConsentBody": "While a wardrive is running, the app notes what your radio hears in each hexagon (about 0.9 km across) in 15-minute blocks, and keeps it on this phone for 7 days.\n\nSent to coverage.meshmayhem.org for each hexagon: the hexagon, the 15-minute time, how many packets were heard, the best SNR and RSSI, and the short IDs of repeaters heard directly with their SNR. With Live or Delayed, also: a coverage key made on this phone (not your radio's identity) that signs every upload so you can erase it later, your mapper name if you set one, and repeaters you know that advertised a position (key, name, position, advert time).\n\nNever sent: your GPS track or exact position, messages, contacts or your radio's identity. The first and last hexagons of each drive stay on the phone unless you turn that off.\n\nAnonymous sends no key, name or repeater list, rounds times to the day and waits a day. It can't be erased later.\n\nYou can stop sharing or erase your uploads at any time.",
+  "coverageConsentBody": "While a wardrive is running, the app notes what your radio hears in each hexagon (about {size} across) in 15-minute blocks, and keeps it on this phone for 7 days.\n\nSent to coverage.meshmayhem.org for each hexagon: the hexagon, the 15-minute time, how many packets were heard, the best SNR and RSSI, and the short IDs of repeaters heard directly with their SNR. With Live or Delayed, also: a coverage key made on this phone (not your radio's identity) that signs every upload so you can erase it later, your mapper name if you set one, and repeaters you know that advertised a position (key, name, position, advert time).\n\nNever sent: your GPS track or exact position, messages, contacts or your radio's identity. The first and last hexagons of each drive stay on the phone unless you turn that off.\n\nAnonymous sends no key, name or repeater list, rounds times to the day and waits a day. It can't be erased later.\n\nYou can stop sharing or erase your uploads at any time.",
   "coverageConsentAgree": "Agree and share",
   "coveragePrivacyTitle": "Privacy",
   "coveragePrivacyLive": "Live",
@@ -3898,7 +3898,7 @@
   "placesEditWaypoint": "Edit waypoint",
   "placesEdit": "Edit",
   "placesNote": "Note",
-  "placesElevation": "Height above sea level in metres",
+  "placesElevation": "Height above sea level",
   "placesUseMyPosition": "Use my position",
   "placesNameMissing": "Give it a name.",
   "placesBadCoordinates": "Enter a latitude from -90 to 90 and a longitude from -180 to 180.",
@@ -3911,8 +3911,8 @@
   "placesNoRadio": "Connect a radio to send this.",
   "placesWaypointDeleted": "Waypoint deleted.",
   "placesRouteDeleted": "Route deleted.",
-  "placesRouteSummary": "Points: {count} · {km} km",
-  "@placesRouteSummary": {"placeholders": {"count": {"type": "Object"}, "km": {"type": "Object"}}},
+  "placesRouteSummary": "Points: {count} · {distance}",
+  "@placesRouteSummary": {"placeholders": {"count": {"type": "Object"}, "distance": {"type": "Object"}}},
   "placesImport": "Import",
   "placesImportFile": "From a file",
   "placesImportPaste": "Paste text",
@@ -4251,7 +4251,7 @@
   "teamTrackingEvery": "How often",
   "teamTrackingMinutes": "Every {count} min",
   "@teamTrackingMinutes": {"placeholders": {"count": {"type": "int"}}},
-  "teamTrackingRules": "A position goes out when you switch this on. After that, one goes out only when you have moved 25 m or more, or after three times this long.",
+  "teamTrackingRules": "A position goes out when you switch this on. After that, one goes out only when you have moved {distance} or more, or after three times this long.",
   "teamTrackingEndsAt": "Turns off by itself at {time}",
   "@teamTrackingEndsAt": {"placeholders": {"time": {"type": "String"}}},
   "teamTrackingEndedTime": "Sharing turned itself off after 12 hours.",
@@ -5256,15 +5256,15 @@
   "covTabGaps": "Gaps",
   "covTabHunt": "Hunt",
   "covHexTitle": "Coverage hexagons",
-  "covHexIntro": "Shows where your radio hears the mesh. Each hexagon is about 0.9 km across and keeps what was heard there for 7 days. Keep the app open while recording.",
+  "covHexIntro": "Shows where your radio hears the mesh. Each hexagon is about {size} across and keeps what was heard there for 7 days. Keep the app open while recording.",
   "covRecordSwitch": "Record hexagons",
   "covRecordOff": "Off. It is always off when the app starts.",
   "covStatusNoRadio": "Waiting for the radio to connect",
   "covStatusWaiting": "Waiting for a GPS position",
-  "covStatusRough": "Your position is too rough: {metres} m",
-  "@covStatusRough": {"placeholders": {"metres": {"type": "Object"}}},
-  "covStatusRecording": "Recording. Your position is good to {metres} m",
-  "@covStatusRecording": {"placeholders": {"metres": {"type": "Object"}}},
+  "covStatusRough": "Your position is too rough: {distance}",
+  "@covStatusRough": {"placeholders": {"distance": {"type": "Object"}}},
+  "covStatusRecording": "Recording. Your position is good to {distance}",
+  "@covStatusRecording": {"placeholders": {"distance": {"type": "Object"}}},
   "covStatusDrive": "A shared wardrive is recording hexagons now",
   "covNoLocation": "Location is off or not allowed for this app, so hexagons can’t be placed.",
   "covShareAskTitle": "Share what you record?",
@@ -5524,8 +5524,8 @@
   "@corridorOut": {"placeholders": {"name": {"type": "Object"}}},
   "corridorChoose": "How far should it go?",
   "corridorChooseDetail": "Repeaters outside the circle don’t pass it on, if they run corridor capable firmware and know their position. Limited messages have to be a little shorter.",
-  "corridorBanner": "Limited to {km} km around your radio",
-  "@corridorBanner": {"placeholders": {"km": {"type": "Object"}}},
+  "corridorBanner": "Limited to {distance} around your radio",
+  "@corridorBanner": {"placeholders": {"distance": {"type": "Object"}}},
   "corridorRemove": "Remove the limit",
   "corridorOff": "Sending to everyone: tap to choose how far it goes",
   "nodeioImportTitle": "Import nodes",
@@ -6405,7 +6405,6 @@
   "@mradioSosUse": {"placeholders": {"name": {"type": "Object"}}},
   "mradioSosNobody": "This radio has none of the people or channels your SOS went to, so it can’t go on here. Choose who to call.",
   "mradioSosElsewhere": "Your SOS goes on with this radio, but not to all the same people. Tap to check.",
-  "pingBothWaysHint": "Signal both ways, one hop",
   "cviewQuoteHint": "Go to the original message",
   "cviewTooFar": "That message is too far back to go to.",
   "cviewGone": "That message isn’t in this chat any more.",
@@ -6564,5 +6563,591 @@
   "clangSwap": "Shorten Cyrillic letters",
   "clangSwapDetail": "Cyrillic letters that look just like Latin ones are sent as the Latin ones, which take half the room. Search and screen readers in other apps can stumble over such words. Names, links, commands and calls for help stay as they are.",
   "cmsgLevelUnclear": "Emergency message",
-  "newsTalk": "Tap a quote to go to the message, find chats by name, pick from many more emoji, and have new messages read aloud or translated. Emergency messages from other apps raise the alarm too."
+  "newsTalk": "Tap a quote to go to the message, find chats by name, pick from many more emoji, and have new messages read aloud or translated. Emergency messages from other apps raise the alarm too.",
+  "gmapSaidPlace": "Shared a place: {name}",
+  "@gmapSaidPlace": {"placeholders": {"name": {"type": "String"}}},
+  "gmapPlace": "Shared place",
+  "gmapPlaceTitle": "This place",
+  "gmapFilterNodes": "Nodes",
+  "gmapFilterOpen": "Choose which nodes show",
+  "gmapFilterOn": "Choose which nodes show. A filter is on",
+  "gmapFilterTitle": "Nodes on the map",
+  "gmapPeople": "People",
+  "gmapRepeaters": "Repeaters",
+  "gmapOthers": "Rooms and sensors",
+  "gmapUnadded": "Heard but not added",
+  "gmapHeard": "Last heard",
+  "gmapHeardAny": "Any time",
+  "gmapHeardHour": "Last hour",
+  "gmapHeardSixHours": "Last 6 hours",
+  "gmapHeardToday": "Today",
+  "gmapHeardDay": "Last 24 hours",
+  "gmapHeardWeek": "Last 7 days",
+  "gmapHeardMonth": "Last 30 days",
+  "gmapHeardQuarter": "Last 3 months",
+  "gmapHeardHalfYear": "Last 6 months",
+  "gmapHeardStale": "Not heard lately",
+  "gmapKeyStart": "Key starts with",
+  "gmapKeyStartBad": "A key only has the digits 0 to 9 and the letters A to F.",
+  "gmapSharedIds": "Mark short IDs used twice",
+  "gmapSharedIdsHint": "Shows the short ID on repeaters and rooms that share it with another one. Nothing gets hidden.",
+  "gmapSharedId": "Shared ID {id}",
+  "@gmapSharedId": {"placeholders": {"id": {"type": "String"}}},
+  "gmapCount": "Shown: {shown} · Hidden: {hidden} · Repeaters: {repeaters}",
+  "@gmapCount": {"placeholders": {"shown": {"type": "int"}, "hidden": {"type": "int"}, "repeaters": {"type": "int"}}},
+  "gmapShowAll": "Show all",
+  "gmapHiddenByFilter": "Hidden by a filter",
+  "gmapViewTitle": "Map look",
+  "gmapNames": "Names beside markers",
+  "gmapNamesHint": "Shown when you zoom in.",
+  "gmapGuesses": "Guess missing places",
+  "gmapGuessesHint": "Shows nodes without a position near the repeaters they were heard through. These are guesses and can be far off. They are never shared.",
+  "gmapReading": "Reading under markers",
+  "gmapReadingBoth": "Battery and temperature",
+  "gmapReadingBattery": "Battery",
+  "gmapReadingTemperature": "Temperature",
+  "gmapReadingNone": "None",
+  "gmapDark": "Dark map",
+  "gmapDarkTheme": "With the dark theme",
+  "gmapDarkAlways": "Always",
+  "gmapDarkNever": "Never",
+  "gmapGuess": "Guess",
+  "gmapSeenNear": "Seen near {names}",
+  "@gmapSeenNear": {"placeholders": {"names": {"type": "String"}}},
+  "gmapSharedShow": "Show shared places",
+  "gmapSharedHide": "Hide shared places",
+  "gmapSharedBy": "{name} in {chat}",
+  "@gmapSharedBy": {"placeholders": {"name": {"type": "String"}, "chat": {"type": "String"}}},
+  "gmapNotProven": "The sender’s name isn’t proven.",
+  "gmapOpenChat": "Open chat",
+  "gmapHide": "Hide until shared again",
+  "gmapRemove": "Remove from map",
+  "gmapHidden": "Hidden until it’s shared again.",
+  "gmapRemoved": "Removed from the map.",
+  "gmapHere": "Use the middle of the map",
+  "gmapNameHint": "You can leave this empty.",
+  "gmapShareNext": "Choose a chat",
+  "gmapOpenChannel": "Anyone can read this",
+  "gmapOpenChannelBody": "{name} is a public channel. Anyone nearby can see this place. Send it anyway?",
+  "@gmapOpenChannelBody": {"placeholders": {"name": {"type": "String"}}},
+  "gmapSetRadio": "Set as my radio’s position",
+  "gmapSetRadioAsk": "Now: {old}\nNew: {place}",
+  "@gmapSetRadioAsk": {"placeholders": {"old": {"type": "String"}, "place": {"type": "String"}}},
+  "gmapSetRadioSharing": "Your radio shares its position, so others will see this.",
+  "gmapSetRadioNotSharing": "Others only see it if you turn on position sharing.",
+  "gmapSetRadioGps": "The radio’s GPS is on and will overwrite this.",
+  "gmapSetRadioDone": "The radio’s position is set.",
+  "gmapLine": "Line of sight from my radio",
+  "gmapAlert": "Alert me here",
+  "gmapZoneAdded": "Zone added. Zone alerts are on.",
+  "gmapRouteGone": "The route you were watching was deleted, so trail alerts are off.",
+  "gmapHelpFrom": "Call for help from {name}",
+  "@gmapHelpFrom": {"placeholders": {"name": {"type": "String"}}},
+  "@coverageIntro": {"placeholders": {"size": {"type": "String"}}},
+  "@yourAntennaHeight": {"placeholders": {"unit": {"type": "String"}}},
+  "@otherAntennaHeight": {"placeholders": {"unit": {"type": "String"}}},
+  "@distanceKm": {"placeholders": {"unit": {"type": "String"}}},
+  "@coverageConsentBody": {"placeholders": {"size": {"type": "String"}}},
+  "@teamTrackingRules": {"placeholders": {"distance": {"type": "String"}}},
+  "@covHexIntro": {"placeholders": {"size": {"type": "String"}}},
+  "gshrUnits": "Units",
+  "gshrUnitsNote": "For distances and heights on the screen. Files and messages stay in metres.",
+  "gshrUnitsMetric": "Metric (km, m)",
+  "gshrUnitsImperial": "Imperial (mi, ft)",
+  "gshrUnitsAuto": "Automatic, by this device’s region ({unit})",
+  "@gshrUnitsAuto": {"placeholders": {"unit": {"type": "String"}}},
+  "gshrTemperature": "Temperature unit",
+  "gshrShare": "Share",
+  "gshrFailed": "Sharing didn’t work.",
+  "gshrShareAll": "Share all",
+  "gshrShareBackup": "Share backup",
+  "gshrSharePicture": "Share picture",
+  "gshrMapOpen": "Open in the map app",
+  "gshrMapOpenBody": "The other app gets this place and may send it to its server. You are asked this only once.",
+  "gshrMapOpenFailed": "No app could open the map.",
+  "gshrPrivMap": "When you open a place in the map app, that app gets the coordinates. On a computer without one the map opens in the browser, from openstreetmap.org.",
+  "gshrLinkTitle": "Add this?",
+  "gshrLinkChannel": "A link from another app wants to add the channel “{name}” to your radio.",
+  "@gshrLinkChannel": {"placeholders": {"name": {"type": "String"}}},
+  "gshrLinkContact": "A link from another app wants to add the contact “{name}” to your radio.",
+  "@gshrLinkContact": {"placeholders": {"name": {"type": "String"}}},
+  "gshrSignedCard": "Your signed contact card",
+  "gshrSignedWarning": "It holds your radio’s name and key, and its position too if you share that in adverts. Anyone who gets it can pass it on.",
+  "gshrTrackExact": "Exact places",
+  "gshrTrackRounded": "Rounded to about {distance}",
+  "@gshrTrackRounded": {"placeholders": {"distance": {"type": "String"}}},
+  "gshrTrackRoundedNote": "Without heights. The way you took can still be recognised.",
+  "gshrTrackDevice": "This device",
+  "gshrTrackRadio": "The radio",
+  "gshrTrackRadioNote": "Asks the connected radio where it is, once a minute. Nothing goes over the mesh. Recording stops if the app is closed.",
+  "gshrTrackNoRadio": "Connect to a radio first.",
+  "gshrTrackNoGps": "This radio has no GPS, or it is switched off.",
+  "gautRadioUnusable": "This radio has no usable frequency settings, so it hears nobody and nobody hears it. Pick the settings your mesh uses.",
+  "gautRadioUnknown": "Your radio is on {settings}, which is in no list this app knows. Only radios with the same settings hear each other. If your group chose these on purpose, all is well.",
+  "@gautRadioUnknown": {
+    "placeholders": {
+      "settings": {
+        "type": "String"
+      }
+    }
+  },
+  "gautRadioFine": "This is right",
+  "gautRadioPick": "Pick settings",
+  "gautMoonNew": "New moon",
+  "gautMoonWaxingCrescent": "Waxing crescent",
+  "gautMoonFirstQuarter": "First quarter",
+  "gautMoonWaxingGibbous": "Waxing gibbous",
+  "gautMoonFull": "Full moon",
+  "gautMoonWaningGibbous": "Waning gibbous",
+  "gautMoonLastQuarter": "Last quarter",
+  "gautMoonWaningCrescent": "Waning crescent",
+  "gautMoonLit": "{percent}% lit",
+  "@gautMoonLit": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "gautBotCameDirect": "Your message came direct",
+  "gautBotCameStraight": "Your message came straight to my radio",
+  "gautBotCameHops": "{count, plural, =1{Your message came through 1 repeater} other{Your message came through {count} repeaters}}",
+  "@gautBotCameHops": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "gautBotLastHop": "last hop {snr} dB",
+  "@gautBotLastHop": {
+    "placeholders": {
+      "snr": {
+        "type": "String"
+      }
+    }
+  },
+  "gautBotSignal": "Signal {snr} dB at my radio, hops: {hops}.",
+  "@gautBotSignal": {
+    "placeholders": {
+      "snr": {
+        "type": "String"
+      },
+      "hops": {
+        "type": "int"
+      }
+    }
+  },
+  "gautBotBattery": "Battery of my radio: {level}.",
+  "@gautBotBattery": {
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "gautBotNoBattery": "My radio doesn’t tell its battery level now.",
+  "gautBotNodes": "My radio knows {people} people and {repeaters} repeaters.",
+  "@gautBotNodes": {
+    "placeholders": {
+      "people": {
+        "type": "int"
+      },
+      "repeaters": {
+        "type": "int"
+      }
+    }
+  },
+  "gautBotNoPosition": "My radio has no position set.",
+  "gautBotSun": "Sunrise {rise}, sunset {set} (my time).",
+  "@gautBotSun": {
+    "placeholders": {
+      "rise": {
+        "type": "String"
+      },
+      "set": {
+        "type": "String"
+      }
+    }
+  },
+  "gautBotCheckIn": "Noted. This answer is automatic: nobody may have read it yet.",
+  "gautBotWhere": "My radio is at {position}.",
+  "@gautBotWhere": {
+    "placeholders": {
+      "position": {
+        "type": "String"
+      }
+    }
+  },
+  "gautBotDistance": "You are about {distance} from me, direction {point}.",
+  "@gautBotDistance": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      },
+      "point": {
+        "type": "String"
+      }
+    }
+  },
+  "gautBotNoDistance": "For that I need your position and mine.",
+  "gautBotHelp": "Commands: {list}",
+  "@gautBotHelp": {
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "gautBotWeather": "Weather here: {temp}, {sky}, wind {wind}, humidity {humidity}%.",
+  "@gautBotWeather": {
+    "placeholders": {
+      "temp": {
+        "type": "String"
+      },
+      "sky": {
+        "type": "String"
+      },
+      "wind": {
+        "type": "String"
+      },
+      "humidity": {
+        "type": "int"
+      }
+    }
+  },
+  "gautBotWeatherAge": "({minutes} min old)",
+  "@gautBotWeatherAge": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "gautBotNoWeather": "I can’t get the weather now.",
+  "gautSkyClear": "clear sky",
+  "gautSkyPartly": "partly cloudy",
+  "gautSkyCloudy": "cloudy",
+  "gautSkyFog": "fog",
+  "gautSkyDrizzle": "drizzle",
+  "gautSkyRain": "rain",
+  "gautSkyFreezing": "freezing rain",
+  "gautSkySnow": "snow",
+  "gautSkyThunder": "thunderstorm",
+  "gautBotCommandsSub": "In direct messages, and in the channels ticked below. You pick which ones.",
+  "gautBotWhat": "Commands that get an answer",
+  "gautCmdPing": "How the message came in",
+  "gautCmdTrace": "The way it came, with the IDs of the repeaters when they are known",
+  "gautCmdSignal": "How strong it was, and how many hops",
+  "gautCmdBattery": "The battery level of your radio",
+  "gautCmdNodes": "How many people and repeaters your radio knows",
+  "gautCmdWeather": "The weather at your radio, which tells people roughly where you are. Asked from api.open-meteo.com with a place rounded to about 1 km",
+  "gautCmdSun": "Sunrise and sunset at your radio, which tells people roughly where you are",
+  "gautCmdMoon": "The phase of the moon",
+  "gautCmdDice": "Rolls dice, such as !dice 3d6",
+  "gautCmdAbout": "Your own text, for example about your group",
+  "gautCmdCheckIn": "Tells someone that their check-in arrived",
+  "gautCmdWhere": "Tells exactly where your radio is. Only in direct messages, to everyone who may ask",
+  "gautCmdDistance": "Tells how far away you are and in which direction, which gives away your place. Only in direct messages",
+  "gautCmdHelp": "The list of these commands",
+  "gautBotTextFor": "Text for {command}",
+  "@gautBotTextFor": {
+    "placeholders": {
+      "command": {
+        "type": "String"
+      }
+    }
+  },
+  "gautBotNoText": "Nothing written yet, so there is no answer",
+  "gautBotWho": "Who may use the commands",
+  "gautBotWhoSome": "Only people you picked: {count}",
+  "@gautBotWhoSome": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "gautBotWhoHelp": "Tick nobody to let everyone ask. In a channel people are only known by the name they write, which anyone can use.",
+  "gautBotLanguage": "Answer in the app’s language",
+  "gautBotLanguageHelp": "Otherwise in English. The commands are the same in every language.",
+  "gautBotPerHour": "Most automatic messages in an hour",
+  "gautBotDirectWait": "Wait between answers to one person",
+  "gautBotChannelWait": "Wait between answers in one channel",
+  "gautBotUsual": "Usual",
+  "gautBotLimitsHelp": "The app has limits of its own. Here you can only make them stricter.",
+  "gautBotWhole": "Only when the message is exactly this",
+  "gautBotFrom": "Who it answers",
+  "gautBotEditRule": "Change rule",
+  "gautBotRecent": "Recent answers",
+  "gautBotRecentNone": "No answers yet",
+  "gautBotSent": "Answered",
+  "gautBotTooSoon": "Held back: asked again too soon",
+  "gautBotNotAllowed": "Held back: not one of the people who may ask",
+  "gautBotFailed": "Not sent: the radio didn’t take it",
+  "gautPrivBotWeatherTitle": "Weather for the bot",
+  "gautPrivBotWeather": "Only while you answer !weather in Auto-replies. When someone asks, api.open-meteo.com gets your radio’s place rounded to about 1 km, and your IP address, at most once in half an hour. Who asked is never sent.",
+  "gautWarnTitle": "Weather warnings",
+  "gautWarnSub": "Official warnings for where your radio is, United States only",
+  "gautWarnOn": "Tell me about warnings",
+  "gautWarnOnHelp": "Every 10 minutes while the app runs with a radio connected, it asks api.weather.gov, the US weather service. That server gets your radio’s place rounded to about 1 km, and your IP address. Don’t rely on this alone: a warning can come late or not at all.",
+  "gautWarnModerate": "Moderate warnings too",
+  "gautWarnModerateHelp": "Otherwise only severe and extreme ones",
+  "gautWarnPost": "Also post them on a channel",
+  "gautWarnPostHelp": "Each post uses airtime everyone shares and tells that channel roughly where your radio is. At most 3 at a time, and they count toward the hourly limit for automatic messages. A warning someone else already posted there is skipped.",
+  "gautWarnChannel": "Channel for warnings",
+  "gautWarnNotPublic": "Not possible on the public channel, which reaches everyone",
+  "gautWarnPickChannel": "Pick a channel, or nothing is posted",
+  "gautWarnChannelGone": "{name} is no longer on this radio, so nothing is posted",
+  "@gautWarnChannelGone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "gautWarnNotSent": "The radio didn’t take the last post. It is tried again at the next look.",
+  "gautWarnNoLook": "Not looked yet. It needs a connected radio.",
+  "gautWarnLooked": "Last looked: {time}",
+  "@gautWarnLooked": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "gautWarnNoPosition": "Your radio has no position, so there is nothing to ask for. Set one in the radio’s settings.",
+  "gautWarnNoCoverage": "The US weather service has no warnings for this place",
+  "gautWarnUnreachable": "The weather service can’t be reached. Tries without an answer: {count}",
+  "@gautWarnUnreachable": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "gautWarnLastAnswer": "Last answer: {time}",
+  "@gautWarnLastAnswer": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "gautWarnNone": "No warnings now",
+  "gautWarnUntil": "Until {time}",
+  "@gautWarnUntil": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "gautWarnLookNow": "Look now",
+  "gautPrivWarn": "Only if you turn on weather warnings. Every 10 minutes while a radio is connected, api.weather.gov, the US weather service, gets your radio’s place rounded to about 1 km, and your IP address. Outside the United States it isn’t asked.",
+  "gautKeyAdd": "Type a name and a key",
+  "gautKeyShow": "Show or change the key",
+  "gautKeyHint": "32 digits, 0 to 9 and a to f",
+  "gautKeyWarning": "Anyone with this key can read and write in the channel.",
+  "gautKeyChangeNote": "Another key means another channel. It is added as a new one, and this one stays in your list with its messages until you leave it. Others need the new key too.",
+  "gautKeyAlready": "That is the key of {name}, which you already have",
+  "@gautKeyAlready": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "gautHeardDeleteAll": "Delete all heard nodes",
+  "gautHeardDeleteBody": "This clears the list of nodes heard but not added ({count}). Your contacts stay. A node comes back when it is heard again.",
+  "@gautHeardDeleteBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "gautHeardDeleted": "Deleted: {count}",
+  "@gautHeardDeleted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "gautHealthNoise": "Background noise",
+  "gautHealthAir": "How busy the air is",
+  "gautHealthUnknown": "Not known yet",
+  "gautHealthTipNoise": "There is a lot of radio noise here. Move away from screens, chargers and motors.",
+  "gautHealthTipAir": "The air is busy, so messages collide. Send less, or try again later.",
+  "gautBookmarksNone": "No bookmarks of this kind",
+  "gautTripMapTitle": "No offline map for this place",
+  "gautTripMapBody": "Without internet the map may stay empty. Download the area before you go. This only checks where you are now, not the whole way.",
+  "gautTripBackgroundTitle": "The phone may stop this app",
+  "gautTripBackgroundBody": "Its battery saver limits this app in the background, and then check-ins and alerts stop. Allow it to run in the phone’s battery settings.",
+  "gautFhssRules": "US rules in the radio",
+  "gautFhssRulesHelp": "A switch in the radio’s own firmware for the US hopping rules. What the app shows below is only a hint.",
+  "gautGpsAdvert": "Advert when this radio moves",
+  "gautGpsAdvertHelp": "Tells nodes nearby, strangers too, where you are after every {distance} or more, at most once a minute and 10 times an hour. Only while the app runs.",
+  "@gautGpsAdvertHelp": {"placeholders": {"distance": {"type": "String"}}},
+  "gautGpsAdvertNeeds": "Turn on sharing your position in adverts first",
+  "grepWayTitle": "How messages travel",
+  "grepWaySafety": "An SOS, a check-in and the answers to them go through the whole mesh after the first try, whatever you pick here.",
+  "grepWayAuto": "Automatic",
+  "grepWayAutoDetail": "Along the known route first. If nobody confirms, along another known one, then through the whole mesh.",
+  "grepWayFlood": "Always through the whole mesh",
+  "grepWayFloodDetail": "Every message goes through all repeaters in range. That uses everyone’s airtime.",
+  "grepWayKeep": "Always this route",
+  "grepWayKeepDetail": "Only along: {route}. If that fails, the message counts as not delivered.",
+  "@grepWayKeepDetail": {"placeholders": {"route": {"type": "String"}}},
+  "grepWayKeepNone": "Your radio has no route. Pick or build one below first.",
+  "grepTypeIds": "Type IDs",
+  "grepTypeIdsHint": "The repeaters’ IDs with commas, the one nearest you first, such as 3f, a2.",
+  "grepKeptFailed": "You fixed one route for {name}, and it didn’t get through there. Automatic would also try other ways.",
+  "@grepKeptFailed": {"placeholders": {"name": {"type": "String"}}},
+  "grepUseAutomatic": "Switch to automatic",
+  "grepNowAutomatic": "Automatic now. Send the message again.",
+  "grepRegionTitle": "Region for logins and commands",
+  "grepRegionOwn": "As the radio is set up",
+  "grepRegionDetail": "Only counts when a request goes through the whole mesh. Along a known route it changes nothing. The answer may come back without the region.",
+  "grepRegionRoom": "Your posts in this room use it too. An SOS or a check-in never does.",
+  "grepRegionDropped": "Repeaters and rooms that use it: {count}. They go back to the radio’s own setting.",
+  "@grepRegionDropped": {"placeholders": {"count": {"type": "int"}}},
+  "grepRouteOld": "Nothing has come along this route for {days} days or more.",
+  "@grepRouteOld": {"placeholders": {"days": {"type": "int"}}},
+  "grepRouteFailing": "Most messages along this route didn’t get through.",
+  "grepRouteNew": "Find a new route",
+  "grepRouteKeep": "Keep it",
+  "grepPingHint": "{count} tries in a row, one hop: time and signal both ways",
+  "@grepPingHint": {"placeholders": {"count": {"type": "int"}}},
+  "grepPingLost": "No answer",
+  "grepPingLostOf": "{lost} of {sent} lost.",
+  "@grepPingLostOf": {"placeholders": {"lost": {"type": "int"}, "sent": {"type": "int"}}},
+  "grepPingTimes": "Average {average}, slowest {slowest}.",
+  "@grepPingTimes": {"placeholders": {"average": {"type": "String"}, "slowest": {"type": "String"}}},
+  "grepPingWhy": "A lost try can also come from noise or a busy repeater.",
+  "grepPingShort": "It answers only to its short address, which another repeater can have too.",
+  "grepPingSos": "Not now, while an SOS is going on.",
+  "grepPingBusy": "The radio is busy with something else. Try again in a moment.",
+  "grepPingRest": "At most once every {seconds} seconds, to keep the air free.",
+  "@grepPingRest": {"placeholders": {"seconds": {"type": "int"}}},
+  "grepCmdPrevious": "Earlier command",
+  "grepCmdNext": "Later command",
+  "grepCmdList": "List of commands",
+  "grepCmdListHint": "A tap only fills the command in. Nothing is sent until you do it. Not every firmware knows every command.",
+  "grepCmdNone": "No such command in the list.",
+  "grepCmdLate": "Late answer, most likely to: {command}",
+  "@grepCmdLate": {"placeholders": {"command": {"type": "String"}}},
+  "grepCmdAnswers": "Answer to: {command}",
+  "@grepCmdAnswers": {"placeholders": {"command": {"type": "String"}}},
+  "grepCmdCable": "Works only by cable, not over the mesh",
+  "grepCmdRestart": "Takes effect after a restart",
+  "grepCmdRead": "Reads: {setting}",
+  "@grepCmdRead": {"placeholders": {"setting": {"type": "String"}}},
+  "grepCmdChange": "Changes: {setting}",
+  "@grepCmdChange": {"placeholders": {"setting": {"type": "String"}}},
+  "grepCmdGroupEveryday": "Everyday",
+  "grepCmdGroupSettings": "Settings",
+  "grepCmdGroupRegions": "Regions",
+  "grepCmdGroupLogs": "Counters and log",
+  "grepCmdGroupCare": "Be careful with these",
+  "grepCmdVersion": "Which firmware it runs",
+  "grepCmdClock": "What its clock says",
+  "grepCmdClockSync": "Sets its clock by this phone",
+  "grepCmdAdvert": "Makes itself known to the whole mesh",
+  "grepCmdAdvertNear": "Makes itself known only to those in direct range",
+  "grepCmdPublicKey": "Its public key, which anyone may know",
+  "grepCmdTestRadio": "Tries radio settings for some minutes, then goes back",
+  "grepCmdPrivateKey": "Replaces its private key, so it becomes a new node to everyone",
+  "grepCmdNeighbours": "The repeaters it hears directly",
+  "grepCmdForgetNeighbour": "Takes a neighbor off the list, by the start of its key",
+  "grepCmdPermission": "What someone may do: 0 nothing, 1 read, 2 read and write, 3 everything",
+  "grepCmdAccessList": "Who has access",
+  "grepCmdRegions": "The regions it knows",
+  "grepCmdRegionAdd": "Adds a region",
+  "grepCmdRegionAllow": "Passes messages for this region on",
+  "grepCmdRegionDeny": "Stops passing messages for this region on",
+  "grepCmdRegionSave": "Keeps changes to the regions after a restart too",
+  "grepCmdCountersClear": "Sets its counters back to zero",
+  "grepCmdCounters": "Shows some of its counters",
+  "grepCmdLogStart": "Starts keeping a log of what it hears",
+  "grepCmdLogStop": "Stops the log",
+  "grepCmdLogShow": "Shows the log",
+  "grepCmdLogErase": "Erases the log",
+  "grepCmdReboot": "Restarts it, so it is gone for a moment",
+  "grepCmdUpdate": "Waits for new firmware and passes nothing on until then",
+  "grepCmdErase": "Erases everything on it, its key too",
+  "grepPktShown": "{shown} shown of {total} heard",
+  "@grepPktShown": {"placeholders": {"shown": {"type": "int"}, "total": {"type": "int"}}},
+  "grepPktKept": "Only the last {count} are kept, until the app closes.",
+  "@grepPktKept": {"placeholders": {"count": {"type": "int"}}},
+  "grepPktControl": "Control",
+  "grepPktFlood": "flood",
+  "grepPktDirect": "along a route",
+  "grepPktTime": "Time",
+  "grepPktRadio": "Heard by",
+  "grepPktHops": "Hops: {count}",
+  "@grepPktHops": {"placeholders": {"count": {"type": "int"}}},
+  "grepPktSignal": "Signal",
+  "grepPktHash": "Packet hash, the same for every copy",
+  "grepPktCopy": "Copy the raw packet",
+  "grepPktCopied": "Packet copied",
+  "grepPktExport": "Save as CSV",
+  "grepPktWarnTitle": "Save {count} packets?",
+  "@grepPktWarnTitle": {"placeholders": {"count": {"type": "int"}}},
+  "grepPktWarn": "The file holds the packets themselves. Adverts contain people’s names, keys and places. Messages are in it encrypted: whoever has a channel’s key can read them. Your own keys are not in it.",
+  "grepPathWeek": "Last {days} days",
+  "@grepPathWeek": {"placeholders": {"days": {"type": "int"}}},
+  "grepPathAll": "Everything",
+  "grepPathSince": "Counted by the day only since {date}.",
+  "@grepPathSince": {"placeholders": {"date": {"type": "String"}}},
+  "grepPathBusiest": "Busiest",
+  "grepPathNone": "Nothing was heard in this time.",
+  "grepPathFlow": "What it passed on",
+  "grepPathPassed": "It passed on {passed} of the {heard} packets heard.",
+  "@grepPathPassed": {"placeholders": {"passed": {"type": "int"}, "heard": {"type": "int"}}},
+  "grepPathShared": "Several share the short ID {id}: {names}. The numbers can belong to any of them.",
+  "@grepPathShared": {"placeholders": {"id": {"type": "String"}, "names": {"type": "String"}}},
+  "grepPathDetails": "Details of {name}",
+  "@grepPathDetails": {"placeholders": {"name": {"type": "String"}}},
+  "grepPathBefore": "Right before it",
+  "grepPathAfter": "Right after it",
+  "grepPathSender": "The sender: this repeater was the first",
+  "grepPathRoutes": "Routes through it",
+  "grepStationTitle": "History from my station",
+  "grepStationIntro": "If you run your own NOTORYX Ops station, it may have asked your repeaters more often than this phone. Here you get its readings of the last {days} days. The app only reads and sends no passwords.",
+  "@grepStationIntro": {"placeholders": {"days": {"type": "int"}}},
+  "grepStationAddress": "Address of the station",
+  "grepStationAddressHelp": "A name or number, with a port or without (then {port}), or a whole web address.",
+  "@grepStationAddressHelp": {"placeholders": {"port": {"type": "int"}}},
+  "grepStationBadAddress": "That is not an address. Try something like 192.168.1.20 or station.local.",
+  "grepStationFetch": "Get the history",
+  "grepStationOpenTitle": "Not encrypted",
+  "grepStationOpen": "{host} is not on your own network, and the address is http. Anyone along the way can see which repeaters you have and how they are doing. A https address is better.",
+  "@grepStationOpen": {"placeholders": {"host": {"type": "String"}}},
+  "grepStationAnyway": "Get it anyway",
+  "grepStationNoAnswer": "The station did not answer. Check the address, and that this phone is on the same network.",
+  "grepStationSignIn": "This station asks for a sign in. The app can only read stations without one.",
+  "grepStationNot": "The answer is not from a NOTORYX Ops station.",
+  "grepStationTooBig": "The answer was too big and was not read.",
+  "grepStationStopped": "Stopped. What came so far is kept.",
+  "grepStationNone": "The station knows none of your repeaters.",
+  "grepStationNew": "New readings: {count}",
+  "@grepStationNew": {"placeholders": {"count": {"type": "int"}}},
+  "grepStationOdd": "Its history could not be read.",
+  "grepStationOthers": "Other repeaters of the station",
+  "grepStationReadings": "Readings: {name}",
+  "@grepStationReadings": {"placeholders": {"name": {"type": "String"}}},
+  "grepStationAll": "All readings",
+  "grepStationMixed": "{count} of the {all} readings here came from your station.",
+  "@grepStationMixed": {"placeholders": {"count": {"type": "int"}, "all": {"type": "int"}}},
+  "grepStationFrom": "From your station",
+  "grepStationFromRadio": "From your radio",
+  "grepStationPrivacy": "Only when you tap Get the history. The app asks the station at the address you entered for its list and for the last 7 days of your repeaters. It sends nothing about you and no passwords. The station sees your IP address.",
+  "newsMapNodes": "Filter the map, press and hold it for more, and see the places people share",
+  "newsShare": "Share files with other apps, choose miles or °F, and hear messages in the car",
+  "newsRoutes": "Keep one route for a contact, a region for each repeater, and a better packet log",
+  "newsWeather": "More bot commands, and US weather warnings if you turn them on",
+  "gshrTrackPausedLost": "Paused until this radio is connected again.",
+  "gshrTrackPausedGps": "Paused until the radio’s GPS is on again."
 }

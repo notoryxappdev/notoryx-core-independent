@@ -2,15 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/cover_mode.dart';
 import '../app/hop_names.dart';
+import '../app/path_days.dart';
+import '../app/path_flow.dart';
 import '../app/path_graph.dart';
+import '../app/safety.dart' show safetyClockProvider;
+import '../data/data.dart';
 import '../l10n/l10n.dart';
 import 'network_diagram.dart';
+import 'path_flow_screen.dart';
 import 'path_map_screen.dart';
 import 'typed_trace_screen.dart';
 
-/// Every path heard, grouped by the repeater it reached you through, or
-/// drawn as rings of repeaters around you.
+/// How the paths are shown.
+enum _View { list, busiest, network }
+
+/// Every path heard, grouped by the repeater it reached you through, as a
+/// ranking of the busiest repeaters, or drawn as rings around you.
 class PathGraphScreen extends ConsumerStatefulWidget {
   const PathGraphScreen({super.key});
 
@@ -19,14 +28,33 @@ class PathGraphScreen extends ConsumerStatefulWidget {
 }
 
 class _PathGraphScreenState extends ConsumerState<PathGraphScreen> {
-  bool _network = false;
+  _View _view = _View.list;
+  PathPeriod _period = PathPeriod.all;
 
   @override
   Widget build(BuildContext context) {
     final radioKey = ref.watch(radioKeyProvider) ?? '';
-    final paths = ref.watch(heardPathsProvider(radioKey)).value ?? const [];
+    final all = ref.watch(heardPathsProvider(radioKey)).value ?? const [];
+    final now = ref.watch(safetyClockProvider)();
+    // Counted by the day only for the shorter periods.
+    final days = _period == PathPeriod.all || ref.watch(coverModeProvider)
+        ? null
+        : ref.watch(pathDaysProvider(radioKey)).value;
+    final paths = _period == PathPeriod.all
+        ? all
+        : days?.rows(radioKey, _period, now) ?? const <HeardPathRow>[];
+    final since = days?.startsLate(_period, now);
     final name = hopNamer(ref, radioKey, onlineLabel: context.l10n.foundOnline);
     final direct = directRepeaters(paths);
+    final ranking = _view == _View.busiest
+        ? busiest(paths)
+        : const <BusyRepeater>[];
+    void flow(String hash) => Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            PathFlowScreen(radioKey: radioKey, hash: hash, paths: paths),
+      ),
+    );
     return Scaffold(
       appBar: AppBar(
         title: Text(context.l10n.pathGraph),
@@ -41,9 +69,13 @@ class _PathGraphScreenState extends ConsumerState<PathGraphScreen> {
           IconButton(
             tooltip: context.l10n.clearPaths,
             icon: const Icon(Icons.delete_sweep_outlined),
-            onPressed: paths.isEmpty
+            onPressed: all.isEmpty
                 ? null
-                : () => clearHeardPaths(ref.read(databaseProvider), radioKey),
+                : () async {
+                    final days = ref.read(pathDaysProvider(radioKey).notifier);
+                    await clearHeardPaths(ref.read(databaseProvider), radioKey);
+                    await days.clear();
+                  },
           ),
         ],
       ),
@@ -53,33 +85,86 @@ class _PathGraphScreenState extends ConsumerState<PathGraphScreen> {
             padding: const EdgeInsets.all(16),
             child: Text(context.l10n.pathGraphIntro),
           ),
-          if (direct.isNotEmpty)
+          if (all.isNotEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: SegmentedButton<bool>(
+              child: Wrap(
+                spacing: 8,
+                children: [
+                  for (final period in PathPeriod.values)
+                    ChoiceChip(
+                      key: ValueKey('path-${period.name}'),
+                      label: Text(switch (period) {
+                        PathPeriod.today => context.l10n.rangeToday,
+                        PathPeriod.week => context.l10n.grepPathWeek(
+                          pathDaysKept,
+                        ),
+                        PathPeriod.all => context.l10n.grepPathAll,
+                      }),
+                      selected: _period == period,
+                      onSelected: (_) => setState(() => _period = period),
+                    ),
+                ],
+              ),
+            ),
+          if (since != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(
+                context.l10n.grepPathSince(
+                  MaterialLocalizations.of(context)
+                      .formatMediumDate(DateTime.parse(since)),
+                ),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          if (direct.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: SegmentedButton<_View>(
                 key: const Key('path-view'),
                 segments: [
                   ButtonSegment(
-                    value: false,
+                    value: _View.list,
                     icon: const Icon(Icons.list),
                     label: Text(context.l10n.pathViewList),
                   ),
                   ButtonSegment(
-                    value: true,
+                    value: _View.busiest,
+                    icon: const Icon(Icons.bar_chart),
+                    label: Text(context.l10n.grepPathBusiest),
+                  ),
+                  ButtonSegment(
+                    value: _View.network,
                     icon: const Icon(Icons.hub_outlined),
                     label: Text(context.l10n.pathViewNetwork),
                   ),
                 ],
-                selected: {_network},
-                onSelectionChanged: (v) => setState(() => _network = v.first),
+                selected: {_view},
+                onSelectionChanged: (v) => setState(() => _view = v.first),
               ),
             ),
           if (direct.isEmpty)
-            ListTile(title: Text(context.l10n.noPathsYet))
-          else if (_network)
+            ListTile(
+              title: Text(
+                all.isEmpty
+                    ? context.l10n.noPathsYet
+                    : context.l10n.grepPathNone,
+              ),
+            )
+          else if (_view == _View.busiest)
+            for (final r in ranking)
+              PassedOnTile(
+                name: name(r.hash),
+                count: r.passed,
+                outOf: ranking.first.passed,
+                onTap: () => flow(r.hash),
+              )
+          else if (_view == _View.network)
             _NetworkView(
               net: pathNetwork(paths),
               label: (id) => id == networkSelf ? context.l10n.you : name(id),
+              onOpen: flow,
             )
           else
             ListTile(
@@ -88,7 +173,8 @@ class _PathGraphScreenState extends ConsumerState<PathGraphScreen> {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
-          for (final r in _network ? const <DirectRepeater>[] : direct)
+          for (final r
+              in _view == _View.list ? direct : const <DirectRepeater>[])
             ExpansionTile(
               leading: const Icon(Icons.cell_tower),
               title: Text(name(r.hash)),
@@ -101,6 +187,12 @@ class _PathGraphScreenState extends ConsumerState<PathGraphScreen> {
                       ),
               ),
               children: [
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.swap_horiz),
+                  title: Text(context.l10n.grepPathFlow),
+                  onTap: () => flow(r.hash),
+                ),
                 for (final p in r.paths)
                   ListTile(
                     dense: true,
@@ -137,10 +229,17 @@ class _PathGraphScreenState extends ConsumerState<PathGraphScreen> {
 }
 
 class _NetworkView extends StatelessWidget {
-  const _NetworkView({required this.net, required this.label});
+  const _NetworkView({
+    required this.net,
+    required this.label,
+    required this.onOpen,
+  });
 
   final PathNetwork net;
   final String Function(String id) label;
+
+  /// Opens what went through a repeater.
+  final void Function(String id) onOpen;
 
   void _show(BuildContext context, String id) {
     final n = net.nodes[id]!;
@@ -148,7 +247,13 @@ class _NetworkView extends StatelessWidget {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(content: Text(l.networkDot(label(id), n.ring, n.relayed))),
+        SnackBar(
+          content: Text(l.networkDot(label(id), n.ring, n.relayed)),
+          action: SnackBarAction(
+            label: l.grepPathFlow,
+            onPressed: () => onOpen(id),
+          ),
+        ),
       );
   }
 

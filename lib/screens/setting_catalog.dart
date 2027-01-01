@@ -11,6 +11,7 @@ import 'coordinates_view.dart';
 import 'coverage_share_screen.dart';
 import 'filters_screen.dart';
 import 'gif_view.dart';
+import 'map_view_screen.dart';
 import 'message_options_screen.dart';
 import 'network_stats_tile.dart';
 import 'missed_posts_screen.dart';
@@ -19,6 +20,7 @@ import 'region_tag_tile.dart';
 import 'safety_screen.dart';
 import 'setting_spot.dart';
 import 'tools_screen.dart';
+import 'units_tiles.dart';
 
 /// The groups on the Settings page, in the order shown.
 enum SettingGroup {
@@ -361,6 +363,14 @@ final List<SettingEntry> allSettings = [
     needsRadio: true,
   ),
   SettingEntry.row(
+    'gps-advert',
+    SettingGroup.location,
+    Icons.cell_tower,
+    (l) => l.gautGpsAdvert,
+    _radioPage,
+    needsRadio: true,
+  ),
+  SettingEntry.row(
     'readings',
     SettingGroup.location,
     Icons.visibility_outlined,
@@ -412,6 +422,13 @@ final List<SettingEntry> allSettings = [
     _radioPage,
     needsRadio: true,
   ),
+  SettingEntry.page(
+    'map-view',
+    SettingGroup.location,
+    Icons.map_outlined,
+    (l) => l.gmapViewTitle,
+    () => const MapViewScreen(),
+  ),
   SettingEntry.tool('map-packs', SettingGroup.location),
   SettingEntry.tool('map-download', SettingGroup.location),
   SettingEntry.tool('privacy', SettingGroup.location),
@@ -455,6 +472,7 @@ final List<SettingEntry> allSettings = [
   ),
   SettingEntry.tool('zone-alerts', SettingGroup.alerts),
   SettingEntry.tool('battery-watch', SettingGroup.alerts),
+  SettingEntry.tool('weather-warnings', SettingGroup.alerts),
   SettingEntry.tool('repeater-changes', SettingGroup.alerts),
   SettingEntry.tile(
     'refresh-rate',
@@ -491,6 +509,18 @@ final List<SettingEntry> allSettings = [
     Icons.hourglass_bottom,
     (l) => l.staleAfterSetting,
     () => const AppearanceScreen(),
+  ),
+  SettingEntry.tile(
+    'distance-unit',
+    SettingGroup.look,
+    (l) => l.gshrUnits,
+    const DistanceUnitTile(),
+  ),
+  SettingEntry.tile(
+    'temperature-unit',
+    SettingGroup.look,
+    (l) => l.gshrTemperature,
+    const TemperatureUnitTile(),
   ),
   // Backup and export
   SettingEntry.tool('backup', SettingGroup.backup),

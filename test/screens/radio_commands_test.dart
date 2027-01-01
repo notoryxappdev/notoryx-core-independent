@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/area_messages.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/region_tag.dart';
+import 'package:notoryx_core/app/units.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/radio/radio.dart';
 import 'package:notoryx_core/screens/area_messages_screen.dart';
@@ -191,6 +192,39 @@ void main() {
       await choose(app, keyed('radio-gps-every'), '5 minutes');
       expect(app.radio.customChanges.last, 'gps_interval:300');
       expect(find.textContaining('As last set in this app'), findsOneWidget);
+      await app.close();
+    });
+
+    testWidgets('an advert on the move is its own choice, and needs the '
+        'position to be shared', (tester) async {
+      SwitchListTile tile() => tester.widget(keyed('radio-gps-advert'));
+      var app = await open(
+        tester,
+        prepare: (radio) => radio.customSettings['gps'] = '1',
+      );
+      await app.scrollTo(keyed('radio-gps-advert'));
+      expect(tile().onChanged, isNull);
+      expect(find.textContaining('Turn on sharing'), findsOneWidget);
+      await app.close();
+
+      app = await open(
+        tester,
+        prepare: (radio) => radio
+          ..locationPolicy = 1
+          ..customSettings['gps'] = '1',
+      );
+      await app.scrollTo(keyed('radio-gps-advert'));
+      expect(tile().value, isFalse);
+      expect(find.textContaining('strangers too'), findsOneWidget);
+      expect(find.textContaining('every 100 m or more'), findsOneWidget);
+      await app.run(
+        () => ProviderScope.containerOf(
+          tester.element(find.byType(RadioSettingsScreen)),
+        ).read(unitChoicesProvider.notifier).setDistance(UnitChoice.imperial),
+      );
+      expect(find.textContaining('every 328 ft or more'), findsOneWidget);
+      await app.tap(keyed('radio-gps-advert'));
+      expect(tile().value, isTrue);
       await app.close();
     });
 

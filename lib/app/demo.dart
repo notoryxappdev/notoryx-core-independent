@@ -27,6 +27,7 @@ import '../radio/radio.dart';
 import '../screens/troubleshooting_screen.dart' show phoneSettingsProvider;
 import 'app_pin.dart';
 import 'appearance.dart';
+import 'bot_weather.dart' show botWeatherClientProvider;
 import 'check_in_alarm.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
@@ -36,6 +37,7 @@ import 'deep_link_handler.dart';
 import 'demo_mode.dart';
 import 'elevation.dart';
 import 'field_stats.dart' show statsFileSaverProvider;
+import 'fleet_station.dart' show stationClientProvider;
 import 'fleet_radio.dart';
 import 'grid.dart';
 import 'keep_alive.dart';
@@ -73,6 +75,7 @@ import 'node_look.dart';
 import 'places_io.dart';
 import 'position.dart';
 import 'repeater_report.dart';
+import 'sharing.dart';
 import 'track_log.dart';
 import 'translate.dart';
 import 'trip.dart';
@@ -80,6 +83,7 @@ import 'troubleshooting.dart';
 import 'updates.dart' show releaseListFetchProvider;
 import 'wardrive.dart';
 import 'wardrive_files.dart';
+import 'weather_warnings.dart' show weatherWarningsClientProvider;
 import 'wifi_radios.dart';
 
 export 'demo_mode.dart';
@@ -231,6 +235,7 @@ List<Override> demoOverrides(
   mapCacheProvider.overrideWith((ref) => throw NotInDemo()),
   backgroundDirProvider.overrideWithValue(() async => throw NotInDemo()),
   backupFilesProvider.overrideWithValue(const _NoBackupFiles()),
+  shareCacheProvider.overrideWithValue(() async => throw NotInDemo()),
   mapPackPickerProvider.overrideWith(_noFile),
   checklistFilePickerProvider.overrideWith(_noFile),
   coverageReportPickerProvider.overrideWith(_noFile),
@@ -273,6 +278,9 @@ List<Override> demoOverrides(
   trailClientProvider.overrideWithValue(_noInternet),
   analyzerClientProvider.overrideWithValue(_noInternet),
   ruleWebClientProvider.overrideWithValue(_noInternet),
+  botWeatherClientProvider.overrideWithValue(_noInternet),
+  weatherWarningsClientProvider.overrideWithValue(_noInternet),
+  stationClientProvider.overrideWithValue(_noInternet),
   mapAreaClientProvider.overrideWithValue(_noInternet),
   coveragePostProvider.overrideWithValue(
     (_, _, _) async => (status: 503, body: ''),
@@ -285,6 +293,7 @@ List<Override> demoOverrides(
   linkImageFetcherProvider.overrideWithValue((_) async => null),
   gifProvider.overrideWith((ref, _) async => null),
   translatorProvider.overrideWithValue(null),
+  systemRadioSearchProvider.overrideWithValue(null),
   mdnsSocketProvider.overrideWithValue(() async => throw NotInDemo()),
   multicastSwitchProvider.overrideWithValue((_) {}),
   mqttSinkProvider.overrideWithValue(_NoBroker.new),
@@ -381,6 +390,7 @@ final class _NoNotifications implements MessageNotifier {
     String? sender,
     String? draft,
     bool offLockScreen = false,
+    SpokenMessage? spoken,
   }) async {}
 
   @override

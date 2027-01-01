@@ -234,7 +234,7 @@ void main() {
       expect(find.text(en.covStatusWaiting), findsOneWidget);
       rig.fixes.add(rig.fix(46.503, 8.253));
       await app.settle(2);
-      expect(find.text(en.covStatusRecording(8)), findsOneWidget);
+      expect(find.text(en.covStatusRecording('8 m')), findsOneWidget);
       await app.hear(nodeAdvert(at: 100, key: 7, snr: 6));
       expect(find.text(en.covCounts(1, 1)), findsOneWidget);
 

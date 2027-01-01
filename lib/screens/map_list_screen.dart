@@ -3,16 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../app/compass.dart';
-import '../app/connection.dart';
 import '../app/distance_text.dart';
-import '../app/favourites_view.dart';
-import '../app/contact_room.dart' show isFavourite;
 import '../app/node_import.dart' show unprovenKeysProvider;
 import '../app/places.dart';
 import '../app/position.dart';
 import '../app/range_rings.dart' show DistanceUnit, metresBetween;
 import '../l10n/l10n.dart';
 import '../presets/area_presets_provider.dart' show radioPositionProvider;
+import 'guesses_layer.dart';
+import 'map_nodes.dart';
 import 'node_avatar.dart';
 import 'node_details.dart';
 import 'places_screen.dart' show showWaypoint;
@@ -75,27 +74,15 @@ class _MapListScreenState extends ConsumerState<MapListScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    // The same nodes as the map: with only favourites chosen there, only
-    // those are here.
-    final favouritesOnly = ref.watch(favouritesOnlyProvider).value ?? false;
-    final contacts =
-        ref.watch(contactsProvider(widget.radioKey)).value ?? const [];
-    final heard = favouritesOnly
-        ? const <Never>[]
-        : ref.watch(discoveredProvider(widget.radioKey)).value ?? const [];
+    // The same nodes as the map, with the same filters.
+    final sorted = watchMapNodes(ref, widget.radioKey);
+    final sharedIds = watchSharedIds(ref, widget.radioKey);
+    final guesses = sorted.guesses;
     final unproven = ref.watch(unprovenKeysProvider(widget.radioKey));
     final radio = ref.watch(radioPositionProvider);
     final me = radio == null ? _phone : LatLng(radio.lat, radio.lon);
     final nodes = nearestFirst<NodeSummary>(
-      [
-        for (final c in contacts)
-          if (c.latitude != null &&
-              c.longitude != null &&
-              (!favouritesOnly || isFavourite(c)))
-            nodeFromContact(c),
-        for (final d in heard)
-          if (d.latitude != null && d.longitude != null) nodeFromDiscovered(d),
-      ],
+      sorted.shown,
       me: me,
       at: (n) => LatLng(n.latitude!, n.longitude!),
       name: (n) => n.name,
@@ -110,7 +97,9 @@ class _MapListScreenState extends ConsumerState<MapListScreen> {
     final unit = ref.watch(distanceUnitProvider);
     final points = l10n.compassPoints.split(',');
     // Two headings, and a line of text where a part has nothing in it.
-    final nodeRows = nodes.isEmpty ? 1 : nodes.length;
+    // Guesses come after the nodes.
+    final sure = nodes.isEmpty ? 1 : nodes.length;
+    final nodeRows = sure + guesses.length;
     final waypointRows = waypoints.isEmpty ? 1 : waypoints.length;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.mapdlListTitle)),
@@ -125,9 +114,22 @@ class _MapListScreenState extends ConsumerState<MapListScreen> {
                   : me != null
                   ? l10n.mapdlListFromPhone
                   : l10n.mapdlListByName,
+              below: sorted.hiddenCount == 0
+                  ? null
+                  : MapNodeCount(nodes: sorted),
             );
           }
-          if (i <= nodeRows) {
+          if (i > sure && i <= nodeRows) {
+            final g = guesses[i - sure - 1];
+            return ListTile(
+              key: ValueKey('map-list-guess-${g.node.publicKey}'),
+              leading: const Icon(Icons.question_mark),
+              title: Text(g.node.name),
+              subtitle: Text(guessText(l10n, g.guess)),
+              onTap: () => showGuessedNode(context, ref, g),
+            );
+          }
+          if (i <= sure) {
             if (nodes.isEmpty) return _Nothing(l10n.mapdlListNoNodes);
             final (:item, :at, :metres) = nodes[i - 1];
             return ListTile(
@@ -146,6 +148,8 @@ class _MapListScreenState extends ConsumerState<MapListScreen> {
                       ? routeText(item.outPathLength, l10n)
                       : l10n.kindHeardNotAdded(nodeKind(item.type, l10n)),
                   if (unproven.contains(item.publicKey)) l10n.nodeioMark,
+                  if (sharedIds[item.publicKey.toLowerCase()] case final id?)
+                    l10n.gmapSharedId(id.toUpperCase()),
                 ].join(' · '),
               ),
               onTap: () => showNodeDetails(context, ref, item, from: me),
@@ -189,10 +193,11 @@ class _MapListScreenState extends ConsumerState<MapListScreen> {
 }
 
 class _Heading extends StatelessWidget {
-  const _Heading(this.text, {this.note});
+  const _Heading(this.text, {this.note, this.below});
 
   final String text;
   final String? note;
+  final Widget? below;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -206,6 +211,7 @@ class _Heading extends StatelessWidget {
         ),
         if (note case final note?)
           Text(note, style: Theme.of(context).textTheme.bodySmall),
+        ?below,
       ],
     ),
   );

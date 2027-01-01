@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app/connection.dart';
 import '../app/delivery.dart';
 import '../app/node_journal.dart';
+import '../app/node_routes.dart';
 import '../app/safety.dart';
 import '../app/stale_nodes.dart';
 import '../app/troubleshooting.dart' show Trouble;
@@ -24,6 +25,7 @@ enum _Choice {
   advertise,
   route,
   resetRoute,
+  automatic,
   troubleshoot,
   paths,
   askWhoHeard,
@@ -56,6 +58,14 @@ Future<void> showDeliveryHelp(
           message.radioKey,
           contact.publicKey,
         );
+  final kept =
+      contact != null &&
+      (await nodeRoute(
+            ref.read(storeProvider),
+            message.radioKey,
+            contact.publicKey,
+          )).mode ==
+          RouteMode.keep;
   if (!context.mounted) return;
   final packetId = await whoHeardId(ref, message);
   if (!context.mounted) return;
@@ -65,6 +75,7 @@ Future<void> showDeliveryHelp(
     wroteBack: wrote != null,
     now: now,
     contact: contact,
+    keptRoute: kept,
     lastHeard: [
       ?wrote,
       ?heard,
@@ -111,6 +122,16 @@ Future<void> showDeliveryHelp(
     );
     return;
   }
+  if (choice == _Choice.automatic) {
+    await setNodeRoute(
+      ref.read(storeProvider),
+      message.radioKey,
+      contact!.publicKey,
+      const NodeRoute.automatic(),
+    );
+    messenger.showSnackBar(SnackBar(content: Text(l10n.grepNowAutomatic)));
+    return;
+  }
   final reset = choice == _Choice.resetRoute;
   if (reset && !await confirmFlood(context, contact!.name)) return;
   final state = ref.read(connectionProvider);
@@ -118,7 +139,10 @@ Future<void> showDeliveryHelp(
   String said;
   try {
     if (reset) {
-      await state.sync.resetRoute(PublicKey.fromHex(contact!.publicKey));
+      await state.sync.resetRoute(
+        PublicKey.fromHex(contact!.publicKey),
+        letGo: true,
+      );
     } else {
       await state.sync.sendAdvert(flood: true);
     }
@@ -154,6 +178,7 @@ class _DeliveryDialog extends StatelessWidget {
     DeliveryAction.sendAgain => _Choice.send,
     DeliveryAction.advertise => _Choice.advertise,
     DeliveryAction.chooseRoute => _Choice.route,
+    DeliveryAction.automaticRoute => _Choice.automatic,
   };
 
   @override
@@ -213,6 +238,7 @@ class _DeliveryDialog extends StatelessWidget {
                     DeliveryAction.sendAgain => l10n.sendAgain,
                     DeliveryAction.advertise => l10n.deliverySendAdvert,
                     DeliveryAction.chooseRoute => l10n.deliveryPickRoute,
+                    DeliveryAction.automaticRoute => l10n.grepUseAutomatic,
                   }),
                 ),
             ],

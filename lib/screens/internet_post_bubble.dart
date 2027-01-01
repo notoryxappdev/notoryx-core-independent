@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app/connection.dart';
 import '../app/internet_posts.dart';
 import '../app/missed_posts.dart' show notePostDeleted;
+import '../app/place_post.dart';
 import '../app/safety.dart' show safetyClockProvider;
 import '../l10n/l10n.dart';
 import 'emergency_label.dart';
@@ -66,7 +67,7 @@ class InternetPostBubble extends ConsumerWidget {
                         ],
                       ),
                       Text(post.sender, style: theme.textTheme.labelLarge),
-                      Text(post.body),
+                      Text(placeWords(post.body) ?? post.body),
                       EmergencyLabel(post.body),
                       Text(time, style: quiet),
                     ],

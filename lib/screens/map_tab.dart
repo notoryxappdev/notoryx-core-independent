@@ -1,3 +1,4 @@
+import '../app/units.dart';
 import 'corridor_preview_screen.dart';
 import 'trace_pick_screen.dart';
 
@@ -9,7 +10,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../app/area_messages.dart' show areaOfferedProvider;
-import '../app/contact_room.dart' show isFavourite;
 import '../app/cover_mode.dart';
 import '../app/favourites_view.dart';
 import '../app/connection.dart';
@@ -44,6 +44,16 @@ import '../app/position.dart';
 import '../app/range_rings.dart';
 import '../app/stale_nodes.dart';
 import 'range_rings_layer.dart';
+import '../app/guessed_places.dart' show GuessedPlace;
+import '../app/map_filter.dart';
+import '../app/map_view.dart';
+import '../app/shared_places.dart';
+import 'guesses_layer.dart';
+import 'map_filter_sheet.dart';
+import 'map_hold.dart';
+import 'map_look.dart';
+import 'map_nodes.dart';
+import 'shared_places_layer.dart';
 import '../l10n/l10n.dart';
 import '../app/wardrive.dart';
 import 'wardrive_screen.dart';
@@ -71,14 +81,16 @@ final mapTilesProvider = Provider<Widget?>((ref) {
   final pack = ref.watch(activeMapPackPathProvider).value;
   final areas = ref.watch(mapAreaPathsProvider).value ?? const [];
   final saved = [?pack, ...areas];
-  final layer = TileLayer(
-    key: ValueKey(saved.join('\n')),
-    urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-    userAgentPackageName: 'com.bastionmesh.notoryx_core',
-    maxZoom: 19,
-    tileProvider: saved.reversed.fold<TileProvider>(
-      network,
-      (rest, path) => MapPackTileProvider(path, rest),
+  final layer = MapLook(
+    tiles: TileLayer(
+      key: ValueKey(saved.join('\n')),
+      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      userAgentPackageName: 'com.bastionmesh.notoryx_core',
+      maxZoom: 19,
+      tileProvider: saved.reversed.fold<TileProvider>(
+        network,
+        (rest, path) => MapPackTileProvider(path, rest),
+      ),
     ),
   );
   return areas.isEmpty ? layer : DownloadedMapTiles(tiles: layer);
@@ -128,6 +140,9 @@ class _MapTabState extends ConsumerState<MapTab> {
   LatLng? _phone;
   bool _locating = false;
 
+  /// The key of a node the filters hide that was picked in the search.
+  String? _revealed;
+
   /// The map's zoom in half steps, for clustering; null until it's shown.
   double? _zoom;
 
@@ -148,7 +163,12 @@ class _MapTabState extends ConsumerState<MapTab> {
 
   /// The connected radio's own position, if it has one.
   LatLng? _radioPosition() {
-    final state = ref.watch(connectionProvider);
+    ref.watch(connectionProvider);
+    return _radioAt();
+  }
+
+  LatLng? _radioAt() {
+    final state = ref.read(connectionProvider);
     if (state is! Connected) return null;
     final self = state.radio.self;
     return self.latitude == null
@@ -258,15 +278,34 @@ class _MapTabState extends ConsumerState<MapTab> {
     );
   }
 
-  Future<void> _search(BuildContext context, List<NodeSummary> nodes) async {
-    final picked = await showModalBottomSheet<NodeSummary>(
+  Future<void> _search(BuildContext context, MapNodes nodes) async {
+    final picked = await showModalBottomSheet<_Found>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => _NodeSearchSheet(nodes: nodes),
     );
-    if (picked == null) return;
-    _map.move(LatLng(picked.latitude!, picked.longitude!), 14);
+    if (picked == null || !context.mounted) return;
+    if (picked.guess case final guess?) {
+      _map.move(guess.about, 14);
+      if (picked.hidden) setState(() => _revealed = picked.node.publicKey);
+      await showGuessedNode(context, ref, (
+        node: picked.node,
+        guess: guess,
+      ), note: picked.hidden ? context.l10n.gmapHiddenByFilter : null);
+      return;
+    }
+    final node = picked.node;
+    _map.move(LatLng(node.latitude!, node.longitude!), 14);
+    if (!picked.hidden) return;
+    setState(() => _revealed = node.publicKey);
+    await showNodeDetails(
+      context,
+      ref,
+      node,
+      from: _radioAt(),
+      note: context.l10n.gmapHiddenByFilter,
+    );
   }
 
   List<_MapOption> _options(
@@ -283,6 +322,7 @@ class _MapTabState extends ConsumerState<MapTab> {
         Navigator.of(context)
             .push(MaterialPageRoute<void>(builder: (_) => screen));
     final places = ref.watch(placesLayerProvider).value ?? true;
+    final shared = ref.watch(sharedPlacesLayerProvider).value ?? true;
     return [
       if (radio != null)
         _MapOption(
@@ -302,6 +342,19 @@ class _MapTabState extends ConsumerState<MapTab> {
         places ? Icons.place : Icons.place_outlined,
         places ? l10n.placesMapHide : l10n.placesMapShow,
         () => setPlacesLayer(ref.read(storeProvider), !places),
+      ),
+      if (!ref.watch(coverModeProvider))
+        _MapOption(
+          'map-shared-places',
+          shared ? Icons.pin_drop : Icons.pin_drop_outlined,
+          shared ? l10n.gmapSharedHide : l10n.gmapSharedShow,
+          () => setSharedPlacesLayer(ref.read(storeProvider), !shared),
+        ),
+      _MapOption(
+        'map-here',
+        Icons.center_focus_strong,
+        l10n.gmapHere,
+        () => showMapPlace(context, ref, _map.camera.center),
       ),
       _MapOption(
         'map-team',
@@ -388,17 +441,21 @@ class _MapTabState extends ConsumerState<MapTab> {
   Widget build(BuildContext context) {
     final contacts =
         ref.watch(contactsProvider(widget.radioKey)).value ?? const [];
+    final units = ref.watch(unitsProvider);
     final favouritesOnly = ref.watch(favouritesOnlyProvider).value ?? false;
-    final heard = favouritesOnly
-        ? const <DiscoveredData>[]
-        : ref.watch(discoveredProvider(widget.radioKey)).value ?? const [];
+    final heard =
+        ref.watch(discoveredProvider(widget.radioKey)).value ?? const [];
+    final sorted = watchMapNodes(ref, widget.radioKey);
     final nodes = [
-      for (final c in contacts)
-        if (c.latitude != null && (!favouritesOnly || isFavourite(c)))
-          nodeFromContact(c),
-      for (final d in heard)
-        if (d.latitude != null) nodeFromDiscovered(d),
+      ...sorted.shown,
+      // One found by searching is drawn though a filter hides it.
+      for (final n in sorted.hidden)
+        if (n.publicKey == _revealed) n,
     ];
+    final sharedIds = watchSharedIds(ref, widget.radioKey);
+    final view = ref.watch(mapViewProvider).value ?? usualMapView;
+    final filtered =
+        favouritesOnly || (ref.watch(mapFilterProvider).value?.hides ?? false);
     final latest =
         ref.watch(latestTelemetryProvider(widget.radioKey)).value ?? const {};
     final activeTrack = ref.watch(trackRecorderProvider);
@@ -485,12 +542,11 @@ class _MapTabState extends ConsumerState<MapTab> {
                 : null,
             onMapReady: () => _onMove(_map.camera),
             onPositionChanged: (camera, _) => _onMove(camera),
+            onLongPress: (_, at) => showMapPlace(context, ref, at),
+            onSecondaryTap: (_, at) => showMapPlace(context, ref, at),
           ),
           children: [
-            if (tiles != null)
-              theme.brightness == Brightness.dark && !ref.read(demoModeProvider)
-                  ? ColorFiltered(colorFilter: _nightTiles, child: tiles)
-                  : tiles,
+            ?tiles,
             if (trail.length > 1)
               PolylineLayer(
                 polylines: [
@@ -503,13 +559,12 @@ class _MapTabState extends ConsumerState<MapTab> {
               ),
             if (pathLines.isNotEmpty) PolylineLayer(polylines: pathLines),
             const PlacesLayer(),
+            SharedPlacesLayer(radioKey: widget.radioKey),
             const DeadZonesLayer(),
             if (rings && me != null)
               RangeRingsLayer(
                 centre: me,
-                unit: distanceUnitFor(
-                  WidgetsBinding.instance.platformDispatcher.locale,
-                ),
+                unit: ref.watch(distanceUnitProvider),
                 // The toolbar down the right (and the traffic card along
                 // the bottom, when it's on) sit over the map.
                 covered: EdgeInsets.fromLTRB(
@@ -525,6 +580,14 @@ class _MapTabState extends ConsumerState<MapTab> {
               ),
             const TrafficLayer(),
             TeamLayer(radioKey: widget.radioKey),
+            GuessesLayer(
+              guesses: [
+                ...sorted.guesses,
+                for (final g in sorted.hiddenGuesses)
+                  if (g.node.publicKey == _revealed) g,
+              ],
+              onTap: (g) => showGuessedNode(context, ref, g),
+            ),
             MarkerLayer(
               markers: [
                 for (final cluster in clusters)
@@ -555,9 +618,16 @@ class _MapTabState extends ConsumerState<MapTab> {
                         staleAfter,
                       ),
                       badge: switch (latest[node.publicKey]) {
-                        final sample? => telemetryBadge(sample),
-                        null => null,
+                        final sample? when view.reading != MapReading.none =>
+                          telemetryBadge(
+                            sample,
+                            showBattery: view.reading != MapReading.temperature,
+                            showTemperature: view.reading != MapReading.battery,
+                            units: units,
+                          ),
+                        _ => null,
                       },
+                      sharedId: sharedIds[node.publicKey.toLowerCase()],
                       onTap: () =>
                           showNodeDetails(context, ref, node, from: radio),
                     ),
@@ -597,7 +667,15 @@ class _MapTabState extends ConsumerState<MapTab> {
                   ),
               ],
             ),
+            if (view.names && zoom != null && zoom >= markerNamesFromZoom)
+              _MarkerNames(
+                nodes: [
+                  for (final c in clusters)
+                    if (c.items.length == 1) c.items.single,
+                ],
+              ),
             const TakLayer(),
+            HelpCallsLayer(radioKey: widget.radioKey),
             const RichAttributionWidget(
               attributions: [
                 TextSourceAttribution('OpenStreetMap contributors'),
@@ -605,12 +683,31 @@ class _MapTabState extends ConsumerState<MapTab> {
             ),
           ],
         ),
-        if (nodes.isEmpty && radio == null)
+        if (nodes.isEmpty && sorted.hiddenCount == 0 && radio == null)
           Center(
             child: Card(
               child: Padding(
                 padding: EdgeInsets.all(16),
                 child: Text(context.l10n.noPositionsYetNodesAppearHere),
+              ),
+            ),
+          ),
+        if (sorted.hiddenCount > 0)
+          Positioned(
+            left: 12,
+            right: _toolbarRoom,
+            top: 12,
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: Card(
+                margin: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: MapNodeCount(nodes: sorted),
+                ),
               ),
             ),
           ),
@@ -642,25 +739,25 @@ class _MapTabState extends ConsumerState<MapTab> {
           bottom: 12,
           child: Align(
             alignment: Alignment.topRight,
-            child: SingleChildScrollView(
-              child: _MapToolbar(
-                locating: _locating,
-                trafficOn: traffic.on,
-                onLocate: _goToPhone,
-                onAdvert: () => showAdvertChoice(context, ref),
-                onFilter: () => showTrafficFilter(context, ref),
-                onTraffic: () =>
-                    ref.read(trafficProvider.notifier).setOn(!traffic.on),
-                onSearch: () => _search(context, nodes),
-                onFitAll: points.isEmpty ? null : () => _fitAll(points),
-                options: _options(
-                  context,
-                  radio: radio,
-                  favouritesOnly: favouritesOnly,
-                  tracking: activeTrack != null,
-                  rings: rings,
-                  me: me,
-                ),
+            child: _MapToolbar(
+              locating: _locating,
+              trafficOn: traffic.on,
+              onLocate: _goToPhone,
+              onAdvert: () => showAdvertChoice(context, ref),
+              onFilter: () => showTrafficFilter(context, ref),
+              onTraffic: () =>
+                  ref.read(trafficProvider.notifier).setOn(!traffic.on),
+              filtered: filtered,
+              onNodes: () => showMapFilter(context, widget.radioKey),
+              onSearch: () => _search(context, sorted),
+              onFitAll: points.isEmpty ? null : () => _fitAll(points),
+              options: _options(
+                context,
+                radio: radio,
+                favouritesOnly: favouritesOnly,
+                tracking: activeTrack != null,
+                rings: rings,
+                me: me,
               ),
             ),
           ),
@@ -677,6 +774,7 @@ class _NodeMarker extends ConsumerWidget {
     this.recent = false,
     this.stale = false,
     this.badge,
+    this.sharedId,
   });
 
   final NodeSummary node;
@@ -691,6 +789,9 @@ class _NodeMarker extends ConsumerWidget {
 
   /// Latest readings, when there are recent ones.
   final String? badge;
+
+  /// Its short ID, when another repeater or room has the same one.
+  final String? sharedId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -720,7 +821,11 @@ class _NodeMarker extends ConsumerWidget {
             timeAgo(node.lastAdvert, DateTime.now(), context.l10n),
           )
         : null;
-    final spoken = [node.name, ?staleText, ?badgeText].join(', ');
+    final idText = switch (sharedId) {
+      final id? => context.l10n.gmapSharedId(id.toUpperCase()),
+      null => null,
+    };
+    final spoken = [node.name, ?staleText, ?badgeText, ?idText].join(', ');
     // The circle stays centred on the node's position; the badge hangs
     // below it.
     final marker = Stack(
@@ -764,6 +869,25 @@ class _NodeMarker extends ConsumerWidget {
             ),
           ),
         ),
+        if (idText != null)
+          Positioned(
+            top: 0,
+            child: ExcludeSemantics(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: scheme.errorContainer,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: scheme.error),
+                ),
+                child: Text(
+                  idText,
+                  style: Theme.of(context).textTheme.labelSmall
+                      ?.copyWith(color: scheme.onErrorContainer),
+                ),
+              ),
+            ),
+          ),
         if (badgeText != null)
           Positioned(
             bottom: 2,
@@ -789,15 +913,6 @@ class _NodeMarker extends ConsumerWidget {
   }
 }
 
-/// Darkens daytime map tiles for the dark theme: inverted brightness with
-/// a slight blue cast, so roads and labels stay readable.
-const _nightTiles = ColorFilter.matrix([
-  -0.25, -0.62, -0.08, 0, 240, //
-  -0.25, -0.62, -0.08, 0, 244, //
-  -0.22, -0.58, -0.07, 0, 252, //
-  0, 0, 0, 1, 0, //
-]);
-
 /// An item in the map's Options menu.
 class _MapOption {
   const _MapOption(this.key, this.icon, this.label, this.onTap);
@@ -817,6 +932,8 @@ class _MapToolbar extends StatelessWidget {
     required this.onAdvert,
     required this.onFilter,
     required this.onTraffic,
+    required this.filtered,
+    required this.onNodes,
     required this.onSearch,
     required this.onFitAll,
     required this.options,
@@ -828,6 +945,10 @@ class _MapToolbar extends StatelessWidget {
   final VoidCallback onAdvert;
   final VoidCallback onFilter;
   final VoidCallback onTraffic;
+
+  /// Whether the person's filters could hide anyone.
+  final bool filtered;
+  final VoidCallback onNodes;
   final VoidCallback onSearch;
   final VoidCallback? onFitAll;
   final List<_MapOption> options;
@@ -843,49 +964,73 @@ class _MapToolbar extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _ToolButton(
-              key: const Key('map-locate'),
-              icon: Icons.near_me_outlined,
-              label: l10n.mapLocate,
-              tooltip: l10n.goToMyLocation,
-              busy: locating,
-              onTap: locating ? null : onLocate,
-            ),
-            _ToolButton(
-              key: const Key('map-advert'),
-              icon: Icons.campaign_outlined,
-              label: l10n.mapAdvert,
-              tooltip: l10n.mapAdvert,
-              onTap: onAdvert,
-            ),
-            _ToolButton(
-              key: const Key('map-filter'),
-              icon: Icons.filter_list,
-              label: l10n.mapFilter,
-              tooltip: l10n.trafficShowPackets,
-              onTap: onFilter,
-            ),
-            _ToolButton(
-              key: const Key('map-traffic'),
-              icon: Icons.timeline,
-              label: l10n.mapTraffic,
-              tooltip: trafficOn ? l10n.trafficHideLive : l10n.trafficShowLive,
-              selected: trafficOn,
-              onTap: onTraffic,
-            ),
-            _ToolButton(
-              key: const Key('map-search'),
-              icon: Icons.search,
-              label: l10n.search,
-              tooltip: l10n.mapSearchNodes,
-              onTap: onSearch,
-            ),
-            _ToolButton(
-              key: const Key('map-fit-all'),
-              icon: Icons.open_in_full,
-              label: l10n.mapFitAll,
-              tooltip: l10n.mapShowAllNodes,
-              onTap: onFitAll,
+            // In a low window the tools scroll, with the options still there.
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _ToolButton(
+                      key: const Key('map-locate'),
+                      icon: Icons.near_me_outlined,
+                      label: l10n.mapLocate,
+                      tooltip: l10n.goToMyLocation,
+                      busy: locating,
+                      onTap: locating ? null : onLocate,
+                    ),
+                    _ToolButton(
+                      key: const Key('map-advert'),
+                      icon: Icons.campaign_outlined,
+                      label: l10n.mapAdvert,
+                      tooltip: l10n.mapAdvert,
+                      onTap: onAdvert,
+                    ),
+                    _ToolButton(
+                      key: const Key('map-filter'),
+                      icon: Icons.filter_list,
+                      label: l10n.mapFilter,
+                      tooltip: l10n.trafficShowPackets,
+                      onTap: onFilter,
+                    ),
+                    _ToolButton(
+                      key: const Key('map-traffic'),
+                      icon: Icons.timeline,
+                      label: l10n.mapTraffic,
+                      tooltip: trafficOn
+                          ? l10n.trafficHideLive
+                          : l10n.trafficShowLive,
+                      selected: trafficOn,
+                      onTap: onTraffic,
+                    ),
+                    _ToolButton(
+                      key: const Key('map-nodes'),
+                      icon: filtered
+                          ? Icons.filter_alt
+                          : Icons.filter_alt_outlined,
+                      label: l10n.gmapFilterNodes,
+                      tooltip: filtered
+                          ? l10n.gmapFilterOn
+                          : l10n.gmapFilterOpen,
+                      selected: filtered,
+                      onTap: onNodes,
+                    ),
+                    _ToolButton(
+                      key: const Key('map-search'),
+                      icon: Icons.search,
+                      label: l10n.search,
+                      tooltip: l10n.mapSearchNodes,
+                      onTap: onSearch,
+                    ),
+                    _ToolButton(
+                      key: const Key('map-fit-all'),
+                      icon: Icons.open_in_full,
+                      label: l10n.mapFitAll,
+                      tooltip: l10n.mapShowAllNodes,
+                      onTap: onFitAll,
+                    ),
+                  ],
+                ),
+              ),
             ),
             PopupMenuButton<_MapOption>(
               key: const Key('map-options'),
@@ -979,7 +1124,7 @@ class _ToolFace extends StatelessWidget {
         ? scheme.primary
         : scheme.onSurface;
     return Container(
-      constraints: const BoxConstraints(minHeight: 52),
+      constraints: const BoxConstraints(minHeight: 48),
       margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
       padding: const EdgeInsets.symmetric(vertical: 4),
       decoration: selected
@@ -1016,11 +1161,68 @@ class _ToolFace extends StatelessWidget {
   }
 }
 
+/// The names of [nodes] beside their markers. The markers already say them
+/// aloud, and taps go through to what is underneath.
+class _MarkerNames extends StatelessWidget {
+  const _MarkerNames({required this.nodes});
+
+  final List<NodeSummary> nodes;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ExcludeSemantics(
+      child: IgnorePointer(
+        child: MarkerLayer(
+          markers: [
+            for (final n in nodes)
+              Marker(
+                key: ValueKey('map-name-${n.publicKey}'),
+                point: LatLng(n.latitude!, n.longitude!),
+                width: 160,
+                height: 24,
+                // To the right of the point.
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 26),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surface.withValues(
+                          alpha: 0.85,
+                        ),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Text(
+                          n.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelMedium,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A node in the search: one the filters hide, or one that is only
+/// guessed at, says so.
+typedef _Found = ({NodeSummary node, bool hidden, GuessedPlace? guess});
+
 /// Finds a node on the map by name.
 class _NodeSearchSheet extends StatefulWidget {
   const _NodeSearchSheet({required this.nodes});
 
-  final List<NodeSummary> nodes;
+  final MapNodes nodes;
 
   @override
   State<_NodeSearchSheet> createState() => _NodeSearchSheetState();
@@ -1029,16 +1231,34 @@ class _NodeSearchSheet extends StatefulWidget {
 class _NodeSearchSheetState extends State<_NodeSearchSheet> {
   var _query = '';
 
+  String _about(_Found found, AppLocalizations l10n) => [
+    nodeKind(found.node.type, l10n),
+    if (found.hidden) l10n.gmapHiddenByFilter,
+    if (found.guess != null) l10n.gmapGuess,
+  ].join(' · ');
+
   @override
   Widget build(BuildContext context) {
     final q = _query.trim().toLowerCase();
-    final matches = [
-      for (final n in widget.nodes)
-        if (q.isEmpty ||
-            n.name.toLowerCase().contains(q) ||
-            n.publicKey.toLowerCase().startsWith(q))
-          n,
-    ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    final all = <_Found>[
+      for (final n in widget.nodes.shown) (node: n, hidden: false, guess: null),
+      for (final n in widget.nodes.hidden) (node: n, hidden: true, guess: null),
+      for (final g in widget.nodes.guesses)
+        (node: g.node, hidden: false, guess: g.guess),
+      for (final g in widget.nodes.hiddenGuesses)
+        (node: g.node, hidden: true, guess: g.guess),
+    ];
+    final matches =
+        [
+          for (final n in all)
+            if (q.isEmpty ||
+                n.node.name.toLowerCase().contains(q) ||
+                n.node.publicKey.toLowerCase().startsWith(q))
+              n,
+        ]..sort(
+          (a, b) =>
+              a.node.name.toLowerCase().compareTo(b.node.name.toLowerCase()),
+        );
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SizedBox(
@@ -1064,9 +1284,9 @@ class _NodeSearchSheetState extends State<_NodeSearchSheet> {
                       children: [
                         for (final n in matches)
                           ListTile(
-                            leading: Icon(nodeIcon(n.type)),
-                            title: Text(n.name),
-                            subtitle: Text(nodeKind(n.type, context.l10n)),
+                            leading: Icon(nodeIcon(n.node.type)),
+                            title: Text(n.node.name),
+                            subtitle: Text(_about(n, context.l10n)),
                             onTap: () => Navigator.pop(context, n),
                           ),
                       ],

@@ -90,6 +90,14 @@ const _known = <String, (int, _How)>{
     1,
     _Replaced('analyzerClientProvider'),
   ),
+  'app/weather_warnings.dart#weatherWarningsClientProvider': (
+    1,
+    _Replaced('weatherWarningsClientProvider'),
+  ),
+  'app/bot_weather.dart#botWeatherClientProvider': (
+    1,
+    _Replaced('botWeatherClientProvider'),
+  ),
   'app/field_stats.dart#statsFileSaverProvider': (
     1,
     _Replaced('statsFileSaverProvider'),
@@ -103,6 +111,12 @@ const _known = <String, (int, _How)>{
     _Replaced('photoPickerProvider'),
   ),
   'screens/sarneg/sarneg_ui.dart#_SmallMapTilesState': (2, _Gated()),
+  'app/sharing.dart#_SystemSheet': (
+    1,
+    _Harmless('only reached through Sharing, which refuses in the demo'),
+  ),
+  'app/sharing.dart#shareCleanupProvider': (1, _ChecksItself()),
+  'app/sharing.dart#Sharing': (2, _ChecksItself()),
   'app/support_file.dart#supportFileSaverProvider': (
     1,
     _Replaced('supportFileSaverProvider'),
@@ -223,6 +237,7 @@ const _known = <String, (int, _How)>{
     1,
     _Replaced('linkImageFetcherProvider'),
   ),
+  'app/map_app.dart#mapAppLauncherProvider': (1, _ChecksItself()),
   'app/map_cache.dart#mapCacheProvider': (1, _Replaced('mapCacheProvider')),
   'app/map_cache.dart#OfflineTileClient': (1, _Replaced('mapCacheProvider')),
   'app/map_download.dart#_SecureMapKey': (1, _Replaced('mapKeyStoreProvider')),
@@ -304,6 +319,10 @@ const _known = <String, (int, _How)>{
     1,
     _Replaced('reportFileSaverProvider'),
   ),
+  'app/fleet_station.dart#stationClientProvider': (
+    1,
+    _Replaced('stationClientProvider'),
+  ),
   'app/rule_web.dart#ruleWebClientProvider': (
     1,
     _Replaced('ruleWebClientProvider'),
@@ -345,9 +364,13 @@ const _known = <String, (int, _How)>{
     1,
     _Replaced('wardriveFilePickerProvider'),
   ),
+  'app/wifi_radios.dart#_systemSearch': (
+    1,
+    _Replaced('systemRadioSearchProvider'),
+  ),
   'app/wifi_radios.dart#UdpMdnsSocket': (2, _Replaced('mdnsSocketProvider')),
   'data/backup.dart#backupPayload': (2, _Replaced('backupTempProvider')),
-  'data/backup.dart#restoreDatabase': (1, _Replaced('backupTempProvider')),
+  'data/backup.dart#_restore': (1, _Replaced('backupTempProvider')),
   'data/database.dart#meshDatabaseFile': (3, _Replaced('databaseProvider')),
   'data/database.dart#MeshDatabase': (1, _Replaced('databaseProvider')),
   'data/db_encryption.dart#SecureDbKeyStore': (

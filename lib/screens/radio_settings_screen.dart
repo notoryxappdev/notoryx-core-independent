@@ -219,7 +219,8 @@ class _RadioSettingsScreenState extends ConsumerState<RadioSettingsScreen> {
                 secondary: const Icon(Icons.share_location_outlined),
                 title: Text(context.l10n.sharePositionInAdverts),
                 subtitle: Text(context.l10n.othersSeeWhereThisRadioIs),
-                value: self.advertLocationPolicy == 1,
+                // Anything but 0 can put it in adverts.
+                value: self.advertLocationPolicy != 0,
                 onChanged: (on) =>
                     _change([_otherParams(self, locationPolicy: on ? 1 : 0)]),
               ),

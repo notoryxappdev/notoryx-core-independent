@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'sharing.dart' show FileSaver;
 import '../data/backup.dart';
 import '../data/backup_crypto.dart';
 import '../data/core_import.dart';
@@ -21,6 +22,7 @@ import 'quick_messages.dart';
 import 'radios.dart';
 import 'safety.dart';
 import 'safety_radios.dart';
+import 'secret_cleanup.dart';
 import 'slot_settings.dart';
 
 /// Saving and picking backup files. The app uses the system file dialogs;
@@ -85,8 +87,14 @@ class BackupService {
   final Ref _ref;
 
   /// Makes an encrypted backup of everything and asks where to save it.
-  /// Returns false if the person cancelled the save.
-  Future<bool> backUp(String password) async {
+  /// Returns false if the person cancelled the save. With [handOver] the
+  /// finished file goes there instead, for the share sheet: it gets the same
+  /// encrypted bytes and never anything else.
+  Future<bool?> backUp(
+    String password, {
+    Future<bool?> Function(FileSaver save, String name, Uint8List bytes)?
+    handOver,
+  }) async {
     refuseInDemo(_ref.read(demoModeProvider));
     final db = _ref.read(databaseProvider);
     final temp = await _ref.read(backupTempProvider.future);
@@ -102,9 +110,9 @@ class BackupService {
     final sealed = await Isolate.run(
       () => sealBackup(payload, password, iterations: iterations),
     );
-    return _ref
-        .read(backupFilesProvider)
-        .save(backupFileName(DateTime.now()), sealed);
+    final save = _ref.read(backupFilesProvider).save;
+    final name = backupFileName(DateTime.now());
+    return handOver == null ? save(name, sealed) : handOver(save, name, sealed);
   }
 
   /// Asks for a backup file. Null if cancelled.
@@ -165,6 +173,7 @@ class BackupService {
     );
     // These hold settings they read once.
     _ref
+      ..invalidate(secretCleanupProvider)
       ..invalidate(slotSettingsMovedProvider)
       ..invalidate(pinnedChatsProvider)
       ..invalidate(safetyProvider)
@@ -173,6 +182,8 @@ class BackupService {
     if (_ref.exists(radiosProvider)) {
       await _ref.read(radiosProvider).readAgain();
     }
+    // An earlier version may have made it, and kept passwords in it.
+    await _ref.read(secretCleanupProvider.future);
     return summary;
   }
 }

@@ -141,11 +141,13 @@ void main() {
       expect(n.title, 'NOTORYX Independent');
       expect(n.body, 'New message');
       expect(n.canReply, isFalse);
+      expect(n.spoken, isNull, reason: 'a car reads out what it gets');
     }
     expect(rig.notifier.shown.first.chat.thread, rig.alice, reason: 'opens it');
     await rig.post('Ridge: SOS at the ford');
     expect(rig.notifier.shown.last.title, '#trail');
     expect(rig.notifier.shown.last.body, 'Ridge: SOS at the ford');
+    expect(rig.notifier.shown.last.spoken?.text, 'SOS at the ford');
 
     // The app lock is stricter than that.
     await rig.store.saveSetting(
@@ -155,6 +157,7 @@ void main() {
     await rig.post('Ridge: SOS at the ford again');
     expect(rig.notifier.shown.last.title, 'NOTORYX Independent');
     expect(rig.notifier.shown.last.body, 'New message');
+    expect(rig.notifier.shown.last.spoken, isNull);
   });
 
   test('off the lock screen is for Android, and not for an SOS', () async {
@@ -163,6 +166,7 @@ void main() {
     await rig.direct('Meet at the hut');
     expect(rig.notifier.shown.last.offLockScreen, isTrue);
     expect(rig.notifier.shown.last.body, 'Meet at the hut');
+    expect(rig.notifier.shown.last.spoken, isNull);
     await rig.direct('SOS');
     expect(rig.notifier.shown.last.offLockScreen, isFalse);
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;

@@ -9,6 +9,9 @@ import 'busy_channels.dart' show RadioChat;
 import 'connection.dart';
 import 'internet_posts.dart' show channelMark;
 
+/// The mark of the chat in [channel].
+String channelChatMark(Channel channel) => 'c:${channelMark(channel.secret)}';
+
 String? _markOf(String thread, List<Channel> channels) {
   if (!thread.startsWith('c:')) return thread;
   final secret = channels

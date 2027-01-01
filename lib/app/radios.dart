@@ -46,6 +46,7 @@ import 'fleet_bulk.dart';
 import 'heard_twice.dart';
 import 'mesh_alerts.dart' show updatingFirmwareProvider;
 import 'message_filters.dart';
+import 'node_choices.dart';
 import 'network_scan.dart' show networkScanProvider;
 import 'notifications.dart';
 import 'outbox.dart';
@@ -754,6 +755,8 @@ class RadiosController implements OtherRadios {
       judge: _ref.read(messageFiltersProvider).judge,
       readRetry: () => readTries(_store),
       isOwnPing: _ref.read(heardTwiceProvider).isPing,
+      otherRoute: (contact) =>
+          nextBestRoute(_ref.read(databaseProvider), contact),
     );
     final radio = await sync.start(
       accept: (key) async {

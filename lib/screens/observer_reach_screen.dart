@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/distance_text.dart';
 import '../app/observer_reach.dart';
 import '../l10n/l10n.dart';
 
@@ -142,6 +143,7 @@ class _ObserverReachScreenState extends ConsumerState<ObserverReachScreen> {
   }
 
   List<Widget> _results(BuildContext context, ReachResult result) {
+    final unit = ref.watch(distanceUnitProvider);
     final l = context.l10n;
     Widget note(String text) => Padding(
       padding: const EdgeInsets.all(16),
@@ -178,7 +180,8 @@ class _ObserverReachScreenState extends ConsumerState<ObserverReachScreen> {
                   l.reachPackets(o.count),
                   if (o.snr case final snr?)
                     l.reachAverageSnr(snr.toStringAsFixed(1)),
-                  if (o.km case final km?) l.reachKmAway(_km(km)),
+                  if (o.km case final km?)
+                    l.reachKmAway(shownDistance(km * 1000, unit)),
                 ].join(' · '),
               ),
             ),
@@ -203,14 +206,12 @@ class _ObserverReachScreenState extends ConsumerState<ObserverReachScreen> {
                 [
                   l.reachLinkCounts(link.weHear, link.theyHear),
                   if (!link.both) l.reachOneWay,
-                  if (link.km case final km?) l.reachKmAway(_km(km)),
+                  if (link.km case final km?)
+                    l.reachKmAway(shownDistance(km * 1000, unit)),
                 ].join(' · '),
               ),
             ),
         ];
     }
   }
-
-  static String _km(double km) =>
-      km < 10 ? km.toStringAsFixed(1) : km.round().toString();
 }

@@ -25,6 +25,7 @@ import 'package:notoryx_core/app/notification_replies.dart';
 import 'package:notoryx_core/app/notifications.dart';
 import 'package:notoryx_core/app/radio_connector.dart';
 import 'package:notoryx_core/app/appearance.dart';
+import 'package:notoryx_core/app/units.dart' show phoneRegionProvider;
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/main.dart';
 import 'package:notoryx_core/screens/map_tab.dart';
@@ -150,6 +151,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          // Kilometres and degrees Celsius, whatever this computer is set to.
+          phoneRegionProvider.overrideWithValue(const Locale('de', 'DE')),
           databaseProvider.overrideWithValue(db),
           radioConnectorProvider.overrideWithValue(connector),
           messageNotifierProvider.overrideWithValue(notifier),
@@ -1325,7 +1328,8 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Ping'));
     await settle(tester);
-    expect(find.textContaining('It heard you at'), findsOneWidget);
+    // Five pings in a row, each with its own line.
+    expect(find.textContaining('It heard you at'), findsNWidgets(5));
     await cleanUp(tester);
   });
 
@@ -1668,8 +1672,9 @@ void main() {
     await settle(tester);
     await tester.tap(find.byTooltip('Packets heard'));
     await settle(tester);
-    expect(find.text('Packets heard (1)'), findsOneWidget);
-    expect(find.text('Channel message'), findsOneWidget);
+    expect(find.text('Packets heard'), findsOneWidget);
+    expect(find.text('1 shown of 1 heard'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Channel message'), findsOneWidget);
     expect(find.textContaining('via 11'), findsOneWidget);
     expect(find.textContaining('SNR 6.0 dB · RSSI -90 dBm'), findsOneWidget);
     await cleanUp(tester);

@@ -7,7 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:notoryx_core/app/check_in_alarm.dart';
+import 'package:notoryx_core/app/keep_alive.dart';
 import 'package:notoryx_core/app/notifications.dart';
+import 'package:notoryx_core/app/offline_map_check.dart';
 import 'package:notoryx_core/app/position.dart';
 import 'package:notoryx_core/app/safety.dart';
 import 'package:notoryx_core/app/trip.dart';
@@ -51,6 +53,8 @@ void main() {
     bool hasPosition = true,
     Future<bool> Function()? positionCheck,
     Future<LatLng?> Function()? position,
+    bool? offlineMap = true,
+    bool limited = false,
   }) async {
     notifier = FakeNotifier();
     saved = [];
@@ -80,6 +84,8 @@ void main() {
         phonePositionProvider.overrideWithValue(
           () async => const LatLng(46.5, -121.25),
         ),
+        offlineMapProvider.overrideWithValue((_) async => offlineMap),
+        batteryRestrictedProvider.overrideWith((ref) async => limited),
         tripFileSaverProvider.overrideWithValue((name, bytes) async {
           saved.add((name, bytes));
           return true;
@@ -138,6 +144,25 @@ void main() {
     () async =>
         decodeTripLog(await app.store.setting('trip_log:${app.radioKey}')),
   );
+
+  testWidgets('says when there is no offline map or the app may be stopped', (
+    tester,
+  ) async {
+    final app = await open(tester, offlineMap: false, limited: true);
+    await app.tap(find.byKey(const ValueKey('trip-start')));
+    expect(find.text('No offline map for this place'), findsOneWidget);
+    expect(find.text('The phone may stop this app'), findsOneWidget);
+    await app.close();
+  });
+
+  testWidgets('a map that can’t be checked is no warning', (tester) async {
+    final app = await open(tester, offlineMap: null);
+    await app.tap(find.byKey(const ValueKey('trip-start')));
+    expect(find.text('No known path'), findsOneWidget);
+    expect(find.text('No offline map for this place'), findsNothing);
+    expect(find.text('The phone may stop this app'), findsNothing);
+    await app.close();
+  });
 
   testWidgets('with nobody on the trip it cannot start', (tester) async {
     final app = await open(tester, withAlice: false);

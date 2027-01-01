@@ -183,28 +183,36 @@ phone.
 
 ## Batch 9: what a fresh comparison found
 
-- [ ] Map: filters, press and hold, shared places as a layer, guessed places,
-      a choice of map look, names beside markers, which reading is shown
-- [ ] Sharing files and text to other apps, opening a place in the map app
-- [ ] Choosing units, with Fahrenheit
-- [ ] Messages read out and answered by voice in the car
-- [ ] App links on iPhone and Mac, finding Wi-Fi radios on iPhone
-- [ ] A region for one repeater or room
-- [ ] More bot commands, and choosing who and where they answer
-- [ ] Weather warnings posted to a channel
-- [ ] Always flood, or always one route, for one contact
-- [ ] Notices when radio settings look wrong or a route looks old
-- [ ] Packet log filters, details and CSV
-- [ ] Zone alerts around waypoints and along routes
-- [ ] Repeater console help and history, ping with several tries
-- [ ] Path graph with periods, fleet history from an Ops station
-- [ ] Channels by typed key, hopping rules in the firmware, adverts when moving
-- [ ] Tracks from the radio's GPS, and rounded for privacy
-- [ ] More trip checks, health score with noise, bookmarks for one chat
-- [ ] Copying your own signed advert, undoing an added node
+Tested against scripted radios and made up servers, not yet on a real radio,
+phone or car.
 
-Waiting on a decision: a duress PIN that quietly calls for help, a version for
-the web browser, and updating repeaters over LoRa through a second radio.
+- [x] Map: filters, press and hold, shared places as a layer, guessed places,
+      a dark map, names beside markers, which reading is shown
+- [x] Sharing files and text to other apps, opening a place in the map app
+- [x] Choosing units, with Fahrenheit
+- [x] Messages read out and answered by voice in the car
+- [x] App links on iPhone and Mac, finding Wi-Fi radios on iPhone
+- [x] A region for one repeater or room
+- [x] More bot commands, and choosing who and where they answer
+- [x] Weather warnings posted to a channel
+- [x] Always flood, or always one route, for one contact
+- [x] Notices when radio settings look wrong or a route looks old
+- [x] Packet log filters, details and CSV
+- [x] Zone alerts around waypoints and along routes
+- [x] Repeater console help and history, ping with several tries
+- [x] Path graph with periods, fleet history from an Ops station
+- [x] Channels by typed key, hopping rules in the firmware, adverts when moving
+- [x] Tracks from the radio's GPS, and rounded for privacy
+- [x] More trip checks, health score with noise, bookmarks for one chat
+- [x] Copying your own signed advert, undoing an added node
+
+## Batch 10
+
+- [ ] A PIN that quietly calls for help, off by default, with a way to practise
+- [ ] What the next fresh comparison with Core finds
+
+Later: a version for the web browser, and updating repeaters over LoRa through
+a second radio once the app has been tried on real radios.
 
 ## Already ahead of Core
 

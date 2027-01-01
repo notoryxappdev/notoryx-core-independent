@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/data.dart';
 import 'connection.dart';
 import 'link_preview.dart';
+import 'place_post.dart';
 
 /// Settings key: '1' while GIFs are shown, absent while they aren't.
 const showGifsSetting = 'show_gifs';
@@ -35,8 +36,10 @@ String gifText(String id) => 'g:$id';
 String? gifIdIn(String body) =>
     RegExp(r'^g:([A-Za-z0-9]{6,40})$').firstMatch(body)?[1];
 
-/// [body] as one line of a list shows it: a GIF says so instead of its id.
-String previewText(String body) => gifIdIn(body) == null ? body : 'GIF';
+/// [body] as one line of a list shows it: a GIF says so instead of its id,
+/// and a shared place by its name.
+String previewText(String body) =>
+    gifIdIn(body) != null ? 'GIF' : placeWords(body) ?? body;
 
 /// The id of the GIF in what someone pasted: a link to it on GIPHY, the id on
 /// its own, or a message that is one. Null when the text doesn't say, which

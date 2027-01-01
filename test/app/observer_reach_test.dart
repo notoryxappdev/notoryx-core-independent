@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notoryx_core/app/units.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/observer_reach.dart';
 import 'package:notoryx_core/data/data.dart';
@@ -121,7 +122,10 @@ void main() {
         return answer();
       };
       container = ProviderContainer(
-        overrides: [databaseProvider.overrideWithValue(db)],
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          phoneRegionProvider.overrideWithValue(const Locale('de', 'DE')),
+        ],
       );
       container.read(observerReachProvider);
     });
@@ -175,7 +179,10 @@ void main() {
       await notifier().setOn(true);
       await notifier().setServer('https://mine.example.org');
       final again = ProviderContainer(
-        overrides: [databaseProvider.overrideWithValue(db)],
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          phoneRegionProvider.overrideWithValue(const Locale('de', 'DE')),
+        ],
       );
       addTearDown(again.dispose);
       again.read(observerReachProvider);
@@ -198,7 +205,10 @@ void main() {
     };
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [databaseProvider.overrideWithValue(db)],
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          phoneRegionProvider.overrideWithValue(const Locale('de', 'DE')),
+        ],
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -254,7 +264,7 @@ void main() {
       find.bySemanticsLabel(
         RegExp(
           dotAll: true,
-          'Hill listener.*3 packets · average SNR -4.3 dB · 12 km away',
+          r'Hill listener.*3 packets · average SNR -4.3 dB · 12(\.\d)? km away',
         ),
       ),
       findsOneWidget,

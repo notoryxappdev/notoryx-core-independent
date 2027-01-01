@@ -12,6 +12,7 @@ import 'app/cover_mode.dart';
 import 'app/demo.dart';
 import 'app/coverage_gaps.dart';
 import 'app/coverage_sharing.dart';
+import 'app/gps_advert.dart';
 import 'app/home_widget.dart';
 import 'app/keep_alive.dart';
 import 'app/language.dart';
@@ -22,6 +23,8 @@ import 'app/radios.dart';
 import 'app/safety.dart';
 import 'app/sos_relay.dart';
 import 'app/scheduled_messages.dart';
+import 'app/secret_cleanup.dart';
+import 'app/sharing.dart';
 import 'app/signal_stats.dart';
 import 'app/team_tracking.dart';
 import 'app/telemetry.dart';
@@ -32,11 +35,13 @@ import 'app/mqtt_bridge.dart';
 import 'app/tak_feed.dart';
 import 'app/network_stats_sharing.dart';
 import 'app/network_scan.dart';
+import 'app/weather_warnings.dart';
 import 'app/repeater_changes.dart';
 import 'app/updates.dart';
 import 'app/zone_alerts.dart';
 import 'app/mesh_alerts.dart';
 import 'app/node_cleanup.dart';
+import 'app/guessed_places.dart' show nearestHopRecorderProvider;
 import 'app/node_journal.dart';
 import 'app/message_paths.dart';
 import 'app/path_graph.dart';
@@ -234,6 +239,7 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(messagePathRecorderProvider, (_, _) {});
     ref.listen(routeHistoryRecorderProvider, (_, _) {});
     ref.listen(journalRecorderProvider, (_, _) {});
+    ref.listen(nearestHopRecorderProvider, (_, _) {});
     ref.listen(zoneWatcherProvider, (_, _) {});
     ref.listen(telemetryAlertWatcherProvider, (_, _) {});
     ref.listen(batteryWatchProvider, (_, _) {});
@@ -252,12 +258,16 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(filterKeeperProvider, (_, _) {});
     ref.listen(botRunnerProvider, (_, _) {});
     ref.listen(ruleRunnerProvider, (_, _) {});
+    ref.listen(weatherWarningsProvider, (_, _) {});
+    ref.listen(gpsAdvertRunnerProvider, (_, _) {});
     ref.listen(channelCleanerProvider, (_, _) {});
     ref.listen(nodeCleanerProvider, (_, _) {});
     ref.listen(coverageSharingProvider, (_, _) {});
     ref.listen(gapRecorderProvider, (_, _) {});
     ref.listen(networkStatsRunnerProvider, (_, _) {});
     ref.listen(teamTrackingRunnerProvider, (_, _) {});
+    ref.listen(shareCleanupProvider, (_, _) {});
+    ref.listen(secretCleanupProvider, (_, _) {});
     // Connecting closes the connect screen, and disconnecting closes any
     // open conversation. While reconnecting the chats stay open.
     ref.listen(connectionProvider, (previous, next) {

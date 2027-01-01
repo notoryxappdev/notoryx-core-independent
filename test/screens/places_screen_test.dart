@@ -227,7 +227,7 @@ void main() {
     final copied = watchClipboard(tester);
     final app = await open(tester, kept: some);
     await app.tap(find.text('Ridge camp'));
-    expect(find.text('Height above sea level in metres: 1820'), findsOneWidget);
+    expect(find.text('Height above sea level: 1820 m'), findsOneWidget);
     await app.tap(find.byKey(const ValueKey('waypoint-copy')));
     await app.tap(find.byKey(const ValueKey('copy-as-decimal')));
     expect(copied, ['46.50000, 8.25000']);
@@ -275,7 +275,7 @@ void main() {
     await app.tap(find.byKey(const ValueKey('waypoint-send')));
     expect(find.text('Alice'), findsOneWidget);
     await app.tap(find.text('#trail'));
-    expect(app.radio.sentTexts, ['📍 46.50000,8.25000 Ridge camp']);
+    expect(app.radio.sentTexts, ['m:46.500000,8.250000|Ridge camp|poi']);
     expect(find.text('Sent to #trail.'), findsOneWidget);
     await app.close();
   });
@@ -313,7 +313,7 @@ void main() {
     final waiting = await app.run(
       () => app.store.threadSnapshot(app.radioKey, Threads.direct('01' * 32)),
     );
-    expect(waiting.single.body, '📍 46.60000,8.30000 Spring');
+    expect(waiting.single.body, 'm:46.600000,8.300000|Spring|poi');
     await app.close();
   });
 

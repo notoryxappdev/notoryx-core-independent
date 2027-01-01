@@ -81,6 +81,13 @@ final internetUses = <InternetUse>[
     text: (l) => l.privLinks,
   ),
   InternetUse(
+    'map-app',
+    InternetWhen.onRequest,
+    hosts: const ['www.openstreetmap.org', 'maps.apple.com'],
+    title: (l) => l.gshrMapOpen,
+    text: (l) => l.gshrPrivMap,
+  ),
+  InternetUse(
     'translate',
     InternetWhen.onRequest,
     title: (l) => l.translate,
@@ -99,6 +106,12 @@ final internetUses = <InternetUse>[
     hosts: const ['analyzer.on8ar.eu'],
     title: (l) => l.cmsgAskTitle,
     text: (l) => l.cmsgPrivAsk,
+  ),
+  InternetUse(
+    'fleet-station',
+    InternetWhen.onRequest,
+    title: (l) => l.grepStationTitle,
+    text: (l) => l.grepStationPrivacy,
   ),
   InternetUse(
     'gifs',
@@ -160,6 +173,20 @@ final internetUses = <InternetUse>[
     InternetWhen.switchedOn,
     title: (l) => l.ruleTitle,
     text: (l) => l.privAutomation,
+  ),
+  InternetUse(
+    'bot-weather',
+    InternetWhen.switchedOn,
+    hosts: const ['api.open-meteo.com'],
+    title: (l) => l.gautPrivBotWeatherTitle,
+    text: (l) => l.gautPrivBotWeather,
+  ),
+  InternetUse(
+    'weather-warnings',
+    InternetWhen.switchedOn,
+    hosts: const ['api.weather.gov'],
+    title: (l) => l.gautWarnTitle,
+    text: (l) => l.gautPrivWarn,
   ),
   InternetUse(
     'tak',

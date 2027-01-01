@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
@@ -71,6 +72,22 @@ class MeshDatabase extends _$MeshDatabase {
 
   /// An empty database in memory, for tests.
   factory MeshDatabase.inMemory() => MeshDatabase(NativeDatabase.memory());
+
+  Future<void>? _last;
+
+  /// Runs [work] after all other work given to this is over. For what reads
+  /// many rows and changes them later, and what replaces them all.
+  Future<T> alone<T>(Future<T> Function() work) async {
+    final before = _last;
+    final done = Completer<void>();
+    _last = done.future;
+    try {
+      await before;
+      return await work();
+    } finally {
+      done.complete();
+    }
+  }
 
   @override
   int get schemaVersion => 16;

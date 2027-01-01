@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../widgets/share_button.dart';
 import '../app/connection.dart';
 import '../app/coverage_capture.dart';
 import '../app/coverage_report.dart' show coverageFileSaverProvider;
@@ -99,17 +100,21 @@ class CaptureDetailScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     String extension,
-    String Function(List<CaptureObservation> all) file,
-  ) async {
+    String Function(List<CaptureObservation> all) file, {
+    ShareFrom? share,
+  }) async {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
     String said;
     try {
       final all = await ref.read(captureDataProvider(session.id).future);
-      final saved = await ref.read(coverageFileSaverProvider)(
+      final saved = await handOver(
+        share,
+        ref.read(coverageFileSaverProvider),
         captureFileName(session, extension),
         utf8.encode(file(all)),
       );
+      if (saved == null) return;
       said = saved ? l10n.placesFileSaved : l10n.notSaved;
     } on Object catch (e) {
       said = l10n.exportFailed(e);
@@ -195,6 +200,11 @@ class CaptureDetailScreen extends ConsumerWidget {
                       label: Text(l10n.captureSaveCsv),
                       onPressed: () =>
                           unawaited(_save(context, ref, 'csv', captureCsv)),
+                    ),
+                    ShareButton(
+                      key: const ValueKey('capture-share'),
+                      onShare: (from) =>
+                          _save(context, ref, 'csv', captureCsv, share: from),
                     ),
                   ],
                 ),

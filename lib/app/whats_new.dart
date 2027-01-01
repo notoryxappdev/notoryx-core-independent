@@ -20,6 +20,15 @@ typedef VersionNews = ({
 /// says "Coming next" until the installed app has that build number.
 final versionNews = <VersionNews>[
   (
+    build: 60,
+    news: [
+      (l) => l.newsMapNodes,
+      (l) => l.newsShare,
+      (l) => l.newsRoutes,
+      (l) => l.newsWeather,
+    ],
+  ),
+  (
     build: 59,
     news: [
       (l) => l.newsLook,

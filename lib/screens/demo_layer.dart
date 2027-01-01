@@ -3,12 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/appearance.dart';
 import '../app/connection.dart';
-import '../app/deep_link_handler.dart';
+import '../app/incoming_link.dart';
 import '../app/demo.dart';
 import '../app/language.dart';
 import '../app/message_filters.dart';
 import '../app/message_paths.dart';
 import '../app/network_scan.dart';
+import '../app/guessed_places.dart' show nearestHopRecorderProvider;
 import '../app/node_journal.dart';
 import '../app/outbox.dart';
 import '../app/packet_log.dart';
@@ -31,8 +32,8 @@ class DemoLayer extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(demoProvider);
     // A link opened from outside is meant for the real app.
-    ref.listen(deepLinkProvider, (_, next) {
-      if (next.value != null) ref.read(demoProvider.notifier).stop();
+    ref.listen(incomingLinkProvider, (_, link) {
+      if (link != null) ref.read(demoProvider.notifier).stop();
     });
     final running = session != null;
     return Stack(
@@ -166,6 +167,7 @@ class _DemoHome extends ConsumerWidget {
     ref.listen(messagePathRecorderProvider, (_, _) {});
     ref.listen(routeHistoryRecorderProvider, (_, _) {});
     ref.listen(journalRecorderProvider, (_, _) {});
+    ref.listen(nearestHopRecorderProvider, (_, _) {});
     ref.listen(outboxSenderProvider, (_, _) {});
     ref.listen(scheduledSenderProvider, (_, _) {});
     ref.listen(filterKeeperProvider, (_, _) {});

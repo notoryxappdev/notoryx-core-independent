@@ -2,10 +2,12 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../widgets/share_button.dart';
 import '../app/mesh_links.dart';
 import '../l10n/l10n.dart';
 
@@ -62,6 +64,13 @@ Future<void> showLinkSheet(
               await Clipboard.setData(ClipboardData(text: link.url));
               messenger.showSnackBar(SnackBar(content: Text(l10n.linkCopied)));
             },
+          ),
+          const SizedBox(height: 8),
+          Consumer(
+            builder: (context, ref, _) => ShareButton(
+              key: const ValueKey('link-share'),
+              onShare: (_) => shareText(context, ref, link.url),
+            ),
           ),
         ],
       ),

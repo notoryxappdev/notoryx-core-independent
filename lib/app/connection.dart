@@ -12,6 +12,7 @@ import 'connection_log.dart';
 import 'cover_mode.dart';
 import 'heard_twice.dart';
 import 'message_filters.dart';
+import 'node_choices.dart';
 import 'radio_connector.dart';
 import 'channel_conflicts.dart';
 import 'slot_settings.dart';
@@ -594,6 +595,8 @@ class ConnectionController extends Notifier<RadioConnectionState> {
         judge: ref.read(messageFiltersProvider).judge,
         readRetry: () => readTries(ref.read(storeProvider)),
         isOwnPing: ref.read(heardTwiceProvider).isPing,
+        otherRoute: (contact) =>
+            nextBestRoute(ref.read(databaseProvider), contact),
       );
       final radio = await sync.start(
         accept: (key) async {

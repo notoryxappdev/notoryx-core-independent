@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/connection.dart';
+import '../app/cover_mode.dart';
+import '../app/distance_text.dart';
+import '../app/gps_advert.dart';
 import '../app/repeating.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
@@ -273,7 +276,7 @@ class _RadioGpsTilesState extends ConsumerState<RadioGpsTiles>
 
   static const _choices = [0, 60, 300, 900, 1800, 3600];
 
-  String get _setting => 'gps_interval:${widget.radioKey}';
+  String get _setting => gpsIntervalSetting(widget.radioKey);
 
   @override
   void initState() {
@@ -341,7 +344,45 @@ class _RadioGpsTilesState extends ConsumerState<RadioGpsTiles>
             },
             onChanged: _setInterval,
           ),
+        if (on && !ref.watch(coverModeProvider))
+          _GpsAdvertTile(radioKey: widget.radioKey),
       ],
+    );
+  }
+}
+
+/// Whether the radio tells its neighbours each time its GPS has moved it.
+class _GpsAdvertTile extends ConsumerWidget {
+  const _GpsAdvertTile({required this.radioKey});
+
+  final String radioKey;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final connection = ref.watch(connectionProvider);
+    final shares =
+        connection is Connected &&
+        connection.radio.self.advertLocationPolicy == 1;
+    final on = ref.watch(gpsAdvertProvider(radioKey)).value ?? false;
+    return SwitchListTile(
+      key: const ValueKey('settings-radio-gps-advert'),
+      contentPadding: const EdgeInsetsDirectional.only(start: 56, end: 24),
+      title: Text(l10n.gautGpsAdvert),
+      subtitle: Text(
+        shares
+            ? l10n.gautGpsAdvertHelp(
+                shownAccuracy(
+                  gpsAdvertDistance,
+                  ref.watch(distanceUnitProvider),
+                ),
+              )
+            : l10n.gautGpsAdvertNeeds,
+      ),
+      value: on && shares,
+      onChanged: shares
+          ? (on) => setGpsAdvert(ref.read(storeProvider), radioKey, on: on)
+          : null,
     );
   }
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../app/units.dart';
 import '../widgets/backdrop.dart';
 import 'background_layer.dart';
 
@@ -35,7 +36,8 @@ import '../app/notifications.dart';
 import '../app/link_preview.dart';
 import '../app/mesh_links.dart';
 import '../app/open_at_new.dart';
-import '../app/places.dart' show sharedPlaceName;
+import '../app/place_post.dart';
+import '../app/places.dart' show sharedPlaceLabel, sharedPlaceName;
 import '../app/position.dart';
 import '../app/radios.dart';
 import '../app/read_aloud.dart';
@@ -54,7 +56,7 @@ import '../radio/protocol/colour_photo.dart' show anyPhotoIdIn;
 import '../radio/protocol/emergency_text.dart';
 import '../radio/radio.dart';
 import '../theme/core_palette.dart';
-import 'area_messages_screen.dart' show areaKmLabel;
+import 'area_messages_screen.dart' show areaRadiusLabel;
 import 'chat_alerts.dart';
 import 'chat_person_title.dart';
 import 'corridor_send.dart';
@@ -77,6 +79,7 @@ import 'manage_actions.dart';
 import 'open_check_in_label.dart';
 import 'passed_on_view.dart';
 import 'places_screen.dart' show saveSharedPlace;
+import 'place_line.dart';
 import 'position_map_screen.dart';
 import 'quick_messages_screen.dart';
 import 'radios_screen.dart' show ContinueElsewhereButton;
@@ -92,6 +95,7 @@ import 'who_heard_sheet.dart';
 import 'translation_views.dart';
 import 'mesh_photo_view.dart';
 import 'photo_composer_screen.dart';
+import 'route_note_strip.dart';
 import 'sarneg/sarneg.dart';
 import 'sarneg/sarneg_ui.dart';
 import '../app/demo_mode.dart';
@@ -846,7 +850,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         ? message.body
         : forwardText(
             sender,
-            message.body,
+            placeWrittenOut(message.body),
             bytes: thread.startsWith('c:')
                 ? MeshSync.channelTextRoom(ref.read(radioNameProvider) ?? '')
                 : maxDirectTextBytes,
@@ -1332,6 +1336,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final code = await pickCorridorSize(
       context,
       current: ref.read(areaMessagesProvider).radiusCode,
+      unit: ref.read(distanceUnitProvider),
     );
     if (code == null || !mounted) return;
     await notifier.setRadius(code);
@@ -1349,14 +1354,14 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final circle = connection is Connected
         ? areaAround(connection.radio.self, settings.radiusCode)
         : null;
-    final km = areaKmLabel(settings.radiusKm);
+    final radius = areaRadiusLabel(ref);
     final usable = support == AreaSupport.supported && circle != null;
     final on = _areaShownOn(connection);
     if (connection is Connected ? support != AreaSupport.supported : !on) {
       return null;
     }
     final tooltip = switch (circle) {
-      _ when on => l.areaLimitOn(km),
+      _ when on => l.areaLimitOn(radius),
       null => l.areaNeedsPosition,
       _ => l.corridorOff,
     };
@@ -1795,7 +1800,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                                     MaterialPageRoute<void>(
                                       builder: (_) => PositionMapScreen(
                                         position: p,
-                                        label: senderOf(message),
+                                        label: sharedPlaceLabel(
+                                          message.body,
+                                          senderOf(message),
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -1885,15 +1893,17 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                   radioName: ref.read(radioNameProvider) ?? '',
                 ),
               ),
+            if (person != null && canWrite && !widget.isChannel)
+              RouteNoteStrip(contact: person, controller: _text),
             if (_replyTo case final reply? when canWrite)
               _ReplyBanner(
                 name: reply.name,
-                body: reply.message.body,
+                body: previewText(reply.message.body),
                 onCancel: () => setState(() => _replyTo = null),
               ),
             if (widget.isChannel && _areaShownOn(connection))
               CorridorBanner(
-                km: areaKmLabel(ref.watch(areaMessagesProvider).radiusKm),
+                radius: areaRadiusLabel(ref),
                 onRemove: () => _setInArea(false),
               ),
             SafeArea(
@@ -2122,8 +2132,12 @@ class _Bubble extends StatelessWidget {
                           )
                         else if (gifIdIn(body) case final id?)
                           GifView(id: id)
+                        else if (helpInPlace(body) case final whole?)
+                          LinkedText(whole)
                         else if (parseTeamPost(body) != null)
                           TeamPositionLine(body: body)
+                        else if (parsePlacePost(body) case final place?)
+                          PlaceLine(place)
                         else
                           LinkedText(body),
                         EmergencyLabel(message.body, mine: mine),

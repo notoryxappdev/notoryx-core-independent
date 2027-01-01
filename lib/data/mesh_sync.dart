@@ -7,6 +7,9 @@ import 'package:crypto/crypto.dart';
 
 import '../app/calls_for_help.dart';
 import '../app/channel_conflicts.dart';
+import '../app/node_region.dart';
+import '../app/secret_commands.dart';
+import '../app/node_routes.dart';
 import '../app/open_check_ins.dart';
 import '../app/region_tag.dart';
 import '../radio/protocol/airtime.dart';
@@ -50,6 +53,18 @@ final class RetryPolicy {
     return RetryPolicy(
       directAttempts: math.max(directAttempts, usual.directAttempts),
       floodAttempts: math.max(floodAttempts, usual.floodAttempts),
+      minWait: minWait,
+      extraWait: extraWait,
+    );
+  }
+
+  /// As many tries as this, with no more than [count] of them along the
+  /// route.
+  RetryPolicy withDirect(int count) {
+    final direct = math.min(count, directAttempts);
+    return RetryPolicy(
+      directAttempts: direct,
+      floodAttempts: floodAttempts + directAttempts - direct,
       minWait: minWait,
       extraWait: extraWait,
     );
@@ -197,6 +212,7 @@ class MeshSync {
     this.selfTelemetryWait = const Duration(seconds: 5),
     this.judge,
     this.isOwnPing,
+    this.otherRoute,
   });
 
   final RadioSession _session;
@@ -228,6 +244,11 @@ class MeshSync {
   /// Those aren't kept in any chat.
   final Future<bool> Function(String radioKey, ChannelMessage post)? isOwnPing;
 
+  /// Another route to a contact that is known to work, for when the one in
+  /// use fails. Null when there is none worth a try.
+  final Future<({Uint8List path, int hashBytes})?> Function(Contact contact)?
+  otherRoute;
+
   /// Questions to other nodes: neighbours, access lists, regions, paths.
   late final nodes = NodeQueries(
     _session,
@@ -235,6 +256,7 @@ class MeshSync {
     radioKey: _requireKey,
     firmwareLevel: () => _radio?.device.firmwareVersionCode ?? 0,
     wait: _replyWait,
+    send: _toNode,
   );
 
   /// Direct messages still being tried, by message id.
@@ -532,6 +554,11 @@ class MeshSync {
   /// that belongs to someone's safety, by its words or because the caller
   /// says so with [safety], never gets fewer than usual.
   ///
+  /// The person can choose for a contact to always flood, or to keep to one
+  /// route, which then is never dropped and never followed by a flood. A
+  /// message that belongs to someone's safety floods after its first try
+  /// along a route, whatever was chosen, with all the tries that are left.
+  ///
   /// If the link goes first it is marked failed too, or with [waitIfGone]
   /// waits for the radio to come back.
   Future<int> sendDirect(
@@ -546,7 +573,7 @@ class MeshSync {
     final key = _requireKey();
     _checkDirectText(text);
     final job = _DirectSend(
-      safety: safety || isSafetyText(text),
+      safety: safety || await _isSafety(Threads.direct(to.hex), text),
       to: to,
       text: compress ? await _onAir(Threads.direct(to.hex), text) : text,
       sentAt: _seconds(now),
@@ -644,7 +671,7 @@ class MeshSync {
     }
     await _store.markPending(id);
     final job = _DirectSend(
-      safety: isSafetyText(message.body),
+      safety: await _isSafety(message.thread, message.body, before: id),
       to: PublicKey.fromHex(target),
       text: await _onAir(message.thread, message.body),
       sentAt: message.sentAt,
@@ -674,7 +701,7 @@ class MeshSync {
         }
         await _begin(
           _DirectSend(
-            safety: isSafetyText(body),
+            safety: await _isSafety(thread, body, before: id),
             to: PublicKey.fromHex(target),
             text: await _onAir(thread, body),
             sentAt: sentAt,
@@ -729,10 +756,30 @@ class MeshSync {
     await _store.markFailed(id);
   }
 
+  /// Whether [text] belongs to someone's safety when it goes out on [thread]:
+  /// by its words, or as a bare "no" to the question whether they are OK.
+  /// [before] is its id when it is stored already.
+  Future<bool> _isSafety(String thread, String text, {int? before}) async {
+    if (isSafetyText(text)) return true;
+    if (!isBareNo(text)) return false;
+    try {
+      final asked = await _store.lastHeard(
+        _requireKey(),
+        thread,
+        before: before,
+      );
+      return asked != null && asksIfOk(asked);
+    } on Object catch (e) {
+      if (!_errors.isClosed) _errors.add(e);
+      // A flood too many costs less than a call for help that got lost.
+      return true;
+    }
+  }
+
   Future<void> _begin(_DirectSend job) async {
     _outbox[job.id] = job;
     _notifyRetrying();
-    job.plan(await _tries());
+    job.plan(await _tries(), await _routeTo(job.to));
     if (_outbox[job.id] != job) {
       // The radio went meanwhile, and [stop] has said so on the message. It
       // never went out, so nobody may take it for sent.
@@ -760,8 +807,213 @@ class MeshSync {
     }
   }
 
+  /// What the person chose for messages to [to]. Not being able to read it
+  /// mustn't keep a message from going out, so then it is [otherwise].
+  Future<NodeRoute> _routeTo(
+    PublicKey to, {
+    NodeRoute otherwise = const NodeRoute.automatic(),
+  }) async {
+    try {
+      return await nodeRoute(_store, _requireKey(), to.hex);
+    } on Object catch (e) {
+      if (!_errors.isClosed) _errors.add(e);
+      return otherwise;
+    }
+  }
+
+  /// Contacts whose route was dropped here. The radio doesn't tell of it, and
+  /// a list it was sending just then may still bring the old one back.
+  final _dropped = <String>{};
+
+  Future<void> _dropRoute(PublicKey to) async {
+    await _session.run(ResetPath(to));
+    _dropped.add(to.hex);
+    try {
+      // The stored contact outlives this connection, and [_dropped] doesn't.
+      await _store.forgetRoute(_requireKey(), to);
+    } on Object catch (e) {
+      if (!_errors.isClosed) _errors.add(e);
+    }
+  }
+
+  /// Whether a message that belongs to someone's safety is on its way to
+  /// [to]. Until it is over, nothing else gives the radio a route there: it
+  /// has to flood.
+  bool _callTo(PublicKey to) =>
+      _outbox.values.any((job) => job.safety && job.to == to);
+
+  /// Drops the route to [to] before something that should flood. If the
+  /// radio won't, it goes out all the same.
+  Future<void> _dropRouteFirst(PublicKey to) async {
+    try {
+      await _dropRoute(to);
+    } on RadioDisconnected {
+      rethrow;
+    } on RadioRequestException catch (e) {
+      if (!_errors.isClosed) _errors.add(e);
+    }
+  }
+
+  /// Reads the contacts that changed, if the radio answers.
+  Future<void> _trySyncContacts() async {
+    try {
+      await _syncContacts();
+    } on RadioDisconnected {
+      rethrow;
+    } on RadioRequestException catch (e) {
+      if (!_errors.isClosed) _errors.add(e);
+    }
+  }
+
+  /// Contacts whose route the person is having forgotten just now.
+  final _resetting = <String>{};
+
+  /// Gives the radio the route the person fixed for [to], if it has another
+  /// one now. Not while a call for help to them is on its way, and not when
+  /// the person let go of it meanwhile.
+  Future<void> _holdRoute(PublicKey to, NodeRoute route) async {
+    if (_callTo(to)) return;
+    final key = _requireKey();
+    // An answer may just have taught the radio another route.
+    await _trySyncContacts();
+    final row = await _store.contact(key, to.hex);
+    if (row == null) return;
+    if (!_dropped.contains(to.hex) &&
+        route.matches(row.outPathLength, row.outPath)) {
+      return;
+    }
+    await _writeRoute(
+      to,
+      route.path,
+      hashBytes: route.hashBytes,
+      onlyIf: () async =>
+          await _routeTo(to, otherwise: route) == route &&
+          !_resetting.contains(to.hex) &&
+          !_callTo(to),
+    );
+    await _trySyncContacts();
+  }
+
+  /// Gets the radio ready to send [job] the way the person chose. A call for
+  /// help waits for nothing but dropping a route it shouldn't take, and does
+  /// that before every try but the first: something else, or an answer, may
+  /// have given the radio a route again.
+  Future<void> _prepareRoute(_DirectSend job) async {
+    final first = job.directs + job.floods == 0;
+    if (job.safety && !first) return _dropRouteFirst(job.to);
+    switch (job.route.mode) {
+      case RouteMode.flood:
+        if (!first) return; // [_onNoAck] sees to the tries after that.
+        await _dropRouteFirst(job.to);
+      case RouteMode.keep when !job.safety:
+        try {
+          await _holdRoute(job.to, job.route);
+        } on RadioRequestException {
+          rethrow;
+        } on Object catch (e) {
+          // The phone's own trouble mustn't keep a message from going out.
+          if (!_errors.isClosed) _errors.add(e);
+        }
+      case RouteMode.automatic
+          when !job.safety &&
+              job.directs == 2 &&
+              job.floods == 0 &&
+              job.tries.directAttempts > 2:
+        await _tryOtherRoute(job.to);
+      case RouteMode.keep || RouteMode.automatic:
+        break;
+    }
+  }
+
+  /// Puts the radio on another route that is known to work, for the last
+  /// tries before the flood.
+  Future<void> _tryOtherRoute(PublicKey to) async {
+    if (_callTo(to)) return;
+    try {
+      final row = await _store.contact(_requireKey(), to.hex);
+      if (row == null) return;
+      final other = await otherRoute?.call(row);
+      if (other == null) return;
+      await _writeRoute(
+        to,
+        other.path,
+        hashBytes: other.hashBytes,
+        onlyIf: () async => !_callTo(to),
+      );
+      await _syncContacts();
+    } on Object catch (e) {
+      // The old route is as good a try.
+      if (!_errors.isClosed) _errors.add(e);
+    }
+  }
+
+  /// The region questions to [node] flood in. Only a repeater or a room can
+  /// have one. Not being able to read it mustn't keep anything from going
+  /// out.
+  Future<String?> _regionOf(PublicKey node) async {
+    final key = _requireKey();
+    try {
+      final region = await nodeRegion(_store, key, node.hex);
+      if (region == null) return null;
+      final type = (await _store.contact(key, node.hex))?.type;
+      return type == NodeType.repeater.value || type == NodeType.room.value
+          ? region
+          : null;
+    } on Object catch (e) {
+      if (!_errors.isClosed) _errors.add(e);
+      return null;
+    }
+  }
+
+  /// Sends [command] to the repeater or room [node], along the route and in
+  /// the region the person chose for it.
+  Future<SentReply> _toNode(
+    PublicKey node,
+    RadioCommand command, {
+    bool asItIs = false,
+  }) async {
+    final route = asItIs ? const NodeRoute.automatic() : await _routeTo(node);
+    switch (route.mode) {
+      // Repeaters answer these only when they come along a route.
+      case RouteMode.flood when command is SendAnonRequest:
+        break;
+      case RouteMode.flood:
+        await _dropRouteFirst(node);
+      case RouteMode.keep:
+        await _holdRoute(node, route);
+      case RouteMode.automatic:
+        break;
+    }
+    return _sendIn(await _regionOf(node), command);
+  }
+
+  /// Sends [command] in [region], or as the radio is set up without one.
+  Future<SentReply> _sendIn(String? region, RadioCommand command) async {
+    if (region == null) return _session.request<SentReply>(command);
+    try {
+      await _noteRegionUse();
+    } on Object catch (e) {
+      // A region nobody would clear after a lost link is worse than none.
+      if (!_errors.isClosed) _errors.add(e);
+      return _session.request<SentReply>(command);
+    }
+    final (sent, _) = await _session.requestInRegion<SentReply>(
+      command,
+      regionKey(region),
+    );
+    return sent;
+  }
+
   Future<void> _transmit(_DirectSend job) async {
-    final sent = await _session.request<SentReply>(job.command());
+    await _prepareRoute(job);
+    // A post in a room may have a region. Nothing that belongs to anyone's
+    // safety ever does, and neither does a message to a person.
+    final region = job.safety ? null : await _regionOf(job.to);
+    if (_outbox[job.id] != job) {
+      if (_stopped) throw const RadioDisconnected();
+      return; // The person gave up on it meanwhile.
+    }
+    final sent = await _sendIn(region, job.command());
     _ackOwner[sent.ackCode] = job.id;
     job
       ..attempt += 1
@@ -788,23 +1040,54 @@ class MeshSync {
 
   Future<void> _onNoAck(_DirectSend job) async {
     if (_outbox[job.id] != job) return;
+    if (!job.safety && await _choseAnew(job)) {
+      if (_outbox[job.id] != job) return;
+      return _tryAgain(job);
+    }
+    if (_outbox[job.id] != job) return;
     final directLeft =
         !job.lastFlooded && job.directs < job.tries.directAttempts;
-    final floodLeft = job.floods < job.floodsAllowed;
-    if (!directLeft && !floodLeft) return _fail(job);
-    if (!directLeft && !job.lastFlooded) {
-      // The route isn't working; drop it so the radio floods instead.
+    final floodLeft =
+        job.floods < job.floodsAllowed &&
+        // A radio that won't drop its route is not asked for ever.
+        job.directs < job.tries.directAttempts + job.tries.floodAttempts;
+    if (job.keeps) {
+      // Only along the route that was fixed. If the radio had none, and
+      // flooded, it gets it back for the next try.
+      if (job.directs + job.floods >= job.tries.directAttempts) {
+        return _fail(job);
+      }
+      if (job.lastFlooded) _dropped.add(job.to.hex);
+    } else if (!directLeft && !floodLeft) {
+      return _fail(job);
+    } else if (!directLeft && !job.lastFlooded && !job.safety) {
+      // The route isn't working; drop it so the radio floods instead. For
+      // someone's safety [_prepareRoute] does that before every try.
       try {
-        await _session.run(ResetPath(job.to));
+        await _dropRoute(job.to);
       } on RadioRequestException catch (e) {
         _errors.add(e);
       }
     }
+    await _tryAgain(job);
+  }
+
+  Future<void> _tryAgain(_DirectSend job) async {
     try {
       await _transmit(job);
     } on RadioRequestException catch (e) {
       await _fail(job, gone: e is RadioDisconnected);
     }
+  }
+
+  /// Whether the person chose another way for messages to this contact while
+  /// [job] was on its way. Then it starts a new round that way.
+  Future<bool> _choseAnew(_DirectSend job) async {
+    final route = await _routeTo(job.to, otherwise: job.route);
+    if (route == job.route) return false;
+    job.planAgain(await _tries(), route);
+    _notifyRetrying();
+    return true;
   }
 
   /// Gives up on [job], or leaves it waiting when only the radio is [gone].
@@ -1173,10 +1456,25 @@ class MeshSync {
   }
 
   /// Forgets the radio's route to [contact], so the next message floods and
-  /// a fresh route is learned.
-  Future<void> resetRoute(PublicKey contact) async {
-    await _session.run(ResetPath(contact));
-    await _syncContacts();
+  /// a fresh route is learned. With [letGo] a route the person kept for them
+  /// is kept no more, or the next message would bring it right back.
+  ///
+  /// Throws only when the radio didn't forget it. Trouble with reading the
+  /// contacts after that is no reason to say so.
+  Future<void> resetRoute(PublicKey contact, {bool letGo = false}) async {
+    final key = _requireKey();
+    _resetting.add(contact.hex);
+    try {
+      await _dropRoute(contact);
+      if (letGo) await releaseKeptRoute(_store, key, contact.hex);
+    } finally {
+      _resetting.remove(contact.hex);
+    }
+    try {
+      await _syncContacts();
+    } on RadioRequestException catch (e) {
+      if (!_errors.isClosed) _errors.add(e);
+    }
   }
 
   /// Sets the route the radio uses for direct messages to [contact]:
@@ -1186,6 +1484,16 @@ class MeshSync {
     PublicKey contact,
     List<int> path, {
     required int hashBytes,
+  }) async {
+    await _writeRoute(contact, path, hashBytes: hashBytes);
+    await _syncContacts();
+  }
+
+  Future<void> _writeRoute(
+    PublicKey contact,
+    List<int> path, {
+    required int hashBytes,
+    Future<bool> Function()? onlyIf,
   }) async {
     if (hashBytes < 1 || hashBytes > 3 || path.length % hashBytes != 0) {
       throw ArgumentError.value(path, 'path');
@@ -1197,6 +1505,8 @@ class MeshSync {
     final key = _requireKey();
     final row = await _store.contact(key, contact.hex);
     if (row == null) throw ArgumentError.value(contact.hex, 'contact');
+    // Asked last: things may have changed while the above was looked up.
+    if (onlyIf != null && !await onlyIf()) return;
     await _session.run(
       AddOrUpdateContact(
         RadioContact(
@@ -1213,7 +1523,7 @@ class MeshSync {
         ),
       ),
     );
-    await _syncContacts();
+    _dropped.remove(contact.hex);
   }
 
   /// Sends this radio's advert so others can find it: to neighbours only,
@@ -1236,10 +1546,12 @@ class MeshSync {
   ///
   /// [extraWait] is added to the wait for the answer and [maxWait] caps it.
   /// [onSent] hears how the request left the radio, by flood or along a
-  /// saved path.
+  /// saved path. With [asItIs] the radio's route is left as it is, whatever
+  /// was chosen for the server: for a caller that has just seen to it.
   Future<LoginResult> login(
     PublicKey server,
     String password, {
+    bool asItIs = false,
     Duration extraWait = Duration.zero,
     Duration? maxWait,
     void Function(SentReply sent)? onSent,
@@ -1259,8 +1571,10 @@ class MeshSync {
     // If sending fails or the link drops, nobody awaits this; don't let
     // its error go unhandled.
     reply.ignore();
-    final sent = await _session.request<SentReply>(
+    final sent = await _toNode(
+      server,
       SendLogin(server: server, password: password),
+      asItIs: asItIs,
     );
     onSent?.call(sent);
     var wait = _replyWait(sent) + extraWait;
@@ -1314,7 +1628,7 @@ class MeshSync {
         .where((p) => p is StatusResponse && _sameBytes(p.serverPrefix, prefix))
         .first;
     reply.ignore();
-    final sent = await _session.request<SentReply>(SendStatusRequest(server));
+    final sent = await _toNode(server, SendStatusRequest(server));
     try {
       final push = await reply.timeout(_replyWait(sent)) as StatusResponse;
       return ServerStatus.parse(push.data);
@@ -1346,7 +1660,7 @@ class MeshSync {
         )
         .first;
     reply.ignore();
-    final sent = await _session.request<SentReply>(SendTelemetryRequest(node));
+    final sent = await _toNode(node, SendTelemetryRequest(node));
     try {
       final push = await reply.timeout(_replyWait(sent)) as TelemetryResponse;
       await _store.saveTelemetry(key, node.hex, push.data);
@@ -1392,12 +1706,14 @@ class MeshSync {
     final id = await _store.saveOutgoing(
       key,
       thread: Threads.direct(server.hex),
-      body: command,
+      // A password or key goes out, but is not kept.
+      body: withoutSecret(command),
       sentAt: sentAt,
       textType: TextType.cliData.value,
     );
     try {
-      final sent = await _session.request<SentReply>(
+      final sent = await _toNode(
+        server,
         SendTextMessage(
           recipient: server,
           text: command,
@@ -1533,14 +1849,35 @@ class MeshSync {
       await _session.run(command);
       return false;
     }
-    if (!_regionNoted) {
-      // The link or the app can go before the region is cleared, so the
-      // next connection clears it first.
-      await _store.saveSetting(_regionLeftKey(_requireKey()), 'on');
-      _regionNoted = true;
-    }
+    await _noteRegionUse();
     return _session.runInRegion(command, regionKey(region));
   }
+
+  /// The link or the app can go before a region is cleared, so the next
+  /// connection clears it first.
+  Future<void> _noteRegionUse() async {
+    if (_regionNoted) return;
+    await _store.saveSetting(_regionLeftKey(_requireKey()), 'on');
+    _regionNoted = true;
+  }
+
+  /// Whether the radio can send in a region. Asked once for each connection,
+  /// by telling it to be in none, as it always is between two messages. Null
+  /// when it didn't say.
+  Future<bool?> knowsRegions() async {
+    if (_knowsRegions case final known?) return known;
+    try {
+      await _session.run(const SetFloodScope(null));
+      return _knowsRegions = true;
+    } on RadioRejected catch (e) {
+      if (e.code != RadioErrorCode.unsupportedCommand) return null;
+      return _knowsRegions = false;
+    } on RadioRequestException {
+      return null;
+    }
+  }
+
+  bool? _knowsRegions;
 
   bool _regionNoted = false;
 
@@ -2228,7 +2565,13 @@ final class _DirectSend {
   final bool safety;
 
   /// Attempts sent in earlier rounds.
-  final int before;
+  int before;
+
+  /// What the person chose for this contact.
+  NodeRoute route = const NodeRoute.automatic();
+
+  /// Whether it only goes along the route the person fixed.
+  bool get keeps => route.mode == RouteMode.keep && !safety;
 
   /// How often this round tries.
   RetryPolicy tries = const RetryPolicy();
@@ -2240,8 +2583,10 @@ final class _DirectSend {
   /// The floods for a message that never had a route.
   late int _floodsAlone;
 
-  /// Settles how often to try, by [policy] as it is now.
-  void plan(RetryPolicy policy) {
+  /// Settles how often to try and which way, by [policy] and [chosen] as
+  /// they are now.
+  void plan(RetryPolicy policy, NodeRoute chosen) {
+    route = chosen;
     final wanted = safety ? policy.forSafety : policy;
     // A call for help keeps all its tries. A copy still gets through where
     // nobody heard the first one.
@@ -2249,6 +2594,38 @@ final class _DirectSend {
     _floodsAlone = _long && !safety
         ? math.min(wanted.floodAttempts, longMessageTries)
         : wanted.floodAttempts;
+    if (safety) {
+      // One try along a route, if there is one. All the others flood.
+      tries = tries.withDirect(1);
+    } else if (chosen.mode == RouteMode.keep) {
+      tries = RetryPolicy(
+        directAttempts: _long
+            ? math.min(wanted.directAttempts, longMessageTries)
+            : wanted.directAttempts,
+        floodAttempts: 0,
+        minWait: wanted.minWait,
+        extraWait: wanted.extraWait,
+      );
+      _floodsAlone = 0;
+    } else if (chosen.mode == RouteMode.flood) {
+      // Should the radio take a route all the same, it is dropped again
+      // after one try.
+      tries = RetryPolicy(
+        directAttempts: 1,
+        floodAttempts: _floodsAlone,
+        minWait: wanted.minWait,
+        extraWait: wanted.extraWait,
+      );
+    }
+  }
+
+  /// Starts a new round, because the person chose another way meanwhile.
+  void planAgain(RetryPolicy policy, NodeRoute chosen) {
+    before = attempt;
+    directs = 0;
+    floods = 0;
+    lastFlooded = false;
+    plan(policy, chosen);
   }
 
   /// How many floods this round has: all of its tries, if there never was a
@@ -2257,8 +2634,11 @@ final class _DirectSend {
 
   /// The most attempts this can come to, as it looks now.
   int get mostTries {
+    if (keeps) return before + tries.directAttempts;
     if (directs + floods == 0) {
-      return before + tries.directAttempts + tries.floodAttempts;
+      return before +
+          (route.mode == RouteMode.flood ? 0 : tries.directAttempts) +
+          tries.floodAttempts;
     }
     if (!lastFlooded) {
       return before +
@@ -2288,9 +2668,11 @@ final class _DirectSend {
     // themselves, so that the floods still have numbers nobody has heard.
     if (tries.directAttempts + tries.floodAttempts > longMessageTries &&
         directs > 0) {
-      const half = longMessageTries ~/ 2;
+      final half = math.min(tries.directAttempts, longMessageTries ~/ 2);
       final flooding = lastFlooded || directs >= tries.directAttempts;
-      return flooding ? half + floods % half : directs % half;
+      return flooding
+          ? half + floods % (longMessageTries - half)
+          : directs % half;
     }
     return attempt % longMessageTries;
   }

@@ -15,6 +15,7 @@ import 'package:notoryx_core/app/map_download.dart';
 import 'package:notoryx_core/app/map_packs.dart';
 import 'package:notoryx_core/app/position.dart';
 import 'package:notoryx_core/screens/map_download_screen.dart';
+import 'package:notoryx_core/screens/map_look.dart';
 import 'package:notoryx_core/screens/map_tab.dart' show mapTilesProvider;
 
 import '../app/map_download_test.dart' show FakeMapKey, tile;
@@ -175,6 +176,15 @@ void main() {
     await app.tap(find.byTooltip('Delete Damaged map?'));
     await app.tap(find.byKey(const ValueKey('area-delete-ok')));
     expect(dir.listSync(), isEmpty);
+    // The list is read from the disk again, which a busy computer takes
+    // its time over.
+    for (
+      var i = 0;
+      i < 20 && find.text('Damaged map').evaluate().isNotEmpty;
+      i++
+    ) {
+      await app.settle();
+    }
     expect(find.text('Damaged map'), findsNothing);
     await app.close();
   });
@@ -241,7 +251,7 @@ void main() {
     await container.read(mapAreaPathsProvider.future);
     await tester.pump(const Duration(milliseconds: 1));
     final tiles = container.read(mapTilesProvider)! as DownloadedMapTiles;
-    final layer = tiles.tiles as TileLayer;
+    final layer = (tiles.tiles as MapLook).tiles as TileLayer;
     final first = layer.tileProvider as MapPackTileProvider;
     final second = first.fallback as MapPackTileProvider;
     expect(second.fallback, isA<NetworkTileProvider>());

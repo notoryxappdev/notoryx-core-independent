@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../app/distance_text.dart';
 import '../app/connection.dart';
 import '../app/contact_groups.dart';
+import '../app/node_choices.dart';
 import '../app/node_import.dart' show unprovenKeysProvider;
-import '../app/range_rings.dart' show metresBetween;
+import '../app/range_rings.dart' show DistanceUnit, metresBetween;
 import '../app/time_ago.dart';
 import '../data/data.dart';
 import '../presets/area_presets_provider.dart';
@@ -19,6 +21,7 @@ import 'server_screen.dart';
 import 'telemetry_screen.dart';
 import 'node_avatar.dart';
 import 'node_compass_screen.dart';
+import 'node_way.dart';
 import 'node_journal_screen.dart';
 import 'route_screen.dart';
 import 'terrain_profile_screen.dart';
@@ -95,13 +98,9 @@ String routeText(int? outPathLength, [AppLocalizations? l10n]) {
       : '$hops hops';
 }
 
-/// "1.2 km" or "850 m" between two points.
-String distanceText(LatLng a, LatLng b) {
-  final metres = metresBetween(a, b);
-  return metres < 1000
-      ? '${metres.round()} m'
-      : '${(metres / 1000).toStringAsFixed(metres < 10000 ? 1 : 0)} km';
-}
+/// How far apart two points are: "1.2 km", "850 m", "0.7 mi".
+String distanceText(LatLng a, LatLng b, DistanceUnit unit) =>
+    shownDistance(metresBetween(a, b), unit);
 
 /// A sheet with a node's details and what you can do with it.
 /// [fromTheirChat] leaves out the button that opens their chat.
@@ -111,6 +110,8 @@ Future<void> showNodeDetails(
   NodeSummary node, {
   LatLng? from,
   bool fromTheirChat = false,
+  String? note,
+  String? guessed,
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
@@ -186,6 +187,11 @@ Future<void> showNodeDetails(
                       ? Icon(Icons.star, semanticLabel: l10n.favourite2)
                       : null,
                 ),
+                if (note != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(note),
+                  ),
                 if (node.isContact && radioKey != null)
                   LookalikeNote(radioKey: radioKey, publicKey: node.publicKey),
                 _Row(
@@ -193,7 +199,19 @@ Future<void> showNodeDetails(
                   timeAgo(node.lastAdvert, DateTime.now(), l10n),
                 ),
                 if (node.isContact)
-                  _Row(l10n.routeLabel, routeText(node.outPathLength, l10n)),
+                  _Row(
+                    l10n.routeLabel,
+                    [
+                      routeText(node.outPathLength, l10n),
+                      if (radioKey != null)
+                        ?routeModeMark(
+                          l10n,
+                          sheetRef
+                              .watch(nodeRoutesProvider(radioKey))
+                              .value?[node.publicKey],
+                        ),
+                    ].join(' · '),
+                  ),
                 if (reachability != null)
                   _Row(l10n.reachabilityLabel, switch (reachability) {
                     ContactReachability.twoWay => l10n.reachabilityTwoWay,
@@ -205,7 +223,7 @@ Future<void> showNodeDetails(
                 _Row(
                   context.l10n.positionLabel,
                   position == null
-                      ? context.l10n.notShared
+                      ? guessed ?? context.l10n.notShared
                       : positionTextFor(sheetRef, position),
                   icon: Icons.navigation_outlined,
                   iconLabel: l10n.compassButton,
@@ -214,7 +232,11 @@ Future<void> showNodeDetails(
                 if (position != null && from != null)
                   _Row(
                     context.l10n.distanceFromYourRadio,
-                    distanceText(from, position),
+                    distanceText(
+                      from,
+                      position,
+                      sheetRef.watch(distanceUnitProvider),
+                    ),
                     icon: Icons.navigation_outlined,
                     iconLabel: l10n.compassButton,
                     onTap: openCompass,

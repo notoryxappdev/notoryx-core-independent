@@ -27,8 +27,21 @@ class _Radio {
   int running = 0;
   int mostAtOnce = 0;
 
+  /// What `get fhss.rules` answers, and how often it was asked.
+  String rules = 'Unknown command';
+  int rulesAsked = 0;
+
   Future<String> run(String command) async {
+    if (command == 'get fhss.rules') {
+      rulesAsked++;
+      if (fails) throw Exception('no reply');
+      return rules;
+    }
     sent.add(command);
+    if (command.startsWith('set fhss.rules ')) {
+      if (setReply.startsWith('OK')) rules = '> ${command.split(' ').last}';
+      return setReply;
+    }
     running++;
     if (running > mostAtOnce) mostAtOnce = running;
     await Future<void>.delayed(const Duration(milliseconds: 10));
@@ -118,6 +131,42 @@ void main() {
     expect(find.text('520 kHz'), findsOne);
     expect(find.text('20 s'), findsOne);
     expect(find.byKey(const ValueKey('fhss-turn-off')), findsOne);
+  });
+
+  testWidgets('the firmware’s own US rules can be switched', (tester) async {
+    final radio = _Radio(_off)..rules = '> off';
+    await open(tester, radio);
+    final tile = find.byKey(const ValueKey('fhss-rules'));
+    bool on() => tester.widget<SwitchListTile>(tile).value;
+    expect(on(), isFalse);
+
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(radio.sent, contains('set fhss.rules fcc'));
+    expect(on(), isTrue);
+
+    // A refused change shows what the radio still has.
+    radio.setReply = 'Error';
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(radio.sent, contains('set fhss.rules off'));
+    expect(on(), isTrue);
+  });
+
+  testWidgets('without that switch in the firmware there is none here', (
+    tester,
+  ) async {
+    for (final answer in ['Unknown command', '> maybe', 'fcc', '']) {
+      final radio = _Radio(_off)..rules = answer;
+      await open(tester, radio);
+      expect(find.byKey(const ValueKey('fhss-rules')), findsNothing);
+      expect(radio.rulesAsked, 1, reason: answer);
+      await tester.pumpWidget(const SizedBox());
+    }
+    // Firmware without hopping isn't even asked.
+    final radio = _Radio('Unknown command');
+    await open(tester, radio);
+    expect(radio.rulesAsked, 0);
   });
 
   testWidgets('apply asks first, then sends the plan', (tester) async {

@@ -81,22 +81,47 @@ class _RegionSheet extends ConsumerWidget {
   final String radioKey;
   final int slot;
 
-  Future<void> _pick(
-    BuildContext context,
-    WidgetRef ref,
-    String? region,
-  ) async {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => RegionPickerSheet(
+    title: context.l10n.rgnPickerTitle,
+    hint: context.l10n.rgnPickerHint,
+    none: context.l10n.rgnWholeMesh,
+    current: ref
+        .watch(channelRegionProvider((radioKey: radioKey, slot: slot)))
+        .value,
+    onPick: (region) =>
+        setChannelRegion(ref.read(storeProvider), radioKey, slot, region),
+  );
+}
+
+/// The person's regions to pick one from, for a channel or a repeater.
+class RegionPickerSheet extends ConsumerWidget {
+  const RegionPickerSheet({
+    required this.title,
+    required this.hint,
+    required this.none,
+    required this.current,
+    required this.onPick,
+    super.key,
+  });
+
+  final String title;
+  final String hint;
+
+  /// What having no region is called here.
+  final String none;
+  final String? current;
+  final Future<void> Function(String? region) onPick;
+
+  Future<void> _pick(BuildContext context, String? region) async {
     final navigator = Navigator.of(context);
-    await setChannelRegion(ref.read(storeProvider), radioKey, slot, region);
+    await onPick(region);
     navigator.pop();
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final current = ref
-        .watch(channelRegionProvider((radioKey: radioKey, slot: slot)))
-        .value;
     final mine = ref.watch(myRegionsProvider).value ?? const <String>[];
     // A region picked before it left the list can still be cleared here.
     final names = {...mine, ?current}.toList()..sort();
@@ -111,14 +136,11 @@ class _RegionSheet extends ConsumerWidget {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-              child: Text(
-                l10n.rgnPickerTitle,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
+              child: Text(title, style: Theme.of(context).textTheme.titleLarge),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(l10n.rgnPickerHint),
+              child: Text(hint),
             ),
             Flexible(
               child: ListView.builder(
@@ -129,12 +151,12 @@ class _RegionSheet extends ConsumerWidget {
                     return ListTile(
                       key: const ValueKey('region-whole-mesh'),
                       leading: const Icon(Icons.public),
-                      title: Text(l10n.rgnWholeMesh),
+                      title: Text(none),
                       selected: current == null,
                       trailing: current == null
                           ? const Icon(Icons.check)
                           : null,
-                      onTap: () => _pick(context, ref, null),
+                      onTap: () => _pick(context, null),
                     );
                   }
                   if (i == names.length + 1) {
@@ -166,7 +188,7 @@ class _RegionSheet extends ConsumerWidget {
                     selected: chosen,
                     trailing: chosen ? const Icon(Icons.check) : null,
                     // Tapping the one in use clears it.
-                    onTap: () => _pick(context, ref, chosen ? null : name),
+                    onTap: () => _pick(context, chosen ? null : name),
                   );
                 },
               ),

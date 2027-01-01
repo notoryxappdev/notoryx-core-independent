@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../widgets/share_button.dart';
 import '../app/field_report.dart';
 import '../app/position.dart';
 import '../app/safety.dart';
@@ -130,6 +131,13 @@ class _FieldReportScreenState extends ConsumerState<FieldReportScreen> {
             onPressed: messages == null || messages.isEmpty || _sending
                 ? null
                 : () => _send(messages),
+          ),
+          const SizedBox(height: 8),
+          ShareButton(
+            key: const ValueKey('field-report-share'),
+            onShare: messages == null || messages.isEmpty
+                ? null
+                : (_) => shareText(context, ref, messages.join('\n')),
           ),
         ],
       ),

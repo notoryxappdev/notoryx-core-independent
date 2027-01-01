@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/mesh_links.dart';
 import 'package:notoryx_core/l10n/generated/app_localizations.dart';
@@ -143,12 +144,14 @@ void main() {
   testWidgets('the share sheet shows a QR code and the link', (tester) async {
     final link = ChannelLink(name: '#trail', secret: List.filled(16, 1));
     await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => TextButton(
-            onPressed: () =>
-                showLinkSheet(context, title: '#trail', link: link),
-            child: const Text('share'),
+      ProviderScope(
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () =>
+                  showLinkSheet(context, title: '#trail', link: link),
+              child: const Text('share'),
+            ),
           ),
         ),
       ),

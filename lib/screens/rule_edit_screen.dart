@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/distance_text.dart';
+import '../app/range_rings.dart' show DistanceUnit;
 import '../app/automated_text.dart';
 import '../app/connection.dart';
 import '../app/cover_mode.dart';
@@ -13,7 +15,6 @@ import '../app/rule_text.dart';
 import '../app/rule_web.dart';
 import '../app/rules.dart';
 import '../app/safety.dart';
-import '../app/zone_alerts.dart' show shortDistance;
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
@@ -29,7 +30,11 @@ import '../app/demo_mode.dart';
 import 'demo_gate.dart';
 
 /// Why [rule] can't be saved yet, or null when it can.
-String? ruleProblemText(AppLocalizations l10n, AutomationRule rule) {
+String? ruleProblemText(
+  AppLocalizations l10n,
+  AutomationRule rule,
+  DistanceUnit unit,
+) {
   switch (rule.problem) {
     case null:
       return null;
@@ -46,6 +51,7 @@ String? ruleProblemText(AppLocalizations l10n, AutomationRule rule) {
         ruleConditionText(
           l10n,
           rule.conditions.firstWhere((c) => !c.isComplete),
+          unit,
         ),
       );
     case RuleProblem.details:
@@ -138,7 +144,10 @@ class _RuleEditScreenState extends ConsumerState<RuleEditScreen> {
       context,
       title: l10n.ruleAddCondition,
       value: null,
-      choices: {for (final c in kinds) c: ruleConditionText(l10n, c)},
+      choices: {
+        for (final c in kinds)
+          c: ruleConditionText(l10n, c, ref.read(distanceUnitProvider)),
+      },
     );
     if (picked == null || !mounted) return;
     _setConditions([..._conditions, (id: ++_lastId, value: picked)]);
@@ -207,7 +216,11 @@ class _RuleEditScreenState extends ConsumerState<RuleEditScreen> {
     if (ref.watch(coverModeProvider)) return const CoverGate();
     final l10n = context.l10n;
     final p = CorePalette.of(context);
-    final problem = ruleProblemText(l10n, _rule);
+    final problem = ruleProblemText(
+      l10n,
+      _rule,
+      ref.watch(distanceUnitProvider),
+    );
     return BackgroundLayer(
       scene: BackdropScene.more,
       themeOnly: true,
@@ -257,7 +270,11 @@ class _RuleEditScreenState extends ConsumerState<RuleEditScreen> {
                   for (final part in _conditions)
                     _PartCard(
                       key: ValueKey('part-${part.id}'),
-                      title: ruleConditionText(l10n, part.value),
+                      title: ruleConditionText(
+                        l10n,
+                        part.value,
+                        ref.watch(distanceUnitProvider),
+                      ),
                       onRemove: () =>
                           _setConditions(_without(_conditions, part.id)),
                       child: _ConditionFields(
@@ -810,7 +827,12 @@ class _AreaFieldsState extends ConsumerState<_AreaFields> {
           ),
         ),
         _StepSlider(
-          label: l10n.zoneRadius(shortDistance(widget.area.radius.toDouble())),
+          label: l10n.zoneRadius(
+            shownLimit(
+              widget.area.radius.toDouble(),
+              ref.watch(distanceUnitProvider),
+            ),
+          ),
           value: widget.area.radius,
           min: 100,
           max: 5000,

@@ -1,24 +1,29 @@
 /// Rules in words, for the screens and for notifications.
 library;
 
+import 'distance_text.dart';
+import 'range_rings.dart' show DistanceUnit;
 import '../l10n/l10n.dart';
 import 'mesh_alerts.dart' show alertTime;
 import 'mesh_links.dart' show hashtagName;
 import 'rules.dart';
-import 'zone_alerts.dart' show shortDistance;
 
 /// "07:05" for minutes after midnight.
 String ruleClock(int minute) =>
     '${'${minute ~/ 60}'.padLeft(2, '0')}:${'${minute % 60}'.padLeft(2, '0')}';
 
 /// What sets a rule off, in one line.
-String ruleConditionText(AppLocalizations l10n, RuleCondition c) => switch (c) {
+String ruleConditionText(
+  AppLocalizations l10n,
+  RuleCondition c,
+  DistanceUnit unit,
+) => switch (c) {
   BatteryCondition(:final percent, :final below) =>
     below ? l10n.ruleBatteryBelow(percent) : l10n.ruleBatteryAbove(percent),
   AreaCondition(:final radius, :final enter) =>
     enter
-        ? l10n.ruleAreaEnter(shortDistance(radius.toDouble()))
-        : l10n.ruleAreaLeave(shortDistance(radius.toDouble())),
+        ? l10n.ruleAreaEnter(shownLimit(radius.toDouble(), unit))
+        : l10n.ruleAreaLeave(shownLimit(radius.toDouble(), unit)),
   NodeCondition(:final node, :final minutes, :final quiet) =>
     (quiet ? l10n.ruleNodeQuiet : l10n.ruleNodeBack)(
       node?.name ?? l10n.ruleSomeContact,
@@ -42,8 +47,12 @@ String ruleConditionText(AppLocalizations l10n, RuleCondition c) => switch (c) {
 };
 
 /// Everything that sets [rule] off, joined by and or or.
-String ruleConditionsText(AppLocalizations l10n, AutomationRule rule) =>
-    [for (final c in rule.conditions) ruleConditionText(l10n, c)]
+String ruleConditionsText(
+  AppLocalizations l10n,
+  AutomationRule rule,
+  DistanceUnit unit,
+) =>
+    [for (final c in rule.conditions) ruleConditionText(l10n, c, unit)]
         .join(rule.matchAll ? ' ${l10n.ruleJoinAnd} ' : ' ${l10n.ruleJoinOr} ');
 
 /// What an action does, in one line. Never the web address.

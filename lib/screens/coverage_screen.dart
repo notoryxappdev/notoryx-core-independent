@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/distance_text.dart';
+import '../widgets/measure_controller.dart';
 import '../app/connection.dart';
 import '../app/coverage.dart';
 import '../l10n/l10n.dart';
@@ -22,9 +24,9 @@ class CoverageScreen extends ConsumerStatefulWidget {
 
 class _CoverageScreenState extends ConsumerState<CoverageScreen> {
   String? _repeater;
-  final _mine = TextEditingController(text: '2');
-  final _other = TextEditingController(text: '10');
-  final _km = TextEditingController(text: '5');
+  final _mine = MeasureController(2);
+  final _other = MeasureController(10);
+  final _km = MeasureController(5000, far: true);
 
   @override
   void dispose() {
@@ -34,14 +36,15 @@ class _CoverageScreenState extends ConsumerState<CoverageScreen> {
     super.dispose();
   }
 
-  Widget _number(TextEditingController c, String label) => Expanded(
-    child: TextField(
-      controller: c,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      decoration: InputDecoration(labelText: label),
-      onChanged: (_) => setState(() {}),
-    ),
-  );
+  Widget _number(MeasureController c, String Function(String) label) =>
+      Expanded(
+        child: TextField(
+          controller: c.field,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(labelText: label(c.unitName)),
+          onChanged: (_) => setState(() {}),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -61,24 +64,32 @@ class _CoverageScreenState extends ConsumerState<CoverageScreen> {
     final cells = origin == null
         ? const <CoverageCell>[]
         : coverageCells(pings, origin, repeater: _repeater);
-    final mine = double.tryParse(_mine.text) ?? 0;
-    final other = double.tryParse(_other.text) ?? 0;
-    final km = double.tryParse(_km.text) ?? 0;
+    final unit = ref.watch(distanceUnitProvider);
+    for (final field in [_mine, _other, _km]) {
+      field.showIn(unit);
+    }
+    final mine = _mine.metres ?? 0;
+    final other = _other.metres ?? 0;
+    final km = (_km.metres ?? 0) / 1000;
     final horizon = radioHorizonKm(mine, other);
     final mhz = ref.watch(radioSettingsProvider)?.frequencyMhz ?? 910;
     final losText = km <= horizon
         ? context.l10n.withinHorizon(
-            horizon.toStringAsFixed(1),
-            (fresnelMetres(km, mhz) * 0.6).toStringAsFixed(0),
+            shownDistance(horizon * 1000, unit),
+            shownAccuracy(fresnelMetres(km, mhz) * 0.6, unit),
           )
-        : context.l10n.beyondHorizon(horizon.toStringAsFixed(1));
+        : context.l10n.beyondHorizon(shownDistance(horizon * 1000, unit));
     return Scaffold(
       appBar: AppBar(title: Text(context.l10n.coverage)),
       body: ListView(
         children: [
           Padding(
             padding: const EdgeInsets.all(16),
-            child: Text(context.l10n.coverageIntro),
+            child: Text(
+              context.l10n.coverageIntro(
+                shownDistance(coverageHexMetres, unit),
+              ),
+            ),
           ),
           if (origin == null)
             ListTile(title: Text(context.l10n.noCoverageYet))

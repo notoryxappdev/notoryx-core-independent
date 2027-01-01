@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../widgets/share_button.dart';
 import '../app/connection.dart';
 import '../app/contacts_export.dart';
 import '../data/data.dart';
@@ -24,7 +25,7 @@ class _ContactsExportScreenState extends ConsumerState<ContactsExportScreen> {
   bool _cards = false;
   bool _busy = false;
 
-  Future<void> _save(List<Contact> contacts) async {
+  Future<void> _save(List<Contact> contacts, [ShareFrom? share]) async {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
     final save = ref.read(contactsFileSaverProvider);
@@ -49,10 +50,13 @@ class _ContactsExportScreenState extends ConsumerState<ContactsExportScreen> {
         }
       }
       final day = DateTime.now().toIso8601String().substring(0, 10);
-      if (await save(
+      final saved = await handOver(
+        share,
+        save,
         '${_who.fileName}-$day.${_format.name}',
         contactsFile(_format, contacts, cards: cards),
-      )) {
+      );
+      if (saved ?? false) {
         said = l10n.placesFileSaved;
       }
     } on Object {
@@ -128,6 +132,13 @@ class _ContactsExportScreenState extends ConsumerState<ContactsExportScreen> {
                         : () => _save(chosen),
                     icon: const Icon(Icons.save_alt),
                     label: Text(l10n.nodeioSave),
+                  ),
+                  const SizedBox(height: 8),
+                  ShareButton(
+                    key: const ValueKey('nodeio-share'),
+                    onShare: chosen.isEmpty || _busy
+                        ? null
+                        : (from) => _save(chosen, from),
                   ),
                   if (_busy)
                     const Padding(

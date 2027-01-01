@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'units.dart' show distanceUnitProvider;
 import '../data/data.dart';
 import '../radio/radio.dart';
 import 'alert_choices.dart';
@@ -120,6 +121,8 @@ final class RulePlan {
 
 /// Keeps the rules running while the app does.
 final ruleRunnerProvider = Provider<RuleRunner>((ref) {
+  // Loaded now, so that the first notification is already in the right unit.
+  ref.listen(distanceUnitProvider, (_, _) {});
   final runner = RuleRunner(ref);
   ref.onDispose(runner._close);
   runner._start();
@@ -572,7 +575,11 @@ class RuleRunner {
           text: said.isNotEmpty
               ? said
               : f.text ??
-                    ruleConditionText(_ref.read(appL10nProvider), f.cause),
+                    ruleConditionText(
+                      _ref.read(appL10nProvider),
+                      f.cause,
+                      _ref.read(distanceUnitProvider),
+                    ),
           held: await _notifyHeld(now),
         );
       case SoundAction():
@@ -716,7 +723,11 @@ class RuleRunner {
             if (await _notifyHeld(now) case final held?) return held;
             await _notify(
               f,
-              ruleConditionText(_ref.read(appL10nProvider), f.cause),
+              ruleConditionText(
+                _ref.read(appL10nProvider),
+                f.cause,
+                _ref.read(distanceUnitProvider),
+              ),
             );
           }
         case SendAction():

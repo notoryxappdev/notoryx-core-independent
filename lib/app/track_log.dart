@@ -1,11 +1,11 @@
-/// Recording a walk from the phone's GPS, and exporting it as GPX.
-///
-/// This uses the phone's GPS only and sends nothing over the mesh.
+/// Recording a walk from the phone's GPS or the radio's, and exporting it as
+/// GPX. Nothing goes over the mesh for it.
 library;
 
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -17,6 +17,8 @@ import '../data/data.dart';
 import 'connection.dart';
 import 'language.dart';
 import 'range_rings.dart' show metresBetween;
+import 'sharing.dart' show FileSaver;
+import 'track_source.dart';
 
 /// One GPS reading.
 typedef TrackFix = ({double latitude, double longitude, double? altitude});
@@ -81,40 +83,72 @@ final trackRecorderProvider = NotifierProvider<TrackRecorder, int?>(
 class TrackRecorder extends Notifier<int?> {
   StreamSubscription<TrackFix>? _fixes;
 
+  /// Set from the tap until the track is there, so that a second tap in
+  /// between doesn't start another one.
+  bool _starting = false;
+
   @override
   int? build() {
     ref.onDispose(() => unawaited(_fixes?.cancel()));
     return null;
   }
 
-  /// Starts a new track named [name]. Any earlier unfinished track is ended.
-  Future<void> start(String name) async {
-    if (state != null) return;
+  /// Starts a new track named [name] with places from [source]. Any earlier
+  /// unfinished track is ended.
+  Future<void> start(
+    String name, {
+    TrackSource source = TrackSource.device,
+  }) async {
+    if (_starting || state != null) return;
+    _starting = true;
     final store = ref.read(storeProvider);
-    await store.endOpenTracks();
-    final id = await store.startTrack(name);
-    state = id;
+    final Stream<TrackFix> fixes;
+    final int id;
+    try {
+      // The radio is asked first whether it can, which takes a moment.
+      fixes = source == TrackSource.radio
+          ? await ref.read(radioTrackFixesProvider)()
+          : ref.read(trackFixesProvider)();
+      await store.endOpenTracks();
+      id = await store.startTrack(name);
+      state = id;
+    } finally {
+      _starting = false;
+    }
     final failed = Completer<void>();
-    _fixes = ref
-        .read(trackFixesProvider)()
-        .listen(
-          (fix) {
-            final saved = store.addTrackPoint(
-              id,
-              latitude: fix.latitude,
-              longitude: fix.longitude,
-              altitude: fix.altitude,
-            );
-            unawaited(
-              saved.catchError((Object e) {
-                ref.read(connectionLogProvider).add('track: $e');
-              }),
-            );
-          },
-          onError: (Object e) {
-            if (!failed.isCompleted) failed.completeError(e);
-          },
+    TrackFix? last;
+    _fixes = fixes.listen(
+      (fix) {
+        // A radio at rest says the same place every minute. The phone
+        // leaves those out by itself.
+        if (source == TrackSource.radio) {
+          final from = last;
+          if (from != null &&
+              metresBetween(
+                    LatLng(from.latitude, from.longitude),
+                    LatLng(fix.latitude, fix.longitude),
+                  ) <
+                  trackMinMetres) {
+            return;
+          }
+          last = fix;
+        }
+        final saved = store.addTrackPoint(
+          id,
+          latitude: fix.latitude,
+          longitude: fix.longitude,
+          altitude: fix.altitude,
         );
+        unawaited(
+          saved.catchError((Object e) {
+            ref.read(connectionLogProvider).add('track: $e');
+          }),
+        );
+      },
+      onError: (Object e) {
+        if (!failed.isCompleted) failed.completeError(e);
+      },
+    );
     // A refused permission arrives straight away; report it to the caller.
     await Future.any([
       failed.future,
@@ -161,6 +195,43 @@ double trackLengthMetres(List<TrackPoint> points) {
   return total;
 }
 
+/// How far apart the places in a rounded track are, in metres.
+const trackRoundedMetres = 100.0;
+
+/// [points] moved to the nearest corner of a grid of about
+/// [trackRoundedMetres], for handing out a track without the exact places.
+/// Stays at one corner become one point, and heights are left out: together
+/// with a map they would give the place away again.
+List<TrackPoint> roundedTrack(List<TrackPoint> points) {
+  // A degree of latitude is about 111.2 km everywhere.
+  const step = 0.0009;
+  final out = <TrackPoint>[];
+  for (final p in points) {
+    final lat = (p.latitude / step).round() * step;
+    // Degrees of longitude get narrower towards the poles. Worked out from
+    // the rounded latitude, so that neighbours share the same corners.
+    final narrow = math.max(math.cos(lat * math.pi / 180), 0.01);
+    final wide = step / narrow;
+    final lon = (p.longitude / wide).round() * wide;
+    final latitude = double.parse(lat.toStringAsFixed(5));
+    final longitude = double.parse(lon.clamp(-180, 180).toStringAsFixed(5));
+    if (out.lastOrNull case final last?
+        when last.latitude == latitude && last.longitude == longitude) {
+      continue;
+    }
+    out.add(
+      TrackPoint(
+        id: p.id,
+        track: p.track,
+        at: p.at,
+        latitude: latitude,
+        longitude: longitude,
+      ),
+    );
+  }
+  return out;
+}
+
 /// [track] as a GPX 1.1 document.
 @visibleForTesting
 String gpxFor(Track track, List<TrackPoint> points) {
@@ -190,12 +261,20 @@ String gpxFor(Track track, List<TrackPoint> points) {
   return out.toString();
 }
 
-/// Asks where to save [track], and returns whether it was saved.
-Future<bool> exportTrack(WidgetRef ref, Track track) async {
-  final points = await ref.read(storeProvider).watchTrackPoints(track.id).first;
+/// Hands [track] over as a file to [give], which is asked with the way to
+/// save it, and returns its answer. With [rounded] the exact places stay
+/// here.
+Future<bool?> exportTrack(
+  WidgetRef ref,
+  Track track, {
+  bool rounded = false,
+  Future<bool?> Function(FileSaver save, String name, Uint8List bytes)? give,
+}) async {
+  final save = ref.read(trackFileSaverProvider);
+  final all = await ref.read(storeProvider).watchTrackPoints(track.id).first;
+  final points = rounded ? roundedTrack(all) : all;
   final safe = track.name.replaceAll(RegExp(r'[^A-Za-z0-9_-]+'), '-');
-  return ref.read(trackFileSaverProvider)(
-    '$safe.gpx',
-    Uint8List.fromList(utf8.encode(gpxFor(track, points))),
-  );
+  final name = '$safe.gpx';
+  final bytes = utf8.encode(gpxFor(track, points));
+  return give == null ? save(name, bytes) : give(save, name, bytes);
 }

@@ -3,6 +3,9 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../app/track_source.dart';
+import '../widgets/share_button.dart';
+import '../app/distance_text.dart';
 import '../app/connection.dart';
 import '../app/cover_mode.dart';
 import '../app/places.dart';
@@ -25,10 +28,6 @@ final trackPointsProvider = StreamProvider.family<List<TrackPoint>, int>(
   ),
 );
 
-String _distanceText(double metres) => metres < 1000
-    ? '${metres.round()} m'
-    : '${(metres / 1000).toStringAsFixed(2)} km';
-
 String _dateText(int ms) =>
     DateTime.fromMillisecondsSinceEpoch(ms).toString().substring(0, 16);
 
@@ -38,6 +37,7 @@ class TrackLogScreen extends ConsumerWidget {
 
   Future<void> _toggle(BuildContext context, WidgetRef ref) async {
     final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
     final recorder = ref.read(trackRecorderProvider.notifier);
     if (ref.read(trackRecorderProvider) != null) {
       await recorder.stop();
@@ -48,6 +48,20 @@ class TrackLogScreen extends ConsumerWidget {
         context.l10n.trackNamed(
           _dateText(DateTime.now().millisecondsSinceEpoch),
         ),
+        source: ref.read(trackSourceProvider),
+      );
+    } on TrackRadioException catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(switch (e.problem) {
+            TrackRadioProblem.notConnected => l10n.gshrTrackNoRadio,
+            TrackRadioProblem.noGps => l10n.gshrTrackNoGps,
+          }),
+        ),
+      );
+    } on TrackLocationException {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.yourLocationIsnTAvailable)),
       );
     } on Object catch (e) {
       messenger.showSnackBar(SnackBar(content: Text('$e')));
@@ -57,6 +71,14 @@ class TrackLogScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final active = ref.watch(trackRecorderProvider);
+    final source = ref.watch(trackSourceProvider);
+    final paused = active == null
+        ? null
+        : switch (ref.watch(trackPausedProvider)) {
+            TrackRadioProblem.notConnected => context.l10n.gshrTrackPausedLost,
+            TrackRadioProblem.noGps => context.l10n.gshrTrackPausedGps,
+            null => null,
+          };
     final tracks = ref.watch(tracksProvider).value ?? const <Track>[];
     return Scaffold(
       appBar: AppBar(title: Text(context.l10n.trackLog)),
@@ -78,8 +100,46 @@ class TrackLogScreen extends ConsumerWidget {
                         : context.l10n.stopRecording,
                   ),
                 ),
+                if (paused != null) ...[
+                  const SizedBox(height: 12),
+                  Semantics(
+                    liveRegion: true,
+                    child: Row(
+                      key: const ValueKey('track-paused'),
+                      children: [
+                        const Icon(Icons.pause_circle_outline),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(paused)),
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                SegmentedButton<TrackSource>(
+                  key: const ValueKey('track-source'),
+                  segments: [
+                    ButtonSegment(
+                      value: TrackSource.device,
+                      label: Text(context.l10n.gshrTrackDevice),
+                    ),
+                    ButtonSegment(
+                      value: TrackSource.radio,
+                      label: Text(context.l10n.gshrTrackRadio),
+                    ),
+                  ],
+                  selected: {source},
+                  // A track keeps the source it was started with.
+                  onSelectionChanged: active != null
+                      ? null
+                      : (s) => ref
+                            .read(trackSourceProvider.notifier)
+                            .choose(s.single),
+                ),
                 const SizedBox(height: 8),
-                Text(context.l10n.usesYourPhoneSGPSAnd),
+                Text(switch (source) {
+                  TrackSource.device => context.l10n.usesYourPhoneSGPSAnd,
+                  TrackSource.radio => context.l10n.gshrTrackRadioNote,
+                }),
               ],
             ),
           ),
@@ -91,12 +151,16 @@ class TrackLogScreen extends ConsumerWidget {
           for (final t in tracks)
             ListTile(
               leading: Icon(
-                t.id == active ? Icons.radio_button_on : Icons.route,
+                t.id != active
+                    ? Icons.route
+                    : paused == null
+                    ? Icons.radio_button_on
+                    : Icons.pause_circle_outline,
               ),
               title: Text(t.name),
               subtitle: Text(
                 t.id == active
-                    ? context.l10n.recordingNow
+                    ? paused ?? context.l10n.recordingNow
                     : _dateText(t.startedAt),
               ),
               trailing: const Icon(Icons.chevron_right),
@@ -118,17 +182,61 @@ class TrackDetailScreen extends ConsumerWidget {
 
   final Track track;
 
-  Future<void> _export(BuildContext context, WidgetRef ref) async {
+  Future<void> _export(
+    BuildContext context,
+    WidgetRef ref, [
+    ShareFrom? share,
+  ]) async {
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
+    final rounded = await _askRounded(context, ref, sharing: share != null);
+    if (rounded == null || !context.mounted) return;
     try {
-      final saved = await exportTrack(ref, track);
+      final saved = await exportTrack(
+        ref,
+        track,
+        rounded: rounded,
+        give: (save, name, bytes) => handOver(share, save, name, bytes),
+      );
+      if (saved == null) return;
       messenger.showSnackBar(
         SnackBar(content: Text(saved ? l10n.gpxSaved : l10n.notSaved)),
       );
     } on Object catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(l10n.exportFailed(e))));
     }
+  }
+
+  /// Whether the places go out rounded. Null when the person backs out.
+  Future<bool?> _askRounded(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool sharing,
+  }) {
+    final l10n = context.l10n;
+    final about = shownLimit(
+      trackRoundedMetres,
+      ref.read(distanceUnitProvider),
+    );
+    return showDialog<bool>(
+      context: context,
+      builder: (dialog) => SimpleDialog(
+        title: Text(sharing ? l10n.gshrShare : l10n.saveAsGPX),
+        children: [
+          ListTile(
+            key: const ValueKey('track-exact'),
+            title: Text(l10n.gshrTrackExact),
+            onTap: () => Navigator.of(dialog).pop(false),
+          ),
+          ListTile(
+            key: const ValueKey('track-rounded'),
+            title: Text(l10n.gshrTrackRounded(about)),
+            subtitle: Text(l10n.gshrTrackRoundedNote),
+            onTap: () => Navigator.of(dialog).pop(true),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
@@ -191,6 +299,12 @@ class TrackDetailScreen extends ConsumerWidget {
             onPressed: points.isEmpty ? null : () => _export(context, ref),
             icon: const Icon(Icons.save_alt),
           ),
+          ShareIconButton(
+            key: const ValueKey('track-share'),
+            onShare: points.isEmpty
+                ? null
+                : (from) => _export(context, ref, from),
+          ),
           IconButton(
             tooltip: context.l10n.deleteTrack,
             onPressed: recording ? null : () => _delete(context, ref),
@@ -201,7 +315,12 @@ class TrackDetailScreen extends ConsumerWidget {
       body: Column(
         children: [
           ListTile(
-            title: Text(_distanceText(trackLengthMetres(points))),
+            title: Text(
+              shownLength(
+                trackLengthMetres(points),
+                ref.watch(distanceUnitProvider),
+              ),
+            ),
             subtitle: Text(context.l10n.points(points.length)),
           ),
           Expanded(

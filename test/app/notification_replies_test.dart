@@ -412,7 +412,7 @@ void main() {
       container.read(areaMessagesProvider);
       final bots = container.read(botsProvider.notifier);
       await bots.setEnabled(true);
-      await bots.addRule(trigger: 'ping', reply: 'pong', onChannels: true);
+      await bots.saveRule(trigger: 'ping', reply: 'pong', onChannels: true);
       container.listen(botRunnerProvider, (_, _) {});
       final limits = container.read(limitedChatsProvider.notifier)
         ..setLimited('screen', trail);

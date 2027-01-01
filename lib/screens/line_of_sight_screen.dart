@@ -5,6 +5,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../app/units.dart';
 import '../app/connection.dart';
 import '../app/elevation.dart';
 import '../app/line_of_sight.dart';
@@ -147,7 +148,11 @@ class _LineOfSightScreenState extends ConsumerState<LineOfSightScreen> {
           if (distance == LosDistance.tooClose)
             Text(l10n.losTooClose)
           else if (distance == LosDistance.tooFar)
-            Text(l10n.losTooFar(ringLabel(losLongest, terrainUnit)))
+            Text(
+              l10n.losTooFar(
+                ringLabel(losLongest, ref.watch(distanceUnitProvider)),
+              ),
+            )
           else if (check.problem case final ElevationProblem problem)
             TerrainProblemCard(problem: problem, onRetry: controller.check)
           else if (check.busy)
@@ -243,7 +248,8 @@ class _Banner extends ConsumerWidget {
     final readings = [
       for (final p in [a, b])
         if (latest[p.id] case final sample?)
-          if (telemetryBadge(sample) case final badge?)
+          if (telemetryBadge(sample, units: ref.watch(unitsProvider))
+              case final badge?)
             '${losPointName(l10n, p)}: $badge',
     ];
     return Card(
@@ -267,7 +273,7 @@ class _Banner extends ConsumerWidget {
                 Flexible(
                   child: Text(
                     '$status · '
-                    '${ringLabel(metresBetween(a.at, b.at), terrainUnit)}',
+                    '${ringLabel(metresBetween(a.at, b.at), ref.watch(distanceUnitProvider))}',
                     key: const ValueKey('los-status'),
                   ),
                 ),
@@ -492,7 +498,7 @@ class _Checking extends StatelessWidget {
 }
 
 /// How the path does: in words, as a drawing, and spot by spot.
-class _Findings extends StatelessWidget {
+class _Findings extends ConsumerWidget {
   const _Findings({required this.path, required this.a, required this.onShow});
 
   final PathProfile path;
@@ -502,9 +508,9 @@ class _Findings extends StatelessWidget {
   final void Function(int at) onShow;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final unit = terrainUnit;
+    final unit = ref.watch(distanceUnitProvider);
     final theme = Theme.of(context).textTheme;
     final status = losStatus(path);
     final (icon, colour, word) = _statusFace(context, status);
@@ -617,7 +623,7 @@ class _HeightSlider extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final unit = terrainUnit;
+    final unit = ref.watch(distanceUnitProvider);
     final choices = ref.watch(terrainChoicesProvider);
     final height = first ? choices.losHeightA : choices.losHeightB;
     void use(double metres, {required bool save}) => ref
