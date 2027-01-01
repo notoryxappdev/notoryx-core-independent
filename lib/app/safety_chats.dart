@@ -36,6 +36,12 @@ String? keyOf(String chat) => switch (chat.indexOf('@')) {
 /// What tells [chat] from all others, wherever it is in a radio.
 String whoIs(String chat) => keyOf(chat) ?? threadOf(chat);
 
+/// Whether [a] and [b] are the same chat. One that was kept without a key,
+/// as by a version before 61, goes by its place.
+bool sameChat(String a, String b) => keyOf(a) == null || keyOf(b) == null
+    ? threadOf(a) == threadOf(b)
+    : whoIs(a) == whoIs(b);
+
 /// [chats] without those that are the same one in another place.
 List<String> eachOnce(Iterable<String> chats) {
   final seen = <String>{};

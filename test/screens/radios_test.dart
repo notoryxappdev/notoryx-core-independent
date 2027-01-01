@@ -12,6 +12,7 @@ import 'package:notoryx_core/app/keep_alive.dart';
 import 'package:notoryx_core/app/notifications.dart';
 import 'package:notoryx_core/app/radios.dart';
 import 'package:notoryx_core/app/safety.dart';
+import 'package:notoryx_core/app/safety_radios.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/l10n/l10n.dart';
 import 'package:notoryx_core/main.dart';
@@ -300,6 +301,10 @@ void main() {
     final nobody = find.textContaining('Choose who to call');
     expect(nobody, findsNothing);
     unawaited(safety.setTarget(null));
+    await settle(tester);
+    // Those it went to on this radio stay with it.
+    expect(nobody, findsNothing);
+    unawaited(app.read(storeProvider).removeSetting(sosCarriersSetting));
     await settle(tester);
     expect(nobody, findsOneWidget);
     unawaited(safety.endSos(allClear: false));

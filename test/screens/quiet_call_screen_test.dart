@@ -1,5 +1,6 @@
 // The second PIN that calls for help, on screen: that the covered app looks
 // the same with and without it, and what the real PIN shows afterwards.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -21,6 +22,7 @@ import 'package:notoryx_core/app/quiet_call.dart';
 import 'package:notoryx_core/app/radio_connector.dart';
 import 'package:notoryx_core/app/safety.dart';
 import 'package:notoryx_core/app/safety_chats.dart';
+import 'package:notoryx_core/app/safety_radios.dart';
 import 'package:notoryx_core/app/stay_awake.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/l10n/l10n.dart';
@@ -332,6 +334,31 @@ void main() {
       expect(k('hpin-report'), findsNothing);
       // The SOS itself goes on until it is ended.
       expect(containerOf(tester).read(shownSafetyProvider).sosActive, isTrue);
+      await close(tester);
+    });
+
+    testWidgets('an SOS whose list is empty now can still be ended with “I’m '
+        'safe”, and the page says when nobody is left', (tester) async {
+      await open(tester);
+      final c = containerOf(tester);
+      unawaited(c.read(openedSosProvider.notifier).send());
+      await settle(tester);
+      expect(c.read(shownSafetyProvider).sosActive, isTrue);
+      unawaited(c.read(safetyProvider.notifier).setTarget(null));
+      await settle(tester);
+      await openSafetyScreen(tester, settle);
+      final safe = find.widgetWithText(FilledButton, "I'm safe");
+      bool canEnd() => tester.widget<FilledButton>(safe).onPressed != null;
+      expect(canEnd(), isTrue);
+      final nobody = find.textContaining('This radio has none of the people');
+      expect(nobody, findsNothing);
+      // Nobody it went to is known any more.
+      await tester.runAsync(
+        () => MeshStore(db).removeSetting(sosCarriersSetting),
+      );
+      await settle(tester);
+      expect(canEnd(), isFalse);
+      expect(nobody, findsOneWidget);
       await close(tester);
     });
 

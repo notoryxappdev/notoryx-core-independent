@@ -25,7 +25,6 @@ import '../l10n/l10n.dart';
 import '../theme/core_palette.dart';
 import '../app/sos_relay.dart';
 import '../app/post_signing.dart';
-import '../app/radios.dart';
 import 'quiet_call_screen.dart';
 import 'radios_screen.dart';
 import 'sos_ask.dart';
@@ -203,10 +202,13 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
       trip.length,
     );
     final canSend = connected && recipients.isNotEmpty && !_busy;
-    // An SOS can also go out on another radio while this one is away.
+    // One that goes on has those it went to, whatever became of the list. An
+    // SOS can also go out on another radio while this one is away.
+    final anyone =
+        recipients.isNotEmpty ||
+        safety.sosActive && ref.watch(sosChatsProvider).isNotEmpty;
     final canCall =
-        canSend ||
-        (recipients.isNotEmpty && !_busy && ref.watch(othersCanCallProvider));
+        anyone && !_busy && (connected || ref.watch(othersCanCallProvider));
     final notifier = ref.read(safetyProvider.notifier);
 
     return BackgroundLayer(
@@ -295,7 +297,6 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
             const SizedBox(height: 24),
             const SosRadioOffer(),
             if (safety.sosActive &&
-                ref.watch(otherRadiosProvider).isNotEmpty &&
                 !ref.watch(coverModeProvider) &&
                 !ref.watch(callsReachSomeoneProvider))
               Padding(

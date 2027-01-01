@@ -120,6 +120,9 @@ bool pinsTooClose(String a, String b) {
       after(restA, 2) == after(restB, 2);
 }
 
+/// How long after one message went out the second PIN still means that one.
+const _sameCall = Duration(minutes: 2);
+
 /// How far a call has come.
 enum QuietPhase {
   /// Nothing is sent yet: the real PIN still takes it back.
@@ -736,7 +739,13 @@ class QuietCalls extends Notifier<QuietState> {
       final list = held != null && held.changed == null
           ? held.before
           : await ref.read(safetyProvider.notifier).chosen();
-      final found = await _peopleOf(list);
+      // Those an SOS that goes on went to before are in it as well.
+      final went =
+          state.call?.use == SecondPinUse.sos &&
+              (ref.read(safetyProvider).value?.sosActive ?? false)
+          ? (await sosCarriers(ref, rounds: true))[await radioInUseOrLast(ref)]
+          : null;
+      final found = await _peopleOf(list, went ?? const []);
       final call = ref.mounted ? state.call : null;
       if (call == null || call.at != at) return;
       final known = {for (final p in call.people) whoIs(p.chat)};
@@ -752,12 +761,15 @@ class QuietCalls extends Notifier<QuietState> {
     }
   });
 
-  Future<List<QuietPerson>> _peopleOf(SafetyList list) async {
+  Future<List<QuietPerson>> _peopleOf(
+    SafetyList list,
+    List<String> went,
+  ) async {
     final store = ref.read(storeProvider);
     // The chats are those of the radio that was in use last.
     final radioKey = await radioInUseOrLast(ref);
     return [
-      for (final chat in chatsOf(list))
+      for (final chat in eachOnce([...chatsOf(list), ...went]))
         (
           name: radioKey == null
               ? threadOf(chat)
@@ -986,11 +998,22 @@ class QuietCalls extends Notifier<QuietState> {
       // Still the same one: it neither starts again nor counts anew.
       if (before.hidden && !before.practice) return;
       if (before.hidden && _valid(before.practiceUntil)) return;
+      // With another choice since, it is that one the person wants now.
+      final same =
+          !state.on ||
+          before.use == state.choice.use && before.text == state.choice.text;
+      // One message that someone has got is over with: this can be for a new
+      // reason, and then all have to hear. But not twice within moments.
       final goesOn =
-          before.wanted ||
-          before.use == SecondPinUse.sos &&
+          same &&
+          (before.phase == QuietPhase.waiting ||
               before.phase == QuietPhase.sent &&
-              (safety?.sosRepeating ?? false);
+                  switch (before.use) {
+                    SecondPinUse.sos => safety?.sosRepeating ?? false,
+                    _ =>
+                      _since(before.rounds.firstOrNull?.at ?? before.at) <
+                          _sameCall,
+                  });
       if (!before.hidden && !before.practice && goesOn) {
         _put(before.copyWith(openedAt: null, read: false));
         unawaited(_findPlace(before.at));
@@ -1327,6 +1350,10 @@ class QuietCalls extends Notifier<QuietState> {
     if (call.wanted && state.sending == QuietSending.out) return;
     _again?.cancel();
     _nextTry = null;
+    // What may have gone out on another network mustn't go out again.
+    if (!call.practice && call.use == SecondPinUse.message) {
+      unawaited(ref.read(safetyProvider.notifier).forgetMessage());
+    }
     // While the SOS goes on, this still knows who gets it.
     final goesOn =
         !call.practice &&
