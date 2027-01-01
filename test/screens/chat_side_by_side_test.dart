@@ -5,10 +5,12 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notoryx_core/app/area_messages.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/cover_mode.dart';
 import 'package:notoryx_core/app/deep_link_handler.dart';
 import 'package:notoryx_core/app/notifications.dart';
+import 'package:notoryx_core/app/scheduled_messages.dart';
 import 'package:notoryx_core/app/side_chat.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/l10n/l10n.dart';
@@ -37,13 +39,30 @@ void main() {
     tester.view.devicePixelRatio = 1;
   }
 
-  Future<ConnectedApp> openHome(WidgetTester tester, Size window) async {
+  Future<ConnectedApp> openHome(
+    WidgetTester tester,
+    Size window, {
+    bool areas = false,
+  }) async {
     size(tester, window);
     addTearDown(tester.view.reset);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     final app = await ConnectedApp.open(
       tester,
+      prepare: (radio) {
+        if (!areas) return;
+        radio
+          ..areaLimits = true
+          ..latitude = 47.6
+          ..longitude = -122.3;
+      },
       before: (app) async {
+        if (areas) {
+          await app.store.saveSetting(
+            areaMessagesSetting,
+            '{"on":true,"radius":8}',
+          );
+        }
         for (final (text, slot) in [('Ridge: at camp', 0), ('Sam: snow', 1)]) {
           await app.store.saveIncoming(
             app.radioKey,
@@ -237,6 +256,217 @@ void main() {
       await app.close();
     });
   }
+
+  group('what goes with the next message', () {
+    final reply = find.byTooltip('Cancel reply');
+    final limited = find.text('Message (within 30 km)');
+
+    /// Opens the chat with a limit to an area and a reply, and types.
+    Future<ConnectedApp> chosen(WidgetTester tester) async {
+      final app = await openHome(tester, wide, areas: true);
+      await app.tap(row('c:1'));
+      await app.tap(find.byKey(const ValueKey('chat-plus')));
+      await app.tap(find.byKey(const ValueKey('area-toggle')));
+      await app.tap(find.byKey(const ValueKey('corridor-km-30')));
+      await tester.longPress(find.text('snow'));
+      await app.settle();
+      await app.tap(find.text('Reply'));
+      await tester.enterText(find.byType(TextField), 'here');
+      await app.settle();
+      expect(limited, findsOneWidget);
+      expect(reply, findsOneWidget);
+      return app;
+    }
+
+    Future<void> check(WidgetTester tester, ConnectedApp app) async {
+      expect(find.text('here'), findsOneWidget);
+      expect(limited, findsOneWidget);
+      expect(reply, findsOneWidget);
+      await app.tap(find.byTooltip('Send'));
+      expect(app.radio.sentTexts, isEmpty, reason: 'not to everyone');
+      final sent = (await app.run(
+        () => app.store.watchThread(app.radioKey, 'c:1', newest: 5).first,
+      )).firstWhere((m) => m.outgoing);
+      expect(sent.body, '@[Sam] here');
+      expect(reply, findsNothing);
+    }
+
+    testWidgets('is there after another tab', (tester) async {
+      final app = await chosen(tester);
+      await app.tap(tab('Nodes'));
+      expect(page, findsNothing);
+      await app.tap(tab('Chats'));
+      await check(tester, app);
+      // The reply is done with, the limit stays.
+      await app.tap(tab('Nodes'));
+      await app.tap(tab('Chats'));
+      expect(reply, findsNothing);
+      expect(limited, findsOneWidget);
+      await app.close();
+    });
+
+    testWidgets('is there after another chat', (tester) async {
+      final app = await chosen(tester);
+      await app.tap(row('c:0'));
+      expect(limited, findsNothing);
+      expect(reply, findsNothing);
+      await app.tap(row('c:1'));
+      await check(tester, app);
+      await app.close();
+    });
+
+    testWidgets('is there in a narrow window', (tester) async {
+      final app = await chosen(tester);
+      size(tester, narrow);
+      await app.settle(15);
+      expect(tester.getRect(page).width, narrow.width);
+      await check(tester, app);
+      await app.close();
+    });
+
+    testWidgets('comes back after the cover, and not under it', (tester) async {
+      final app = await chosen(tester);
+      final chats = scope(tester).read(sideChatProvider.notifier);
+      scope(tester).read(coverModeProvider.notifier).raise();
+      await app.settle();
+      expect(chats.choicesIn(app.radioKey, 'c:1'), isNull);
+      scope(tester).read(coverModeProvider.notifier).drop();
+      await app.settle();
+      await app.tap(row('c:1'));
+      await check(tester, app);
+      await app.close();
+    });
+
+    testWidgets('is not for another channel in the same place', (tester) async {
+      final app = await chosen(tester);
+      await app.tap(tab('Nodes'));
+      await app.run(
+        () => app.store.saveChannels(app.radioKey, [
+          for (final (index, name) in ['Public', '#lake'].indexed)
+            ChannelInfo(
+              index: index,
+              name: name,
+              secret: List.filled(16, 9 + index),
+            ),
+        ]),
+      );
+      await app.tap(tab('Chats'));
+      if (page.evaluate().isEmpty) await app.tap(row('c:1'));
+      expect(limited, findsNothing);
+      expect(reply, findsNothing);
+      await app.close();
+    });
+
+    testWidgets('a time picked while the window got narrow counts', (
+      tester,
+    ) async {
+      final app = await openHome(tester, wide);
+      final container = scope(tester);
+      await app.tap(row('c:1'));
+      await tester.enterText(find.byType(TextField), 'later');
+      await app.settle();
+      await tester.longPress(find.byTooltip('Send'));
+      await app.settle();
+      size(tester, narrow);
+      await app.settle();
+      await app.tap(find.text('In 1 hour'));
+      await app.settle(15);
+      expect(
+        container.read(scheduledMessagesProvider).value?.map((m) => m.text),
+        ['later'],
+      );
+      expect(tester.getRect(page).width, narrow.width);
+      expect(find.text('later'), findsNothing, reason: 'not in the box too');
+      await app.close();
+    });
+  });
+
+  testWidgets('what was looked for goes with the cover, up or down', (
+    tester,
+  ) async {
+    final app = await openHome(tester, wide);
+    final cover = scope(tester).read(coverModeProvider.notifier);
+    final closeSearch = find.byKey(const ValueKey('chats-search-close'));
+    await app.tap(find.byTooltip('Search messages'));
+    await tester.enterText(find.byType(TextField), 'snow');
+    cover.raise();
+    await app.settle();
+    expect(find.text('snow'), findsNothing);
+    expect(closeSearch, findsNothing);
+
+    await app.tap(tab('More'));
+    final tools = find.byKey(const ValueKey('tools-search'));
+    await tester.enterText(tools, 'quiet');
+    await app.settle();
+    cover.drop();
+    await app.settle();
+    expect(find.text('quiet'), findsNothing);
+    await tester.enterText(tools, 'second');
+    await app.settle();
+    cover.raise();
+    await app.settle();
+    expect(find.text('second'), findsNothing);
+    await app.close();
+  });
+
+  testWidgets('a chat picked before the page is there is shown', (
+    tester,
+  ) async {
+    final shown = ValueNotifier(false);
+    addTearDown(shown.dispose);
+    size(tester, wide);
+    addTearDown(tester.view.reset);
+    final app = await ConnectedApp.open(
+      tester,
+      overrides: [
+        mapTilesProvider.overrideWithValue(null),
+        deepLinkProvider.overrideWith((ref) => const Stream.empty()),
+      ],
+      home: (app) => ValueListenableBuilder(
+        valueListenable: shown,
+        builder: (_, on, _) => on
+            ? HomeScreen(radioKey: app.radioKey, radioName: 'Base')
+            : const Scaffold(),
+      ),
+    );
+    final chats = ProviderScope.containerOf(
+      tester.element(find.byType(Scaffold)),
+    );
+    // As the app does, with the page for the other radio on its way.
+    final held = chats.listen(sideChatProvider, (_, _) {});
+    chats
+        .read(sideChatProvider.notifier)
+        .open(
+          SideChat(
+            radioKey: app.radioKey,
+            thread: 'c:1',
+            title: '#trail',
+            isChannel: true,
+          ),
+        );
+    shown.value = true;
+    await app.settle();
+    expect(page, findsOneWidget);
+    held.close();
+    await app.close();
+  });
+
+  testWidgets('marking the open chat unread closes it and lasts', (
+    tester,
+  ) async {
+    final app = await openHome(tester, wide);
+    await app.tap(row('c:1'));
+    await tester.longPress(row('c:1'));
+    await app.settle();
+    await app.tap(find.byKey(const ValueKey('chat-action-unread')));
+    await app.settle();
+    expect(page, findsNothing);
+    final unread = await app.run(
+      () => app.store.watchUnreadCounts(app.radioKey).first,
+    );
+    expect(unread['c:1'], 1);
+    await app.close();
+  });
 
   testWidgets('a notification opens its chat beside the list', (tester) async {
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;

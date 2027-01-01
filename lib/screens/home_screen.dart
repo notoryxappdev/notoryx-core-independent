@@ -62,7 +62,11 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  HomeSection _tab = HomeSection.home;
+  /// A notification can have picked a chat before this page is there.
+  late HomeSection _tab =
+      ref.read(sideChatProvider)?.radioKey == widget.radioKey
+      ? HomeSection.chats
+      : HomeSection.home;
 
   bool _shortcutsSet = false;
 

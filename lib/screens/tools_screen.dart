@@ -789,8 +789,23 @@ class ToolsList extends ConsumerStatefulWidget {
 }
 
 class _ToolsListState extends ConsumerState<ToolsList> {
-  final _search = TextEditingController();
+  var _search = TextEditingController();
   String _query = '';
+
+  /// Whether the cover was up when this was last built.
+  bool? _covered;
+
+  /// What was typed on one side of the cover doesn't show on the other.
+  void _atCover(bool up) {
+    final before = _covered;
+    _covered = up;
+    if (before == null || before == up) return;
+    final typed = _search;
+    _search = TextEditingController();
+    _query = '';
+    // The box still uses it in this frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) => typed.dispose());
+  }
 
   @override
   void dispose() {
@@ -813,6 +828,7 @@ class _ToolsListState extends ConsumerState<ToolsList> {
       final min => firmware != null && firmware >= min,
     };
     final cover = ref.watch(coverModeProvider);
+    _atCover(cover);
     final demo = ref.watch(demoModeProvider);
     final areaLimits = ref.watch(areaOfferedProvider);
     final usable = [

@@ -155,6 +155,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   bool _inArea = false;
   late final LimitedChats _limitedChats;
   late final OpenThread _openThread;
+  late final SideChats _sideChats;
   late final MeshStore _store;
 
   /// The radio the draft in the box belongs to, once it has been loaded.
@@ -216,6 +217,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _openThread = ref.read(openThreadProvider.notifier);
+    _sideChats = ref.read(sideChatProvider.notifier);
     _radioSwitches = ref.read(radioSwitchesProvider);
     _limitedChats = ref.read(limitedChatsProvider.notifier);
     _store = ref.read(storeProvider);
@@ -236,7 +238,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       // There is only one chat open at a time.
-      if (widget.onClose == null) ref.read(sideChatProvider.notifier).close();
+      if (widget.onClose == null) _sideChats.close();
       if (_inSight) _openThread.open(widget.thread);
       _opened = _inSight;
     });
@@ -310,8 +312,21 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     // Under the cover no stored draft is shown, and none is written.
     if (radioKey == null || ref.read(coverModeProvider)) return;
     final draft = await _store.draft(radioKey, widget.thread);
+    final kept = await _keptChoices(radioKey);
     if (!mounted) return;
     _draftRadio = radioKey;
+    // Before the text shows, so it can't be sent without them.
+    if (kept != null) {
+      if (kept.inArea) _setInArea(true);
+      if (kept.replyTo case final reply? when _replyTo == null) {
+        setState(() => _replyTo = reply);
+      }
+      // A page starts afresh the next time, as it always did.
+      if (widget.onClose == null) {
+        _sideChats.forgetChoices(radioKey, widget.thread);
+      }
+    }
+    _keepChoices();
     if (draft != null && _text.text.isEmpty) {
       _text.value = TextEditingValue(
         text: draft,
@@ -319,6 +334,58 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       );
     }
   }
+
+  /// What was chosen here while the chat was beside the list, as far as it
+  /// still holds: the slot can have another channel by now, and the message
+  /// can be gone.
+  Future<ChatChoices?> _keptChoices(String radioKey) async {
+    final thread = widget.thread;
+    final kept = _sideChats.choicesIn(radioKey, thread);
+    if (kept == null) return null;
+    final id = await chatIdNow(_store, radioKey, thread);
+    if (kept.id != null && kept.id != id) {
+      _sideChats.forgetChoices(radioKey, thread);
+      return null;
+    }
+    final reply = kept.replyTo;
+    final there =
+        reply != null && await _store.message(reply.message.id) != null;
+    return (inArea: kept.inArea, replyTo: there ? reply : null, id: kept.id);
+  }
+
+  /// Beside the list the chat can go at any time, without being left.
+  void _keepChoices() {
+    final radioKey = _draftRadio;
+    if (radioKey == null || widget.onClose == null) return;
+    _sideChats.keep(
+      radioKey,
+      widget.thread,
+      inArea: _inArea,
+      replyTo: _replyTo,
+    );
+  }
+
+  void _setReply(({Message message, String name})? reply) {
+    if (!mounted) return;
+    setState(() => _replyTo = reply);
+    _keepChoices();
+  }
+
+  /// The reply to [answered] went out, or is set to. The chat can be gone by
+  /// now, or be open anew.
+  void _replied(int? answered) {
+    if (mounted) return _setReply(null);
+    final radioKey = _draftRadio, thread = widget.thread;
+    if (radioKey == null || answered == null) return;
+    final kept = _sideChats.choicesIn(radioKey, thread);
+    if (kept?.replyTo?.message.id != answered) return;
+    _sideChats.keep(radioKey, thread, inArea: kept!.inArea, replyTo: null);
+  }
+
+  /// Runs [work], which ends in something this chat does. Beside the list
+  /// the chat stays until then.
+  Future<void> _hold(Future<void> work) =>
+      widget.onClose == null ? work : _sideChats.hold(work);
 
   /// Saves what's in the box shortly after typing stops.
   void _draftChanged() {
@@ -457,6 +524,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   void _setInArea(bool on) {
     setState(() => _inArea = on);
     _limitedChats.setLimited(this, on ? widget.thread : null);
+    _keepChoices();
   }
 
   /// Whether the next messages here are meant to be limited to an area.
@@ -571,7 +639,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   /// Sends what's in the box (as a reply, when one is chosen), or [quick]
   /// as it is, leaving the box alone. With no radio connected it's kept, to
   /// go out when that radio is back.
-  Future<void> _send([String? quick]) async {
+  Future<void> _send([String? quick]) => _hold(_sendNow(quick));
+
+  Future<void> _sendNow(String? quick) async {
     final written = quick?.trim() ?? _outgoing(_text.text.trim());
     final radioKey = ref.read(radioKeyProvider);
     if (written.isEmpty || radioKey == null || _sending) return;
@@ -583,11 +653,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       SnackBar(content: Text(l10n.thatMessageIsTooLongTo)),
     );
     void done() {
-      if (quick == null) _clearBox();
-      if (!mounted) return;
       if (quick == null) {
-        setState(() => _replyTo = null);
-      } else if (parseReaction(quick) != null) {
+        _clearBox();
+        _replied(replyTo);
+      }
+      if (!mounted) return;
+      if (quick != null && parseReaction(quick) != null) {
         return; // it shows on the message, which is in view
       }
       // Someone who sends wants to see it in the chat. What others write
@@ -949,7 +1020,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   }
 
   /// Takes what's in the box and sets it to go out later.
-  Future<void> _schedule() async {
+  Future<void> _schedule() => _hold(_pickTime());
+
+  Future<void> _pickTime() async {
     final text = _outgoing(_text.text.trim());
     final replyTo = _replyTo?.message.id;
     final radioKey = ref.read(radioKeyProvider);
@@ -989,7 +1062,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
           replyTo: replyTo,
         );
     _clearBox();
-    if (mounted) setState(() => _replyTo = null);
+    _replied(replyTo);
     messenger.showSnackBar(SnackBar(content: Text(l10n.scheduled)));
   }
 
@@ -1051,7 +1124,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
 
   /// Starts a reply to [message], which [sender] wrote.
   void _startReply(Message message, String sender) {
-    setState(() => _replyTo = (message: message, name: sender));
+    _setReply((message: message, name: sender));
     _box.requestFocus();
   }
 
@@ -1366,7 +1439,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       ),
     );
     if (sure != true || !mounted) return;
-    if (_replyTo?.message.id == message.id) setState(() => _replyTo = null);
+    if (_replyTo?.message.id == message.id) _setReply(null);
     // It may have started to go out while the question was open.
     await _stopTrying(message);
     final now = await _store.message(message.id);
@@ -1425,7 +1498,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   }
 
   /// Picks how far the next messages go, then turns the limit on.
-  Future<void> _limitArea() async {
+  Future<void> _limitArea() => _hold(_pickArea());
+
+  Future<void> _pickArea() async {
     final notifier = ref.read(areaMessagesProvider.notifier);
     final code = await pickCorridorSize(
       context,
@@ -1525,7 +1600,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
           thread: widget.thread,
           channel: channel,
         );
-        if (cleared && mounted) setState(() => _replyTo = null);
+        if (cleared) _setReply(null);
     }
   }
 
@@ -2090,7 +2165,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                 _ReplyBanner(
                   name: reply.name,
                   body: previewText(reply.message.body),
-                  onCancel: () => setState(() => _replyTo = null),
+                  onCancel: () => _setReply(null),
                 ),
               if (widget.isChannel && _areaShownOn(connection))
                 CorridorBanner(

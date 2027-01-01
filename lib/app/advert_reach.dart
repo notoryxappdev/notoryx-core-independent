@@ -142,6 +142,9 @@ class AdvertReach extends Notifier<AdvertReachState> {
   Timer? _end;
   Timer? _letGo;
 
+  /// Lets go of the result of the last one sent from elsewhere.
+  void Function()? _release;
+
   @override
   AdvertReachState build() {
     // What came back names repeaters, so none of it stays under the cover.
@@ -149,6 +152,7 @@ class AdvertReach extends Notifier<AdvertReachState> {
     ref.onDispose(() {
       _stopListening();
       _letGo?.cancel();
+      _release = null;
     });
     return (
       stage: AdvertReachStage.notSent,
@@ -187,6 +191,8 @@ class AdvertReach extends Notifier<AdvertReachState> {
     }
     if (!ref.mounted) return;
     _letGo?.cancel();
+    _release?.call();
+    _release = link.close;
     _letGo = Timer(advertKeepTime, link.close);
   }
 

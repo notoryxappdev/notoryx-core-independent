@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/contact_groups.dart';
 import 'package:notoryx_core/app/cover_mode.dart';
 import 'package:notoryx_core/app/node_journal.dart';
+import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/radio/radio.dart';
 import 'package:notoryx_core/screens/conversation_screen.dart';
 import 'package:notoryx_core/screens/node_details.dart';
@@ -18,6 +21,18 @@ import '../support/radio_frames.dart';
 import '../support/scripted_radio.dart';
 
 String _key(int byte) => PublicKey(List.filled(32, byte)).hex;
+
+/// Takes its time to look a contact up, so the page knows first that they
+/// are gone.
+class _SlowStore extends MeshStore {
+  _SlowStore(super.db);
+
+  @override
+  Future<Contact?> contact(String radioKey, String publicKeyHex) async {
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    return super.contact(radioKey, publicKeyHex);
+  }
+}
 
 /// A page to open the details from, as the map and the lists do.
 class _Start extends ConsumerWidget {
@@ -47,9 +62,11 @@ void main() {
     Future<void> Function(ConnectedApp app)? before,
     Locale locale = const Locale('en'),
     double textScale = 1,
+    List<Override> overrides = const [],
   }) async {
     final app = await ConnectedApp.open(
       tester,
+      overrides: overrides,
       home: (app) => _Start(app, byte),
       prepare: (radio) {
         radio.contacts.addAll([
@@ -264,6 +281,26 @@ void main() {
     await app.settle();
     expect(find.byType(NodePage), findsNothing);
     expect(app.radio.contacts, hasLength(2));
+    await app.close();
+  });
+
+  testWidgets('removing closes the page, also when it shows at once', (
+    tester,
+  ) async {
+    final app = await open(
+      tester,
+      overrides: [
+        storeProvider.overrideWith(
+          (ref) => _SlowStore(ref.watch(databaseProvider)),
+        ),
+      ],
+    );
+    await scrollTo(app, tester, find.text('Remove contact'));
+    await app.tap(find.text('Remove contact'));
+    await app.tap(find.text('Remove'));
+    await app.settle(20);
+    expect(find.byType(NodePage), findsNothing);
+    expect(find.text('open'), findsOneWidget);
     await app.close();
   });
 
