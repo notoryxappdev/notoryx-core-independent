@@ -4276,5 +4276,20 @@
   "grepCmdLogErase": "Vymaže záznam",
   "grepCmdReboot": "Reštartuje ho, takže na chvíľu zmizne",
   "grepCmdUpdate": "Čaká na nový firmvér a dovtedy nič neposúva",
-  "grepCmdErase": "Vymaže na ňom všetko, aj jeho kľúč"
+  "grepCmdErase": "Vymaže na ňom všetko, aj jeho kľúč",
+  "grepPktShown": "Zobrazené: {shown} z {total} počutých",
+  "grepPktKept": "Ponecháva sa len posledných {count}, kým sa aplikácia nezavrie.",
+  "grepPktControl": "Riadenie",
+  "grepPktFlood": "všetkým",
+  "grepPktDirect": "po trase",
+  "grepPktTime": "Čas",
+  "grepPktRadio": "Počulo ho rádio",
+  "grepPktHops": "Skoky: {count}",
+  "grepPktSignal": "Signál",
+  "grepPktHash": "Odtlačok paketu, rovnaký pri každej kópii",
+  "grepPktCopy": "Kopírovať surový paket",
+  "grepPktCopied": "Paket skopírovaný",
+  "grepPktExport": "Uložiť ako CSV",
+  "grepPktWarnTitle": "Uložiť pakety: {count}?",
+  "grepPktWarn": "V súbore sú samotné pakety. Ohlásenia obsahujú mená, kľúče a miesta ľudí. Správy sú v ňom zašifrované: kto má kľúč kanála, môže ich prečítať. Vaše vlastné kľúče v ňom nie sú."
 }

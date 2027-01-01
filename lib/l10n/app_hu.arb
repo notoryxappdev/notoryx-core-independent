@@ -4276,5 +4276,20 @@
   "grepCmdLogErase": "Törli a naplót",
   "grepCmdReboot": "Újraindítja, így egy kis időre eltűnik",
   "grepCmdUpdate": "Új firmware-re vár, és addig semmit sem továbbít",
-  "grepCmdErase": "Mindent töröl rajta, a kulcsát is"
+  "grepCmdErase": "Mindent töröl rajta, a kulcsát is",
+  "grepPktShown": "{total} hallottból {shown} látszik",
+  "grepPktKept": "Csak az utolsó {count} marad meg, az alkalmazás bezárásáig.",
+  "grepPktControl": "Vezérlés",
+  "grepPktFlood": "mindenkinek",
+  "grepPktDirect": "útvonalon",
+  "grepPktTime": "Idő",
+  "grepPktRadio": "Hallotta",
+  "grepPktHops": "Ugrások: {count}",
+  "grepPktSignal": "Jel",
+  "grepPktHash": "A csomag ujjlenyomata, minden másolatnál azonos",
+  "grepPktCopy": "Nyers csomag másolása",
+  "grepPktCopied": "Csomag kimásolva",
+  "grepPktExport": "Mentés CSV fájlba",
+  "grepPktWarnTitle": "Mented a(z) {count} csomagot?",
+  "grepPktWarn": "A fájlban maguk a csomagok vannak. A bemutatkozásokban emberek neve, kulcsa és helye szerepel. Az üzenetek titkosítva vannak benne: akinek megvan a csatorna kulcsa, el tudja olvasni őket. A saját kulcsaid nincsenek benne."
 }

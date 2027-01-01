@@ -4276,5 +4276,20 @@
   "grepCmdLogErase": "Raderar loggen",
   "grepCmdReboot": "Startar om den, så den är borta en stund",
   "grepCmdUpdate": "Väntar på ny firmware och skickar inget vidare till dess",
-  "grepCmdErase": "Raderar allt på den, även dess nyckel"
+  "grepCmdErase": "Raderar allt på den, även dess nyckel",
+  "grepPktShown": "{shown} visas av {total} hörda",
+  "grepPktKept": "Bara de senaste {count} sparas, tills appen stängs.",
+  "grepPktControl": "Styrning",
+  "grepPktFlood": "till alla",
+  "grepPktDirect": "längs en rutt",
+  "grepPktTime": "Tid",
+  "grepPktRadio": "Hördes av",
+  "grepPktHops": "Hopp: {count}",
+  "grepPktSignal": "Signal",
+  "grepPktHash": "Paketets avtryck, samma för varje kopia",
+  "grepPktCopy": "Kopiera det råa paketet",
+  "grepPktCopied": "Paketet kopierat",
+  "grepPktExport": "Spara som CSV",
+  "grepPktWarnTitle": "Spara {count} paket?",
+  "grepPktWarn": "Filen innehåller själva paketen. Annonser innehåller människors namn, nycklar och platser. Meddelanden ligger krypterade i den: den som har kanalens nyckel kan läsa dem. Dina egna nycklar finns inte med."
 }

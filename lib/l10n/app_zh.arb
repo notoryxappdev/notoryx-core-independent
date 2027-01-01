@@ -4276,5 +4276,20 @@
   "grepCmdLogErase": "清除日志",
   "grepCmdReboot": "重启它，会短暂离线",
   "grepCmdUpdate": "等待新固件，在此之前不转发任何内容",
-  "grepCmdErase": "清除其中所有内容，包括密钥"
+  "grepCmdErase": "清除其中所有内容，包括密钥",
+  "grepPktShown": "共听到 {total} 个，显示 {shown} 个",
+  "grepPktKept": "只保留最近 {count} 个，关闭应用后清空。",
+  "grepPktControl": "控制",
+  "grepPktFlood": "泛洪",
+  "grepPktDirect": "沿路由",
+  "grepPktTime": "时间",
+  "grepPktRadio": "接收电台",
+  "grepPktHops": "跳数：{count}",
+  "grepPktSignal": "信号",
+  "grepPktHash": "数据包哈希，所有副本都相同",
+  "grepPktCopy": "复制原始数据包",
+  "grepPktCopied": "已复制数据包",
+  "grepPktExport": "另存为 CSV",
+  "grepPktWarnTitle": "保存 {count} 个数据包？",
+  "grepPktWarn": "文件里是数据包本身。广播包含他人的名称、密钥和位置。消息以加密形式保存：拥有频道密钥的人可以读取。其中不含你自己的密钥。"
 }

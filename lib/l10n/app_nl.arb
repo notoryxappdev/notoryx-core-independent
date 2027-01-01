@@ -4276,5 +4276,20 @@
   "grepCmdLogErase": "Wist het logboek",
   "grepCmdReboot": "Herstart hem, dus hij is even weg",
   "grepCmdUpdate": "Wacht op nieuwe firmware en geeft tot dan niets door",
-  "grepCmdErase": "Wist alles erop, ook zijn sleutel"
+  "grepCmdErase": "Wist alles erop, ook zijn sleutel",
+  "grepPktShown": "{shown} getoond van {total} gehoord",
+  "grepPktKept": "Alleen de laatste {count} blijven bewaard, tot de app sluit.",
+  "grepPktControl": "Besturing",
+  "grepPktFlood": "naar iedereen",
+  "grepPktDirect": "via een route",
+  "grepPktTime": "Tijd",
+  "grepPktRadio": "Gehoord door",
+  "grepPktHops": "Sprongen: {count}",
+  "grepPktSignal": "Signaal",
+  "grepPktHash": "Kenmerk van het pakket, voor elke kopie gelijk",
+  "grepPktCopy": "Ruw pakket kopiëren",
+  "grepPktCopied": "Pakket gekopieerd",
+  "grepPktExport": "Opslaan als CSV",
+  "grepPktWarnTitle": "{count} pakketten opslaan?",
+  "grepPktWarn": "In het bestand staan de pakketten zelf. Aankondigingen bevatten namen, sleutels en plaatsen van mensen. Berichten staan er versleuteld in: wie de sleutel van het kanaal heeft, kan ze lezen. Je eigen sleutels staan er niet in."
 }

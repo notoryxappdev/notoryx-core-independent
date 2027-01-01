@@ -4276,5 +4276,20 @@
   "grepCmdLogErase": "記録を消します",
   "grepCmdReboot": "再起動します。しばらく使えなくなります",
   "grepCmdUpdate": "新しいファームウェアを待ち、それまで何も中継しません",
-  "grepCmdErase": "鍵も含めてすべて消去します"
+  "grepCmdErase": "鍵も含めてすべて消去します",
+  "grepPktShown": "受信{total}件中{shown}件を表示",
+  "grepPktKept": "残るのは最新の{count}件だけで、アプリを閉じると消えます。",
+  "grepPktControl": "制御",
+  "grepPktFlood": "全体へ",
+  "grepPktDirect": "経路指定",
+  "grepPktTime": "時刻",
+  "grepPktRadio": "受信した無線機",
+  "grepPktHops": "ホップ数：{count}",
+  "grepPktSignal": "信号",
+  "grepPktHash": "パケットのハッシュ（どのコピーでも同じ）",
+  "grepPktCopy": "生パケットをコピー",
+  "grepPktCopied": "パケットをコピーしました",
+  "grepPktExport": "CSVで保存",
+  "grepPktWarnTitle": "{count}個のパケットを保存しますか？",
+  "grepPktWarn": "ファイルにはパケットそのものが入ります。アドバートには人の名前、鍵、場所が含まれます。メッセージは暗号化されたまま入るため、チャンネルの鍵を持つ人は読めます。あなた自身の鍵は含まれません。"
 }

@@ -4276,5 +4276,20 @@
   "grepCmdLogErase": "기록을 지웁니다",
   "grepCmdReboot": "다시 시작합니다. 잠시 동안 사라집니다",
   "grepCmdUpdate": "새 펌웨어를 기다리며 그때까지 아무것도 전달하지 않습니다",
-  "grepCmdErase": "키를 포함해 모든 것을 지웁니다"
+  "grepCmdErase": "키를 포함해 모든 것을 지웁니다",
+  "grepPktShown": "들은 {total}개 중 {shown}개 표시",
+  "grepPktKept": "마지막 {count}개만, 앱을 닫을 때까지 보관합니다.",
+  "grepPktControl": "제어",
+  "grepPktFlood": "모두에게",
+  "grepPktDirect": "경로를 따라",
+  "grepPktTime": "시각",
+  "grepPktRadio": "들은 무전기",
+  "grepPktHops": "홉: {count}",
+  "grepPktSignal": "신호",
+  "grepPktHash": "패킷 해시, 모든 사본에서 같음",
+  "grepPktCopy": "원시 패킷 복사",
+  "grepPktCopied": "패킷을 복사했습니다",
+  "grepPktExport": "CSV로 저장",
+  "grepPktWarnTitle": "패킷 {count}개를 저장할까요?",
+  "grepPktWarn": "파일에는 패킷 자체가 들어갑니다. 알림에는 사람들의 이름, 키, 위치가 들어 있습니다. 메시지는 암호화된 채로 들어가며, 채널 키를 가진 사람은 읽을 수 있습니다. 내 키는 들어가지 않습니다."
 }

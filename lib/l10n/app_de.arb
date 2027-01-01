@@ -4276,5 +4276,20 @@
   "grepCmdLogErase": "Löscht das Protokoll",
   "grepCmdReboot": "Startet ihn neu, kurz ist er weg",
   "grepCmdUpdate": "Wartet auf neue Firmware und gibt bis dahin nichts weiter",
-  "grepCmdErase": "Löscht alles darauf, auch seinen Schlüssel"
+  "grepCmdErase": "Löscht alles darauf, auch seinen Schlüssel",
+  "grepPktShown": "{shown} von {total} gehörten gezeigt",
+  "grepPktKept": "Nur die letzten {count} werden behalten, bis die App geschlossen wird.",
+  "grepPktControl": "Steuerung",
+  "grepPktFlood": "an alle",
+  "grepPktDirect": "auf einer Route",
+  "grepPktTime": "Zeit",
+  "grepPktRadio": "Gehört von",
+  "grepPktHops": "Sprünge: {count}",
+  "grepPktSignal": "Signal",
+  "grepPktHash": "Kennung des Pakets, bei jeder Kopie gleich",
+  "grepPktCopy": "Rohes Paket kopieren",
+  "grepPktCopied": "Paket kopiert",
+  "grepPktExport": "Als CSV speichern",
+  "grepPktWarnTitle": "{count} Pakete speichern?",
+  "grepPktWarn": "In der Datei stehen die Pakete selbst. Ankündigungen enthalten Namen, Schlüssel und Orte von Leuten. Nachrichten sind verschlüsselt enthalten: Wer den Schlüssel des Kanals hat, kann sie lesen. Deine eigenen Schlüssel sind nicht dabei."
 }

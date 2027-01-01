@@ -4276,5 +4276,20 @@
   "grepCmdLogErase": "Efface le journal",
   "grepCmdReboot": "Le redémarre, il disparaît un instant",
   "grepCmdUpdate": "Attend un nouveau firmware et ne relaie rien d’ici là",
-  "grepCmdErase": "Efface tout ce qu’il contient, sa clé aussi"
+  "grepCmdErase": "Efface tout ce qu’il contient, sa clé aussi",
+  "grepPktShown": "{shown} affichés sur {total} entendus",
+  "grepPktKept": "Seuls les {count} derniers sont gardés, jusqu’à la fermeture de l’app.",
+  "grepPktControl": "Contrôle",
+  "grepPktFlood": "à tous",
+  "grepPktDirect": "par un itinéraire",
+  "grepPktTime": "Heure",
+  "grepPktRadio": "Entendu par",
+  "grepPktHops": "Sauts : {count}",
+  "grepPktSignal": "Signal",
+  "grepPktHash": "Empreinte du paquet, la même pour chaque copie",
+  "grepPktCopy": "Copier le paquet brut",
+  "grepPktCopied": "Paquet copié",
+  "grepPktExport": "Enregistrer en CSV",
+  "grepPktWarnTitle": "Enregistrer {count} paquets ?",
+  "grepPktWarn": "Le fichier contient les paquets eux-mêmes. Les annonces portent les noms, clés et lieux des gens. Les messages y sont chiffrés : qui a la clé du canal peut les lire. Vos propres clés n’y sont pas."
 }

@@ -4276,5 +4276,20 @@
   "grepCmdLogErase": "Cancella il registro",
   "grepCmdReboot": "Lo riavvia, quindi sparisce per un momento",
   "grepCmdUpdate": "Attende un nuovo firmware e fino ad allora non inoltra nulla",
-  "grepCmdErase": "Cancella tutto ciò che contiene, anche la sua chiave"
+  "grepCmdErase": "Cancella tutto ciò che contiene, anche la sua chiave",
+  "grepPktShown": "{shown} mostrati su {total} sentiti",
+  "grepPktKept": "Si tengono solo gli ultimi {count}, fino alla chiusura dell’app.",
+  "grepPktControl": "Controllo",
+  "grepPktFlood": "a tutti",
+  "grepPktDirect": "lungo un percorso",
+  "grepPktTime": "Ora",
+  "grepPktRadio": "Sentito da",
+  "grepPktHops": "Salti: {count}",
+  "grepPktSignal": "Segnale",
+  "grepPktHash": "Impronta del pacchetto, uguale per ogni copia",
+  "grepPktCopy": "Copia il pacchetto grezzo",
+  "grepPktCopied": "Pacchetto copiato",
+  "grepPktExport": "Salva come CSV",
+  "grepPktWarnTitle": "Salvare {count} pacchetti?",
+  "grepPktWarn": "Il file contiene i pacchetti stessi. Gli annunci contengono nomi, chiavi e luoghi delle persone. I messaggi ci sono in forma cifrata: chi ha la chiave del canale può leggerli. Le tue chiavi non ci sono."
 }

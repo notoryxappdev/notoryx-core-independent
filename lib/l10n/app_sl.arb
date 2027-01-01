@@ -4276,5 +4276,20 @@
   "grepCmdLogErase": "Izbriše dnevnik",
   "grepCmdReboot": "Znova ga zažene, zato za trenutek izgine",
   "grepCmdUpdate": "Čaka na novo programsko opremo in do takrat ne posreduje ničesar",
-  "grepCmdErase": "Izbriše vse na njem, tudi ključ"
+  "grepCmdErase": "Izbriše vse na njem, tudi ključ",
+  "grepPktShown": "Prikazani: {shown} od {total} slišanih",
+  "grepPktKept": "Ohrani se samo zadnjih {count}, dokler se aplikacija ne zapre.",
+  "grepPktControl": "Nadzor",
+  "grepPktFlood": "vsem",
+  "grepPktDirect": "po poti",
+  "grepPktTime": "Čas",
+  "grepPktRadio": "Slišal ga je",
+  "grepPktHops": "Skoki: {count}",
+  "grepPktSignal": "Signal",
+  "grepPktHash": "Odtis paketa, enak pri vsaki kopiji",
+  "grepPktCopy": "Kopiraj surov paket",
+  "grepPktCopied": "Paket kopiran",
+  "grepPktExport": "Shrani kot CSV",
+  "grepPktWarnTitle": "Shranim pakete: {count}?",
+  "grepPktWarn": "V datoteki so sami paketi. Oglasi vsebujejo imena, ključe in kraje ljudi. Sporočila so v njej šifrirana: kdor ima ključ kanala, jih lahko prebere. Vaših ključev ni v njej."
 }

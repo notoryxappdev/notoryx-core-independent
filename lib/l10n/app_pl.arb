@@ -4276,5 +4276,20 @@
   "grepCmdLogErase": "Usuwa dziennik",
   "grepCmdReboot": "Uruchamia go ponownie, więc na chwilę zniknie",
   "grepCmdUpdate": "Czeka na nowe oprogramowanie i do tego czasu nic nie przekazuje",
-  "grepCmdErase": "Kasuje na nim wszystko, także klucz"
+  "grepCmdErase": "Kasuje na nim wszystko, także klucz",
+  "grepPktShown": "Widoczne: {shown} z {total} usłyszanych",
+  "grepPktKept": "Zostaje tylko ostatnich {count}, do zamknięcia aplikacji.",
+  "grepPktControl": "Sterowanie",
+  "grepPktFlood": "do wszystkich",
+  "grepPktDirect": "trasą",
+  "grepPktTime": "Czas",
+  "grepPktRadio": "Usłyszany przez",
+  "grepPktHops": "Skoki: {count}",
+  "grepPktSignal": "Sygnał",
+  "grepPktHash": "Skrót pakietu, taki sam dla każdej kopii",
+  "grepPktCopy": "Kopiuj surowy pakiet",
+  "grepPktCopied": "Skopiowano pakiet",
+  "grepPktExport": "Zapisz jako CSV",
+  "grepPktWarnTitle": "Zapisać pakiety: {count}?",
+  "grepPktWarn": "W pliku są same pakiety. Ogłoszenia zawierają nazwy, klucze i miejsca ludzi. Wiadomości są w nim zaszyfrowane: kto ma klucz kanału, może je przeczytać. Twoich własnych kluczy tam nie ma."
 }

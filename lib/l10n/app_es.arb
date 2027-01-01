@@ -4276,5 +4276,20 @@
   "grepCmdLogErase": "Borra el registro",
   "grepCmdReboot": "Lo reinicia, así que desaparece un momento",
   "grepCmdUpdate": "Espera un firmware nuevo y hasta entonces no reenvía nada",
-  "grepCmdErase": "Borra todo lo que tiene, también su clave"
+  "grepCmdErase": "Borra todo lo que tiene, también su clave",
+  "grepPktShown": "{shown} mostrados de {total} oídos",
+  "grepPktKept": "Solo se guardan los últimos {count}, hasta que se cierra la app.",
+  "grepPktControl": "Control",
+  "grepPktFlood": "a todos",
+  "grepPktDirect": "por una ruta",
+  "grepPktTime": "Hora",
+  "grepPktRadio": "Oído por",
+  "grepPktHops": "Saltos: {count}",
+  "grepPktSignal": "Señal",
+  "grepPktHash": "Huella del paquete, igual en cada copia",
+  "grepPktCopy": "Copiar el paquete en bruto",
+  "grepPktCopied": "Paquete copiado",
+  "grepPktExport": "Guardar como CSV",
+  "grepPktWarnTitle": "¿Guardar {count} paquetes?",
+  "grepPktWarn": "El archivo contiene los propios paquetes. Los anuncios llevan nombres, claves y lugares de otras personas. Los mensajes van cifrados: quien tenga la clave del canal puede leerlos. Tus claves no están incluidas."
 }
