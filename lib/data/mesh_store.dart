@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 
 import '../app/text_folding.dart';
+import '../app/secret_commands.dart';
 import '../radio/protocol/colour_photo.dart';
 import '../radio/protocol/mesh_photo.dart';
 import '../radio/protocol/photo_sets.dart';
@@ -446,7 +447,10 @@ SELECT k FROM asked WHERE short IN (
           radioKey,
           kind: MessageKind.direct,
           thread: Threads.direct(contact?.publicKey ?? prefix),
-          body: smazUnwrap(frame.text) ?? frame.text,
+          // A repeater spells out a new password when it takes it.
+          body: frame.type == TextType.cliData
+              ? withoutSecret(frame.text)
+              : smazUnwrap(frame.text) ?? frame.text,
           sentAt: frame.timestamp,
           pathLength: frame.pathLength,
           snr: frame.snr,

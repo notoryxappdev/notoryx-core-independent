@@ -8,6 +8,7 @@ import 'package:crypto/crypto.dart';
 import '../app/calls_for_help.dart';
 import '../app/channel_conflicts.dart';
 import '../app/node_region.dart';
+import '../app/secret_commands.dart';
 import '../app/node_routes.dart';
 import '../app/open_check_ins.dart';
 import '../app/region_tag.dart';
@@ -1590,7 +1591,8 @@ class MeshSync {
     final id = await _store.saveOutgoing(
       key,
       thread: Threads.direct(server.hex),
-      body: command,
+      // A password or key goes out, but is not kept.
+      body: withoutSecret(command),
       sentAt: sentAt,
       textType: TextType.cliData.value,
     );
