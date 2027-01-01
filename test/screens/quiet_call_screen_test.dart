@@ -20,6 +20,8 @@ import 'package:notoryx_core/app/position.dart';
 import 'package:notoryx_core/app/quiet_call.dart';
 import 'package:notoryx_core/app/radio_connector.dart';
 import 'package:notoryx_core/app/safety.dart';
+import 'package:notoryx_core/app/safety_chats.dart';
+import 'package:notoryx_core/app/stay_awake.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/l10n/l10n.dart';
 import 'package:notoryx_core/main.dart';
@@ -57,6 +59,27 @@ class _Connector implements RadioConnector {
 
   @override
   Future<RadioLink> open(RadioTarget target) async => link;
+}
+
+/// A phone that may be late with its alarms, until [late] is off.
+class _LateAlarms implements StayAwake {
+  bool late = true;
+  int asked = 0;
+
+  @override
+  Future<bool?> onTime() async => !late;
+
+  @override
+  Future<void> askOnTime() async => asked++;
+
+  @override
+  void hold(Duration limit) {}
+
+  @override
+  void wakeAt(DateTime? at) {}
+
+  @override
+  void onDue(void Function()? due) {}
 }
 
 const _real = '2580';
@@ -363,6 +386,8 @@ void main() {
       String second = _second,
       bool people = true,
       bool demo = false,
+      StayAwake? awake,
+      NamedChannel? main,
       Locale locale = const Locale('en'),
       double textScale = 1,
       Size size = const Size(800, 9000),
@@ -380,6 +405,16 @@ void main() {
           await app.store.saveSetting(appLockSetting, _pinLock);
           if (people) {
             await app.store.saveSetting(safetyTargetSetting, 'c:1');
+            if (main != null) {
+              await app.store.saveSetting(
+                safetyTargetChannelSetting,
+                jsonEncode({
+                  'thread': 'c:1',
+                  'key': main.key,
+                  'name': main.name,
+                }),
+              );
+            }
             await app.store.saveSetting(
               tripContactsSetting,
               jsonEncode(['01' * 32]),
@@ -389,6 +424,7 @@ void main() {
         overrides: [
           ...pinTestOverrides(vault),
           messageNotifierProvider.overrideWithValue(FakeNotifier()),
+          if (awake != null) stayAwakeProvider.overrideWithValue(awake),
           if (demo) demoModeProvider.overrideWithValue(true),
         ],
       );
@@ -494,6 +530,7 @@ void main() {
         QuietSending sending, {
         QuietPhase phase = QuietPhase.waiting,
         List<String>? left,
+        List<String> givenUp = const [],
       }) async {
         quiet.state = QuietState(
           loaded: true,
@@ -504,9 +541,10 @@ void main() {
             openedAt: DateTime(2026, 12, 30, 9),
             phase: phase,
             left: left,
+            givenUp: givenUp,
             people: const [
-              (name: '#trail', thread: 'c:1', secret: null),
-              (name: 'Sam', thread: 'd:01', secret: null),
+              (name: '#trail', chat: 'c:1'),
+              (name: 'Sam', chat: 'd:01'),
             ],
           ),
         );
@@ -529,7 +567,122 @@ void main() {
       expect(canStop(), isTrue);
       await show(QuietSending.no, phase: QuietPhase.sent, left: []);
       expect(find.textContaining('Not sent yet to'), findsNothing);
+      await show(
+        QuietSending.no,
+        phase: QuietPhase.sent,
+        left: ['d:01'],
+        givenUp: ['d:01'],
+      );
+      expect(find.textContaining('Not sent yet to'), findsNothing);
+      expect(find.textContaining('Not sent to: Sam.'), findsOneWidget);
       await app.close();
+    });
+
+    testWidgets('a list changed under the cover is asked about, also without '
+        'a call', (tester) async {
+      final app = await open(
+        tester,
+        home: const Column(children: [QuietReportBanner(), QuietReportCard()]),
+      );
+      final c = containerOf(tester);
+      await app.run(() async => c.read(quietCallProvider.notifier).opened());
+      expect(k('hpin-list'), findsNothing);
+      expect(k('hpin-banner'), findsNothing);
+      c.read(coverModeProvider.notifier).raise();
+      await app.run(() => c.read(safetyProvider.notifier).setTarget('c:0'));
+      await app.settle();
+      // Not while it hides.
+      expect(k('hpin-list'), findsNothing);
+      expect(k('hpin-banner'), findsNothing);
+      c.read(coverModeProvider.notifier).drop();
+      await app.run(() async => c.read(quietCallProvider.notifier).opened());
+      expect(k('hpin-list'), findsOneWidget);
+      expect(k('hpin-banner'), findsOneWidget);
+      expect(find.textContaining('Public, Alice'), findsOneWidget);
+      expect(c.read(safetyProvider).value!.target, 'c:1');
+      await app.tap(k('hpin-list-use'));
+      expect(k('hpin-list'), findsNothing);
+      expect(c.read(safetyProvider).value!.target, 'c:0');
+      await app.close();
+    });
+
+    testWidgets('both pages say when Android may be late, with the way to '
+        'allow it', (tester) async {
+      for (final page in const [
+        QuietCallScreen(),
+        QuietCallStartScreen(use: SecondPinUse.sos),
+      ]) {
+        final awake = _LateAlarms();
+        final app = await open(tester, home: page, awake: awake);
+        if (page is QuietCallScreen) {
+          // Nothing to be late with before it is on.
+          expect(k('hpin-on-time'), findsNothing);
+          await app.run(
+            () =>
+                containerOf(tester)
+                    .read(quietCallProvider.notifier)
+                    .setChoice(SecondPinUse.sos),
+          );
+        }
+        expect(find.textContaining('nine minutes apart'), findsOneWidget);
+        await app.tap(k('hpin-on-time'));
+        expect(awake.asked, 1);
+        awake.late = false;
+        for (final state in const [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused,
+          AppLifecycleState.hidden,
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ]) {
+          tester.binding.handleAppLifecycleStateChanged(state);
+        }
+        await app.settle();
+        expect(k('hpin-on-time'), findsNothing);
+        await app.close();
+      }
+    });
+
+    testWidgets('the pages name the channel that gets it, wherever it is now', (
+      tester,
+    ) async {
+      for (final page in const [
+        SafetyScreen(),
+        QuietCallStartScreen(use: SecondPinUse.sos),
+      ]) {
+        // Kept for slot 1, which has #trail. Public is the one it was.
+        final app = await open(
+          tester,
+          home: page,
+          main: (key: '8b' * 16, name: 'Public'),
+        );
+        expect(find.text('Public'), findsWidgets);
+        expect(find.text('#trail'), findsNothing);
+        expect(k('hpin-main-gone'), findsNothing);
+        await app.close();
+      }
+    });
+
+    testWidgets('the pages say when it isn’t on the radio any more', (
+      tester,
+    ) async {
+      for (final page in const [
+        SafetyScreen(),
+        QuietCallStartScreen(use: SecondPinUse.sos),
+      ]) {
+        final app = await open(
+          tester,
+          home: page,
+          main: (key: '33' * 16, name: '#old'),
+        );
+        expect(
+          find.textContaining('#old isn’t on this radio any more'),
+          findsOneWidget,
+        );
+        expect(find.text('#trail'), findsNothing);
+        await app.close();
+      }
     });
 
     testWidgets('practice says until when, and can be ended', (tester) async {

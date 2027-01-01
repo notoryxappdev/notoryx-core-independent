@@ -16,6 +16,8 @@ import '../app/connection.dart';
 import '../app/cover_mode.dart';
 import '../app/quiet_call.dart';
 import '../app/safety.dart';
+import '../app/safety_chats.dart';
+import '../app/safety_people.dart';
 import '../app/safety_radios.dart';
 import '../data/data.dart';
 import '../radio/radio.dart';
@@ -174,12 +176,26 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
       for (final c in channels) Threads.channel(c.slot): c.name,
       for (final c in contacts) Threads.direct(c.publicKey): c.name,
     };
-    final target = targets.containsKey(safety.target) ? safety.target : null;
-    String nameOf(String thread) =>
-        targets[thread] ?? context.l10n.unknownThread(thread.substring(2, 8));
-    final recipients = safety.recipients
-        .where((t) => t != safety.target || target != null)
-        .toList();
+    final people = ref.watch(safetyPeopleProvider);
+    final main = people.where((p) => p.isMain).firstOrNull;
+    final target =
+        main != null && !main.gone && targets.containsKey(main.thread)
+        ? main.thread
+        : null;
+    String nameOf(String chat) =>
+        (chat.startsWith('c:')
+            ? channelOf(channels, chat)?.name ??
+                  (chat == main?.chat ? main?.name : null)
+            : targets[chat]) ??
+        context.l10n.unknownThread(
+          chat.startsWith('c:')
+              ? threadOf(chat).substring(2)
+              : chat.substring(2, 8),
+        );
+    final recipients = [
+      for (final p in people)
+        if (!p.isMain || target != null) p.chat,
+    ];
     final trip = safety.tripContacts;
     final who = _who(
       context.l10n,
@@ -228,6 +244,15 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
               ],
               onChanged: notifier.setTarget,
             ),
+            if (main != null && main.gone)
+              Padding(
+                key: const ValueKey('hpin-main-gone'),
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  context.l10n.hpinMainGone(main.name ?? context.l10n.theChat),
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              ),
             const SizedBox(height: 16),
             Text(context.l10n.tripContacts, style: theme.textTheme.titleSmall),
             Text(

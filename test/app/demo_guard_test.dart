@@ -341,6 +341,10 @@ const _known = <String, (int, _How)>{
     4,
     _Replaced('phonePositionProvider'),
   ),
+  'app/position.dart#knownPhonePositionProvider': (
+    2,
+    _Replaced('knownPhonePositionProvider'),
+  ),
   'app/position.dart#allowedPhonePositionProvider': (
     3,
     _Replaced('allowedPhonePositionProvider'),

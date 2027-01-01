@@ -4599,7 +4599,7 @@
   "hpinRead5": "Er is een verbonden radio nodig. Zonder radio wacht het en gaat het uit als de radio terug is, zolang de app draait.",
   "hpinRead6": "Alleen de pincode van de app toont wat er is verstuurd en laat je zeggen dat je veilig bent. Tot dan beëindigt de knop daarvoor niets.",
   "hpinRead7": "Een vals alarm is mogelijk. Vertel de mensen die het krijgen wat het betekent, en oefen het eerst.",
-  "hpinRead8": "Wie de telefoon vasthoudt kan nog steeds de radio uitzetten. Op de pagina Veiligheid wijzigen wie je SOS krijgt stopt een begonnen oproep niet, maar telt wel voor de volgende.",
+  "hpinRead8": "Wie de telefoon vasthoudt kan nog steeds de radio uitzetten. Wijzigt die persoon wie je SOS krijgt, dan volgt een begonnen oproep dat niet. Na de pincode van de app telt de wijziging pas als je haar bevestigt.",
   "hpinNeverTried": "Dit is nooit in een echte noodsituatie geprobeerd. Vertrouw er niet alleen op.",
   "hpinStart": "Ik begrijp het, zet het aan",
   "hpinTooCloseTitle": "De twee pincodes lijken te veel op elkaar",
@@ -4748,7 +4748,7 @@
   "newsSending": "Berichten gaan op volgorde weg, en door een gemist antwoord raak je niets meer kwijt",
   "newsFixes": "Terug houdt je radio verbonden, en één melding per chat",
   "hpinSendingNow": "Het wordt nu verzonden.",
-  "hpinStillTrying": "Nog niet verzonden aan: {names}. De app blijft het proberen tot je deze melding sluit.",
+  "hpinStillTrying": "Nog niet verzonden aan: {names}. De app blijft het een dag proberen, of tot je deze melding sluit.",
   "msndWaitsChannel": "Wacht tot de radio zegt welk kanaal dit is",
   "msndWaitsChannelDetail": "Sinds de verbinding heeft de radio niet gezegd welk kanaal op deze plek staat. Als dit nu wordt verstuurd, kan het bij andere mensen terechtkomen. Het gaat vanzelf weg zodra de radio heeft geantwoord.",
   "pdevPinReturns": "Als je een pincode voor de app had ingesteld, vergrendelt die de app weer zodra hij kan worden gelezen.",
@@ -4759,5 +4759,14 @@
   "pdevResetWhat": "Dit verwijdert voorgoed wat de app in de beveiligde opslag bewaart: bewaarde wachtwoorden en sleutels, codewoorden en pincodes. Ook de sleutel van de apart gezette chats gaat verloren, dus niemand kan dat bestand nog openen. De chats die je nu ziet blijven.",
   "pdevResetYes": "Verwijderen en resetten",
   "pdevResetNotNeeded": "De beveiligde opslag werkt weer, dus er is niets verwijderd.",
-  "pdevResetFailed": "De beveiligde opslag werkt nog steeds niet. Start het apparaat opnieuw op en probeer het nog eens."
+  "pdevResetFailed": "De beveiligde opslag werkt nog steeds niet. Start het apparaat opnieuw op en probeer het nog eens.",
+  "hpinNotReached": "Niet verzonden aan: {names}. De app probeert het niet meer.",
+  "hpinListTitle": "Wie je SOS krijgt is gewijzigd",
+  "hpinListChanged": "Terwijl de dwangpincode in gebruik was, is gewijzigd wie je SOS krijgt: {names}. Dat telt pas als je het bevestigt. Tot die tijd geldt je eigen lijst.",
+  "hpinListUse": "Gewijzigde lijst gebruiken",
+  "hpinListKeep": "Mijn lijst houden",
+  "hpinLookNow": "Je positie wordt direct na de dwangpincode gezocht, omdat een telefoon die met het scherm uit vaak niet geeft. De telefoon kan even zijn locatieteken tonen, tenzij hij de positie al wist. Vindt hij later geen nieuwere, dan wordt deze verstuurd met hoe oud ze is.",
+  "hpinOnTime": "Met het scherm uit kan Android de volgende rondes negen minuten of meer uit elkaar versturen. Sta wekkers en herinneringen toe voor deze app om ze op tijd te houden.",
+  "hpinOnTimeAllow": "Wekkers en herinneringen toestaan",
+  "hpinMainGone": "{name} staat niet meer op deze radio, dus je SOS en je meldingen komen daar niet aan. Kies een andere hoofdchat."
 }

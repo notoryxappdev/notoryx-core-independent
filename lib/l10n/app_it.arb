@@ -4599,7 +4599,7 @@
   "hpinRead5": "Serve una radio connessa. Senza, aspetta e parte quando la radio torna, finché l’app è in funzione.",
   "hpinRead6": "Solo il PIN dell’app mostra cosa è stato inviato e ti lascia dire che sei al sicuro. Fino ad allora il pulsante per farlo non termina nulla.",
   "hpinRead7": "È possibile un falso allarme. Spiega a chi lo riceve cosa significa, e prima fai pratica.",
-  "hpinRead8": "Chi ha in mano il telefono può comunque spegnere la radio. Cambiare chi riceve il tuo SOS nella pagina Sicurezza non ferma una chiamata già iniziata, ma vale per la prossima.",
+  "hpinRead8": "Chi ha in mano il telefono può comunque spegnere la radio. Se cambia chi riceve il tuo SOS, una chiamata già iniziata non ne tiene conto. Dopo il PIN dell’app la modifica vale solo quando la confermi.",
   "hpinNeverTried": "Non è mai stato provato in una vera emergenza. Non affidarti solo a questo.",
   "hpinStart": "Ho capito, attivalo",
   "hpinTooCloseTitle": "I due PIN sono troppo simili",
@@ -4748,7 +4748,7 @@
   "newsSending": "I messaggi partono in ordine e una risposta mancata non fa più perdere nulla",
   "newsFixes": "Indietro tiene collegata la radio, e una sola notifica per chat",
   "hpinSendingNow": "È in corso l’invio.",
-  "hpinStillTrying": "Non ancora inviato a: {names}. L’app continua a provare finché non chiudi questa nota.",
+  "hpinStillTrying": "Non ancora inviato a: {names}. L’app continua a provare per un giorno, o finché non chiudi questa nota.",
   "msndWaitsChannel": "In attesa che la radio dica che canale è",
   "msndWaitsChannelDetail": "Da quando è collegata, la radio non ha detto quale canale c’è in questo posto. Inviato ora, potrebbe arrivare ad altre persone. Parte da solo appena la radio ha risposto.",
   "pdevPinReturns": "Se avevi impostato un PIN dell’app, la bloccherà di nuovo appena potrà essere letto.",
@@ -4759,5 +4759,14 @@
   "pdevResetWhat": "Questo elimina per sempre ciò che l’app tiene nell’archivio sicuro: password e chiavi salvate, parole in codice e PIN. Si perde anche la chiave delle chat messe da parte, quindi nessuno potrà più aprire quel file. Le chat che vedi ora restano.",
   "pdevResetYes": "Elimina e reimposta",
   "pdevResetNotNeeded": "L’archivio sicuro funziona di nuovo, quindi non è stato eliminato nulla.",
-  "pdevResetFailed": "L’archivio sicuro non funziona ancora. Riavvia il dispositivo e riprova."
+  "pdevResetFailed": "L’archivio sicuro non funziona ancora. Riavvia il dispositivo e riprova.",
+  "hpinNotReached": "Non inviato a: {names}. L’app ha smesso di provare.",
+  "hpinListTitle": "È cambiato chi riceve il tuo SOS",
+  "hpinListChanged": "Mentre era in uso il PIN di coercizione, chi riceve il tuo SOS è stato cambiato in: {names}. Non vale finché non lo confermi. Fino ad allora si usa la tua lista.",
+  "hpinListUse": "Usa la lista cambiata",
+  "hpinListKeep": "Tieni la mia lista",
+  "hpinLookNow": "La tua posizione viene cercata subito dopo il PIN di coercizione, perché a schermo spento un telefono spesso non la dà. Il telefono può mostrare per un momento il segno della posizione, a meno che non la conoscesse già. Se poi non ne trova una più recente, viene inviata questa con la sua età.",
+  "hpinOnTime": "A schermo spento Android può inviare i giri successivi ogni nove minuti o più. Consenti sveglie e promemoria per questa app perché partano in orario.",
+  "hpinOnTimeAllow": "Consenti sveglie e promemoria",
+  "hpinMainGone": "{name} non è più su questa radio, quindi il tuo SOS e i tuoi check-in non arrivano lì. Scegli un’altra chat principale."
 }

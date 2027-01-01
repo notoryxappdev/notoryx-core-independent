@@ -4599,7 +4599,7 @@
   "hpinRead5": "Potrebuje povezan radio. Brez njega čaka in gre ven, ko se radio vrne, dokler aplikacija teče.",
   "hpinRead6": "Samo PIN aplikacije pokaže, kaj je bilo poslano, in vam dovoli povedati, da ste na varnem. Do takrat gumb za to ne konča ničesar.",
   "hpinRead7": "Mogoč je lažni alarm. Ljudem, ki ga dobijo, povejte, kaj pomeni, in najprej vadite.",
-  "hpinRead8": "Kdor drži telefon, lahko še vedno izklopi radio. Sprememba prejemnikov vašega SOS na strani Varnost ne ustavi že začetega klica, velja pa za naslednjega.",
+  "hpinRead8": "Kdor drži telefon, lahko še vedno izklopi radio. Če spremeni, kdo dobi vaš SOS, že začeti klic tega ne upošteva. Po PIN aplikacije sprememba velja šele, ko jo potrdite.",
   "hpinNeverTried": "To ni bilo nikoli preizkušeno v pravi sili. Ne zanašajte se samo na to.",
   "hpinStart": "Razumem, vklopi",
   "hpinTooCloseTitle": "Oba PIN sta si preveč podobna",
@@ -4748,7 +4748,7 @@
   "newsSending": "Sporočila gredo po vrsti in zaradi zgrešenega odgovora ne izgubite ničesar več",
   "newsFixes": "Nazaj ohrani povezavo z radiem, za vsak klepet pa je eno obvestilo",
   "hpinSendingNow": "Pravkar se pošilja.",
-  "hpinStillTrying": "Še ni poslano: {names}. Aplikacija poskuša naprej, dokler ne zaprete tega obvestila.",
+  "hpinStillTrying": "Še ni poslano: {names}. Aplikacija poskuša en dan oziroma dokler ne zaprete tega obvestila.",
   "msndWaitsChannel": "Čaka, da radio pove, kateri kanal je to",
   "msndWaitsChannelDetail": "Odkar je povezan, radio ni povedal, kateri kanal je na tem mestu. Če bi šlo zdaj, bi lahko prišlo do drugih ljudi. Pošlje se samo, ko radio odgovori.",
   "pdevPinReturns": "Če ste nastavili kodo PIN aplikacije, jo bo znova zaklenila, takoj ko jo bo mogoče prebrati.",
@@ -4759,5 +4759,14 @@
   "pdevResetWhat": "To za vedno izbriše, kar aplikacija hrani v varni shrambi: shranjena gesla in ključe, kodne besede in kode PIN. Izgubi se tudi ključ umaknjenih klepetov, zato te datoteke nihče več ne bo mogel odpreti. Klepeti, ki jih vidite zdaj, ostanejo.",
   "pdevResetYes": "Izbriši in ponastavi",
   "pdevResetNotNeeded": "Varna shramba spet deluje, zato ni bilo nič izbrisano.",
-  "pdevResetFailed": "Varna shramba še vedno ne deluje. Znova zaženite napravo in poskusite še enkrat."
+  "pdevResetFailed": "Varna shramba še vedno ne deluje. Znova zaženite napravo in poskusite še enkrat.",
+  "hpinNotReached": "Ni poslano: {names}. Aplikacija ne poskuša več.",
+  "hpinListTitle": "Spremenjeno je, kdo dobi vaš SOS",
+  "hpinListChanged": "Med uporabo PIN pod prisilo so bili prejemniki vašega SOS spremenjeni v: {names}. To ne velja, dokler ne potrdite. Do takrat velja vaš seznam.",
+  "hpinListUse": "Uporabi spremenjeni seznam",
+  "hpinListKeep": "Obdrži moj seznam",
+  "hpinLookNow": "Vaš položaj se išče takoj po PIN pod prisilo, ker ga telefon z izklopljenim zaslonom pogosto ne da. Telefon lahko za trenutek pokaže znak za lokacijo, razen če je položaj že poznal. Če pozneje ne najde novejšega, se pošlje ta skupaj s starostjo.",
+  "hpinOnTime": "Z izklopljenim zaslonom lahko Android naslednje kroge pošilja na devet minut ali več. Dovolite alarme in opomnike za to aplikacijo, da bodo pravočasni.",
+  "hpinOnTimeAllow": "Dovoli alarme in opomnike",
+  "hpinMainGone": "{name} ni več v tem radiu, zato vaš SOS in javljanja tja ne pridejo. Izberite drug glavni klepet."
 }

@@ -269,6 +269,7 @@ List<Override> demoOverrides(
   // without asking for permission.
   phonePositionProvider.overrideWithValue(() async => _demoPlace),
   allowedPhonePositionProvider.overrideWithValue(() async => _demoPlace),
+  knownPhonePositionProvider.overrideWithValue(() async => null),
   gapLastKnownFixProvider.overrideWithValue(() async => null),
   coverageFixesProvider.overrideWithValue(() => const Stream.empty()),
   coverageFixNowProvider.overrideWithValue(() async => null),
@@ -364,14 +365,18 @@ class _DemoSafety extends Safety {
       throw SafetyException(ref.read(appL10nProvider).demoNoSafety);
 
   @override
-  Future<bool> sendSos({bool Function()? go, bool reopen = false}) async =>
-      _refuse();
+  Future<bool> sendSos({
+    bool Function()? go,
+    bool reopen = false,
+    bool look = true,
+  }) async => _refuse();
 
   @override
   Future<bool> sendHelpOnce(
     String? own, {
     bool Function()? go,
     bool again = false,
+    bool look = true,
   }) async => _refuse();
 
   @override

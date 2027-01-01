@@ -43,6 +43,36 @@ List<SlotMismatch> compareSlots({
   ];
 }
 
+/// The slot in which a radio has the channel with the key [secret] now, or
+/// null when it doesn't have it. [saved] is what is stored of the radio. Where
+/// that is waiting for the person in [mismatches], they know better: they are
+/// noted first. [first] is the slot to prefer when there are two.
+int? slotHolding(
+  List<int> secret, {
+  required Iterable<({int slot, List<int> secret})> saved,
+  required Iterable<SlotMismatch> mismatches,
+  int? first,
+}) {
+  bool same(List<int> other) {
+    if (other.length != secret.length) return false;
+    for (var i = 0; i < other.length; i++) {
+      if (other[i] != secret[i]) return false;
+    }
+    return true;
+  }
+
+  final there = {for (final c in saved) c.slot: c.secret};
+  for (final m in mismatches) {
+    final now = m.radio;
+    now == null ? there.remove(m.mine.slot) : there[m.mine.slot] = now.secret;
+  }
+  final slots = [
+    for (final MapEntry(:key, :value) in there.entries)
+      if (same(value)) key,
+  ]..sort();
+  return slots.contains(first) ? first : slots.firstOrNull;
+}
+
 /// The settings key holding a radio's undecided mismatches.
 String mismatchKey(String radioKey) => 'channel_mismatch_v1:$radioKey';
 

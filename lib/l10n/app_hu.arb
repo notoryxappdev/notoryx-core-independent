@@ -4599,7 +4599,7 @@
   "hpinRead5": "Csatlakoztatott rádió kell hozzá. Nélküle vár, és akkor megy ki, amikor a rádió visszatér, amíg az alkalmazás fut.",
   "hpinRead6": "Csak az alkalmazás PIN mutatja meg, mi ment ki, és csak utána mondhatod, hogy biztonságban vagy. Addig az ehhez való gomb semmit sem állít le.",
   "hpinRead7": "Téves riasztás lehetséges. Mondd el azoknak, akik kapják, mit jelent, és előbb gyakorold.",
-  "hpinRead8": "Aki a telefont fogja, továbbra is kikapcsolhatja a rádiót. Ha valaki a Biztonság oldalon módosítja, ki kapja az SOS üzenetedet, az nem állítja le a már elkezdett hívást, de a következőre érvényes.",
+  "hpinRead8": "Aki a telefont fogja, továbbra is kikapcsolhatja a rádiót. Ha módosítja, ki kapja az SOS üzenetedet, a már elkezdett hívás ezt nem követi. Az alkalmazás PIN beírása után a módosítás csak akkor számít, ha megerősíted.",
   "hpinNeverTried": "Ezt valódi vészhelyzetben még sosem próbálták ki. Ne csak erre hagyatkozz.",
   "hpinStart": "Értem, kapcsold be",
   "hpinTooCloseTitle": "A két PIN túl hasonló",
@@ -4748,7 +4748,7 @@
   "newsSending": "Az üzenetek sorban mennek ki, és egy elmaradt válasz miatt már nem vész el semmi",
   "newsFixes": "A Vissza gomb nem bontja a rádió kapcsolatát, és csevegésenként egy értesítés jön",
   "hpinSendingNow": "Éppen küldés alatt van.",
-  "hpinStillTrying": "Még nem ment el nekik: {names}. Az alkalmazás tovább próbálja, amíg be nem zárod ezt a jegyzetet.",
+  "hpinStillTrying": "Még nem ment el nekik: {names}. Az alkalmazás egy napig próbálja, vagy amíg be nem zárod ezt a jegyzetet.",
   "msndWaitsChannel": "Arra vár, hogy a rádió megmondja, melyik csatorna ez",
   "msndWaitsChannelDetail": "Mióta csatlakozott, a rádió nem mondta meg, melyik csatorna van ezen a helyen. Ha most menne el, másokhoz is eljuthatna. Magától elindul, amint a rádió válaszolt.",
   "pdevPinReturns": "Ha volt beállítva PIN az alkalmazáshoz, újra zárolja azt, amint olvasható lesz.",
@@ -4759,5 +4759,14 @@
   "pdevResetWhat": "Ez végleg törli, amit az alkalmazás a biztonságos tárolóban őriz: a mentett jelszavakat és kulcsokat, a kódszavakat és a PIN-eket. A félretett csevegések kulcsa is elvész, így azt a fájlt többé senki sem tudja megnyitni. A most látható csevegések megmaradnak.",
   "pdevResetYes": "Törlés és visszaállítás",
   "pdevResetNotNeeded": "A biztonságos tároló újra működik, ezért semmi sem törlődött.",
-  "pdevResetFailed": "A biztonságos tároló még mindig nem működik. Indítsd újra az eszközt, és próbáld újra."
+  "pdevResetFailed": "A biztonságos tároló még mindig nem működik. Indítsd újra az eszközt, és próbáld újra.",
+  "hpinNotReached": "Nem ment el nekik: {names}. Az alkalmazás már nem próbálkozik.",
+  "hpinListTitle": "Megváltozott, ki kapja az SOS üzenetedet",
+  "hpinListChanged": "Amíg a kényszer PIN volt használatban, megváltozott, ki kapja az SOS üzenetedet: {names}. Ez addig nem számít, amíg meg nem erősíted. Addig a saját listád érvényes.",
+  "hpinListUse": "A módosított lista használata",
+  "hpinListKeep": "Maradjon az én listám",
+  "hpinLookNow": "Az alkalmazás rögtön a kényszer PIN után megkeresi a helyzetedet, mert kikapcsolt képernyőnél a telefon gyakran nem adja meg. A telefon egy pillanatra mutathatja a helymeghatározás jelét, kivéve, ha már tudta a helyzetet. Ha később nem talál újabbat, ezt küldi el a korával együtt.",
+  "hpinOnTime": "Kikapcsolt képernyőnél az Android a következő köröket kilenc percenként vagy ritkábban küldheti. Engedélyezd az ébresztőket és emlékeztetőket ennek az alkalmazásnak, hogy időben menjenek.",
+  "hpinOnTimeAllow": "Ébresztők és emlékeztetők engedélyezése",
+  "hpinMainGone": "{name} már nincs ezen a rádión, ezért az SOS üzeneted és a bejelentkezéseid nem érnek oda. Válassz másik fő csevegést."
 }

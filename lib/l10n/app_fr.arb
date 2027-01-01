@@ -4599,7 +4599,7 @@
   "hpinRead5": "Il faut une radio connectée. Sans elle, il attend et part quand la radio revient, tant que l’app fonctionne.",
   "hpinRead6": "Seul votre PIN de l’app montre ce qui a été envoyé et vous laisse dire que vous êtes en sécurité. D’ici là, le bouton prévu pour cela n’arrête rien.",
   "hpinRead7": "Une fausse alerte est possible. Dites à ceux qui le reçoivent ce qu’il veut dire, et exercez-vous d’abord.",
-  "hpinRead8": "La personne qui tient le téléphone peut encore éteindre la radio. Changer qui reçoit votre SOS sur la page Sécurité n’arrête pas un appel déjà commencé, mais compte pour le suivant.",
+  "hpinRead8": "La personne qui tient le téléphone peut encore éteindre la radio. Si elle change qui reçoit votre SOS, un appel déjà commencé n’en tient pas compte. Après votre PIN de l’app, le changement ne compte qu’une fois confirmé par vous.",
   "hpinNeverTried": "Ceci n’a jamais été essayé dans une vraie urgence. Ne comptez pas que là-dessus.",
   "hpinStart": "J’ai compris, activer",
   "hpinTooCloseTitle": "Les deux PIN se ressemblent trop",
@@ -4748,7 +4748,7 @@
   "newsSending": "Les messages partent dans l’ordre, et une réponse manquée ne fait plus rien perdre",
   "newsFixes": "Retour garde la radio connectée, et une seule notification par discussion",
   "hpinSendingNow": "Envoi en cours.",
-  "hpinStillTrying": "Pas encore envoyé à : {names}. L’application continue d’essayer jusqu’à ce que vous fermiez cette note.",
+  "hpinStillTrying": "Pas encore envoyé à : {names}. L’app continue d’essayer pendant un jour, ou jusqu’à ce que vous fermiez cette note.",
   "msndWaitsChannel": "Attend que la radio dise quel est ce canal",
   "msndWaitsChannelDetail": "Depuis sa connexion, la radio n’a pas dit quel canal se trouve à cet emplacement. Envoyé maintenant, ce message pourrait atteindre d’autres personnes. Il partira tout seul dès que la radio aura répondu.",
   "pdevPinReturns": "Si vous aviez défini un code PIN pour l’application, il la verrouillera de nouveau dès qu’il pourra être lu.",
@@ -4759,5 +4759,14 @@
   "pdevResetWhat": "Cela supprime définitivement ce que l’application garde dans le stockage sécurisé : mots de passe et clés enregistrés, mots de code et codes PIN. La clé des discussions mises de côté est perdue aussi, et plus personne ne pourra ouvrir ce fichier. Les discussions que vous voyez maintenant restent.",
   "pdevResetYes": "Supprimer et réinitialiser",
   "pdevResetNotNeeded": "Le stockage sécurisé fonctionne de nouveau, rien n’a donc été supprimé.",
-  "pdevResetFailed": "Le stockage sécurisé ne fonctionne toujours pas. Redémarrez l’appareil et réessayez."
+  "pdevResetFailed": "Le stockage sécurisé ne fonctionne toujours pas. Redémarrez l’appareil et réessayez.",
+  "hpinNotReached": "Pas envoyé à : {names}. L’app a cessé d’essayer.",
+  "hpinListTitle": "Les destinataires de votre SOS ont été modifiés",
+  "hpinListChanged": "Pendant l’utilisation du PIN de contrainte, les destinataires de votre SOS ont été remplacés par : {names}. Cela ne compte pas tant que vous ne l’avez pas confirmé. D’ici là, votre propre liste est utilisée.",
+  "hpinListUse": "Utiliser la liste modifiée",
+  "hpinListKeep": "Garder ma liste",
+  "hpinLookNow": "Votre position est cherchée juste après le PIN de contrainte, car un téléphone ne la donne souvent pas quand l’écran est éteint. Le téléphone peut afficher un instant son signe de localisation, sauf s’il connaissait déjà la position. S’il n’en trouve pas de plus récente ensuite, celle-ci est envoyée avec son ancienneté.",
+  "hpinOnTime": "Quand l’écran est éteint, Android peut espacer les envois suivants de neuf minutes ou plus. Autorisez les alarmes et rappels pour cette app afin qu’ils partent à l’heure.",
+  "hpinOnTimeAllow": "Autoriser les alarmes et rappels",
+  "hpinMainGone": "{name} n’est plus sur cette radio, donc votre SOS et vos points de situation n’y arrivent pas. Choisissez une autre discussion principale."
 }

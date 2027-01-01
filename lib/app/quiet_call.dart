@@ -15,16 +15,15 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:latlong2/latlong.dart';
 
-import '../data/data.dart';
-import '../radio/radio.dart';
 import 'app_lock.dart';
 import 'app_pin.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
-import 'heard_twice.dart' show sameSecret;
-import 'notifications.dart' show chatLinkFor;
+import 'position.dart';
 import 'safety.dart';
+import 'safety_chats.dart';
 import 'safety_radios.dart';
 import 'stay_awake.dart';
 
@@ -43,14 +42,27 @@ const maxQuietTextBytes = 70;
 /// How long to wait for a PIN that is being checked when the time is up.
 const _checkLimit = Duration(seconds: 10);
 
-/// How soon to try again what the radio wouldn't take, and how soon after
-/// that.
+/// How soon to try again what the radio wouldn't take: a few times quickly,
+/// then less and less often. It goes by the age of the call, which outlives
+/// the app.
 const _againFirst = Duration(seconds: 20);
 const _againLater = Duration(minutes: 1);
-
-/// How soon after many tries. Each one looks for the position, which the
-/// phone may show with a sign of its own.
 const _againRarely = Duration(minutes: 5);
+
+/// After the first hour: while nobody has it, which never ends, and while
+/// only some don't, which ends after [quietTriesFor].
+const _againNobody = Duration(minutes: 15);
+const _againSome = Duration(minutes: 30);
+
+/// How long a message that some have got is tried for the others.
+const quietTriesFor = Duration(hours: 24);
+
+/// How long a position counts as where the phone is now.
+const placeIsNew = Duration(minutes: 1);
+
+/// How often further tries may look for the position. The phone may show
+/// each look with a sign of its own.
+const _lookAgain = Duration(minutes: 30);
 
 /// The longest the phone is kept awake at a time for a call.
 const _awakeFor = Duration(minutes: 2);
@@ -66,6 +78,7 @@ const _maxRounds = 40;
 const quietChoiceName = 'notoryx_second_pin_use';
 const quietPracticeName = 'notoryx_second_pin_practice';
 const quietCallName = 'notoryx_second_pin_call';
+const quietListName = 'notoryx_second_pin_list';
 
 /// What the second PIN does besides opening the covered app.
 enum SecondPinUse {
@@ -127,9 +140,9 @@ enum QuietPhase {
 typedef QuietRecipient = ({String name, String thread, int? id});
 
 /// One person or channel that gets the call, as it was when the second PIN
-/// was entered. [secret] is the channel's key in hex: its place in the radio
-/// can be given to another channel.
-typedef QuietPerson = ({String name, String thread, String? secret});
+/// was entered. The chat has the channel's key with it, see
+/// `safety_chats.dart`.
+typedef QuietPerson = ({String name, String chat});
 
 /// One round of a call: what it said, when, and to whom. [elsewhere] counts
 /// the messages that other radios sent.
@@ -154,6 +167,7 @@ final class QuietCall {
     this.hadRadio = true,
     this.people = const [],
     this.left,
+    this.givenUp = const [],
     this.read = false,
   });
 
@@ -162,9 +176,17 @@ final class QuietCall {
   /// Who gets it, fixed when it began. Empty for a moment until then.
   final List<QuietPerson> people;
 
-  /// The threads of those in [people] that the one message hasn't reached,
-  /// or null before the first try.
+  /// Those in [people] that the one message hasn't reached, by [whoIs], or
+  /// null before the first try.
   final List<String>? left;
+
+  /// Those in [left] that it isn't tried for any more: their channel is gone,
+  /// or it was tried for long enough.
+  final List<String> givenUp;
+
+  /// Those in [left] that it is still tried for.
+  Iterable<String> get open =>
+      (left ?? const <String>[]).where((who) => !givenUp.contains(who));
 
   /// Whether the person has read what was sent while the SOS goes on.
   final bool read;
@@ -201,7 +223,7 @@ final class QuietCall {
       (phase == QuietPhase.waiting ||
           phase == QuietPhase.sent &&
               use == SecondPinUse.message &&
-              (left?.isNotEmpty ?? false));
+              open.isNotEmpty);
 
   QuietCall copyWith({
     QuietPhase? phase,
@@ -211,6 +233,7 @@ final class QuietCall {
     bool? hadRadio,
     List<QuietPerson>? people,
     List<String>? left,
+    List<String>? givenUp,
     bool? read,
   }) => QuietCall(
     use: use,
@@ -224,6 +247,7 @@ final class QuietCall {
     hadRadio: hadRadio ?? this.hadRadio,
     people: people ?? this.people,
     left: left ?? this.left,
+    givenUp: givenUp ?? this.givenUp,
     read: read ?? this.read,
   );
 
@@ -238,9 +262,9 @@ final class QuietCall {
     if (!hadRadio) 'radio': false,
     if (read) 'read': true,
     'left': ?left,
+    if (givenUp.isNotEmpty) 'given': givenUp,
     'people': [
-      for (final p in people)
-        {'name': p.name, 'thread': p.thread, 'key': ?p.secret},
+      for (final p in people) {'name': p.name, 'chat': p.chat},
     ],
     'rounds': [
       for (final r in rounds)
@@ -273,15 +297,12 @@ final class QuietCall {
         hadRadio: json['radio'] != false,
         read: json['read'] == true,
         left: (json['left'] as List?)?.cast<String>(),
+        givenUp: (json['given'] as List? ?? const []).cast<String>(),
         people: [
           for (final p
               in (json['people'] as List? ?? const [])
                   .cast<Map<Object?, Object?>>())
-            (
-              name: p['name']! as String,
-              thread: p['thread']! as String,
-              secret: p['key'] as String?,
-            ),
+            (name: p['name']! as String, chat: p['chat']! as String),
         ],
         rounds: [
           for (final r
@@ -321,6 +342,48 @@ enum QuietSending {
   out,
 }
 
+/// The list of who gets calls for help [before] it was changed under the
+/// cover. Once the cover is down that one counts again, and [changed] is what
+/// the other one said, until the person has decided.
+typedef CoveredList = ({SafetyList before, SafetyList? changed});
+
+String _encodeList(CoveredList list) {
+  Map<String, Object?> one(SafetyList l) => {
+    'main': ?l.main,
+    'name': ?l.name,
+    'trip': l.trip,
+  };
+  return jsonEncode({
+    'before': one(list.before),
+    'changed': ?switch (list.changed) {
+      final changed? => one(changed),
+      null => null,
+    },
+  });
+}
+
+CoveredList? _decodeList(String? raw) {
+  if (raw == null) return null;
+  SafetyList one(Object? json) {
+    final l = json! as Map<String, Object?>;
+    return (
+      main: l['main'] as String?,
+      name: l['name'] as String?,
+      trip: (l['trip']! as List).cast<String>(),
+    );
+  }
+
+  try {
+    final json = jsonDecode(raw) as Map<String, Object?>;
+    return (
+      before: one(json['before']),
+      changed: json['changed'] == null ? null : one(json['changed']),
+    );
+  } on Object {
+    return null;
+  }
+}
+
 /// The choice, the practice and the call.
 final class QuietState {
   const QuietState({
@@ -328,6 +391,7 @@ final class QuietState {
     this.choice = _noChoice,
     this.practiceUntil,
     this.call,
+    this.list,
     this.sending = QuietSending.no,
   });
 
@@ -342,6 +406,9 @@ final class QuietState {
   final DateTime? practiceUntil;
   final QuietCall? call;
 
+  /// Null while nobody changed the list under the cover.
+  final CoveredList? list;
+
   /// Whether the second PIN calls for help.
   bool get on => choice.use != SecondPinUse.nothing;
 
@@ -350,6 +417,7 @@ final class QuietState {
     QuietChoice? choice,
     Object? practiceUntil = _keep,
     Object? call = _keep,
+    Object? list = _keep,
     QuietSending? sending,
   }) => QuietState(
     sending: sending ?? this.sending,
@@ -359,6 +427,7 @@ final class QuietState {
         ? this.practiceUntil
         : practiceUntil as DateTime?,
     call: call == _keep ? this.call : call as QuietCall?,
+    list: list == _keep ? this.list : list as CoveredList?,
   );
 }
 
@@ -384,16 +453,20 @@ class QuietCalls extends Notifier<QuietState> {
   Timer? _practiceEnds;
   Timer? _reload;
   bool _sending = false;
-  int _tries = 0;
+
+  /// How often the tries looked for the position, and when last.
+  int _looks = 0;
+  DateTime? _lastLook;
+
+  /// Where the phone was when it was found last during this call. In memory
+  /// only.
+  ({LatLng at, DateTime time})? _place;
 
   /// When it is tried again, by the phone's clock.
   DateTime? _nextTry;
 
   /// Fixing who gets the call.
   Future<void> _fixing = Future.value();
-
-  /// Which of a call's people each chat of the radio in use stands for.
-  final _standsFor = <String, String>{};
 
   StayAwake get _awake => ref.read(stayAwakeProvider);
 
@@ -443,6 +516,7 @@ class QuietCalls extends Notifier<QuietState> {
     final QuietChoice choice;
     DateTime? practice;
     QuietCall? call;
+    CoveredList? list;
     final bool canOpen;
     try {
       choice = _decodeChoice(await _vault.read(quietChoiceName));
@@ -451,10 +525,11 @@ class QuietCalls extends Notifier<QuietState> {
           ? null
           : DateTime.fromMillisecondsSinceEpoch(until);
       call = QuietCall.decode(await _vault.read(quietCallName));
+      list = _decodeList(await _vault.read(quietListName));
       // Without the lock or the real PIN nobody could take the cover down.
       // Secure storage can also outlive the app it belonged to.
       canOpen =
-          call == null ||
+          call == null && list == null ||
           parseAppLock(await ref.read(storeProvider).setting(appLockSetting))
                   .enabled &&
               PinRecord.decode(await _vault.read(appPinName)) != null;
@@ -470,12 +545,13 @@ class QuietCalls extends Notifier<QuietState> {
       return;
     }
     if (!ref.mounted) return;
-    if (call != null && !canOpen) call = null;
+    if (!canOpen) call = list = null;
     state = QuietState(
       loaded: true,
       choice: choice,
       practiceUntil: _valid(practice) ? practice : null,
       call: call,
+      list: list ?? state.list,
     );
     if (call != null && !call.practice && !call.over && call.people.isEmpty) {
       _fix(call.at);
@@ -654,18 +730,19 @@ class QuietCalls extends Notifier<QuietState> {
   /// covered app changes it. Adds those chosen now to them.
   void _fix(DateTime at) => _fixing = _fixing.then((_) async {
     try {
-      final safety = await ref.read(safetyProvider.future);
-      final found = await _peopleOf(safety.recipients);
+      await ref.read(safetyProvider.future);
+      // Changed under the cover before, it isn't the person's list.
+      final held = state.list;
+      final list = held != null && held.changed == null
+          ? held.before
+          : await ref.read(safetyProvider.notifier).chosen();
+      final found = await _peopleOf(list);
       final call = ref.mounted ? state.call : null;
       if (call == null || call.at != at) return;
-      bool known(QuietPerson p) => call.people.any(
-        (q) => p.secret == null || q.secret == null
-            ? p.thread == q.thread
-            : p.secret == q.secret,
-      );
+      final known = {for (final p in call.people) whoIs(p.chat)};
       final more = [
         for (final p in found)
-          if (!known(p)) p,
+          if (!known.contains(whoIs(p.chat))) p,
       ];
       if (more.isNotEmpty) {
         _put(call.copyWith(people: [...call.people, ...more]));
@@ -675,45 +752,35 @@ class QuietCalls extends Notifier<QuietState> {
     }
   });
 
-  Future<List<QuietPerson>> _peopleOf(List<String> threads) async {
+  Future<List<QuietPerson>> _peopleOf(SafetyList list) async {
     final store = ref.read(storeProvider);
-    var radioKey = ref.read(radioKeyProvider);
-    if (radioKey == null) {
-      // The chats are those of the radio that was in use last.
-      final last = await store.setting(ConnectionController.lastRadioSetting);
-      radioKey = last == null
-          ? null
-          : (jsonDecode(last) as Map)['radioKey'] as String?;
-    }
-    final channels = radioKey == null
-        ? const <Channel>[]
-        : await store.channels(radioKey);
+    // The chats are those of the radio that was in use last.
+    final radioKey = await radioInUseOrLast(ref);
     return [
-      for (final thread in threads)
+      for (final chat in chatsOf(list))
         (
           name: radioKey == null
-              ? thread
-              : (await chatLinkFor(store, radioKey, thread)).title,
-          thread: thread,
-          secret: switch (channels
-              .where((c) => Threads.channel(c.slot) == thread)
-              .firstOrNull) {
-            final channel? => toHex(channel.secret),
-            null => null,
-          },
+              ? threadOf(chat)
+              : (await linkTo(
+                  store,
+                  radioKey,
+                  chat,
+                  name: chat == list.main ? list.name : null,
+                )).title,
+          chat: chat,
         ),
     ];
   }
 
-  /// The chats of the radio in use that a call goes to, where [now] are
-  /// those on the Safety page. While the call hides, that list isn't
-  /// followed: whoever holds the phone could have changed it. Only an SOS of
-  /// the covered app's own button goes to both, for as long as it shows.
-  /// [once] is for the one message, which leaves out whom it has reached.
-  /// With [answers] it is whose answer ends the repeats.
+  /// The chats that [kind] goes to, where [now] are those the person chose.
+  /// The call of the second PIN goes to those it began with, for as long as
+  /// it runs. While it hides, [now] isn't followed: whoever holds the phone
+  /// could have changed it. Only an SOS of the covered app's own button goes
+  /// to both, for as long as it shows. The one message leaves out whom it has
+  /// reached. With [answers] it is whose answer ends the repeats.
   Future<List<String>> peopleFor(
-    List<String> now, {
-    bool once = false,
+    List<String> now,
+    SafetyCall kind, {
     bool answers = false,
   }) async {
     if (!_loaded.isCompleted) {
@@ -724,34 +791,138 @@ class QuietCalls extends Notifier<QuietState> {
     if (call == null || call.practice || call.over || call.people.isEmpty) {
       return now;
     }
-    final left = once ? call.left : null;
-    final radioKey = ref.read(radioKeyProvider);
-    final channels = radioKey == null
-        ? const <Channel>[]
-        : await ref.read(storeProvider).channels(radioKey);
-    final chats = <String>{};
-    for (final p in call.people) {
-      if (left != null && !left.contains(p.thread)) continue;
-      final secret = p.secret;
-      final chat = secret == null
-          ? p.thread
-          : switch (channels
-                .where((c) => sameSecret(c.secret, fromHex(secret)))
-                .firstOrNull) {
-              final channel? => Threads.channel(channel.slot),
-              null => null, // deleted
-            };
-      if (chat == null) continue;
-      _standsFor[chat] = p.thread;
-      chats.add(chat);
-    }
+    final its = switch (kind) {
+      SafetyCall.sos => call.use == SecondPinUse.sos,
+      SafetyCall.once => call.use == SecondPinUse.message,
+      // Whoever heard of it hears that it is over.
+      SafetyCall.allClear => true,
+      _ => false,
+    };
+    if (!its) return now;
+    final some = kind == SafetyCall.once && call.left != null;
+    final open = call.open.toSet();
     final button =
-        !once &&
+        kind == SafetyCall.sos &&
         !answers &&
         ref.exists(openedSosProvider) &&
         ref.read(openedSosProvider.notifier).goesOut;
-    if (left == null && (!call.hidden || button)) chats.addAll(now);
-    return chats.toList();
+    return eachOnce([
+      for (final p in call.people)
+        if (!some || open.contains(whoIs(p.chat))) p.chat,
+      if (!some && (!call.hidden || button)) ...now,
+    ]);
+  }
+
+  /// Where the phone was when it was found last during the call that goes
+  /// on, and how long ago that was.
+  ({LatLng at, Duration age})? get place {
+    final call = state.call, place = _place;
+    if (place == null || call == null || call.practice || call.over) {
+      return null;
+    }
+    return (at: place.at, age: _since(place.time));
+  }
+
+  /// Keeps where the phone was at [time], unless it is known from later.
+  void keepPlace(LatLng at, DateTime time) {
+    final known = _place;
+    if (known == null || !time.isBefore(known.time)) {
+      _place = (at: at, time: time);
+    }
+  }
+
+  /// Looks for the position while the app is in front: with the screen off
+  /// the phone may not say it. One it has known for a moment does, as that
+  /// needs no look.
+  Future<void> _findPlace(DateTime at) async {
+    bool still() => ref.mounted && state.call?.at == at;
+    try {
+      final known = await ref.read(knownPhonePositionProvider)();
+      if (!still()) return;
+      if (known != null && _since(known.time) < quietTriesFor) {
+        keepPlace(known.at, known.time);
+        if (_since(known.time) < placeIsNew) return;
+      }
+      final here = await ref
+          .read(allowedPhonePositionProvider)()
+          .timeout(const Duration(seconds: 30));
+      if (here != null && still()) keepPlace(here, _now);
+    } on Object {
+      // Each try looks again.
+    }
+  }
+
+  /// Whether another try may look for the position too.
+  bool _mayLook(QuietCall call) {
+    final last = _lastLook;
+    final soon = _looks < 3 && _since(call.at) < _againRarely;
+    if (!soon && last != null && _now.difference(last).abs() < _lookAgain) {
+      return false;
+    }
+    _looks++;
+    _lastLook = _now;
+    return true;
+  }
+
+  /// Who the person had chosen before the list was changed under the cover,
+  /// while the cover is down and the real PIN hasn't been used yet.
+  SafetyList? get listBefore {
+    final held = state.list;
+    return held == null || held.changed != null || ref.read(coverModeProvider)
+        ? null
+        : held.before;
+  }
+
+  /// The list is about to be changed under the cover, and was [list].
+  void noteListBefore(SafetyList list) {
+    final held = state.list;
+    if (held != null && held.changed == null) return;
+    _putList((before: list, changed: null));
+  }
+
+  void _putList(CoveredList? list) {
+    state = state.copyWith(list: list);
+    unawaited(_write(quietListName, list == null ? null : _encodeList(list)));
+  }
+
+  /// The real PIN was used: the person's own list counts again, and what was
+  /// made of it waits for them to say so.
+  void _giveListBack() {
+    final held = state.list;
+    if (held == null || held.changed != null) return;
+    final safety = ref.read(safetyProvider).value;
+    if (safety == null) {
+      unawaited(
+        ref
+            .read(safetyProvider.future)
+            .then<void>((_) => ref.mounted ? _giveListBack() : null)
+            .catchError((Object _) {}),
+      );
+      return;
+    }
+    final changed = safety.list;
+    if (sameList(held.before, changed)) return _putList(null);
+    final asked = (before: held.before, changed: changed);
+    state = state.copyWith(list: asked);
+    unawaited(
+      ref
+          .read(safetyProvider.notifier)
+          .putList(held.before)
+          .then<void>((_) {
+            // Only then: until it is stored, the app could be closed.
+            if (ref.mounted && state.list == asked) _putList(asked);
+          })
+          .catchError((Object _) {}),
+    );
+  }
+
+  /// The person has seen what was changed under the cover, and takes it over
+  /// with [use], or keeps their own list.
+  Future<void> decideList({required bool use}) async {
+    final changed = state.list?.changed;
+    if (changed == null) return;
+    if (use) await ref.read(safetyProvider.notifier).putList(changed);
+    if (ref.mounted) _putList(null);
   }
 
   /// Saves what the second PIN does. The caller has checked who is asking.
@@ -822,6 +993,7 @@ class QuietCalls extends Notifier<QuietState> {
               (safety?.sosRepeating ?? false);
       if (!before.hidden && !before.practice && goesOn) {
         _put(before.copyWith(openedAt: null, read: false));
+        unawaited(_findPlace(before.at));
         // The person may have chosen someone else since.
         return _fix(before.at);
       }
@@ -829,9 +1001,11 @@ class QuietCalls extends Notifier<QuietState> {
     if (!state.on) return;
     _wait?.cancel();
     _again?.cancel();
-    _tries = 0;
+    _looks = 0;
+    _lastLook = null;
+    _place = null;
     _nextTry = null;
-    _standsFor.clear();
+    ref.read(failedCallsProvider).clear();
     // Until it is out: no timer runs while the phone sleeps.
     _awake.hold(_awakeFor);
     // With an SOS going on it is no time to practise.
@@ -846,6 +1020,7 @@ class QuietCalls extends Notifier<QuietState> {
       ),
     );
     _fix(at);
+    if (!practice) unawaited(_findPlace(at));
     unawaited(endPractice());
     final left = quietWait - _since(at);
     _wait = Timer(left.isNegative ? Duration.zero : left, _timeUp);
@@ -870,10 +1045,8 @@ class QuietCalls extends Notifier<QuietState> {
   Future<void> _send() async {
     final call = state.call;
     if (call == null || !call.wanted || _sending) return;
-    if (!_canSend) {
-      // A radio beside the one in use can come without a sign of it here.
-      return _later(_againLater);
-    }
+    if (_isOld(call)) return _giveUp(call.left!);
+    if (!_canSend) return _later();
     _sending = true;
     _awake.hold(_awakeFor);
     state = state.copyWith(sending: QuietSending.preparing);
@@ -892,9 +1065,16 @@ class QuietCalls extends Notifier<QuietState> {
         // One that already repeats goes on as it is. One that was answered
         // earlier starts to repeat again.
         final going = ref.read(safetyProvider).value?.sosRepeating ?? false;
-        if (!going) await safety.sendSos(go: go, reopen: true);
+        if (!going) {
+          await safety.sendSos(go: go, reopen: true, look: _mayLook(call));
+        }
       } else {
-        await safety.sendHelpOnce(call.text, go: go, again: call.left != null);
+        await safety.sendHelpOnce(
+          call.text,
+          go: go,
+          again: call.left != null,
+          look: _mayLook(call),
+        );
       }
       final now = ref.mounted ? state.call : null;
       if (now != null && now.at == call.at && now.phase == QuietPhase.waiting) {
@@ -903,29 +1083,72 @@ class QuietCalls extends Notifier<QuietState> {
     } on Object {
       // Tried again below. It is written in no log.
     } finally {
+      await _dropGone();
       _sending = false;
       if (ref.mounted) {
         state = state.copyWith(sending: QuietSending.no);
         _awake.hold(_awakeAfter);
-        if (state.call?.wanted ?? false) {
-          _tries++;
-          _later(
-            _tries <= 3
-                ? _againFirst
-                : _tries <= 13
-                ? _againLater
-                : _againRarely,
-          );
-        }
+        if (state.call?.wanted ?? false) _later();
       }
     }
   }
 
-  void _later(Duration wait) {
+  /// A radio beside the one in use connected.
+  void radioCame() => unawaited(_send());
+
+  /// Tries again after a while, longer the older the call is.
+  void _later() {
+    final call = state.call!;
+    final age = _since(call.at);
+    final wait = age < const Duration(seconds: 80)
+        ? _againFirst
+        : age < const Duration(minutes: 12)
+        ? _againLater
+        : age < const Duration(hours: 1)
+        ? _againRarely
+        : call.phase == QuietPhase.waiting
+        ? _againNobody
+        : _againSome;
     _again?.cancel();
     _nextTry = _now.add(wait);
     _again = Timer(wait, () => unawaited(_send()));
     _plan();
+  }
+
+  /// Whether a message that some have got was tried for long enough.
+  bool _isOld(QuietCall call) =>
+      call.phase == QuietPhase.sent && _since(call.at) >= quietTriesFor;
+
+  /// Stops trying to reach [who].
+  void _giveUp(Iterable<String> who) {
+    final call = state.call;
+    if (call == null) return;
+    _put(call.copyWith(givenUp: {...call.givenUp, ...who}.toList()));
+  }
+
+  /// Stops trying to reach a channel that no radio of this person has any
+  /// more, once someone else has the message.
+  Future<void> _dropGone() async {
+    final call = ref.mounted ? state.call : null;
+    if (call == null || call.phase != QuietPhase.sent || !call.wanted) return;
+    try {
+      final store = ref.read(storeProvider);
+      final radios = await store.watchRadios().first;
+      final gone = <String>[];
+      for (final p in call.people) {
+        final who = whoIs(p.chat);
+        if (!p.chat.startsWith('c:') || !call.open.contains(who)) continue;
+        final there = [
+          for (final r in radios) await chatOn(store, p.chat, r.publicKey),
+        ];
+        if (there.nonNulls.isEmpty) gone.add(who);
+      }
+      if (gone.isNotEmpty && ref.mounted && state.call?.at == call.at) {
+        _giveUp(gone);
+      }
+    } on Object {
+      // Looked at again after the next try.
+    }
   }
 
   /// A practice: finds out what would go out, and to whom. Nothing in here
@@ -972,7 +1195,12 @@ class QuietCalls extends Notifier<QuietState> {
         (
           name: radioKey == null
               ? s.thread
-              : (await chatLinkFor(store, radioKey, s.thread)).title,
+              : (await linkTo(
+                  store,
+                  radioKey,
+                  s.thread,
+                  name: ref.read(safetyProvider).value?.targetName,
+                )).title,
           thread: s.thread,
           id: s.messageId,
         ),
@@ -1000,16 +1228,14 @@ class QuietCalls extends Notifier<QuietState> {
         call.phase != QuietPhase.waiting && call.phase != QuietPhase.sent) {
       return;
     }
-    final tried = once
-        ? call.left ?? [for (final p in call.people) p.thread]
-        : [for (final p in call.people) p.thread];
-    final ids = {
-      for (final s in sends) _standsFor[s.thread] ?? s.thread: s.messageId,
-    };
+    final tried = once && call.left != null
+        ? call.open.toList()
+        : [for (final p in call.people) whoIs(p.chat)];
+    final ids = {for (final s in sends) whoIs(s.thread): s.messageId};
     final reached = {
       for (final MapEntry(:key, :value) in ids.entries)
         if (value != null) key,
-      for (final t in elsewhere.threads) _standsFor[t] ?? t,
+      ...elsewhere.threads.map(whoIs),
     };
     // At once: the same call must not go out a second time.
     _put(
@@ -1017,8 +1243,8 @@ class QuietCalls extends Notifier<QuietState> {
         phase: QuietPhase.sent,
         left: once
             ? [
-                for (final t in tried)
-                  if (!reached.contains(t)) t,
+                for (final who in call.left ?? tried)
+                  if (!reached.contains(who)) who,
               ]
             : null,
       ),
@@ -1027,12 +1253,12 @@ class QuietCalls extends Notifier<QuietState> {
       try {
         final others = [
           for (final s in sends)
-            if (!tried.contains(_standsFor[s.thread] ?? s.thread)) s,
+            if (!tried.contains(whoIs(s.thread))) s,
         ];
         final to = [
           for (final p in call.people)
-            if (tried.contains(p.thread))
-              (name: p.name, thread: p.thread, id: ids[p.thread]),
+            if (tried.contains(whoIs(p.chat)))
+              (name: p.name, thread: p.chat, id: ids[whoIs(p.chat)]),
           ...await _named(radioKey, others),
         ];
         final now = ref.mounted ? state.call : null;
@@ -1078,6 +1304,7 @@ class QuietCalls extends Notifier<QuietState> {
       _early = (second: false, at: _now);
       return;
     }
+    _giveListBack();
     final call = state.call;
     if (call == null || !call.hidden) return;
     if (call.phase == QuietPhase.counting) {
@@ -1231,3 +1458,12 @@ final secondPinWorksProvider = Provider<bool>((ref) {
       (pins?.hasPin ?? false) &&
       (pins?.hasDuress ?? false);
 });
+
+/// What was made of the list of who gets calls for help under the cover, for
+/// the person to decide about. Null when there is nothing to decide, and
+/// never while the cover is up.
+final changedListProvider = Provider<SafetyList?>(
+  (ref) => ref.watch(coverModeProvider)
+      ? null
+      : ref.watch(quietCallProvider.select((q) => q.list?.changed)),
+);

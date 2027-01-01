@@ -4599,7 +4599,7 @@
   "hpinRead5": "Potrebuje pripojené rádio. Bez neho čaká a odíde, keď sa rádio vráti, kým aplikácia beží.",
   "hpinRead6": "Len PIN aplikácie ukáže, čo sa poslalo, a dovolí povedať, že ste v bezpečí. Dovtedy tlačidlo na to nič neukončí.",
   "hpinRead7": "Falošný poplach je možný. Povedzte ľuďom, ktorí to dostanú, čo to znamená, a najprv si to vyskúšajte.",
-  "hpinRead8": "Kto drží telefón, môže stále vypnúť rádio. Zmena toho, kto dostane vaše SOS, na stránke Bezpečnosť nezastaví už začaté volanie, ale platí pre ďalšie.",
+  "hpinRead8": "Kto drží telefón, môže stále vypnúť rádio. Ak zmení, kto dostane vaše SOS, už začaté volanie sa tým neriadi. Po zadaní PIN aplikácie zmena platí, až keď ju potvrdíte.",
   "hpinNeverTried": "V skutočnom ohrození to nikdy nebolo vyskúšané. Nespoliehajte sa len na to.",
   "hpinStart": "Rozumiem, zapnúť",
   "hpinTooCloseTitle": "Oba PINy sú príliš podobné",
@@ -4748,7 +4748,7 @@
   "newsSending": "Správy odchádzajú v poradí a pre zmeškanú odpoveď už o nič neprídete",
   "newsFixes": "Späť nechá rádio pripojené a každý čet má jedno upozornenie",
   "hpinSendingNow": "Práve sa odosiela.",
-  "hpinStillTrying": "Zatiaľ neodoslané pre: {names}. Aplikácia to skúša ďalej, kým túto poznámku nezavriete.",
+  "hpinStillTrying": "Zatiaľ neodoslané pre: {names}. Aplikácia to skúša jeden deň alebo kým túto poznámku nezavriete.",
   "msndWaitsChannel": "Čaká, kým rádio povie, ktorý je to kanál",
   "msndWaitsChannelDetail": "Odkedy sa rádio pripojilo, nepovedalo, ktorý kanál je na tomto mieste. Keby sa to odoslalo teraz, mohlo by to prísť iným ľuďom. Odíde to samo, keď rádio odpovie.",
   "pdevPinReturns": "Ak ste mali nastavený PIN aplikácie, znova ju uzamkne, hneď ako sa bude dať prečítať.",
@@ -4759,5 +4759,14 @@
   "pdevResetWhat": "Tým sa natrvalo vymaže všetko, čo aplikácia uchováva v zabezpečenom úložisku: uložené heslá a kľúče, kódové slová a PIN. Stratí sa aj kľúč k odloženým četom, takže ten súbor už nikto neotvorí. Čety, ktoré teraz vidíte, zostanú.",
   "pdevResetYes": "Vymazať a obnoviť",
   "pdevResetNotNeeded": "Zabezpečené úložisko opäť funguje, preto sa nič nevymazalo.",
-  "pdevResetFailed": "Zabezpečené úložisko stále nefunguje. Reštartujte zariadenie a skúste to znova."
+  "pdevResetFailed": "Zabezpečené úložisko stále nefunguje. Reštartujte zariadenie a skúste to znova.",
+  "hpinNotReached": "Neodoslané pre: {names}. Aplikácia to už neskúša.",
+  "hpinListTitle": "Zmenilo sa, kto dostane vaše SOS",
+  "hpinListChanged": "Kým sa používal PIN pod nátlakom, zmenilo sa, kto dostane vaše SOS: {names}. Neplatí to, kým to nepotvrdíte. Dovtedy platí váš vlastný zoznam.",
+  "hpinListUse": "Použiť zmenený zoznam",
+  "hpinListKeep": "Ponechať môj zoznam",
+  "hpinLookNow": "Vaša poloha sa hľadá hneď po PIN pod nátlakom, lebo s vypnutou obrazovkou ju telefón často neposkytne. Telefón môže na chvíľu ukázať znak polohy, ak ju už nepoznal. Ak neskôr nenájde novšiu, pošle sa táto aj s tým, aká je stará.",
+  "hpinOnTime": "S vypnutou obrazovkou môže Android posielať ďalšie kolá po deviatich minútach alebo neskôr. Povoľte tejto aplikácii budíky a pripomienky, aby odchádzali načas.",
+  "hpinOnTimeAllow": "Povoliť budíky a pripomienky",
+  "hpinMainGone": "{name} už nie je v tomto rádiu, takže vaše SOS a hlásenia tam nedôjdu. Vyberte iný hlavný čet."
 }

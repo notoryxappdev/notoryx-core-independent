@@ -19,6 +19,13 @@ abstract interface class StayAwake {
   /// before, or not at all with null.
   void wakeAt(DateTime? at);
 
+  /// Whether that is to the minute. Without the person's leave Android may
+  /// take much longer. Null where there is nothing to allow.
+  Future<bool?> onTime();
+
+  /// Opens the phone's own page to allow that.
+  Future<void> askOnTime();
+
   /// What to do when it woke up. Null for nothing any more.
   void onDue(void Function()? due);
 }
@@ -40,6 +47,18 @@ final class AndroidStayAwake implements StayAwake {
   void wakeAt(DateTime? at) => _ask('wakeAt', at?.millisecondsSinceEpoch ?? 0);
 
   @override
+  Future<bool?> onTime() async {
+    try {
+      return await _channel.invokeMethod<bool>('onTime');
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> askOnTime() async => _ask('askOnTime', 0);
+
+  @override
   void onDue(void Function()? due) => _channel.setMethodCallHandler(
     due == null
         ? null
@@ -58,6 +77,12 @@ final class NoStayAwake implements StayAwake {
 
   @override
   void wakeAt(DateTime? at) {}
+
+  @override
+  Future<bool?> onTime() async => null;
+
+  @override
+  Future<void> askOnTime() async {}
 
   @override
   void onDue(void Function()? due) {}

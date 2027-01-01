@@ -37,3 +37,24 @@ final allowedPhonePositionProvider = Provider<Future<LatLng?> Function()>(
     }
   },
 );
+
+/// Where the phone was last, and when, as far as it knows without looking
+/// again. Only if location is already allowed; never asks. Tests replace this.
+final knownPhonePositionProvider =
+    Provider<Future<({LatLng at, DateTime time})?> Function()>(
+      (ref) => () async {
+        try {
+          final permission = await Geolocator.checkPermission();
+          if (permission != LocationPermission.whileInUse &&
+              permission != LocationPermission.always) {
+            return null;
+          }
+          final p = await Geolocator.getLastKnownPosition();
+          return p == null
+              ? null
+              : (at: LatLng(p.latitude, p.longitude), time: p.timestamp);
+        } on Object {
+          return null;
+        }
+      },
+    );
