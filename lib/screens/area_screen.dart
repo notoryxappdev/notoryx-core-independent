@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/range_rings.dart' show ringLabel;
+import '../app/units.dart';
 import '../presets/area_preset.dart';
 import '../presets/area_presets_provider.dart';
 import 'community_presets_screen.dart';
@@ -148,6 +150,7 @@ class AreaScreen extends ConsumerWidget {
     final choice = ref.watch(areaChoiceProvider).value ?? autoArea;
     final active = ref.watch(activeAreaProvider);
     final at = ref.watch(radioPositionProvider);
+    final unit = ref.watch(distanceUnitProvider);
     final sorted = [...areas];
     if (at != null) {
       sorted.sort(
@@ -226,7 +229,11 @@ class AreaScreen extends ConsumerWidget {
                           : context.l10n.meshcoreMapNodes(area.nodeCount!),
                     if (at != null)
                       context.l10n.kmAway(
-                        area.distanceKm(at.lat, at.lon).round(),
+                        ringLabel(
+                          area.distanceKm(at.lat, at.lon).roundToDouble() *
+                              1000,
+                          unit,
+                        ),
                       ),
                   ].join(' · '),
                 ),

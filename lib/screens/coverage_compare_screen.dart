@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/units.dart';
 import '../app/coverage_capture.dart';
-import '../app/range_rings.dart' show distanceUnitFor, ringLabel;
+import '../app/range_rings.dart' show ringLabel;
 import '../l10n/l10n.dart';
 import 'coverage_capture_details.dart';
 import 'coverage_map.dart';
@@ -142,9 +143,7 @@ class _Comparison extends ConsumerWidget {
     }
     final scheme = Theme.of(context).colorScheme;
     final result = compareCaptures(inA, inB);
-    final unit = distanceUnitFor(
-      WidgetsBinding.instance.platformDispatcher.locale,
-    );
+    final unit = ref.watch(distanceUnitProvider);
     List<CoveragePoint> points(
       List<CaptureObservation> all,
       Color color,

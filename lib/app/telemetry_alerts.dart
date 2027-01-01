@@ -12,6 +12,7 @@ import 'connection.dart';
 import 'language.dart';
 import 'notifications.dart';
 import 'telemetry.dart';
+import 'units.dart';
 import 'zone_alerts.dart' show alertStrings;
 
 /// Upper and lower limits for one sensor value; either may be unset.
@@ -108,6 +109,8 @@ class LimitJudge {
 final telemetryAlertWatcherProvider = Provider<void>((ref) {
   final store = ref.watch(storeProvider);
   final judge = LimitJudge();
+  // Loaded now, so that the first alert is already in the right unit.
+  ref.listen(unitsProvider, (_, _) {});
   int? lastId;
   final sub = store.watchNewestTelemetry().listen((sample) async {
     if (sample == null) return;
@@ -124,6 +127,7 @@ final telemetryAlertWatcherProvider = Provider<void>((ref) {
     if (raw.isEmpty) return;
     final at = DateTime.fromMillisecondsSinceEpoch(sample.at);
     final l10n = alertStrings(ref.read(languageProvider).value);
+    final units = ref.read(unitsProvider);
     String? name;
     for (final r in decodeLpp(sample.data)) {
       final id = limitId(r.channel, r.kind);
@@ -144,8 +148,12 @@ final telemetryAlertWatcherProvider = Provider<void>((ref) {
         axis: false,
         l10n: l10n,
       );
-      final now = formatValue(r.kind, r.value);
-      final edge = formatValue(r.kind, side ? limit.above! : limit.below!);
+      final now = formatValue(r.kind, r.value, units);
+      final edge = formatValue(
+        r.kind,
+        side ? limit.above! : limit.below!,
+        units,
+      );
       unawaited(
         ref
             .read(messageNotifierProvider)

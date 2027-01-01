@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/places.dart';
+import 'package:notoryx_core/app/distance_text.dart';
+import 'package:notoryx_core/app/range_rings.dart' show DistanceUnit;
 import 'package:notoryx_core/app/zone_alerts.dart';
 import 'package:notoryx_core/data/data.dart';
 
@@ -41,8 +43,8 @@ void main() {
     final trail = [(lat: lat0, lon: lon0), (lat: lat0, lon: lon0 + .01)];
     expect(metresFromTrail(lat0 + .001, lon0 + .005, trail), closeTo(111, 1));
     expect(metresFromTrail(lat0, lon0, const []), isNull);
-    expect(shortDistance(120), '120 m');
-    expect(shortDistance(1500), '1.5 km');
+    expect(shownLimit(120, DistanceUnit.metric), '120 m');
+    expect(shownLimit(1500, DistanceUnit.metric), '1.5 km');
   });
 
   test('zones: silent first sighting, one alert per crossing, no wobble', () {

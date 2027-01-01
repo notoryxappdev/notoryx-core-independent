@@ -227,7 +227,7 @@ void main() {
     final copied = watchClipboard(tester);
     final app = await open(tester, kept: some);
     await app.tap(find.text('Ridge camp'));
-    expect(find.text('Height above sea level in metres: 1820'), findsOneWidget);
+    expect(find.text('Height above sea level: 1820 m'), findsOneWidget);
     await app.tap(find.byKey(const ValueKey('waypoint-copy')));
     await app.tap(find.byKey(const ValueKey('copy-as-decimal')));
     expect(copied, ['46.50000, 8.25000']);

@@ -20,6 +20,7 @@ import 'region_tag_tile.dart';
 import 'safety_screen.dart';
 import 'setting_spot.dart';
 import 'tools_screen.dart';
+import 'units_tiles.dart';
 
 /// The groups on the Settings page, in the order shown.
 enum SettingGroup {
@@ -499,6 +500,18 @@ final List<SettingEntry> allSettings = [
     Icons.hourglass_bottom,
     (l) => l.staleAfterSetting,
     () => const AppearanceScreen(),
+  ),
+  SettingEntry.tile(
+    'distance-unit',
+    SettingGroup.look,
+    (l) => l.gshrUnits,
+    const DistanceUnitTile(),
+  ),
+  SettingEntry.tile(
+    'temperature-unit',
+    SettingGroup.look,
+    (l) => l.gshrTemperature,
+    const TemperatureUnitTile(),
   ),
   // Backup and export
   SettingEntry.tool('backup', SettingGroup.backup),

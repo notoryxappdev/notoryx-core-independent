@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../app/distance_text.dart';
 import '../app/connection.dart';
 import '../app/cover_mode.dart';
 import '../app/places.dart';
@@ -142,6 +143,7 @@ class ZoneAlertsScreen extends ConsumerWidget {
     final l = context.l10n;
     final s = ref.watch(zoneSettingsProvider).value;
     final notifier = ref.read(zoneSettingsProvider.notifier);
+    final unit = ref.watch(distanceUnitProvider);
     final tracks = ref.watch(tracksProvider).value ?? const <Track>[];
     final routes = ref.watch(placesProvider).value?.routes ?? const [];
     final trails =
@@ -206,7 +208,7 @@ class ZoneAlertsScreen extends ConsumerWidget {
                     leading: const Icon(Icons.radar),
                     title: Text(z.name),
                     subtitle: Text(
-                      '${shortDistance(z.radius)} · ${_onLabel(l, z.on)}',
+                      '${shownLimit(z.radius, unit)} · ${_onLabel(l, z.on)}',
                     ),
                     trailing: IconButton(
                       tooltip: l.zoneDelete(z.name),
@@ -274,7 +276,9 @@ class ZoneAlertsScreen extends ConsumerWidget {
                 if (s.hasTrail) ...[
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                    child: Text(l.trailLimit(shortDistance(s.offTrailMetres))),
+                    child: Text(
+                      l.trailLimit(shownLimit(s.offTrailMetres, unit)),
+                    ),
                   ),
                   Slider(
                     value: _nearest(_limits, s.offTrailMetres).toDouble(),
@@ -290,7 +294,7 @@ class ZoneAlertsScreen extends ConsumerWidget {
   }
 }
 
-class _ZoneDialog extends StatefulWidget {
+class _ZoneDialog extends ConsumerStatefulWidget {
   const _ZoneDialog({
     required this.existing,
     required this.centres,
@@ -304,10 +308,10 @@ class _ZoneDialog extends StatefulWidget {
   final List<_Centre> centres;
 
   @override
-  State<_ZoneDialog> createState() => _ZoneDialogState();
+  ConsumerState<_ZoneDialog> createState() => _ZoneDialogState();
 }
 
-class _ZoneDialogState extends State<_ZoneDialog> {
+class _ZoneDialogState extends ConsumerState<_ZoneDialog> {
   late final _name = TextEditingController(
     text: widget.existing?.name ?? _cut(widget.name),
   );
@@ -345,7 +349,11 @@ class _ZoneDialogState extends State<_ZoneDialog> {
               onPicked: (i) => setState(() => _centre = i),
             ),
             const SizedBox(height: 16),
-            Text(l.zoneRadius(shortDistance(_radii[_radius]))),
+            Text(
+              l.zoneRadius(
+                shownLimit(_radii[_radius], ref.watch(distanceUnitProvider)),
+              ),
+            ),
             Slider(
               value: _radius.toDouble(),
               max: (_radii.length - 1).toDouble(),

@@ -326,6 +326,7 @@ void main() {
       canReply: true,
       sender: 'Sam',
       draft: 'On my way',
+      spoken: (from: 'Sam', text: 'twisted my ankle', at: DateTime.utc(2026)),
     );
     expect(notifier.shown.last, (
       id: 41,
@@ -338,6 +339,7 @@ void main() {
       sender: null,
       draft: null,
       offLockScreen: false,
+      spoken: null,
     ));
 
     container.read(coverModeProvider.notifier).drop();

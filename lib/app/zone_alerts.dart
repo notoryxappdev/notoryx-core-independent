@@ -8,6 +8,8 @@ import 'dart:ui' show Locale, PlatformDispatcher;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'distance_text.dart';
+import 'range_rings.dart' show DistanceUnit;
 import '../data/data.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../radio/radio.dart';
@@ -90,11 +92,6 @@ double? metresFromTrail(
   }
   return best;
 }
-
-/// "120 m" or "1.5 km".
-String shortDistance(double metres) => metres < 1000
-    ? '${metres.round()} m'
-    : '${(metres / 1000).toStringAsFixed(metres < 10000 ? 1 : 0)} km';
 
 /// Turns positions into alerts. The first position seen for someone only
 /// records; zone edges have 10% slack (at least 15 m) and the trail needs
@@ -442,25 +439,30 @@ AppLocalizations alertStrings(Locale? chosen) {
   );
 }
 
-({String title, String body}) zoneAlertText(AppLocalizations l, ZoneAlert a) =>
-    switch (a.kind) {
-      ZoneAlertKind.entered => (
-        title: l.zoneEnteredTitle(a.zone!.name),
-        body: l.zoneEnteredBody(a.name, a.zone!.name),
-      ),
-      ZoneAlertKind.left => (
-        title: l.zoneLeftTitle(a.zone!.name),
-        body: l.zoneLeftBody(a.name, a.zone!.name),
-      ),
-      ZoneAlertKind.offTrail => (
-        title: l.offTrailTitle,
-        body: l.offTrailBody(a.name, shortDistance(a.metres ?? 0)),
-      ),
-    };
+({String title, String body}) zoneAlertText(
+  AppLocalizations l,
+  ZoneAlert a, [
+  DistanceUnit unit = DistanceUnit.metric,
+]) => switch (a.kind) {
+  ZoneAlertKind.entered => (
+    title: l.zoneEnteredTitle(a.zone!.name),
+    body: l.zoneEnteredBody(a.name, a.zone!.name),
+  ),
+  ZoneAlertKind.left => (
+    title: l.zoneLeftTitle(a.zone!.name),
+    body: l.zoneLeftBody(a.name, a.zone!.name),
+  ),
+  ZoneAlertKind.offTrail => (
+    title: l.offTrailTitle,
+    body: l.offTrailBody(a.name, shownDistance(a.metres ?? 0, unit)),
+  ),
+};
 
 /// Watches positions while a radio is connected and notifies.
 final zoneWatcherProvider = Provider<void>((ref) {
   final watcher = ZoneWatcher();
+  // Loaded now, so that the first alert is already in the right unit.
+  ref.listen(distanceUnitProvider, (_, _) {});
   String? radioKey;
   var lastTrail = ref.read(zoneSettingsProvider).value?.trailMark;
 
@@ -498,7 +500,7 @@ final zoneWatcherProvider = Provider<void>((ref) {
     final l = alertStrings(ref.read(languageProvider).value);
     final notifier = ref.read(messageNotifierProvider);
     for (final a in alerts) {
-      final text = zoneAlertText(l, a);
+      final text = zoneAlertText(l, a, ref.read(distanceUnitProvider));
       unawaited(
         notifier.show(
           id: '${a.kind.name}|${a.key}|${a.zone?.id}'.hashCode & 0x7fffffff,

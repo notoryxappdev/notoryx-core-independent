@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 
+import '../app/units.dart';
+import '../widgets/measure_controller.dart';
 import '../app/elevation.dart';
 import '../app/terrain_profile.dart';
 import '../l10n/l10n.dart';
@@ -31,8 +33,8 @@ class TerrainProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _TerrainProfileScreenState extends ConsumerState<TerrainProfileScreen> {
-  final _mine = TextEditingController(text: '2');
-  final _other = TextEditingController(text: '10');
+  final _mine = MeasureController(2);
+  final _other = MeasureController(10);
   List<double?>? _ground;
   final _stop = ElevationCancel();
   bool _loading = false;
@@ -68,14 +70,15 @@ class _TerrainProfileScreenState extends ConsumerState<TerrainProfileScreen> {
     });
   }
 
-  Widget _number(TextEditingController c, String label) => Expanded(
-    child: TextField(
-      controller: c,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      decoration: InputDecoration(labelText: label),
-      onChanged: (_) => setState(() {}),
-    ),
-  );
+  Widget _number(MeasureController c, String Function(String) label) =>
+      Expanded(
+        child: TextField(
+          controller: c.field,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(labelText: label(c.unitName)),
+          onChanged: (_) => setState(() {}),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -84,6 +87,9 @@ class _TerrainProfileScreenState extends ConsumerState<TerrainProfileScreen> {
     final mhz = reported == null || reported <= 0
         ? defaultFresnelMhz
         : reported;
+    final unit = ref.watch(distanceUnitProvider);
+    _mine.showIn(unit);
+    _other.showIn(unit);
     final metres = metresBetween(widget.from, widget.to).roundToDouble();
     final ground = _ground;
     final profile = ground == null
@@ -91,8 +97,8 @@ class _TerrainProfileScreenState extends ConsumerState<TerrainProfileScreen> {
         : analyseProfile(
             elevations: ground,
             totalMetres: metres,
-            startHeight: double.tryParse(_mine.text) ?? 0,
-            endHeight: double.tryParse(_other.text) ?? 0,
+            startHeight: _mine.metres ?? 0,
+            endHeight: _other.metres ?? 0,
             mhz: mhz,
           );
     return Scaffold(
@@ -104,7 +110,7 @@ class _TerrainProfileScreenState extends ConsumerState<TerrainProfileScreen> {
           const SizedBox(height: 8),
           Text(
             l10n.terrainPathSummary(
-              distanceText(widget.from, widget.to),
+              distanceText(widget.from, widget.to, unit),
               mhz.toStringAsFixed(mhz == mhz.roundToDouble() ? 0 : 3),
             ),
             style: Theme.of(context).textTheme.bodySmall,

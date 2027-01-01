@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/units.dart';
 import '../app/connection.dart';
 import '../app/live_sensor.dart';
 import '../app/telemetry.dart';
@@ -230,7 +231,8 @@ String liveClock(BuildContext context, DateTime at, DateTime now) {
   return '$date $time';
 }
 
-String _stepText(LiveThreshold t) => formatValue(t.kind, t.step);
+String _stepText(LiveThreshold t, Units units) =>
+    formatStep(t.kind, t.step, units);
 
 /// The readings a sensor is known to have, each with its newest value, from
 /// its last few replies ([samples], oldest first). A live update only
@@ -299,8 +301,12 @@ class _LiveSensorCardState extends ConsumerState<LiveSensorCard>
   Future<void> _editStep(_ReadingId id, String label) async {
     final step = await showDialog<double>(
       context: context,
-      builder: (_) =>
-          _StepDialog(title: label, unit: id.kind.unit, current: _step(id)),
+      builder: (_) => _StepDialog(
+        title: label,
+        kind: id.kind,
+        units: ref.read(unitsProvider),
+        current: _step(id),
+      ),
     );
     if (step != null && mounted) setState(() => _steps[id] = step);
   }
@@ -446,7 +452,7 @@ class _LiveSensorCardState extends ConsumerState<LiveSensorCard>
   }
 }
 
-class _TickRow extends StatelessWidget {
+class _TickRow extends ConsumerWidget {
   const _TickRow({
     required this.reading,
     required this.ticked,
@@ -464,9 +470,10 @@ class _TickRow extends StatelessWidget {
   final VoidCallback onEdit;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final label = readingLabel(reading, l10n);
+    final units = ref.watch(unitsProvider);
     return Row(
       children: [
         Expanded(
@@ -474,8 +481,8 @@ class _TickRow extends StatelessWidget {
             key: Key('live-tick-${reading.channel}-${reading.kind.name}'),
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
-            title: Text('$label · ${readingText(reading)}'),
-            subtitle: Text(l10n.liveStep(_stepText(step))),
+            title: Text('$label · ${readingText(reading, units)}'),
+            subtitle: Text(l10n.liveStep(_stepText(step, units))),
             value: ticked,
             onChanged: ticked || canTick ? (on) => onTick(on ?? false) : null,
           ),
@@ -507,10 +514,11 @@ class _LiveRunning extends ConsumerWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final now = DateTime.now();
+    final units = ref.watch(unitsProvider);
     final watched = [
       for (final t in state.watched)
         '${seriesLabel((channel: t.channel, kind: t.kind, index: 0), axis: false, l10n: l10n)}'
-            ' (${_stepText(t)})',
+            ' (${_stepText(t, units)})',
     ].join(', ');
     return Column(
       key: const Key('live-running'),
@@ -539,7 +547,10 @@ class _LiveRunning extends ConsumerWidget {
                     ),
                   ),
                   Flexible(
-                    child: Text(readingText(r), textAlign: TextAlign.end),
+                    child: Text(
+                      readingText(r, units),
+                      textAlign: TextAlign.end,
+                    ),
                   ),
                 ],
               ),
@@ -577,12 +588,14 @@ class _LiveRunning extends ConsumerWidget {
 class _StepDialog extends StatefulWidget {
   const _StepDialog({
     required this.title,
-    required this.unit,
+    required this.kind,
+    required this.units,
     required this.current,
   });
 
   final String title;
-  final String unit;
+  final LppKind kind;
+  final Units units;
   final double current;
 
   @override
@@ -590,7 +603,10 @@ class _StepDialog extends StatefulWidget {
 }
 
 class _StepDialogState extends State<_StepDialog> {
-  late final _text = TextEditingController(text: '${widget.current}');
+  late final _text = TextEditingController(text: _shown);
+
+  String get _shown =>
+      fieldNumber(shownStep(widget.kind, widget.current, widget.units));
 
   @override
   void dispose() {
@@ -602,6 +618,7 @@ class _StepDialogState extends State<_StepDialog> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final value = double.tryParse(_text.text.trim().replaceAll(',', '.'));
+    final unit = shownUnit(widget.kind, widget.units);
     final ok = value != null && value.isFinite && value > 0;
     return AlertDialog(
       title: Text(l10n.liveStepTitle(widget.title)),
@@ -612,7 +629,7 @@ class _StepDialogState extends State<_StepDialog> {
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: InputDecoration(
           labelText: l10n.liveStepLabel,
-          suffixText: widget.unit.isEmpty ? null : widget.unit,
+          suffixText: unit.isEmpty ? null : unit,
           errorText: ok ? null : l10n.liveStepError,
         ),
         onChanged: (_) => setState(() {}),
@@ -624,7 +641,15 @@ class _StepDialogState extends State<_StepDialog> {
         ),
         FilledButton(
           key: const Key('live-step-save'),
-          onPressed: ok ? () => Navigator.pop(context, value) : null,
+          onPressed: ok
+              ? () => Navigator.pop(
+                  context,
+                  // Untouched, it stays exactly as it was.
+                  _text.text == _shown
+                      ? widget.current
+                      : storedStep(widget.kind, value, widget.units),
+                )
+              : null,
           child: Text(l10n.save),
         ),
       ],

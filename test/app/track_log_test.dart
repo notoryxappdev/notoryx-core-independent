@@ -5,6 +5,8 @@ import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/connection.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:notoryx_core/app/range_rings.dart' show metresBetween;
 import 'package:notoryx_core/app/telemetry.dart';
 import 'package:notoryx_core/app/track_log.dart';
 import 'package:notoryx_core/data/data.dart';
@@ -84,6 +86,52 @@ void main() {
     expect(gpx, contains('<trkpt lat="35.5" lon="-80.25">'));
     expect(gpx, contains('<ele>12.5</ele>'));
     expect(gpx, contains('<time>1970-01-01T00:00:01.000Z</time>'));
+  });
+
+  group('a rounded track', () {
+    TrackPoint at(double lat, double lon, {int at = 0}) => TrackPoint(
+      id: at,
+      track: 1,
+      at: at,
+      latitude: lat,
+      longitude: lon,
+      altitude: 1820,
+    );
+
+    test('is within about 100 m, and never the exact place', () {
+      for (final (lat, lon) in [
+        (46.50312, 8.25377),
+        (-46.50312, -8.25377),
+        (68.90012, 17.00951),
+        (0.00041, 179.99999),
+      ]) {
+        final [p] = roundedTrack([at(lat, lon)]);
+        final off = metresBetween(
+          LatLng(lat, lon),
+          LatLng(p.latitude, p.longitude),
+        );
+        expect(off, lessThan(75), reason: '$lat, $lon');
+        expect((p.latitude, p.longitude), isNot((lat, lon)));
+        expect(p.altitude, isNull);
+      }
+    });
+
+    test('puts places close to each other on one corner', () {
+      final home = [
+        for (var i = 0; i < 20; i++) at(46.5040 + i * 1e-6, 8.2500, at: i),
+      ];
+      final out = roundedTrack([...home, at(46.52, 8.25, at: 30)]);
+      expect(out, hasLength(2));
+      expect(out.first.at, 0);
+      expect(out.last.at, 30);
+    });
+
+    test('no exact figure is left in the file', () {
+      const track = Track(id: 1, name: 'Walk', startedAt: 0, endedAt: 1);
+      final gpx = gpxFor(track, roundedTrack([at(46.50312, 8.25377)]));
+      expect(gpx, isNot(contains('46.50312')));
+      expect(gpx, isNot(contains('<ele>')));
+    });
   });
 
   group('map badge', () {

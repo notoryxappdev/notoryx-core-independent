@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../widgets/share_button.dart';
 import '../app/connection.dart';
 import '../app/cover_mode.dart';
 import '../app/field_log.dart';
@@ -62,6 +63,14 @@ class _FieldLogScreenState extends ConsumerState<FieldLogScreen> {
           tooltip: context.l10n.copyLog,
           icon: const Icon(Icons.copy),
           onPressed: _copy,
+        ),
+        ShareIconButton(
+          key: const ValueKey('field-log-share'),
+          onShare: (_) async {
+            final lines = await _lines;
+            if (!context.mounted) return;
+            await shareText(context, ref, lines.reversed.join('\n'));
+          },
         ),
       ],
     ),

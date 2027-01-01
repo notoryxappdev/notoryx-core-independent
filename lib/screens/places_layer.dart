@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/distance_text.dart';
 import '../app/places.dart';
 import '../l10n/l10n.dart';
 import 'coordinates_view.dart';
@@ -97,13 +98,13 @@ class _Pin extends StatelessWidget {
 
 /// A waypoint's name, coordinates, height and note, as shown when its pin
 /// is tapped.
-class WaypointSummary extends StatelessWidget {
+class WaypointSummary extends ConsumerWidget {
   const WaypointSummary({required this.waypoint, super.key});
 
   final Waypoint waypoint;
 
   @override
-  Widget build(BuildContext context) => SafeArea(
+  Widget build(BuildContext context, WidgetRef ref) => SafeArea(
     child: Padding(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
       child: Column(
@@ -120,7 +121,10 @@ class WaypointSummary extends StatelessWidget {
           const SizedBox(height: 8),
           PositionLine(waypoint.at, selectable: true),
           if (waypoint.elevation case final metres?)
-            Text('${context.l10n.placesElevation}: ${metres.round()}'),
+            Text(
+              '${context.l10n.placesElevation}: '
+              '${shownAccuracy(metres, ref.watch(distanceUnitProvider))}',
+            ),
           if (waypoint.note.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(waypoint.note),

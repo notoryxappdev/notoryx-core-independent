@@ -5,6 +5,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../app/units.dart';
 import '../app/connection.dart';
 import '../app/follow.dart';
 import '../app/position.dart';
@@ -140,7 +141,7 @@ class _FollowScreenState extends ConsumerState<FollowScreen> {
     } else {
       final deg = (const Distance().bearing(me, last.where) + 360) % 360;
       headline = l10n.followFromYou(
-        distanceText(me, last.where),
+        distanceText(me, last.where, ref.watch(distanceUnitProvider)),
         _compass[((deg + 22.5) ~/ 45) % 8],
         deg.round(),
       );

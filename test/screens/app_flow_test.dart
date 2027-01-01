@@ -25,6 +25,7 @@ import 'package:notoryx_core/app/notification_replies.dart';
 import 'package:notoryx_core/app/notifications.dart';
 import 'package:notoryx_core/app/radio_connector.dart';
 import 'package:notoryx_core/app/appearance.dart';
+import 'package:notoryx_core/app/units.dart' show phoneRegionProvider;
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/main.dart';
 import 'package:notoryx_core/screens/map_tab.dart';
@@ -150,6 +151,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          // Kilometres and degrees Celsius, whatever this computer is set to.
+          phoneRegionProvider.overrideWithValue(const Locale('de', 'DE')),
           databaseProvider.overrideWithValue(db),
           radioConnectorProvider.overrideWithValue(connector),
           messageNotifierProvider.overrideWithValue(notifier),

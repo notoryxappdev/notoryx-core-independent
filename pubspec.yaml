@@ -69,6 +69,9 @@ dependencies:
   google_mlkit_language_id: ^1.0.3
   h3_flutter: ^0.7.1
   url_launcher: ^6.3.3
+  # Opens the system share sheet (BSD licence, kept up by the Flutter
+  # Community). Flutter itself has nothing for handing over a file.
+  share_plus: ^13.3.1
   nordic_dfu: ^8.1.0
 
 dev_dependencies:

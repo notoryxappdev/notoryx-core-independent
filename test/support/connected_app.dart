@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/radio_connector.dart';
 import 'package:notoryx_core/app/safety.dart';
+import 'package:notoryx_core/app/units.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/l10n/l10n.dart';
 import 'package:notoryx_core/radio/radio.dart';
@@ -33,6 +34,7 @@ class ConnectedApp {
     void Function(ScriptedRadio radio)? prepare,
     Future<void> Function(ConnectedApp app)? before,
     Locale locale = const Locale('en'),
+    Locale region = const Locale('de', 'DE'),
     double textScale = 1,
     Duration answerTimeout = const Duration(seconds: 5),
     DateTime Function()? clock,
@@ -59,6 +61,8 @@ class ConnectedApp {
           databaseProvider.overrideWithValue(app.db),
           connectionProvider.overrideWith(() => app._connection),
           if (clock != null) safetyClockProvider.overrideWithValue(clock),
+          // The same figures whatever the machine is set to.
+          phoneRegionProvider.overrideWithValue(region),
           ...overrides,
         ],
         child: MaterialApp(

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/distance_text.dart';
 import '../app/connection.dart';
 import '../app/team_tracking.dart';
 import '../app/time_ago.dart';
@@ -262,7 +263,12 @@ class _TeamTrackingCardState extends ConsumerState<TeamTrackingCard> {
               isExpanded: true,
               decoration: InputDecoration(
                 labelText: l10n.teamTrackingEvery,
-                helperText: l10n.teamTrackingRules,
+                helperText: l10n.teamTrackingRules(
+                  shownAccuracy(
+                    teamMinMoveMetres,
+                    ref.watch(distanceUnitProvider),
+                  ),
+                ),
                 helperMaxLines: 4,
               ),
               items: [

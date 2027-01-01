@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../app/units.dart';
 import '../widgets/backdrop.dart';
 import 'background_layer.dart';
 
@@ -55,7 +56,7 @@ import '../radio/protocol/colour_photo.dart' show anyPhotoIdIn;
 import '../radio/protocol/emergency_text.dart';
 import '../radio/radio.dart';
 import '../theme/core_palette.dart';
-import 'area_messages_screen.dart' show areaKmLabel;
+import 'area_messages_screen.dart' show areaRadiusLabel;
 import 'chat_alerts.dart';
 import 'chat_person_title.dart';
 import 'corridor_send.dart';
@@ -1334,6 +1335,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final code = await pickCorridorSize(
       context,
       current: ref.read(areaMessagesProvider).radiusCode,
+      unit: ref.read(distanceUnitProvider),
     );
     if (code == null || !mounted) return;
     await notifier.setRadius(code);
@@ -1351,14 +1353,14 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final circle = connection is Connected
         ? areaAround(connection.radio.self, settings.radiusCode)
         : null;
-    final km = areaKmLabel(settings.radiusKm);
+    final radius = areaRadiusLabel(ref);
     final usable = support == AreaSupport.supported && circle != null;
     final on = _areaShownOn(connection);
     if (connection is Connected ? support != AreaSupport.supported : !on) {
       return null;
     }
     final tooltip = switch (circle) {
-      _ when on => l.areaLimitOn(km),
+      _ when on => l.areaLimitOn(radius),
       null => l.areaNeedsPosition,
       _ => l.corridorOff,
     };
@@ -1898,7 +1900,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
               ),
             if (widget.isChannel && _areaShownOn(connection))
               CorridorBanner(
-                km: areaKmLabel(ref.watch(areaMessagesProvider).radiusKm),
+                radius: areaRadiusLabel(ref),
                 onRemove: () => _setInArea(false),
               ),
             SafeArea(

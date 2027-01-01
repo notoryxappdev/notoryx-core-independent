@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../widgets/share_button.dart';
 import '../app/connection.dart';
 import '../app/repeater_report.dart';
 import '../app/safety.dart' show safetyClockProvider;
@@ -84,18 +85,21 @@ class _RepeaterReportCardState extends ConsumerState<RepeaterReportCard>
     updateKeepAlive();
   }
 
-  Future<void> _export(List<ServerCheck> checks) async {
+  Future<void> _export(List<ServerCheck> checks, [ShareFrom? share]) async {
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
-    var saved = false;
+    bool? saved = false;
     try {
-      saved = await ref.read(reportFileSaverProvider)(
+      saved = await handOver(
+        share,
+        ref.read(reportFileSaverProvider),
         reportFileName(widget.name),
         Uint8List.fromList(utf8.encode(reportCsv(checks))),
       );
     } on Object {
       saved = false;
     }
+    if (saved == null) return;
     messenger.showSnackBar(
       SnackBar(
         content: Text(saved ? l10n.rcardExported : l10n.rcardNotExported),
@@ -161,10 +165,19 @@ class _RepeaterReportCardState extends ConsumerState<RepeaterReportCard>
                   _Line(l10n.rcardNeighboursQuiet, '${r.quietNeighbours}'),
                 ],
                 if (r.checks > 0)
-                  TextButton.icon(
-                    icon: const Icon(Icons.file_download_outlined),
-                    label: Text(l10n.rcardExport),
-                    onPressed: () => _export(checks),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      TextButton.icon(
+                        icon: const Icon(Icons.file_download_outlined),
+                        label: Text(l10n.rcardExport),
+                        onPressed: () => _export(checks),
+                      ),
+                      ShareButton(
+                        key: const ValueKey('rcard-share'),
+                        onShare: (from) => _export(checks, from),
+                      ),
+                    ],
                   ),
                 SwitchListTile(
                   key: const ValueKey('rcard-repeat'),

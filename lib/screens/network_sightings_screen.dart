@@ -6,6 +6,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../widgets/share_button.dart';
 import '../app/connection.dart';
 import '../app/safety.dart' show safetyClockProvider;
 import '../app/saved_networks.dart';
@@ -28,12 +29,13 @@ class NetworkSightingsScreen extends ConsumerWidget {
   Future<void> _export(
     BuildContext context,
     WidgetRef ref,
-    List<NetworkSighting> sightings,
-  ) async {
+    List<NetworkSighting> sightings, [
+    ShareFrom? share,
+  ]) async {
     final l10n = context.l10n;
     final extension = await pickChoice<String>(
       context,
-      title: l10n.netExport,
+      title: share == null ? l10n.netExport : l10n.gshrShare,
       value: null,
       choices: const {'csv': 'CSV', 'gpx': 'GPX'},
     );
@@ -43,10 +45,13 @@ class NetworkSightingsScreen extends ConsumerWidget {
       final text = extension == 'csv'
           ? sightingsCsv(sightings)
           : sightingsGpx(sightings);
-      final saved = await ref.read(wardriveFileSaverProvider)(
+      final saved = await handOver(
+        share,
+        ref.read(wardriveFileSaverProvider),
         'network-sightings.$extension',
         Uint8List.fromList(utf8.encode(text)),
       );
+      if (saved == null) return;
       said = saved ? l10n.placesFileSaved : l10n.notSaved;
     } on Object catch (e) {
       said = l10n.exportFailed(e);
@@ -82,8 +87,11 @@ class NetworkSightingsScreen extends ConsumerWidget {
           if (sightings.isNotEmpty) ...[
             IconButton(
               tooltip: l10n.netExport,
-              icon: const Icon(Icons.ios_share),
+              icon: const Icon(Icons.save_alt),
               onPressed: () => _export(context, ref, sightings),
+            ),
+            ShareIconButton(
+              onShare: (from) => _export(context, ref, sightings, from),
             ),
             IconButton(
               tooltip: l10n.netClear,

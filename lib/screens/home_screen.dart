@@ -1,14 +1,17 @@
+import 'dart:async';
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quick_actions/quick_actions.dart';
 
+import '../app/app_lock.dart';
+import '../app/incoming_link.dart';
+import 'link_question.dart';
 import '../app/connection.dart';
-import '../app/deep_link_handler.dart';
 import '../app/demo.dart';
 import '../app/getting_started.dart';
-import '../app/mesh_links.dart';
 import '../app/troubleshooting.dart' show Trouble;
 import '../l10n/l10n.dart';
 import '../widgets/backdrop.dart';
@@ -55,6 +58,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   HomeSection _tab = HomeSection.home;
 
   bool _shortcutsSet = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // A link that opened the app can be here before this page is.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _offerLink();
+    });
+  }
 
   @override
   void didChangeDependencies() {
@@ -123,6 +135,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
   }
 
+  void _offerLink() {
+    final link = ref.read(incomingLinkProvider.notifier).take();
+    if (link != null) unawaited(askAboutLink(context, ref, link));
+  }
+
   PreferredSizeWidget? _appBar(AppLocalizations l10n) {
     final title = switch (_tab) {
       HomeSection.home => null,
@@ -182,14 +199,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final key = widget.radioKey;
     final l10n = context.l10n;
-    // Handle incoming meshcore:// deep links by opening the add-contact /
-    // add-channel flow, exactly as if the user had pasted the link manually.
-    ref.listen<AsyncValue<MeshLink?>>(deepLinkProvider, (_, next) {
-      final link = next.value;
-      if (link != null && context.mounted) {
-        addLink(context, ref, link);
-      }
-    });
+    // A link opened from outside is asked about once the lock is open.
+    ref.listen(incomingLinkProvider, (_, _) => _offerLink());
+    ref.listen(appLockProvider, (_, _) => _offerLink());
     final connection = ref.watch(connectionProvider);
     final onHome = _tab == HomeSection.home;
     final appBar = _appBar(l10n);

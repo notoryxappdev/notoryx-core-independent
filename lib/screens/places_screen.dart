@@ -6,6 +6,9 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../widgets/share_button.dart';
+import '../widgets/measure_controller.dart';
+import '../app/distance_text.dart';
 import '../app/connection.dart';
 import '../app/cover_mode.dart';
 import '../app/demo_mode.dart';
@@ -37,7 +40,8 @@ String _problemText(AppLocalizations l10n, PlacesReadProblem problem) =>
     };
 
 /// Asks where to save [waypoints] and [routes] as a [format] file called
-/// after [name], and says how it went.
+/// after [name], or opens the share sheet with it for [share], and says how
+/// it went.
 Future<void> exportPlaces(
   BuildContext context,
   WidgetRef ref,
@@ -45,16 +49,20 @@ Future<void> exportPlaces(
   required String name,
   List<Waypoint> waypoints = const [],
   List<PlaceRoute> routes = const [],
+  ShareFrom? share,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
   final l10n = context.l10n;
   try {
-    final saved = await ref.read(trackFileSaverProvider)(
+    final saved = await handOver(
+      share,
+      ref.read(trackFileSaverProvider),
       placesFileName(name, format),
       Uint8List.fromList(
         utf8.encode(writePlaces(format, waypoints: waypoints, routes: routes)),
       ),
     );
+    if (saved == null) return;
     messenger.showSnackBar(
       SnackBar(content: Text(saved ? l10n.placesFileSaved : l10n.notSaved)),
     );
@@ -64,24 +72,26 @@ Future<void> exportPlaces(
 }
 
 /// Asks which file kind to export as. Null when the person backs out.
-Future<PlacesFormat?> pickPlacesFormat(BuildContext context) =>
-    showDialog<PlacesFormat>(
-      context: context,
-      builder: (dialog) => SimpleDialog(
-        title: Text(context.l10n.placesExport),
-        children: [
-          for (final format in PlacesFormat.values)
-            SimpleDialogOption(
-              key: ValueKey('places-format-${format.name}'),
-              onPressed: () => Navigator.of(dialog).pop(format),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(placesFormatName(format)),
-              ),
-            ),
-        ],
-      ),
-    );
+Future<PlacesFormat?> pickPlacesFormat(
+  BuildContext context, {
+  bool sharing = false,
+}) => showDialog<PlacesFormat>(
+  context: context,
+  builder: (dialog) => SimpleDialog(
+    title: Text(sharing ? context.l10n.gshrShare : context.l10n.placesExport),
+    children: [
+      for (final format in PlacesFormat.values)
+        SimpleDialogOption(
+          key: ValueKey('places-format-${format.name}'),
+          onPressed: () => Navigator.of(dialog).pop(format),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(placesFormatName(format)),
+          ),
+        ),
+    ],
+  ),
+);
 
 /// Opens the form for a new waypoint at [at], named [name] to start with.
 /// This is how a place shared in a chat is kept.
@@ -242,6 +252,28 @@ class PlacesScreen extends ConsumerWidget {
                   ),
               ],
             ),
+            ShareIconButton(
+              key: const ValueKey('places-share-all'),
+              what: l10n.gshrShareAll,
+              onShare: places.isEmpty
+                  ? null
+                  : (from) async {
+                      final format = await pickPlacesFormat(
+                        context,
+                        sharing: true,
+                      );
+                      if (format == null || !context.mounted) return;
+                      await exportPlaces(
+                        context,
+                        ref,
+                        format,
+                        name: 'waypoints-and-routes',
+                        waypoints: places.waypoints,
+                        routes: places.routes,
+                        share: from,
+                      );
+                    },
+            ),
           ],
           bottom: TabBar(
             tabs: [
@@ -316,13 +348,13 @@ class _WaypointList extends ConsumerWidget {
   }
 }
 
-class _RouteList extends StatelessWidget {
+class _RouteList extends ConsumerWidget {
   const _RouteList({required this.routes});
 
   final List<PlaceRoute> routes;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     if (routes.isEmpty) return _Empty(context.l10n.placesNoRoutes);
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: 96),
@@ -336,7 +368,7 @@ class _RouteList extends StatelessWidget {
           subtitle: Text(
             context.l10n.placesRouteSummary(
               r.points.length,
-              (r.metres / 1000).toStringAsFixed(2),
+              shownLength(r.metres, ref.watch(distanceUnitProvider)),
             ),
           ),
           onTap: () => showModalBottomSheet<void>(
@@ -374,8 +406,12 @@ class _WaypointSheet extends ConsumerWidget {
     );
   }
 
-  Future<void> _export(BuildContext context, WidgetRef ref) async {
-    final format = await pickPlacesFormat(context);
+  Future<void> _export(
+    BuildContext context,
+    WidgetRef ref, [
+    ShareFrom? share,
+  ]) async {
+    final format = await pickPlacesFormat(context, sharing: share != null);
     if (format == null || !context.mounted) return;
     await exportPlaces(
       context,
@@ -383,6 +419,7 @@ class _WaypointSheet extends ConsumerWidget {
       format,
       name: waypoint.name,
       waypoints: [waypoint],
+      share: share,
     );
     if (context.mounted) Navigator.of(context).pop();
   }
@@ -429,7 +466,10 @@ class _WaypointSheet extends ConsumerWidget {
                   const SizedBox(height: 4),
                   PositionLine(waypoint.at),
                   if (waypoint.elevation case final metres?)
-                    Text('${l10n.placesElevation}: ${metres.round()}'),
+                    Text(
+                      '${l10n.placesElevation}: '
+                      '${shownAccuracy(metres, ref.watch(distanceUnitProvider))}',
+                    ),
                   if (waypoint.note.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
@@ -486,6 +526,10 @@ class _WaypointSheet extends ConsumerWidget {
               title: Text(l10n.placesExport),
               onTap: () => _export(context, ref),
             ),
+            ShareTile(
+              key: const ValueKey('waypoint-share'),
+              onShare: (from) => _export(context, ref, from),
+            ),
             ListTile(
               key: const ValueKey('waypoint-edit'),
               leading: const Icon(Icons.edit_outlined),
@@ -528,10 +572,21 @@ class _RouteSheet extends ConsumerWidget {
     navigator.pop();
   }
 
-  Future<void> _export(BuildContext context, WidgetRef ref) async {
-    final format = await pickPlacesFormat(context);
+  Future<void> _export(
+    BuildContext context,
+    WidgetRef ref, [
+    ShareFrom? share,
+  ]) async {
+    final format = await pickPlacesFormat(context, sharing: share != null);
     if (format == null || !context.mounted) return;
-    await exportPlaces(context, ref, format, name: route.name, routes: [route]);
+    await exportPlaces(
+      context,
+      ref,
+      format,
+      name: route.name,
+      routes: [route],
+      share: share,
+    );
     if (context.mounted) Navigator.of(context).pop();
   }
 
@@ -577,7 +632,10 @@ class _RouteSheet extends ConsumerWidget {
                   Text(
                     l10n.placesRouteSummary(
                       route.points.length,
-                      (route.metres / 1000).toStringAsFixed(2),
+                      shownLength(
+                        route.metres,
+                        ref.watch(distanceUnitProvider),
+                      ),
                     ),
                   ),
                 ],
@@ -604,6 +662,10 @@ class _RouteSheet extends ConsumerWidget {
               leading: const Icon(Icons.save_alt),
               title: Text(l10n.placesExport),
               onTap: () => _export(context, ref),
+            ),
+            ShareTile(
+              key: const ValueKey('route-share'),
+              onShare: (from) => _export(context, ref, from),
             ),
             ListTile(
               key: const ValueKey('route-delete'),
@@ -738,9 +800,7 @@ class _WaypointEditState extends ConsumerState<WaypointEditScreen> {
   late final _longitude = TextEditingController(
     text: _shown(widget.editing?.longitude ?? widget.at?.longitude),
   );
-  late final _elevation = TextEditingController(
-    text: _shown(widget.editing?.elevation),
-  );
+  late final _elevation = MeasureController(widget.editing?.elevation);
   late final _note = TextEditingController(text: widget.editing?.note ?? '');
   bool _locating = false;
   String? _nameError;
@@ -805,7 +865,7 @@ class _WaypointEditState extends ConsumerState<WaypointEditScreen> {
       name: name,
       latitude: latitude,
       longitude: longitude,
-      elevation: typedCoordinate(_elevation.text),
+      elevation: _elevation.metres,
       note: _note.text,
     );
     if (widget.editing != null) {
@@ -828,6 +888,7 @@ class _WaypointEditState extends ConsumerState<WaypointEditScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    _elevation.showIn(ref.watch(distanceUnitProvider));
     const numbers = TextInputType.numberWithOptions(
       signed: true,
       decimal: true,
@@ -884,9 +945,11 @@ class _WaypointEditState extends ConsumerState<WaypointEditScreen> {
           const SizedBox(height: 8),
           TextField(
             key: const ValueKey('waypoint-elevation'),
-            controller: _elevation,
+            controller: _elevation.field,
             keyboardType: numbers,
-            decoration: InputDecoration(labelText: l10n.placesElevation),
+            decoration: InputDecoration(
+              labelText: '${l10n.placesElevation} (${_elevation.unitName})',
+            ),
           ),
           const SizedBox(height: 8),
           TextField(
@@ -927,7 +990,7 @@ class RouteMapScreen extends ConsumerWidget {
             title: Text(
               context.l10n.placesRouteSummary(
                 route.points.length,
-                (route.metres / 1000).toStringAsFixed(2),
+                shownLength(route.metres, ref.watch(distanceUnitProvider)),
               ),
             ),
           ),

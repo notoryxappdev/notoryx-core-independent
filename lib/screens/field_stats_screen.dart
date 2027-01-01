@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../widgets/share_button.dart';
 import '../app/battery_watch.dart' show BatteryRow;
 import '../app/connection.dart';
 import '../app/cover_mode.dart';
@@ -126,7 +127,7 @@ class _FieldStatsScreenState extends ConsumerState<FieldStatsScreen> {
           IconButton(
             key: const ValueKey('field-export'),
             tooltip: l10n.rcardExport,
-            icon: const Icon(Icons.ios_share),
+            icon: const Icon(Icons.save_alt),
             onPressed: stats.nodes.isEmpty
                 ? null
                 : () => exportStats(
@@ -134,6 +135,18 @@ class _FieldStatsScreenState extends ConsumerState<FieldStatsScreen> {
                     ref,
                     'field-statistics.csv',
                     fieldStatsCsv(stats, here: here),
+                  ),
+          ),
+          ShareIconButton(
+            key: const ValueKey('field-share'),
+            onShare: stats.nodes.isEmpty
+                ? null
+                : (from) => exportStats(
+                    context,
+                    ref,
+                    'field-statistics.csv',
+                    fieldStatsCsv(stats, here: here),
+                    share: from,
                   ),
           ),
         ],

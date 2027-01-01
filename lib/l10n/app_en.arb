@@ -1335,10 +1335,10 @@
     }
   },
   "evidenceInfrastructure": "Advertises as a repeater or room server",
-  "evidencePositionSpread": "Positions up to {km} km apart, from {places} places",
+  "evidencePositionSpread": "Positions up to {distance} apart, from {places} places",
   "@evidencePositionSpread": {
     "placeholders": {
-      "km": {
+      "distance": {
         "type": "Object"
       },
       "places": {
@@ -1551,16 +1551,16 @@
     }
   },
   "coverage": "Coverage",
-  "coverageIntro": "Every wardrive ping, grouped into hexagons about 250 m across and coloured by the best two-way link heard there. Pick a repeater to see where it heard you.",
+  "coverageIntro": "Every wardrive ping, grouped into hexagons about {size} across and coloured by the best two-way link heard there. Pick a repeater to see where it heard you.",
   "allRepeaters": "All repeaters",
   "noCoverageYet": "No wardrive pings yet. Go for a wardrive first.",
   "lineOfSight": "Line of sight",
   "lineOfSightIntro": "A quick check using the curve of the earth. It doesn’t know about hills, buildings or trees.",
-  "yourAntennaHeight": "Your antenna (m)",
-  "otherAntennaHeight": "Other antenna (m)",
-  "distanceKm": "Distance (km)",
-  "withinHorizon": "Within the radio horizon of {horizon} km. Keep about {clear} m clear around the middle of the path.",
-  "beyondHorizon": "Beyond the radio horizon of {horizon} km. Higher antennas, or a repeater between, would be needed.",
+  "yourAntennaHeight": "Your antenna ({unit})",
+  "otherAntennaHeight": "Other antenna ({unit})",
+  "distanceKm": "Distance ({unit})",
+  "withinHorizon": "Within the radio horizon of {horizon}. Keep about {clear} clear around the middle of the path.",
+  "beyondHorizon": "Beyond the radio horizon of {horizon}. Higher antennas, or a repeater between, would be needed.",
   "@withinHorizon": {
     "placeholders": {
       "horizon": {
@@ -2078,10 +2078,10 @@
       }
     }
   },
-  "reachKmAway": "{km} km away",
+  "reachKmAway": "{distance} away",
   "@reachKmAway": {
     "placeholders": {
-      "km": {
+      "distance": {
         "type": "String"
       }
     }
@@ -2113,10 +2113,10 @@
   "areaSupportNo": "Standard firmware: no area limits. Posts go out normally.",
   "areaSupportUnknown": "Can't tell: connect a radio. Until then, posts go out normally.",
   "areaRadius": "Circle size",
-  "areaRadiusValue": "{km} km around your radio",
+  "areaRadiusValue": "{distance} around your radio",
   "@areaRadiusValue": {
     "placeholders": {
-      "km": {
+      "distance": {
         "type": "String"
       }
     }
@@ -2126,18 +2126,18 @@
   "areaMessagesHowTo": "The circle is centred on the position your radio advertises, so set one in Radio settings first. Repeaters that don't know their own position still pass the post on.",
   "areaNotOnThisFirmware": "Area limits need corridor capable firmware",
   "areaNeedsPosition": "Area limits need your radio's position",
-  "areaLimitOn": "Limited to {km} km around you: tap to send to everyone",
+  "areaLimitOn": "Limited to {distance} around you: tap to send to everyone",
   "@areaLimitOn": {
     "placeholders": {
-      "km": {
+      "distance": {
         "type": "String"
       }
     }
   },
-  "areaMessageHint": "Message (within {km} km)",
+  "areaMessageHint": "Message (within {distance})",
   "@areaMessageHint": {
     "placeholders": {
-      "km": {
+      "distance": {
         "type": "String"
       }
     }
@@ -2579,8 +2579,8 @@
   "areaFromMapNote": "Reported by node owners on the MeshCore map, not checked on air.",
   "meshcoreMapNodes": "MeshCore map, {count} nodes",
   "@meshcoreMapNodes": {"placeholders": {"count": {"type": "Object"}}},
-  "kmAway": "{km} km away",
-  "@kmAway": {"placeholders": {"km": {"type": "Object"}}},
+  "kmAway": "{distance} away",
+  "@kmAway": {"placeholders": {"distance": {"type": "Object"}}},
   "tripGoingToHint": "Trail, area or route",
   "tripBackByHint": "Sat 6 pm",
   "tripWhosGoingHint": "Sam, Alex",
@@ -3335,7 +3335,7 @@
   "coverageShareIntro": "Help show where the mesh reaches. While a wardrive runs, what your radio hears is added to the public NOTORYX coverage map. Nothing is shared until you agree.",
   "coverageShareStart": "Start sharing",
   "coverageConsentTitle": "Share coverage?",
-  "coverageConsentBody": "While a wardrive is running, the app notes what your radio hears in each hexagon (about 0.9 km across) in 15-minute blocks, and keeps it on this phone for 7 days.\n\nSent to coverage.meshmayhem.org for each hexagon: the hexagon, the 15-minute time, how many packets were heard, the best SNR and RSSI, and the short IDs of repeaters heard directly with their SNR. With Live or Delayed, also: a coverage key made on this phone (not your radio's identity) that signs every upload so you can erase it later, your mapper name if you set one, and repeaters you know that advertised a position (key, name, position, advert time).\n\nNever sent: your GPS track or exact position, messages, contacts or your radio's identity. The first and last hexagons of each drive stay on the phone unless you turn that off.\n\nAnonymous sends no key, name or repeater list, rounds times to the day and waits a day. It can't be erased later.\n\nYou can stop sharing or erase your uploads at any time.",
+  "coverageConsentBody": "While a wardrive is running, the app notes what your radio hears in each hexagon (about {size} across) in 15-minute blocks, and keeps it on this phone for 7 days.\n\nSent to coverage.meshmayhem.org for each hexagon: the hexagon, the 15-minute time, how many packets were heard, the best SNR and RSSI, and the short IDs of repeaters heard directly with their SNR. With Live or Delayed, also: a coverage key made on this phone (not your radio's identity) that signs every upload so you can erase it later, your mapper name if you set one, and repeaters you know that advertised a position (key, name, position, advert time).\n\nNever sent: your GPS track or exact position, messages, contacts or your radio's identity. The first and last hexagons of each drive stay on the phone unless you turn that off.\n\nAnonymous sends no key, name or repeater list, rounds times to the day and waits a day. It can't be erased later.\n\nYou can stop sharing or erase your uploads at any time.",
   "coverageConsentAgree": "Agree and share",
   "coveragePrivacyTitle": "Privacy",
   "coveragePrivacyLive": "Live",
@@ -3898,7 +3898,7 @@
   "placesEditWaypoint": "Edit waypoint",
   "placesEdit": "Edit",
   "placesNote": "Note",
-  "placesElevation": "Height above sea level in metres",
+  "placesElevation": "Height above sea level",
   "placesUseMyPosition": "Use my position",
   "placesNameMissing": "Give it a name.",
   "placesBadCoordinates": "Enter a latitude from -90 to 90 and a longitude from -180 to 180.",
@@ -3911,8 +3911,8 @@
   "placesNoRadio": "Connect a radio to send this.",
   "placesWaypointDeleted": "Waypoint deleted.",
   "placesRouteDeleted": "Route deleted.",
-  "placesRouteSummary": "Points: {count} · {km} km",
-  "@placesRouteSummary": {"placeholders": {"count": {"type": "Object"}, "km": {"type": "Object"}}},
+  "placesRouteSummary": "Points: {count} · {distance}",
+  "@placesRouteSummary": {"placeholders": {"count": {"type": "Object"}, "distance": {"type": "Object"}}},
   "placesImport": "Import",
   "placesImportFile": "From a file",
   "placesImportPaste": "Paste text",
@@ -4251,7 +4251,7 @@
   "teamTrackingEvery": "How often",
   "teamTrackingMinutes": "Every {count} min",
   "@teamTrackingMinutes": {"placeholders": {"count": {"type": "int"}}},
-  "teamTrackingRules": "A position goes out when you switch this on. After that, one goes out only when you have moved 25 m or more, or after three times this long.",
+  "teamTrackingRules": "A position goes out when you switch this on. After that, one goes out only when you have moved {distance} or more, or after three times this long.",
   "teamTrackingEndsAt": "Turns off by itself at {time}",
   "@teamTrackingEndsAt": {"placeholders": {"time": {"type": "String"}}},
   "teamTrackingEndedTime": "Sharing turned itself off after 12 hours.",
@@ -5256,15 +5256,15 @@
   "covTabGaps": "Gaps",
   "covTabHunt": "Hunt",
   "covHexTitle": "Coverage hexagons",
-  "covHexIntro": "Shows where your radio hears the mesh. Each hexagon is about 0.9 km across and keeps what was heard there for 7 days. Keep the app open while recording.",
+  "covHexIntro": "Shows where your radio hears the mesh. Each hexagon is about {size} across and keeps what was heard there for 7 days. Keep the app open while recording.",
   "covRecordSwitch": "Record hexagons",
   "covRecordOff": "Off. It is always off when the app starts.",
   "covStatusNoRadio": "Waiting for the radio to connect",
   "covStatusWaiting": "Waiting for a GPS position",
-  "covStatusRough": "Your position is too rough: {metres} m",
-  "@covStatusRough": {"placeholders": {"metres": {"type": "Object"}}},
-  "covStatusRecording": "Recording. Your position is good to {metres} m",
-  "@covStatusRecording": {"placeholders": {"metres": {"type": "Object"}}},
+  "covStatusRough": "Your position is too rough: {distance}",
+  "@covStatusRough": {"placeholders": {"distance": {"type": "Object"}}},
+  "covStatusRecording": "Recording. Your position is good to {distance}",
+  "@covStatusRecording": {"placeholders": {"distance": {"type": "Object"}}},
   "covStatusDrive": "A shared wardrive is recording hexagons now",
   "covNoLocation": "Location is off or not allowed for this app, so hexagons can’t be placed.",
   "covShareAskTitle": "Share what you record?",
@@ -5524,8 +5524,8 @@
   "@corridorOut": {"placeholders": {"name": {"type": "Object"}}},
   "corridorChoose": "How far should it go?",
   "corridorChooseDetail": "Repeaters outside the circle don’t pass it on, if they run corridor capable firmware and know their position. Limited messages have to be a little shorter.",
-  "corridorBanner": "Limited to {km} km around your radio",
-  "@corridorBanner": {"placeholders": {"km": {"type": "Object"}}},
+  "corridorBanner": "Limited to {distance} around your radio",
+  "@corridorBanner": {"placeholders": {"distance": {"type": "Object"}}},
   "corridorRemove": "Remove the limit",
   "corridorOff": "Sending to everyone: tap to choose how far it goes",
   "nodeioImportTitle": "Import nodes",
@@ -6643,5 +6643,44 @@
   "gmapZoneAdded": "Zone added. Zone alerts are on.",
   "gmapRouteGone": "The route you were watching was deleted, so trail alerts are off.",
   "gmapHelpFrom": "Call for help from {name}",
-  "@gmapHelpFrom": {"placeholders": {"name": {"type": "String"}}}
+  "@gmapHelpFrom": {"placeholders": {"name": {"type": "String"}}},
+  "@coverageIntro": {"placeholders": {"size": {"type": "String"}}},
+  "@yourAntennaHeight": {"placeholders": {"unit": {"type": "String"}}},
+  "@otherAntennaHeight": {"placeholders": {"unit": {"type": "String"}}},
+  "@distanceKm": {"placeholders": {"unit": {"type": "String"}}},
+  "@coverageConsentBody": {"placeholders": {"size": {"type": "String"}}},
+  "@teamTrackingRules": {"placeholders": {"distance": {"type": "String"}}},
+  "@covHexIntro": {"placeholders": {"size": {"type": "String"}}},
+  "gshrUnits": "Units",
+  "gshrUnitsNote": "For distances and heights on the screen. Files and messages stay in metres.",
+  "gshrUnitsMetric": "Metric (km, m)",
+  "gshrUnitsImperial": "Imperial (mi, ft)",
+  "gshrUnitsAuto": "Automatic, by this device’s region ({unit})",
+  "@gshrUnitsAuto": {"placeholders": {"unit": {"type": "String"}}},
+  "gshrTemperature": "Temperature unit",
+  "gshrShare": "Share",
+  "gshrFailed": "Sharing didn’t work.",
+  "gshrShareAll": "Share all",
+  "gshrShareBackup": "Share backup",
+  "gshrSharePicture": "Share picture",
+  "gshrMapOpen": "Open in the map app",
+  "gshrMapOpenBody": "The other app gets this place and may send it to its server. You are asked this only once.",
+  "gshrMapOpenFailed": "No app could open the map.",
+  "gshrPrivMap": "When you open a place in the map app, that app gets the coordinates. On a computer without one the map opens in the browser, from openstreetmap.org.",
+  "gshrLinkTitle": "Add this?",
+  "gshrLinkChannel": "A link from another app wants to add the channel “{name}” to your radio.",
+  "@gshrLinkChannel": {"placeholders": {"name": {"type": "String"}}},
+  "gshrLinkContact": "A link from another app wants to add the contact “{name}” to your radio.",
+  "@gshrLinkContact": {"placeholders": {"name": {"type": "String"}}},
+  "gshrSignedCard": "Your signed contact card",
+  "gshrSignedWarning": "It holds your radio’s name and key, and its position too if you share that in adverts. Anyone who gets it can pass it on.",
+  "gshrTrackExact": "Exact places",
+  "gshrTrackRounded": "Rounded to about {distance}",
+  "@gshrTrackRounded": {"placeholders": {"distance": {"type": "String"}}},
+  "gshrTrackRoundedNote": "Without heights. The way you took can still be recognised.",
+  "gshrTrackDevice": "This device",
+  "gshrTrackRadio": "The radio",
+  "gshrTrackRadioNote": "Asks the connected radio where it is, once a minute. Nothing goes over the mesh. Recording stops if the app is closed.",
+  "gshrTrackNoRadio": "Connect to a radio first.",
+  "gshrTrackNoGps": "This radio has no GPS, or it is switched off."
 }

@@ -10,7 +10,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../app/elevation.dart';
-import '../app/range_rings.dart';
 import '../app/terrain_store.dart';
 import '../l10n/l10n.dart';
 import '../theme/core_palette.dart';
@@ -21,10 +20,6 @@ const terrainGoodColour = Color(0xFF009E73);
 
 /// Little to spare.
 const terrainWeakColour = Color(0xFFE69F00);
-
-/// The unit the app shows distances in on this phone.
-DistanceUnit get terrainUnit =>
-    distanceUnitFor(WidgetsBinding.instance.platformDispatcher.locale);
 
 /// "915" or "910.525".
 String mhzText(double mhz) =>

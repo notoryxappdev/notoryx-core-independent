@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/distance_text.dart';
+import '../app/range_rings.dart' show DistanceUnit;
 import '../app/connection.dart';
 import '../app/node_journal.dart';
 import '../app/safety.dart';
@@ -377,14 +379,15 @@ class _JournalNodeScreenState extends ConsumerState<JournalNodeScreen> {
   }
 }
 
-class _LabelCard extends StatelessWidget {
+class _LabelCard extends ConsumerWidget {
   const _LabelCard({required this.label});
 
   final NodeLabel label;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final unit = ref.watch(distanceUnitProvider);
     final percent = (label.confidence * 100).round();
     final name = behaviourName(l10n, label.behaviour);
     return Card(
@@ -414,7 +417,8 @@ class _LabelCard extends StatelessWidget {
               child: LinearProgressIndicator(value: label.confidence),
             ),
             const SizedBox(height: 6),
-            for (final e in label.evidence) Text('• ${evidenceText(l10n, e)}'),
+            for (final e in label.evidence)
+              Text('• ${evidenceText(l10n, e, unit)}'),
           ],
         ),
       ),
@@ -440,7 +444,11 @@ IconData behaviourIcon(NodeBehaviour b) => switch (b) {
   NodeBehaviour.goneQuiet => Icons.volume_off_outlined,
 };
 
-String evidenceText(AppLocalizations l10n, Evidence e) => switch (e) {
+String evidenceText(
+  AppLocalizations l10n,
+  Evidence e,
+  DistanceUnit unit,
+) => switch (e) {
   HeardOnDays(:final days, :final window) => l10n.evidenceHeardOnDays(
     days,
     window,
@@ -448,7 +456,7 @@ String evidenceText(AppLocalizations l10n, Evidence e) => switch (e) {
   TypicalGap(:final hours) => l10n.evidenceTypicalGap(hours.toStringAsFixed(1)),
   IsInfrastructure() => l10n.evidenceInfrastructure,
   PositionSpread(:final km, :final places) => l10n.evidencePositionSpread(
-    km.toStringAsFixed(1),
+    shownDistance(km * 1000, unit),
     places,
   ),
   HeardTimes(:final times, :final days) => l10n.evidenceHeardTimes(times, days),

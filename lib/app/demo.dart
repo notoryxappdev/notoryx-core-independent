@@ -73,6 +73,7 @@ import 'node_look.dart';
 import 'places_io.dart';
 import 'position.dart';
 import 'repeater_report.dart';
+import 'sharing.dart';
 import 'track_log.dart';
 import 'translate.dart';
 import 'trip.dart';
@@ -231,6 +232,7 @@ List<Override> demoOverrides(
   mapCacheProvider.overrideWith((ref) => throw NotInDemo()),
   backgroundDirProvider.overrideWithValue(() async => throw NotInDemo()),
   backupFilesProvider.overrideWithValue(const _NoBackupFiles()),
+  shareCacheProvider.overrideWithValue(() async => throw NotInDemo()),
   mapPackPickerProvider.overrideWith(_noFile),
   checklistFilePickerProvider.overrideWith(_noFile),
   coverageReportPickerProvider.overrideWith(_noFile),
@@ -285,6 +287,7 @@ List<Override> demoOverrides(
   linkImageFetcherProvider.overrideWithValue((_) async => null),
   gifProvider.overrideWith((ref, _) async => null),
   translatorProvider.overrideWithValue(null),
+  systemRadioSearchProvider.overrideWithValue(null),
   mdnsSocketProvider.overrideWithValue(() async => throw NotInDemo()),
   multicastSwitchProvider.overrideWithValue((_) {}),
   mqttSinkProvider.overrideWithValue(_NoBroker.new),
@@ -381,6 +384,7 @@ final class _NoNotifications implements MessageNotifier {
     String? sender,
     String? draft,
     bool offLockScreen = false,
+    SpokenMessage? spoken,
   }) async {}
 
   @override

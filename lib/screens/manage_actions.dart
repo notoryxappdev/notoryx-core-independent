@@ -393,11 +393,33 @@ Future<void> showContactsMenu(
     (Icons.link, context.l10n.addFromALink, 'link'),
     if (canScanQr) (Icons.qr_code_scanner, context.l10n.scanAQRCode, 'scan'),
     (Icons.qr_code_2, context.l10n.shareMyContact, 'share'),
+    (Icons.verified_outlined, context.l10n.gshrSignedCard, 'signed'),
     (Icons.campaign_outlined, context.l10n.advertiseNearby, 'advert'),
     (Icons.public, context.l10n.advertiseAcrossMesh, 'flood'),
   ]);
   if (choice == null || !context.mounted) return;
   switch (choice) {
+    case 'signed':
+      final sync = _syncOrNotice(context, ref);
+      if (sync == null) return;
+      Uint8List? advert;
+      final asked = await _run(
+        context,
+        () async => advert = await sync.exportAdvert(),
+      );
+      if (!asked || !context.mounted) return;
+      if (advert case final packet?) {
+        await showLinkSheet(
+          context,
+          title: context.l10n.gshrSignedCard,
+          link: AdvertLink(packet),
+          warning: context.l10n.gshrSignedWarning,
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.noAdvertYet(radioName))),
+        );
+      }
     case 'link':
       await addFromLink(context, ref);
     case 'scan':

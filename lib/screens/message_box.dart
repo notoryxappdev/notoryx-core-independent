@@ -5,13 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 
-import '../app/area_messages.dart';
 import '../app/connection.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/protocol/airtime.dart';
 import '../radio/radio.dart';
-import 'area_messages_screen.dart' show areaKmLabel;
+import 'area_messages_screen.dart' show areaRadiusLabel;
 
 /// Where a message is written. Under it: how long sending takes, and a byte
 /// counter once the text gets near what one message can carry.
@@ -58,9 +57,7 @@ class MessageBox extends ConsumerWidget {
               ? l10n.mqttNotConnected
               : l10n.addSenderToReply
         : inArea
-        ? l10n.areaMessageHint(
-            areaKmLabel(ref.watch(areaMessagesProvider).radiusKm),
-          )
+        ? l10n.areaMessageHint(areaRadiusLabel(ref))
         : radio == null
         ? l10n.goesOutWhenBack
         : l10n.message;

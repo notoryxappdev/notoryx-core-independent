@@ -5,6 +5,8 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../app/distance_text.dart';
+import '../app/range_rings.dart' show DistanceUnit;
 import '../app/cover_mode.dart';
 import '../app/coverage_sharing.dart';
 import '../l10n/l10n.dart';
@@ -65,19 +67,23 @@ class HexagonsScreen extends ConsumerWidget {
     }
   }
 
-  static String _status(AppLocalizations l10n, CoverageShareState s) {
+  static String _status(
+    AppLocalizations l10n,
+    CoverageShareState s,
+    DistanceUnit unit,
+  ) {
     if (!s.recording) {
       return s.fixStatus == CoverageFixStatus.off
           ? l10n.covRecordOff
           : l10n.covStatusDrive;
     }
-    final metres = (s.accuracy ?? 0).round();
+    final accuracy = shownAccuracy(s.accuracy ?? 0, unit);
     return switch (s.fixStatus) {
       CoverageFixStatus.off ||
       CoverageFixStatus.waiting => l10n.covStatusWaiting,
       CoverageFixStatus.noRadio => l10n.covStatusNoRadio,
-      CoverageFixStatus.rough => l10n.covStatusRough(metres),
-      CoverageFixStatus.recording => l10n.covStatusRecording(metres),
+      CoverageFixStatus.rough => l10n.covStatusRough(accuracy),
+      CoverageFixStatus.recording => l10n.covStatusRecording(accuracy),
     };
   }
 
@@ -87,6 +93,7 @@ class HexagonsScreen extends ConsumerWidget {
     final l10n = context.l10n;
     final state = ref.watch(coverageSharingProvider);
     final hexagons = ref.watch(coverageHexagonsProvider);
+    final unit = ref.watch(distanceUnitProvider);
     void push(Widget page) => unawaited(
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page)),
     );
@@ -96,14 +103,14 @@ class HexagonsScreen extends ConsumerWidget {
         children: [
           Padding(
             padding: const EdgeInsets.all(16),
-            child: Text(l10n.covHexIntro),
+            child: Text(l10n.covHexIntro(shownDistance(hexagonWidth, unit))),
           ),
           SwitchListTile(
             key: const ValueKey('hexagons-record'),
             title: Text(l10n.covRecordSwitch),
             subtitle: Semantics(
               liveRegion: true,
-              child: Text(_status(l10n, state)),
+              child: Text(_status(l10n, state, unit)),
             ),
             value: state.recording,
             onChanged: state.loaded

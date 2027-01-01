@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -113,6 +114,83 @@ void main() {
 
     test('are not mistaken for questions', () {
       expect(parseMdns(mdnsQuestion([(wifiRadioService, 12)])), isEmpty);
+    });
+  });
+
+  group('what an iPhone finds', () {
+    Map<Object?, Object?> radio(
+      String name, {
+      List<Object?> addresses = const ['192.168.4.7'],
+      Object? port = 5000,
+      Map<Object?, Object?> txt = const {},
+    }) => {'name': name, 'port': port, 'addresses': addresses, 'txt': txt};
+
+    test('has the name and firmware the radio tells', () {
+      final found = radiosFromSystem([
+        radio(
+          'mc-1',
+          txt: {'node-name': 'Ridge Relay', 'firmware-version': '1.18'},
+        ),
+        radio('Base', port: 5001),
+      ]);
+      expect([for (final r in found) r.name], ['Base', 'Ridge Relay']);
+      expect(found.first.target.port, 5001);
+      expect(found.last.firmware, '1.18');
+      expect(found.last.target.host, '192.168.4.7');
+    });
+
+    test('leaves out the internet and what makes no sense', () {
+      expect(
+        radiosFromSystem([
+          radio('a', addresses: ['8.8.8.8', 'fe80::1%en0']),
+          radio('b', port: 0),
+          radio('c', port: 'x'),
+          radio('d', addresses: [7]),
+          'nonsense',
+        ]),
+        isEmpty,
+      );
+      expect(radiosFromSystem(null), isEmpty);
+      final mixed = radio('e', addresses: ['fd00::2', '8.8.8.8', '10.0.0.3']);
+      expect(radiosFromSystem([mixed]).single.target.host, '10.0.0.3');
+      expect(
+        radiosFromSystem([for (var i = 0; i < 99; i++) radio('r$i')]),
+        hasLength(wifiMostRadios),
+      );
+    });
+
+    test('shows as it comes, ends by itself, and a refusal is said', () {
+      fakeAsync((async) {
+        final events = StreamController<Object?>();
+        var opened = 0;
+        final c = ProviderContainer(
+          overrides: [
+            systemRadioSearchProvider.overrideWithValue(() {
+              opened++;
+              return opened == 1
+                  ? events.stream
+                  : Stream.error(StateError('no local network'));
+            }),
+            mdnsSocketProvider.overrideWithValue(
+              () async => fail('an iPhone must not ask the network itself'),
+            ),
+          ],
+        );
+        addTearDown(c.dispose);
+        c.listen(wifiSearchProvider, (_, _) {});
+        final search = c.read(wifiSearchProvider.notifier)..start();
+        events.add([radio('Base')]);
+        async.elapse(const Duration(seconds: 1));
+        expect(c.read(wifiSearchProvider).phase, WifiSearchPhase.searching);
+        expect(c.read(wifiSearchProvider).radios.single.name, 'Base');
+        async.elapse(wifiSearchTime);
+        expect(c.read(wifiSearchProvider).phase, WifiSearchPhase.done);
+        expect(c.read(wifiSearchProvider).radios, hasLength(1));
+        expect(events.hasListener, isFalse);
+        search.start();
+        async.elapse(const Duration(seconds: 1));
+        expect(c.read(wifiSearchProvider).phase, WifiSearchPhase.failed);
+      });
     });
   });
 

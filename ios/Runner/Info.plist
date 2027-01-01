@@ -22,8 +22,23 @@
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLName</key>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>meshcore</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>FlutterDeepLinkingEnabled</key>
+	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
@@ -36,10 +51,16 @@
 	<string>NOTORYX Independent uses Face ID to unlock the app when App lock is on.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>NOTORYX Independent connects to MeshCore radios on your Wi-Fi network.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_meshcore._tcp</string>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>bluetooth-central</string>
 	</array>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>NOTORYX Independent saves a picture to your photos when you choose that while sharing it.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>NOTORYX Independent uses the camera to scan contact and channel QR codes, and to take photos you choose to send.</string>
 	<key>UIApplicationSceneManifest</key>

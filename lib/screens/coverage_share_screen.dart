@@ -4,12 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../app/distance_text.dart';
 import '../app/cover_mode.dart';
 import '../app/coverage_sharing.dart';
 import '../l10n/l10n.dart';
 import 'coverage_targets_card.dart';
 import '../app/demo_mode.dart';
 import 'demo_gate.dart';
+
+/// About how wide one shared hexagon is, in metres.
+const hexagonWidth = 900.0;
 
 /// The entry for coverage sharing, for the wardrive screen.
 class CoverageShareTile extends ConsumerWidget {
@@ -69,7 +73,13 @@ Future<bool> confirmCoverageSharing(BuildContext context) async {
     builder: (context) => AlertDialog(
       title: Text(context.l10n.coverageConsentTitle),
       content: SingleChildScrollView(
-        child: Text(context.l10n.coverageConsentBody),
+        child: Consumer(
+          builder: (context, ref, _) => Text(
+            context.l10n.coverageConsentBody(
+              shownDistance(hexagonWidth, ref.watch(distanceUnitProvider)),
+            ),
+          ),
+        ),
       ),
       actions: [
         TextButton(

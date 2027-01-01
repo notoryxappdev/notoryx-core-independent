@@ -1,3 +1,4 @@
+import '../app/units.dart';
 import 'corridor_preview_screen.dart';
 import 'trace_pick_screen.dart';
 
@@ -436,6 +437,7 @@ class _MapTabState extends ConsumerState<MapTab> {
   Widget build(BuildContext context) {
     final contacts =
         ref.watch(contactsProvider(widget.radioKey)).value ?? const [];
+    final units = ref.watch(unitsProvider);
     final favouritesOnly = ref.watch(favouritesOnlyProvider).value ?? false;
     final heard =
         ref.watch(discoveredProvider(widget.radioKey)).value ?? const [];
@@ -558,9 +560,7 @@ class _MapTabState extends ConsumerState<MapTab> {
             if (rings && me != null)
               RangeRingsLayer(
                 centre: me,
-                unit: distanceUnitFor(
-                  WidgetsBinding.instance.platformDispatcher.locale,
-                ),
+                unit: ref.watch(distanceUnitProvider),
                 // The toolbar down the right (and the traffic card along
                 // the bottom, when it's on) sit over the map.
                 covered: EdgeInsets.fromLTRB(
@@ -615,6 +615,7 @@ class _MapTabState extends ConsumerState<MapTab> {
                             sample,
                             showBattery: view.reading != MapReading.temperature,
                             showTemperature: view.reading != MapReading.battery,
+                            units: units,
                           ),
                         _ => null,
                       },

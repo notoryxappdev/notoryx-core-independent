@@ -6,10 +6,12 @@ import 'package:flutter_test/flutter_test.dart';
 import '../support/open_connect.dart';
 
 import 'package:latlong2/latlong.dart';
+import 'package:notoryx_core/app/units.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/deep_link_handler.dart';
 import 'package:notoryx_core/app/notifications.dart';
 import 'package:notoryx_core/app/radio_connector.dart';
+import 'package:notoryx_core/app/range_rings.dart' show DistanceUnit;
 import 'package:notoryx_core/app/traffic.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/main.dart';
@@ -70,6 +72,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
+          phoneRegionProvider.overrideWithValue(const Locale('de', 'DE')),
           radioConnectorProvider.overrideWithValue(
             _Connector(() {
               final link = FakeRadioLink();
@@ -290,7 +293,14 @@ void main() {
     expect(routeText(pathUnknown), 'No route yet (messages flood)');
     expect(routeText(0), 'Direct');
     expect(routeText(0x42), '2 hops');
-    expect(distanceText(const LatLng(0, 0), const LatLng(0, 0.001)), '111 m');
+    expect(
+      distanceText(
+        const LatLng(0, 0),
+        const LatLng(0, 0.001),
+        DistanceUnit.metric,
+      ),
+      '111 m',
+    );
   });
 
   testWidgets('a node not heard for a day is faded and said to be stale', (

@@ -81,6 +81,13 @@ final internetUses = <InternetUse>[
     text: (l) => l.privLinks,
   ),
   InternetUse(
+    'map-app',
+    InternetWhen.onRequest,
+    hosts: const ['www.openstreetmap.org', 'maps.apple.com'],
+    title: (l) => l.gshrMapOpen,
+    text: (l) => l.gshrPrivMap,
+  ),
+  InternetUse(
     'translate',
     InternetWhen.onRequest,
     title: (l) => l.translate,

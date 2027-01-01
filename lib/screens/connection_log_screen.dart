@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../widgets/share_button.dart';
 import '../app/connection.dart';
 import '../app/connection_log.dart';
 import '../app/cover_mode.dart';
@@ -56,6 +57,14 @@ class _ConnectionLogScreenState extends ConsumerState<ConnectionLogScreen> {
                 SnackBar(content: Text(l10n.connectionLogCopied)),
               );
             },
+          ),
+          ShareIconButton(
+            key: const ValueKey('connection-log-share'),
+            onShare: (_) => shareText(
+              context,
+              ref,
+              entriesFor(log.entries, _view).join('\n'),
+            ),
           ),
           IconButton(
             tooltip: context.l10n.clearLog,

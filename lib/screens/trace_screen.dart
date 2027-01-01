@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../widgets/share_button.dart';
 import '../app/connection.dart';
 import '../app/trace.dart';
 import '../app/trace_card.dart';
@@ -187,6 +188,10 @@ class _TraceScreenState extends ConsumerState<TraceScreen> {
               icon: const Icon(Icons.image_outlined),
               onPressed: _savePicture,
             ),
+            ShareIconButton(
+              what: context.l10n.gshrSharePicture,
+              onShare: _savePicture,
+            ),
           ],
           IconButton(
             tooltip: context.l10n.traceAgain,
@@ -296,15 +301,15 @@ class _TraceScreenState extends ConsumerState<TraceScreen> {
     messenger.showSnackBar(SnackBar(content: Text(done)));
   }
 
-  Future<void> _savePicture() async {
+  Future<void> _savePicture([ShareFrom? share]) async {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
     final save = ref.read(traceCardSaverProvider);
     final bytes = await traceCardPng(_cardKey);
     if (bytes == null) return;
     final stamp = DateTime.now().millisecondsSinceEpoch;
-    final saved = await save('trace-$stamp.png', bytes);
-    if (!mounted) return;
+    final saved = await handOver(share, save, 'trace-$stamp.png', bytes);
+    if (!mounted || saved == null) return;
     messenger.showSnackBar(
       SnackBar(
         content: Text(saved ? l10n.traceCardSaved : l10n.traceCardNotSaved),

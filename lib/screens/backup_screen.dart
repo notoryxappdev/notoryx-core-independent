@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../widgets/share_button.dart';
 import '../app/backup_service.dart';
 import '../app/connection.dart';
 import '../app/cover_mode.dart';
@@ -44,14 +45,20 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     return null;
   }
 
-  Future<void> _backUp() async {
+  Future<void> _backUp([ShareFrom? share]) async {
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     setState(() => _working = l10n.encryptingBusy);
     try {
       final saved = await ref
           .read(backupServiceProvider)
-          .backUp(_password.text);
+          .backUp(
+            _password.text,
+            handOver: share == null
+                ? null
+                : (save, name, bytes) => handOver(share, save, name, bytes),
+          );
+      if (saved == null) return;
       if (saved) {
         _password.clear();
         _again.clear();
@@ -235,6 +242,12 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             onPressed: problem == null && !busy ? _backUp : null,
             icon: const Icon(Icons.save_alt),
             label: Text(context.l10n.saveBackupFile),
+          ),
+          const SizedBox(height: 8),
+          ShareButton(
+            key: const ValueKey('backup-share'),
+            label: context.l10n.gshrShareBackup,
+            onShare: problem == null && !busy ? _backUp : null,
           ),
           const Divider(height: 40),
           Text(context.l10n.restore, style: theme.textTheme.titleMedium),

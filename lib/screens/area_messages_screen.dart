@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/distance_text.dart';
 import '../app/area_messages.dart';
 import '../app/connection.dart';
 import '../data/data.dart';
@@ -22,7 +23,7 @@ class AreaMessagesScreen extends ConsumerWidget {
     final support = ref.watch(areaSupportProvider);
     final small = Theme.of(context).textTheme.bodySmall;
     final code = settings.radiusCode;
-    final km = _km(settings.radiusKm);
+    final radius = areaRadiusLabel(ref);
 
     final (IconData icon, String status) = switch (support) {
       AsyncData(value: AreaSupport.supported) => (
@@ -62,7 +63,7 @@ class AreaMessagesScreen extends ConsumerWidget {
             key: const ValueKey('area-radius'),
             leading: const Icon(Icons.radar),
             title: Text(l.areaRadius),
-            subtitle: Text(l.areaRadiusValue(km)),
+            subtitle: Text(l.areaRadiusValue(radius)),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -201,7 +202,8 @@ class _RegionNameDialogState extends State<_RegionNameDialog> {
   );
 }
 
-String _km(double km) => km.toStringAsFixed(0);
-
-/// The radius as shown, e.g. "50".
-String areaKmLabel(double km) => _km(km);
+/// How far area messages go, as the person reads it: "50 km", "31.1 mi".
+String areaRadiusLabel(WidgetRef ref) => shownDistance(
+  ref.watch(areaMessagesProvider).radiusKm * 1000,
+  ref.watch(distanceUnitProvider),
+);
