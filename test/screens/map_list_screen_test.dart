@@ -13,6 +13,7 @@ import 'package:notoryx_core/radio/radio.dart';
 import 'package:notoryx_core/screens/appearance_screen.dart';
 import 'package:notoryx_core/screens/coordinates_view.dart';
 import 'package:notoryx_core/screens/map_list_screen.dart';
+import 'package:notoryx_core/screens/node_page.dart';
 
 import '../support/connected_app.dart';
 import '../support/radio_frames.dart';
@@ -87,10 +88,23 @@ void main() {
   testWidgets('nodes and waypoints open', (tester) async {
     final app = await open(tester);
     await app.tap(find.text('Near Relay'));
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('node-copy-position')),
+      150,
+      scrollable: find
+          .descendant(
+            of: find.byType(NodePage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await app.settle(2);
     expect(find.text('35.20000, -80.79000'), findsOneWidget);
     await app.tap(find.byKey(const Key('node-copy-position')));
     expect(find.text('Maidenhead'), findsOneWidget);
     await tester.tapAt(const Offset(10, 10));
+    await app.settle();
+    await app.tap(find.byTooltip('Back'));
     await app.settle();
     await app.tap(find.text('Camp'));
     expect(find.byKey(const ValueKey('waypoint-edit')), findsOneWidget);

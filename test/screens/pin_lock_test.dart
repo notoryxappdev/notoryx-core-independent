@@ -4,12 +4,16 @@ import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/app_lock.dart';
 import 'package:notoryx_core/app/app_pin.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/cover_mode.dart';
+import 'package:notoryx_core/app/db_encryption_control.dart';
+import 'package:notoryx_core/app/storage_check.dart';
 import 'package:notoryx_core/data/data.dart';
+import 'package:notoryx_core/data/secure_storage.dart';
 import 'package:notoryx_core/l10n/l10n.dart';
 import 'package:notoryx_core/screens/connection_log_screen.dart';
 import 'package:notoryx_core/screens/app_lock_screen.dart';
@@ -32,6 +36,7 @@ void main() {
 
   const pinLock = '{"enabled":true,"seconds":60,"method":"pin"}';
   const eitherLock = '{"enabled":true,"seconds":60,"method":"either"}';
+  const phoneLock = '{"enabled":true,"seconds":60}';
   const locked = 'NOTORYX Independent is locked';
   const wrong = 'That PIN didn’t work.';
 
@@ -56,6 +61,9 @@ void main() {
     String pin = '2580',
     String? duress,
   }) async {
+    // That run was before the person started over, if they did.
+    final over = startedOverBefore;
+    startedOverBefore = false;
     await tester.runAsync(() async {
       final container = ProviderContainer(overrides: pinTestOverrides(vault));
       final pins = container.read(appPinProvider.notifier);
@@ -63,6 +71,7 @@ void main() {
       if (duress != null) expect(await pins.setDuress(duress), isNull);
       container.dispose();
     });
+    startedOverBefore = over;
   }
 
   Future<void> open(
@@ -72,6 +81,7 @@ void main() {
     Locale locale = const Locale('en'),
     double textScale = 1,
     bool sameDatabase = false,
+    List<Override> more = const [],
   }) async {
     if (!sameDatabase) db = MeshDatabase.inMemory();
     if (saved != null) {
@@ -90,6 +100,7 @@ void main() {
             () async => answers.removeAt(0),
           ),
           appLockClockProvider.overrideWithValue(() => now),
+          ...more,
         ],
         child: MaterialApp(
           locale: locale,
@@ -474,7 +485,9 @@ void main() {
       await tester.pump();
       expect(find.text('What the cover hides'), findsOneWidget);
       expect(
-        find.textContaining('Nothing is deleted and nothing is sent'),
+        find.textContaining(
+          'nothing is sent over the radio unless you choose that below',
+        ),
         findsOneWidget,
       );
       expect(find.textContaining('Chats, messages, drafts'), findsOneWidget);
@@ -866,4 +879,337 @@ void main() {
       await app.close();
     });
   });
+
+  testWidgets('a PIN that can’t be checked now is not called wrong', (
+    tester,
+  ) async {
+    final flaky = FlakyPinVault();
+    vault = flaky;
+    await havePins(tester);
+    await open(tester, saved: pinLock, home: const Text('inside'));
+    flaky.broken = true;
+    await type(tester, '2580');
+    await tester.ensureVisible(padKey('submit'));
+    await tester.tap(padKey('submit'));
+    await settle(tester);
+    expect(find.textContaining('can’t be checked now'), findsOneWidget);
+    expect(find.text(wrong), findsNothing);
+
+    flaky.broken = false;
+    await type(tester, '2580');
+    await tester.ensureVisible(padKey('submit'));
+    await tester.tap(padKey('submit'));
+    await settle(tester);
+    expect(containerOf(tester).read(appLockProvider).locked, isFalse);
+    await close(tester);
+  });
+
+  group('when the PIN can’t be read any more', () {
+    final wayOut = find.byKey(const ValueKey('lock-way-out'));
+    late FlakyPinVault flaky;
+    late int left;
+    late bool leaves;
+
+    setUp(() {
+      vault = flaky = FlakyPinVault();
+      left = 0;
+      leaves = true;
+    });
+
+    Future<void> launch(WidgetTester tester, {String lock = pinLock}) => open(
+      tester,
+      saved: lock,
+      home: const Text('inside'),
+      more: [
+        leaveLockedChatsProvider.overrideWithValue(() async {
+          left++;
+          return leaves;
+        }),
+      ],
+    );
+
+    Future<void> tap(WidgetTester tester, String name) async {
+      final button = find.byKey(ValueKey(name));
+      await tester.ensureVisible(button);
+      await tester.pump();
+      await tester.tap(button);
+      await settle(tester);
+    }
+
+    testWidgets('a way out comes after a try, the phone and a second yes', (
+      tester,
+    ) async {
+      await havePins(tester);
+      flaky.broken = true;
+      await launch(tester);
+      expect(wayOut, findsNothing, reason: 'not tried again yet');
+      await enter(tester, '2580');
+      expect(wayOut, findsOneWidget);
+
+      await tap(tester, 'lock-way-out');
+      expect(find.textContaining('The app then begins empty'), findsOneWidget);
+      answers.add(AuthResult.failed);
+      await tap(tester, 'way-out-go');
+      expect(find.byKey(const ValueKey('way-out-sure')), findsNothing);
+
+      answers.add(AuthResult.success);
+      await tap(tester, 'way-out-go');
+      await tester.tap(find.text('Cancel'));
+      await settle(tester);
+      expect(left, 0);
+
+      answers.add(AuthResult.success);
+      await tap(tester, 'way-out-go');
+      expect(find.textContaining('can’t show your saved'), findsOneWidget);
+      // It turns out to be readable: back to the pad, still locked.
+      leaves = false;
+      await tap(tester, 'way-out-sure');
+      expect(left, 1);
+      expect(padKey('submit'), findsOneWidget);
+      expect(containerOf(tester).read(appLockProvider).locked, isTrue);
+      await close(tester);
+    });
+
+    testWidgets('none while the PIN can be read', (tester) async {
+      await havePins(tester, duress: '9137');
+      await launch(tester);
+      await enter(tester, '1111');
+      expect(wayOut, findsNothing);
+      // Only the count of wrong tries is spoiled: the PIN still opens it.
+      flaky.brokenNames = {pinTriesName};
+      await enter(tester, '2580');
+      expect(containerOf(tester).read(appLockProvider).locked, isFalse);
+      await close(tester);
+    });
+
+    testWidgets('one also where the phone may open the lock too', (
+      tester,
+    ) async {
+      await havePins(tester);
+      flaky.broken = true;
+      await launch(tester, lock: eitherLock);
+      await enter(tester, '2580');
+      expect(wayOut, findsOneWidget);
+      await close(tester);
+    });
+
+    testWidgets('none where only the phone opens it, nor under the cover', (
+      tester,
+    ) async {
+      await havePins(tester, duress: '9137');
+      flaky.broken = true;
+      answers.add(AuthResult.failed);
+      await launch(tester, lock: phoneLock);
+      expect(wayOut, findsNothing);
+      await close(tester);
+
+      flaky.broken = false;
+      await launch(tester);
+      await enter(tester, '9137');
+      final app = containerOf(tester);
+      expect(app.read(coverModeProvider), isTrue);
+      app.read(appLockProvider.notifier).lockNow();
+      await settle(tester);
+      flaky.broken = true;
+      await enter(tester, '2580');
+      expect(wayOut, findsNothing);
+      await close(tester);
+    });
+  });
+
+  group('after starting over', () {
+    late FlakyPinVault flaky;
+
+    setUp(() {
+      vault = flaky = FlakyPinVault();
+      startedOverBefore = chatsAsideBefore = true;
+    });
+    tearDown(() {
+      startedOverBefore = chatsAsideBefore = false;
+      secretsHeldBack = false;
+    });
+
+    testWidgets('a PIN from before locks the app', (tester) async {
+      await havePins(tester);
+      await open(tester, home: const Text('inside'));
+      final lock = containerOf(tester).read(appLockProvider);
+      expect((lock.locked, lock.method), (true, LockMethod.pin));
+      await enter(tester, '2580');
+      expect(containerOf(tester).read(appLockProvider).locked, isFalse);
+
+      // The person may turn it off after that, for good.
+      final app = containerOf(tester);
+      await tester.runAsync(
+        () => app.read(appLockProvider.notifier).apply(enabled: false),
+      );
+      await open(tester, home: const Text('inside'), sameDatabase: true);
+      expect(containerOf(tester).read(appLockProvider).locked, isFalse);
+      await close(tester);
+    });
+
+    testWidgets('one that turns up later locks it then, and nothing secret is '
+        'given out until it is known', (tester) async {
+      await havePins(tester);
+      flaky.broken = true;
+      await open(tester, home: const Text('inside'));
+      expect(containerOf(tester).read(appLockProvider).locked, isFalse);
+      expect(secretsHeldBack, isTrue);
+
+      // Also after another start, and with a lock of the person's own.
+      await open(
+        tester,
+        home: const Text('inside'),
+        sameDatabase: true,
+        saved: '{"enabled":false,"seconds":60}',
+      );
+      expect(secretsHeldBack, isTrue);
+      flaky.broken = false;
+      await tester.pump(pinLookAgain);
+      await settle(tester);
+      final lock = containerOf(tester).read(appLockProvider);
+      expect((lock.locked, lock.method), (true, LockMethod.pin));
+      expect(secretsHeldBack, isFalse);
+      expect(await savedLock(tester), contains('"method":"pin"'));
+      await close(tester);
+    });
+
+    testWidgets('without one the app stays open, until storage finds it', (
+      tester,
+    ) async {
+      await open(tester, home: const Text('inside'));
+      expect(containerOf(tester).read(appLockProvider).enabled, isFalse);
+      expect(secretsHeldBack, isFalse);
+
+      await havePins(tester);
+      final lock = containerOf(tester).read(appLockProvider.notifier);
+      lock
+        ..left()
+        ..returned();
+      await settle(tester);
+      expect(containerOf(tester).read(appLockProvider).locked, isTrue);
+      await close(tester);
+    });
+
+    testWidgets('a new PIN doesn’t turn the lock on by itself', (tester) async {
+      await open(tester, home: const Text('inside'));
+      final app = containerOf(tester);
+      await tester.runAsync(
+        () => app.read(appPinProvider.notifier).setPin('2580'),
+      );
+      await open(tester, home: const Text('inside'), sameDatabase: true);
+      expect(containerOf(tester).read(appLockProvider).enabled, isFalse);
+      await close(tester);
+    });
+
+    testWidgets('a reset of secure storage is offered while it fails', (
+      tester,
+    ) async {
+      flaky.broken = true;
+      var resets = 0;
+      await open(
+        tester,
+        more: [
+          resetSecretsProvider.overrideWithValue(() async {
+            resets++;
+            return false;
+          }),
+        ],
+      );
+      final reset = find.byKey(const ValueKey('storage-reset'));
+      await reach(tester, reset);
+      await tester.tap(reset);
+      await settle(tester);
+      expect(find.textContaining('saved passwords and keys'), findsOneWidget);
+      expect(find.textContaining('chats that were set aside'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await settle(tester);
+
+      answers.addAll([AuthResult.failed, AuthResult.success]);
+      for (final done in [0, 1]) {
+        await tester.tap(reset);
+        await settle(tester);
+        await tester.tap(find.byKey(const ValueKey('way-out-sure')));
+        await settle(tester);
+        expect(resets, done);
+      }
+      await close(tester);
+
+      flaky.broken = false;
+      await open(tester);
+      expect(reset, findsNothing);
+      await close(tester);
+    });
+  });
+
+  testWidgets('the settings say when the chats could not be encrypted', (
+    tester,
+  ) async {
+    db = MeshDatabase.inMemory();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ...pinTestOverrides(vault),
+          databaseProvider.overrideWithValue(db),
+          dbKeyStoreProvider.overrideWithValue(const _NoKeys()),
+          dbEncryptionDefaultProvider.overrideWith(
+            (ref) async => EncryptionDefault.failed,
+          ),
+        ],
+        retry: (_, _) => null,
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: AppLockSettingsScreen(),
+        ),
+      ),
+    );
+    await settle(tester);
+    await tester.scrollUntilVisible(
+      find.textContaining('saved on this device without encryption'),
+      200,
+    );
+    await close(tester);
+  });
+
+  testWidgets('a new PIN that can’t be saved says so and can be tried again', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: NewPinScreen(
+          title: 'New PIN',
+          save: (_) async => throw StateError('keystore says no'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 2; i++) {
+      await type(tester, '2580');
+      await tester.ensureVisible(padKey('submit'));
+      await tester.tap(padKey('submit'));
+      await tester.pump();
+    }
+    await tester.pump();
+    expect(find.textContaining('nothing changed'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+}
+
+/// A phone whose secure storage doesn't answer.
+final class _NoKeys implements DbKeyStore {
+  const _NoKeys();
+
+  @override
+  Future<String?> read() => Future.error(StateError('keystore says no'));
+
+  @override
+  Future<void> write(String key) => read();
+
+  @override
+  Future<void> delete() => read();
+
+  @override
+  Future<void> putAside(String at) => read();
 }

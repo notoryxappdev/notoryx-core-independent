@@ -21,6 +21,7 @@ final _reaches = RegExp(
     r'ImagePicker\(',
     // Secrets and settings kept by the phone.
     r'FlutterSecureStorage\(',
+    r'= secureStorage\b',
     'SharedPreferences',
     // The internet and the network around.
     r'\bClient\(\)',
@@ -86,6 +87,38 @@ final class _Harmless extends _How {
 /// Every place that reaches out: file#declaration, how often, and how the
 /// demo stays clear of it.
 const _known = <String, (int, _How)>{
+  'app/bluetooth_switch.dart#_channel': (
+    1,
+    _Replaced('bluetoothSwitchProvider'),
+  ),
+  'app/storage_check.dart#setChatsAsideProvider': (1, _ChecksItself()),
+  'app/storage_check.dart#leaveLockedChatsProvider': (1, _ChecksItself()),
+  'app/storage_check.dart#resetSecretsProvider': (1, _ChecksItself()),
+  'data/secure_storage.dart#AppSecureStorage': (
+    1,
+    _Harmless('only resetSecretsProvider calls it, which refuses there'),
+  ),
+  'data/secrets_file.dart#SecretsFile': (
+    1,
+    _Harmless('only names files, for AppSecureStorage'),
+  ),
+  'data/secrets_file.dart#_Files': (
+    3,
+    _Harmless('only names files, for AppSecureStorage'),
+  ),
+  'data/db_encryption.dart#_unfinishedCopy': (1, _Replaced('databaseProvider')),
+  'data/secure_storage.dart#_plugin': (
+    1,
+    _Harmless('reached only by what stands here itself'),
+  ),
+  'app/bluetooth_switch.dart#bluetoothSwitchProvider': (
+    2,
+    _Replaced('bluetoothSwitchProvider'),
+  ),
+  'app/icon_badge.dart#iconBadgeSetterProvider': (
+    1,
+    _Replaced('iconBadgeSetterProvider'),
+  ),
   'app/analyzer_server.dart#analyzerClientProvider': (
     1,
     _Replaced('analyzerClientProvider'),
@@ -270,6 +303,7 @@ const _known = <String, (int, _How)>{
     _Replaced('mapPackDirProvider'),
   ),
   'app/mqtt_bridge.dart#BrokerSink': (1, _Replaced('mqttSinkProvider')),
+  'app/stay_awake.dart#AndroidStayAwake': (1, _Replaced('stayAwakeProvider')),
   'app/multicast_lock.dart#multicastSwitchProvider': (
     1,
     _Replaced('multicastSwitchProvider'),
@@ -294,6 +328,10 @@ const _known = <String, (int, _How)>{
     1,
     _Harmless('only looks whether notifications are allowed'),
   ),
+  'app/notifications.dart#notificationSettingsProvider': (
+    1,
+    _Replaced('notificationSettingsProvider'),
+  ),
   'app/observer_reach.dart#ReachNotifier': (1, _ChecksItself()),
   'app/places_io.dart#placesFilePickerProvider': (
     1,
@@ -302,6 +340,10 @@ const _known = <String, (int, _How)>{
   'app/position.dart#phonePositionProvider': (
     4,
     _Replaced('phonePositionProvider'),
+  ),
+  'app/position.dart#knownPhonePositionProvider': (
+    2,
+    _Replaced('knownPhonePositionProvider'),
   ),
   'app/position.dart#allowedPhonePositionProvider': (
     3,
@@ -378,6 +420,11 @@ const _known = <String, (int, _How)>{
     _Replaced('dbKeyStoreProvider'),
   ),
   'data/db_encryption.dart#dbSafetyCopy': (1, _Replaced('databaseProvider')),
+  'data/db_encryption.dart#prepareDatabase': (1, _Replaced('databaseProvider')),
+  'data/db_encryption.dart#setAsideDatabase': (
+    1,
+    _Harmless('only storage_check.dart calls it, which refuses there'),
+  ),
   'presets/area_presets_provider.dart#_download': (
     1,
     _Replaced('areaPresetsFetchProvider'),
@@ -399,7 +446,11 @@ const _known = <String, (int, _How)>{
     _Replaced('radioConnectorProvider'),
   ),
   'radio/link/usb_radio_ports.dart#UsbRadioPorts': (
-    2,
+    3,
+    _Replaced('radioConnectorProvider'),
+  ),
+  'radio/link/usb_radio_ports.dart#linuxUsbIdentity': (
+    3,
     _Replaced('radioConnectorProvider'),
   ),
   'radio/link/usb_radio_ports.dart#_AndroidUsbChannel': (

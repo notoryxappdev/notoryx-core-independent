@@ -3,6 +3,7 @@ import 'corridor_preview_screen.dart';
 import 'trace_pick_screen.dart';
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -46,6 +47,7 @@ import '../app/stale_nodes.dart';
 import 'range_rings_layer.dart';
 import '../app/guessed_places.dart' show GuessedPlace;
 import '../app/map_filter.dart';
+import '../app/map_place.dart';
 import '../app/map_view.dart';
 import '../app/shared_places.dart';
 import 'guesses_layer.dart';
@@ -53,6 +55,7 @@ import 'map_filter_sheet.dart';
 import 'map_hold.dart';
 import 'map_look.dart';
 import 'map_nodes.dart';
+import 'map_overlays.dart';
 import 'shared_places_layer.dart';
 import '../l10n/l10n.dart';
 import '../app/wardrive.dart';
@@ -146,7 +149,44 @@ class _MapTabState extends ConsumerState<MapTab> {
   /// The map's zoom in half steps, for clustering; null until it's shown.
   double? _zoom;
 
+  /// The tapped node, shown in a card over the map.
+  NodeSummary? _picked;
+
+  /// Whether someone with a screen reader asked for the map itself.
+  bool _mapAnyway = false;
+
+  /// Where the map was left, looked up with each build: another radio has a
+  /// place of its own.
+  late MapPlace _place;
+
+  /// Shows [node] in the card. A screen reader gets the whole page, as
+  /// there is no map to keep in sight.
+  void _pick(NodeSummary node, LatLng? radio) {
+    if (MediaQuery.accessibleNavigationOf(context)) {
+      unawaited(showNodeDetails(context, ref, node, from: radio));
+    } else {
+      setState(() => _picked = node);
+    }
+  }
+
+  void _zoomBy(int step) => _map.move(
+    _map.camera.center,
+    (_map.camera.zoom + step).clamp(1, 19).toDouble(),
+  );
+
+  /// Keeps where the map was moved or fitted to. Where it merely opened isn't
+  /// kept: with no positions yet that is the whole world, and it would open
+  /// there again instead of on the nodes.
   void _onMove(MapCamera camera) {
+    _place.last = (
+      centre: camera.center,
+      zoom: camera.zoom,
+      rotation: camera.rotation,
+    );
+    _followZoom(camera);
+  }
+
+  void _followZoom(MapCamera camera) {
     final zoom = (camera.zoom * 2).floorToDouble() / 2;
     if (zoom != _zoom && mounted) setState(() => _zoom = zoom);
   }
@@ -264,6 +304,15 @@ class _MapTabState extends ConsumerState<MapTab> {
     );
   }
 
+  /// Keeps the nodes clear of the chips and the count over the map, where
+  /// it is high enough for that.
+  static EdgeInsets _fitPadding(double height) => EdgeInsets.fromLTRB(
+    48,
+    math.min(128, height / 4),
+    96,
+    math.min(56, height / 8),
+  );
+
   void _fitAll(List<LatLng> points) {
     if (points.length == 1) {
       _map.move(points.single, 13);
@@ -272,7 +321,7 @@ class _MapTabState extends ConsumerState<MapTab> {
     _map.fitCamera(
       CameraFit.coordinates(
         coordinates: points,
-        padding: const EdgeInsets.fromLTRB(48, 48, 96, 48),
+        padding: _fitPadding(_map.camera.nonRotatedSize.height),
         maxZoom: 15,
       ),
     );
@@ -508,7 +557,7 @@ class _MapTabState extends ConsumerState<MapTab> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final traffic = ref.watch(trafficProvider);
-    if (rings && traffic.on) _measureTrafficCard();
+    if (traffic.on) _measureTrafficCard();
     _shareWithTraffic(contacts, heard, radio);
     final tiles = ref.watch(mapTilesProvider);
     final zoom = _zoom;
@@ -525,244 +574,307 @@ class _MapTabState extends ConsumerState<MapTab> {
       ?radio,
     ];
 
-    return Stack(
-      children: [
-        FlutterMap(
-          mapController: _map,
-          options: MapOptions(
-            initialCenter:
-                radio ?? (points.isEmpty ? const LatLng(20, 0) : points.first),
-            initialZoom: radio != null || points.isNotEmpty ? 10 : 2,
-            initialCameraFit: points.length > 1
-                ? CameraFit.coordinates(
-                    coordinates: points,
-                    padding: const EdgeInsets.all(48),
-                    maxZoom: 13,
-                  )
-                : null,
-            onMapReady: () => _onMove(_map.camera),
-            onPositionChanged: (camera, _) => _onMove(camera),
-            onLongPress: (_, at) => showMapPlace(context, ref, at),
-            onSecondaryTap: (_, at) => showMapPlace(context, ref, at),
-          ),
-          children: [
-            ?tiles,
-            if (trail.length > 1)
-              PolylineLayer(
-                polylines: [
-                  Polyline(
-                    points: trail,
-                    strokeWidth: 4,
-                    color: scheme.primary,
-                  ),
-                ],
-              ),
-            if (pathLines.isNotEmpty) PolylineLayer(polylines: pathLines),
-            const PlacesLayer(),
-            SharedPlacesLayer(radioKey: widget.radioKey),
-            const DeadZonesLayer(),
-            if (rings && me != null)
-              RangeRingsLayer(
-                centre: me,
-                unit: ref.watch(distanceUnitProvider),
-                // The toolbar down the right (and the traffic card along
-                // the bottom, when it's on) sit over the map.
-                covered: EdgeInsets.fromLTRB(
-                  8,
-                  8,
-                  _toolbarRoom,
-                  traffic.on
-                      ? _trafficCardMargin +
-                            (_trafficCardHeight ?? _trafficCardGuess) +
-                            8
-                      : 8,
-                ),
-              ),
-            const TrafficLayer(),
-            TeamLayer(radioKey: widget.radioKey),
-            GuessesLayer(
-              guesses: [
-                ...sorted.guesses,
-                for (final g in sorted.hiddenGuesses)
-                  if (g.node.publicKey == _revealed) g,
-              ],
-              onTap: (g) => showGuessedNode(context, ref, g),
-            ),
-            MarkerLayer(
-              markers: [
-                for (final cluster in clusters)
-                  if (cluster.items.length > 1)
-                    Marker(
-                      point: cluster.at,
-                      width: 48,
-                      height: 48,
-                      child: _ClusterMarker(
-                        count: cluster.items.length,
-                        onTap: () => _openCluster(cluster),
-                      ),
-                    ),
-                for (final node in [
-                  for (final c in clusters)
-                    if (c.items.length == 1) c.items.single,
-                ])
-                  Marker(
-                    point: LatLng(node.latitude!, node.longitude!),
-                    width: 110,
-                    height: 84,
-                    child: _NodeMarker(
-                      node: node,
-                      recent: _recentlyHeard(node),
-                      stale: isStale(
-                        advertTime(node.lastAdvert),
-                        now,
-                        staleAfter,
-                      ),
-                      badge: switch (latest[node.publicKey]) {
-                        final sample? when view.reading != MapReading.none =>
-                          telemetryBadge(
-                            sample,
-                            showBattery: view.reading != MapReading.temperature,
-                            showTemperature: view.reading != MapReading.battery,
-                            units: units,
-                          ),
-                        _ => null,
-                      },
-                      sharedId: sharedIds[node.publicKey.toLowerCase()],
-                      onTap: () =>
-                          showNodeDetails(context, ref, node, from: radio),
-                    ),
-                  ),
-                if (radio != null)
-                  Marker(
-                    point: radio,
-                    width: 40,
-                    height: 40,
-                    // Taps fall through to a cluster underneath.
-                    child: Semantics(
-                      label: context.l10n.yourRadio,
-                      child: IgnorePointer(
-                        child: Icon(
-                          Icons.router,
-                          color: scheme.primary,
-                          size: 32,
-                        ),
-                      ),
-                    ),
-                  ),
-                if (_phone case final phone?)
-                  Marker(
-                    point: phone,
-                    width: 24,
-                    height: 24,
-                    child: Semantics(
-                      label: context.l10n.youLabel,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: Colors.blue,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 3),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            if (view.names && zoom != null && zoom >= markerNamesFromZoom)
-              _MarkerNames(
-                nodes: [
-                  for (final c in clusters)
-                    if (c.items.length == 1) c.items.single,
-                ],
-              ),
-            const TakLayer(),
-            HelpCallsLayer(radioKey: widget.radioKey),
-            const RichAttributionWidget(
-              attributions: [
-                TextSourceAttribution('OpenStreetMap contributors'),
-              ],
-            ),
-          ],
-        ),
-        if (nodes.isEmpty && sorted.hiddenCount == 0 && radio == null)
-          Center(
-            child: Card(
-              child: Padding(
-                padding: EdgeInsets.all(16),
-                child: Text(context.l10n.noPositionsYetNodesAppearHere),
-              ),
-            ),
-          ),
-        if (sorted.hiddenCount > 0)
-          Positioned(
-            left: 12,
-            right: _toolbarRoom,
-            top: 12,
-            child: Align(
-              alignment: Alignment.topLeft,
-              child: Card(
-                margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
-                  child: MapNodeCount(nodes: sorted),
-                ),
-              ),
-            ),
-          ),
-        if (traffic.on)
-          Positioned(
-            left: 12,
-            right: _toolbarRoom,
-            bottom: _trafficCardMargin,
-            child: TrafficRouteCard(
-              key: _trafficCardKey,
-              onTap: () {
-                final latest = ref.read(trafficProvider).latest;
-                void openLog() => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const PacketLogScreen(),
-                  ),
-                );
-                if (latest == null) {
-                  openLog();
-                } else {
-                  showTrafficPacket(context, latest, onOpenLog: openLog);
-                }
+    if (MediaQuery.accessibleNavigationOf(context) && !_mapAnyway) {
+      return MapListScreen(
+        radioKey: widget.radioKey,
+        onShowMap: () => setState(() => _mapAnyway = true),
+      );
+    }
+
+    final left = (_place = ref.watch(mapPlaceProvider)).last;
+    // With what is known now, as the card can stay open for long.
+    final picked = _picked == null
+        ? null
+        : nodes.where((n) => n.publicKey == _picked!.publicKey).firstOrNull ??
+              _picked;
+    // Above the traffic card, once it is known how tall that is.
+    final zoomBottom = traffic.on
+        ? _trafficCardMargin + (_trafficCardHeight ?? _trafficCardGuess) + 8
+        : 12.0;
+    return LayoutBuilder(
+      builder: (context, room) => Stack(
+        children: [
+          FlutterMap(
+            mapController: _map,
+            options: MapOptions(
+              initialCenter:
+                  left?.centre ??
+                  radio ??
+                  (points.isEmpty ? const LatLng(20, 0) : points.first),
+              initialZoom:
+                  left?.zoom ?? (radio != null || points.isNotEmpty ? 10 : 2),
+              initialRotation: left?.rotation ?? 0,
+              initialCameraFit: left == null && points.length > 1
+                  ? CameraFit.coordinates(
+                      coordinates: points,
+                      padding: _fitPadding(room.maxHeight),
+                      maxZoom: 13,
+                    )
+                  : null,
+              onMapReady: () => _followZoom(_map.camera),
+              onPositionChanged: (camera, _) => _onMove(camera),
+              onTap: (_, _) {
+                if (_picked != null) setState(() => _picked = null);
               },
+              onLongPress: (_, at) => showMapPlace(context, ref, at),
+              onSecondaryTap: (_, at) => showMapPlace(context, ref, at),
+            ),
+            children: [
+              ?tiles,
+              if (trail.length > 1)
+                PolylineLayer(
+                  polylines: [
+                    Polyline(
+                      points: trail,
+                      strokeWidth: 4,
+                      color: scheme.primary,
+                    ),
+                  ],
+                ),
+              if (pathLines.isNotEmpty) PolylineLayer(polylines: pathLines),
+              const PlacesLayer(),
+              SharedPlacesLayer(radioKey: widget.radioKey),
+              const DeadZonesLayer(),
+              if (rings && me != null)
+                RangeRingsLayer(
+                  centre: me,
+                  unit: ref.watch(distanceUnitProvider),
+                  // The toolbar down the right (and the traffic card along
+                  // the bottom, when it's on) sit over the map.
+                  covered: EdgeInsets.fromLTRB(
+                    8,
+                    // The chips, where the map is high enough to spare it.
+                    room.maxHeight < 400 ? 8 : 56,
+                    _toolbarRoom,
+                    traffic.on
+                        ? _trafficCardMargin +
+                              (_trafficCardHeight ?? _trafficCardGuess) +
+                              8
+                        : 8,
+                  ),
+                ),
+              const TrafficLayer(),
+              TeamLayer(radioKey: widget.radioKey),
+              GuessesLayer(
+                guesses: [
+                  ...sorted.guesses,
+                  for (final g in sorted.hiddenGuesses)
+                    if (g.node.publicKey == _revealed) g,
+                ],
+                onTap: (g) => showGuessedNode(context, ref, g),
+              ),
+              MarkerLayer(
+                markers: [
+                  for (final cluster in clusters)
+                    if (cluster.items.length > 1)
+                      Marker(
+                        point: cluster.at,
+                        width: 48,
+                        height: 48,
+                        child: _ClusterMarker(
+                          count: cluster.items.length,
+                          onTap: () => _openCluster(cluster),
+                        ),
+                      ),
+                  for (final node in [
+                    for (final c in clusters)
+                      if (c.items.length == 1) c.items.single,
+                  ])
+                    Marker(
+                      point: LatLng(node.latitude!, node.longitude!),
+                      width: 110,
+                      height: 84,
+                      child: _NodeMarker(
+                        node: node,
+                        recent: _recentlyHeard(node),
+                        stale: isStale(
+                          advertTime(node.lastAdvert),
+                          now,
+                          staleAfter,
+                        ),
+                        badge: switch (latest[node.publicKey]) {
+                          final sample? when view.reading != MapReading.none =>
+                            telemetryBadge(
+                              sample,
+                              showBattery:
+                                  view.reading != MapReading.temperature,
+                              showTemperature:
+                                  view.reading != MapReading.battery,
+                              units: units,
+                            ),
+                          _ => null,
+                        },
+                        sharedId: sharedIds[node.publicKey.toLowerCase()],
+                        onTap: () => _pick(node, radio),
+                      ),
+                    ),
+                  if (radio != null)
+                    Marker(
+                      point: radio,
+                      width: 40,
+                      height: 40,
+                      // Taps fall through to a cluster underneath.
+                      child: Semantics(
+                        label: context.l10n.yourRadio,
+                        child: IgnorePointer(
+                          child: Icon(
+                            Icons.router,
+                            color: scheme.primary,
+                            size: 32,
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (_phone case final phone?)
+                    Marker(
+                      point: phone,
+                      width: 24,
+                      height: 24,
+                      child: Semantics(
+                        label: context.l10n.youLabel,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Colors.blue,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 3),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              if (view.names && zoom != null && zoom >= markerNamesFromZoom)
+                _MarkerNames(
+                  nodes: [
+                    for (final c in clusters)
+                      if (c.items.length == 1) c.items.single,
+                  ],
+                ),
+              const TakLayer(),
+              HelpCallsLayer(radioKey: widget.radioKey),
+              const RichAttributionWidget(
+                attributions: [
+                  TextSourceAttribution('OpenStreetMap contributors'),
+                ],
+              ),
+            ],
+          ),
+          if (nodes.isEmpty && sorted.hiddenCount == 0 && radio == null)
+            Center(
+              child: Card(
+                child: Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text(context.l10n.noPositionsYetNodesAppearHere),
+                ),
+              ),
+            ),
+          Positioned(
+            left: 12,
+            right: _toolbarRoom,
+            top: 4,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const MapChips(),
+                if (sorted.hiddenCount > 0 || nodes.isNotEmpty)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: (room.maxHeight - 72)
+                          .clamp(48, 420)
+                          .toDouble(),
+                    ),
+                    child: MapCountCard(nodes: sorted),
+                  ),
+              ],
             ),
           ),
-        Positioned(
-          right: 12,
-          top: 12,
-          bottom: 12,
-          child: Align(
-            alignment: Alignment.topRight,
-            child: _MapToolbar(
-              locating: _locating,
-              trafficOn: traffic.on,
-              onLocate: _goToPhone,
-              onAdvert: () => showAdvertChoice(context, ref),
-              onFilter: () => showTrafficFilter(context, ref),
-              onTraffic: () =>
-                  ref.read(trafficProvider.notifier).setOn(!traffic.on),
-              filtered: filtered,
-              onNodes: () => showMapFilter(context, widget.radioKey),
-              onSearch: () => _search(context, sorted),
-              onFitAll: points.isEmpty ? null : () => _fitAll(points),
-              options: _options(
-                context,
-                radio: radio,
-                favouritesOnly: favouritesOnly,
-                tracking: activeTrack != null,
-                rings: rings,
-                me: me,
+          if (picked == null)
+            Positioned(
+              left: 12,
+              bottom: zoomBottom,
+              child: MapZoomButtons(onZoom: _zoomBy),
+            ),
+          if (picked != null)
+            Positioned(
+              left: 12,
+              right: _toolbarRoom,
+              bottom: 12,
+              child: Align(
+                alignment: Alignment.bottomLeft,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: 480,
+                    maxHeight: (room.maxHeight * 0.6)
+                        .clamp(120, 400)
+                        .toDouble(),
+                  ),
+                  child: MapNodeCard(
+                    key: ValueKey('map-card-${picked.publicKey}'),
+                    node: picked,
+                    from: radio,
+                    reading: switch (latest[picked.publicKey]) {
+                      final sample? => telemetryBadge(sample, units: units),
+                      null => null,
+                    },
+                    onClose: () => setState(() => _picked = null),
+                  ),
+                ),
+              ),
+            ),
+          // The card of a tapped node takes its place for a while.
+          if (traffic.on && picked == null)
+            Positioned(
+              left: 12,
+              right: _toolbarRoom,
+              bottom: _trafficCardMargin,
+              child: TrafficRouteCard(
+                key: _trafficCardKey,
+                onTap: () {
+                  final latest = ref.read(trafficProvider).latest;
+                  void openLog() => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const PacketLogScreen(),
+                    ),
+                  );
+                  if (latest == null) {
+                    openLog();
+                  } else {
+                    showTrafficPacket(context, latest, onOpenLog: openLog);
+                  }
+                },
+              ),
+            ),
+          Positioned(
+            right: 12,
+            top: 12,
+            bottom: 12,
+            child: Align(
+              alignment: Alignment.topRight,
+              child: _MapToolbar(
+                locating: _locating,
+                trafficOn: traffic.on,
+                onLocate: _goToPhone,
+                onAdvert: () => showAdvertChoice(context, ref),
+                onFilter: () => showTrafficFilter(context, ref),
+                onTraffic: () =>
+                    ref.read(trafficProvider.notifier).setOn(!traffic.on),
+                filtered: filtered,
+                onNodes: () => showMapFilter(context, widget.radioKey),
+                onSearch: () => _search(context, sorted),
+                onFitAll: points.isEmpty ? null : () => _fitAll(points),
+                options: _options(
+                  context,
+                  radio: radio,
+                  favouritesOnly: favouritesOnly,
+                  tracking: activeTrack != null,
+                  rings: rings,
+                  me: me,
+                ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -812,7 +924,7 @@ class _NodeMarker extends ConsumerWidget {
     final badgeText = badge;
     final tower = node.type == NodeType.repeater;
     final ring = recent
-        ? const Color(0xFF3DDC84)
+        ? mapRecentRing
         : node.isContact
         ? scheme.primary
         : scheme.outline;
@@ -953,106 +1065,152 @@ class _MapToolbar extends StatelessWidget {
   final VoidCallback? onFitAll;
   final List<_MapOption> options;
 
+  /// Whether every tool fits in [height] with its word under it. On a low
+  /// screen the icons stay and the words go, so nothing is out of sight.
+  bool _wordsFit(BuildContext context, double height) {
+    final l10n = context.l10n;
+    final style = Theme.of(context).textTheme.labelSmall;
+    final scaler = MediaQuery.textScalerOf(context);
+    var needed = 14.0;
+    for (final word in [
+      l10n.mapLocate,
+      l10n.mapAdvert,
+      if (trafficOn) l10n.uishMapPackets,
+      l10n.mapTraffic,
+      l10n.mapFilter,
+      l10n.search,
+      l10n.mapFitAll,
+      l10n.mapOptions,
+    ]) {
+      final painter = TextPainter(
+        text: TextSpan(text: word, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: scaler,
+      )..layout(maxWidth: 56);
+      needed += math.max(48, painter.height + 32) + 2;
+      painter.dispose();
+    }
+    return needed <= height;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return FrostedPanel(
-      radius: 30,
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: SizedBox(
-        width: 64,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // In a low window the tools scroll, with the options still there.
-            Flexible(
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _ToolButton(
-                      key: const Key('map-locate'),
-                      icon: Icons.near_me_outlined,
-                      label: l10n.mapLocate,
-                      tooltip: l10n.goToMyLocation,
-                      busy: locating,
-                      onTap: locating ? null : onLocate,
-                    ),
-                    _ToolButton(
-                      key: const Key('map-advert'),
-                      icon: Icons.campaign_outlined,
-                      label: l10n.mapAdvert,
-                      tooltip: l10n.mapAdvert,
-                      onTap: onAdvert,
-                    ),
-                    _ToolButton(
-                      key: const Key('map-filter'),
-                      icon: Icons.filter_list,
-                      label: l10n.mapFilter,
-                      tooltip: l10n.trafficShowPackets,
-                      onTap: onFilter,
-                    ),
-                    _ToolButton(
-                      key: const Key('map-traffic'),
-                      icon: Icons.timeline,
-                      label: l10n.mapTraffic,
-                      tooltip: trafficOn
-                          ? l10n.trafficHideLive
-                          : l10n.trafficShowLive,
-                      selected: trafficOn,
-                      onTap: onTraffic,
-                    ),
-                    _ToolButton(
-                      key: const Key('map-nodes'),
-                      icon: filtered
-                          ? Icons.filter_alt
-                          : Icons.filter_alt_outlined,
-                      label: l10n.gmapFilterNodes,
-                      tooltip: filtered
-                          ? l10n.gmapFilterOn
-                          : l10n.gmapFilterOpen,
-                      selected: filtered,
-                      onTap: onNodes,
-                    ),
-                    _ToolButton(
-                      key: const Key('map-search'),
-                      icon: Icons.search,
-                      label: l10n.search,
-                      tooltip: l10n.mapSearchNodes,
-                      onTap: onSearch,
-                    ),
-                    _ToolButton(
-                      key: const Key('map-fit-all'),
-                      icon: Icons.open_in_full,
-                      label: l10n.mapFitAll,
-                      tooltip: l10n.mapShowAllNodes,
-                      onTap: onFitAll,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            PopupMenuButton<_MapOption>(
-              key: const Key('map-options'),
-              tooltip: l10n.mapOptions,
-              onSelected: (o) => o.onTap(),
-              itemBuilder: (_) => [
-                for (final o in options)
-                  PopupMenuItem(
-                    key: Key(o.key),
-                    value: o,
-                    child: ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(o.icon),
-                      title: Text(o.label),
+    return LayoutBuilder(
+      builder: (context, room) {
+        final words = _wordsFit(context, room.maxHeight);
+        return FrostedPanel(
+          radius: 30,
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: SizedBox(
+            width: 64,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // In a low window the tools scroll, with the options still there.
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _ToolButton(
+                          words: words,
+                          key: const Key('map-locate'),
+                          icon: Icons.near_me_outlined,
+                          label: l10n.mapLocate,
+                          tooltip: l10n.goToMyLocation,
+                          busy: locating,
+                          onTap: locating ? null : onLocate,
+                        ),
+                        _ToolButton(
+                          words: words,
+                          key: const Key('map-advert'),
+                          icon: Icons.campaign_outlined,
+                          label: l10n.mapAdvert,
+                          tooltip: l10n.mapAdvert,
+                          onTap: onAdvert,
+                        ),
+                        _ToolButton(
+                          words: words,
+                          key: const Key('map-traffic'),
+                          icon: Icons.timeline,
+                          label: l10n.mapTraffic,
+                          tooltip: trafficOn
+                              ? l10n.trafficHideLive
+                              : l10n.trafficShowLive,
+                          selected: trafficOn,
+                          onTap: onTraffic,
+                        ),
+                        // Which packets are drawn only matters while they are.
+                        if (trafficOn)
+                          _ToolButton(
+                            words: words,
+                            key: const Key('map-filter'),
+                            icon: Icons.podcasts,
+                            label: l10n.uishMapPackets,
+                            tooltip: l10n.trafficShowPackets,
+                            onTap: onFilter,
+                          ),
+                        _ToolButton(
+                          words: words,
+                          key: const Key('map-nodes'),
+                          icon: filtered
+                              ? Icons.filter_alt
+                              : Icons.filter_alt_outlined,
+                          label: l10n.mapFilter,
+                          tooltip: filtered
+                              ? l10n.gmapFilterOn
+                              : l10n.gmapFilterOpen,
+                          selected: filtered,
+                          onTap: onNodes,
+                        ),
+                        _ToolButton(
+                          words: words,
+                          key: const Key('map-search'),
+                          icon: Icons.search,
+                          label: l10n.search,
+                          tooltip: l10n.mapSearchNodes,
+                          onTap: onSearch,
+                        ),
+                        _ToolButton(
+                          words: words,
+                          key: const Key('map-fit-all'),
+                          icon: Icons.open_in_full,
+                          label: l10n.mapFitAll,
+                          tooltip: l10n.mapShowAllNodes,
+                          onTap: onFitAll,
+                        ),
+                      ],
                     ),
                   ),
+                ),
+                PopupMenuButton<_MapOption>(
+                  key: const Key('map-options'),
+                  tooltip: l10n.mapOptions,
+                  onSelected: (o) => o.onTap(),
+                  itemBuilder: (_) => [
+                    for (final o in options)
+                      PopupMenuItem(
+                        key: Key(o.key),
+                        value: o,
+                        child: ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(o.icon),
+                          title: Text(o.label),
+                        ),
+                      ),
+                  ],
+                  child: _ToolFace(
+                    icon: Icons.more_horiz,
+                    label: l10n.mapOptions,
+                    words: words,
+                  ),
+                ),
               ],
-              child: _ToolFace(icon: Icons.more_horiz, label: l10n.mapOptions),
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -1065,8 +1223,11 @@ class _ToolButton extends StatelessWidget {
     required this.onTap,
     this.selected = false,
     this.busy = false,
+    this.words = true,
     super.key,
   });
+
+  final bool words;
 
   final IconData icon;
   final String label;
@@ -1094,6 +1255,7 @@ class _ToolButton extends StatelessWidget {
           selected: selected,
           busy: busy,
           enabled: onTap != null,
+          words: words,
         ),
       ),
     ),
@@ -1107,7 +1269,11 @@ class _ToolFace extends StatelessWidget {
     this.selected = false,
     this.busy = false,
     this.enabled = true,
+    this.words = true,
   });
+
+  /// Whether the label stands under the icon. The tooltip says it either way.
+  final bool words;
 
   final IconData icon;
   final String label;
@@ -1124,7 +1290,7 @@ class _ToolFace extends StatelessWidget {
         ? scheme.primary
         : scheme.onSurface;
     return Container(
-      constraints: const BoxConstraints(minHeight: 48),
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
       margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
       padding: const EdgeInsets.symmetric(vertical: 4),
       decoration: selected
@@ -1135,6 +1301,7 @@ class _ToolFace extends StatelessWidget {
           : null,
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           if (busy)
             const SizedBox.square(
@@ -1146,15 +1313,17 @@ class _ToolFace extends StatelessWidget {
             )
           else
             Icon(icon, size: 22, color: colour),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: colour,
-              fontWeight: selected ? FontWeight.w700 : null,
+          if (words) ...[
+            const SizedBox(height: 2),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: colour,
+                fontWeight: selected ? FontWeight.w700 : null,
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );

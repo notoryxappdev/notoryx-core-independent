@@ -5,6 +5,7 @@ import '../app/connection.dart';
 import '../app/delivery.dart';
 import '../app/node_journal.dart';
 import '../app/node_routes.dart';
+import '../app/outbox.dart' show waitsForSlot;
 import '../app/safety.dart';
 import '../app/stale_nodes.dart';
 import '../app/troubleshooting.dart' show Trouble;
@@ -14,6 +15,7 @@ import '../l10n/l10n.dart';
 import '../radio/radio.dart';
 import '../theme/core_palette.dart';
 import 'flood_confirm.dart';
+import 'manage_actions.dart' show sendAdvertAcrossMesh;
 import 'passed_on_view.dart';
 import 'path_map_screen.dart' show MessagePathScreen;
 import 'route_screen.dart';
@@ -38,6 +40,7 @@ Future<void> showDeliveryHelp(
   WidgetRef ref,
   Message message, {
   required bool retrying,
+  bool queued = false,
   required VoidCallback onSend,
   Contact? contact,
 }) async {
@@ -90,6 +93,12 @@ Future<void> showDeliveryHelp(
         message,
         l10n: l10n,
         retrying: retrying,
+        queued: queued,
+        unreadSlot: waitsForSlot(
+          ref.read(unreadSlotsProvider).value ?? const {},
+          message.thread,
+          message.body,
+        ),
         contact: contact,
         mostTries: mostTries,
       ),
@@ -132,25 +141,19 @@ Future<void> showDeliveryHelp(
     messenger.showSnackBar(SnackBar(content: Text(l10n.grepNowAutomatic)));
     return;
   }
-  final reset = choice == _Choice.resetRoute;
-  if (reset && !await confirmFlood(context, contact!.name)) return;
+  if (choice == _Choice.advertise) return sendAdvertAcrossMesh(context, ref);
+  if (!await confirmFlood(context, contact!.name)) return;
   final state = ref.read(connectionProvider);
   if (state is! Connected) return;
   String said;
   try {
-    if (reset) {
-      await state.sync.resetRoute(
-        PublicKey.fromHex(contact!.publicKey),
-        letGo: true,
-      );
-    } else {
-      await state.sync.sendAdvert(flood: true);
-    }
-    said = reset
-        ? l10n.routeResetTheNextMessageFloods
-        : l10n.advertSentAcrossMesh;
+    await state.sync.resetRoute(
+      PublicKey.fromHex(contact.publicKey),
+      letGo: true,
+    );
+    said = l10n.routeResetTheNextMessageFloods;
   } on RadioRequestException {
-    said = reset ? l10n.theRadioCouldNotResetThe : l10n.theRadioCouldNotSendIt;
+    said = l10n.theRadioCouldNotResetThe;
   }
   messenger.showSnackBar(SnackBar(content: Text(said)));
 }

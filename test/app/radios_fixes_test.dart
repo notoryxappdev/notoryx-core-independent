@@ -607,6 +607,25 @@ void main() {
       expect(keyInUse(), ridge.hexKey);
     });
 
+    test('what a bot put in line on another radio is taken back', () async {
+      await campAndRidge();
+      final sync = app
+          .read(otherRadiosProvider)
+          .map((r) => r.state)
+          .whereType<Connected>()
+          .single
+          .sync;
+      final to = PublicKey(List.filled(32, 1));
+      await sync.sendDirect(to, 'mine');
+      final bot = await sync.sendDirect(to, 'from a bot', automatic: true);
+      expect(sync.queued, {bot});
+      app.read(coverModeProvider.notifier).raise();
+      await rest();
+      expect(sync.queued, isEmpty);
+      expect((await store.message(bot))!.status, MessageStatus.failed);
+      app.read(coverModeProvider.notifier).drop();
+    });
+
     test(
       'the background notice counts no radios, and nothing goes out',
       () async {

@@ -134,8 +134,13 @@ void main() {
     await openMap(tester);
     await tester.tap(find.bySemanticsLabel('Ridge RPT'));
     await settle(tester);
+    await tester.tap(find.byKey(const Key('map-card-details')));
+    await settle(tester);
     expect(find.text('Repeater'), findsOneWidget);
-    expect(find.text('No route yet (messages flood)'), findsOneWidget);
+    expect(
+      find.text('Repeater · No route yet (messages flood)'),
+      findsOneWidget,
+    );
     expect(find.text('Distance from your radio'), findsOneWidget);
     expect(find.text('7.2 km'), findsOneWidget);
     await cleanUp(tester);

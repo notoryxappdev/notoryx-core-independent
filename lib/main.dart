@@ -13,10 +13,13 @@ import 'app/demo.dart';
 import 'app/coverage_gaps.dart';
 import 'app/coverage_sharing.dart';
 import 'app/gps_advert.dart';
+import 'app/heard_limit.dart';
 import 'app/home_widget.dart';
+import 'app/icon_badge.dart';
 import 'app/keep_alive.dart';
 import 'app/language.dart';
 import 'app/packet_log.dart';
+import 'app/quiet_call.dart';
 import 'app/radio_stats.dart';
 import 'app/rule_runner.dart';
 import 'app/radios.dart';
@@ -37,6 +40,7 @@ import 'app/network_stats_sharing.dart';
 import 'app/network_scan.dart';
 import 'app/weather_warnings.dart';
 import 'app/repeater_changes.dart';
+import 'app/repeater_clock.dart';
 import 'app/updates.dart';
 import 'app/zone_alerts.dart';
 import 'app/mesh_alerts.dart';
@@ -57,14 +61,19 @@ import 'screens/demo_layer.dart';
 import 'screens/home_screen.dart';
 import 'screens/radios_screen.dart' show radioRefusalText;
 import 'screens/reading_bar.dart';
+import 'app/side_chat.dart';
 import 'screens/safety_screen.dart';
+import 'screens/storage_problem.dart';
 import 'widgets/notice.dart';
+import 'widgets/system_bars.dart';
 import 'app/telemetry_alerts.dart';
 import 'app/db_encryption_control.dart';
+import 'data/db_encryption.dart' show EncryptionDefault;
+import 'screens/page_ground.dart';
 
 void main() {
   LicenseRegistry.addLicense(_fontLicenses);
-  runApp(const ProviderScope(child: NotoryxApp()));
+  runApp(const AppRoot(child: NotoryxApp()));
 }
 
 /// The licences of the bundled fonts, for the licence page.
@@ -119,20 +128,26 @@ class NotoryxApp extends ConsumerWidget {
         _navigator.currentState?.popUntil((route) => route.isFirst);
       }
     });
-    return MaterialApp(
-      title: 'NOTORYX Independent',
-      navigatorKey: _navigator,
-      scaffoldMessengerKey: _messenger,
-      theme: themes.light,
-      darkTheme: themes.dark,
-      themeMode: themes.mode,
-      locale: ref.watch(languageProvider).value,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      builder: (_, child) => AppLockGate(
-        child: DemoLayer(child: ReadingBar(child: child!)),
+    return LockBackGuard(
+      child: MaterialApp(
+        title: 'NOTORYX Independent',
+        navigatorKey: _navigator,
+        scaffoldMessengerKey: _messenger,
+        theme: grounded(themes.light),
+        darkTheme: grounded(themes.dark),
+        themeMode: themes.mode,
+        locale: ref.watch(languageProvider).value,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (_, child) => SystemBars(
+          child: StorageGate(
+            child: AppLockGate(
+              child: DemoLayer(child: ReadingBar(child: child!)),
+            ),
+          ),
+        ),
+        home: const _RadioGate(),
       ),
-      home: const _RadioGate(),
     );
   }
 }
@@ -204,6 +219,25 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     }
     if (!mounted) return;
     if (!await replies.canOpen(tapped, showing: showing) || !mounted) return;
+    if (chatsSideBySide(context)) {
+      final id = await chatIdNow(ref.read(storeProvider), showing, chat.thread);
+      if (!mounted) return;
+      if (id != null && chatsSideBySide(context)) {
+        _navigator.currentState?.popUntil((route) => route.isFirst);
+        ref
+            .read(sideChatProvider.notifier)
+            .open(
+              SideChat(
+                radioKey: showing,
+                thread: chat.thread,
+                title: chat.title,
+                isChannel: chat.isChannel,
+                id: id,
+              ),
+            );
+        return;
+      }
+    }
     _navigator.currentState?.popUntil((route) => route.isFirst);
     _navigator.currentState?.push(
       MaterialPageRoute<void>(
@@ -220,10 +254,20 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
   Widget build(BuildContext context) {
     // Listened, not watched: a packet mustn't rebuild the whole app, and what
     // is watched stands still while another page covers this one.
+    // First: what the cover hides must be known before anything is told.
+    ref.listen(quietCallProvider, (_, _) {});
+    ref.listen(quietReportProvider, (before, now) {
+      if (now == null || before != null) return;
+      // The real PIN was used: what its second one did comes first.
+      _navigator.currentState?.push(
+        MaterialPageRoute<void>(builder: (_) => const SafetyScreen()),
+      );
+    });
     ref.listen(messageAlertsProvider, (_, _) {});
     ref.listen(keepAliveWatcherProvider, (_, _) {});
     ref.listen(radiosProvider, (_, _) {});
     ref.listen(packetLogProvider, (_, _) {});
+    ref.listen(repeaterClocksProvider, (_, _) {});
     ref.listen(signalStatsProvider, (_, _) {});
     ref.listen(selfTelemetrySamplerProvider, (_, _) {});
     ref.listen(radioStatsSamplerProvider, (_, _) {});
@@ -246,14 +290,25 @@ class _RadioGateState extends ConsumerState<_RadioGate> {
     ref.listen(meshAlertWatcherProvider, (_, _) {});
     ref.listen(repeaterChangeWatcherProvider, (_, _) {});
     ref.listen(silentLinkProvider, (_, _) {});
-    ref.listen(dbEncryptionDefaultProvider, (_, _) {});
+    ref.listen(dbEncryptionDefaultProvider, (_, done) {
+      if (done.value != EncryptionDefault.failed) return;
+      if (ref.read(coverModeProvider)) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.l10n.pdevNotEncrypted),
+          duration: const Duration(seconds: 8),
+        ),
+      );
+    });
     ref.listen(mqttBridgeProvider, (_, _) {});
     ref.listen(missedPostsRunnerProvider, (_, _) {});
     ref.listen(fleetSchedulerProvider, (_, _) {});
     ref.listen(takRunnerProvider, (_, _) {});
     ref.listen(homeWidgetSyncProvider, (_, _) {});
+    ref.listen(iconBadgeProvider, (_, _) {});
     ref.listen(scheduledSenderProvider, (_, _) {});
     ref.listen(outboxSenderProvider, (_, _) {});
+    ref.listen(heardLimitProvider, (_, _) {});
     ref.listen(notificationRepliesProvider, (_, _) {});
     ref.listen(filterKeeperProvider, (_, _) {});
     ref.listen(botRunnerProvider, (_, _) {});

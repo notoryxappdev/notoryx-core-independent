@@ -12,6 +12,7 @@ import 'package:notoryx_core/app/keep_alive.dart';
 import 'package:notoryx_core/app/notifications.dart';
 import 'package:notoryx_core/app/radios.dart';
 import 'package:notoryx_core/app/safety.dart';
+import 'package:notoryx_core/app/safety_radios.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/l10n/l10n.dart';
 import 'package:notoryx_core/main.dart';
@@ -179,12 +180,17 @@ void main() {
     await goTo(tester, 'Chats', settle);
     await tap(tester, find.text('Public'));
     // The other radio has no channel with this key.
-    expect(find.byKey(const ValueKey('continue-elsewhere')), findsNothing);
+    await tap(tester, find.byKey(const ValueKey('chat-menu')));
+    expect(find.byKey(const ValueKey('chat-menu-clear')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-menu-elsewhere')), findsNothing);
+    await tester.tapAt(const Offset(10, 400));
+    await settle(tester);
     await tester.pageBack();
     await settle(tester);
     await tap(tester, find.text('#trail'));
     await tester.enterText(find.byType(TextField), 'heading down');
-    await tap(tester, find.byKey(const ValueKey('continue-elsewhere')));
+    await tap(tester, find.byKey(const ValueKey('chat-menu')));
+    await tap(tester, find.byKey(const ValueKey('chat-menu-elsewhere')));
     expect(find.text('Has the same channel'), findsOneWidget);
     await tap(tester, find.widgetWithText(ListTile, 'Ridge Relay'));
     expect(app.read(radioKeyProvider), ridge.hexKey);
@@ -295,6 +301,10 @@ void main() {
     final nobody = find.textContaining('Choose who to call');
     expect(nobody, findsNothing);
     unawaited(safety.setTarget(null));
+    await settle(tester);
+    // Those it went to on this radio stay with it.
+    expect(nobody, findsNothing);
+    unawaited(app.read(storeProvider).removeSetting(sosCarriersSetting));
     await settle(tester);
     expect(nobody, findsOneWidget);
     unawaited(safety.endSos(allClear: false));

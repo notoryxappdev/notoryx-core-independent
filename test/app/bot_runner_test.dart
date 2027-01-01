@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -10,6 +12,7 @@ import 'package:notoryx_core/app/bot_weather.dart';
 import 'package:notoryx_core/app/bots.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/cover_mode.dart';
+import 'package:notoryx_core/app/outbox.dart';
 import 'package:notoryx_core/app/distance_text.dart';
 import 'package:notoryx_core/app/language.dart';
 import 'package:notoryx_core/app/radio_connector.dart';
@@ -262,6 +265,45 @@ void main() {
     expect(lookedUp, 0);
     expect(radio.sentTexts, isEmpty);
     expect(await log(), isEmpty);
+  });
+
+  test('an answer still in line does not go out under the cover', () async {
+    await start(on);
+    container.listen(outboxSenderProvider, (_, _) {});
+    final mine = await sync.sendDirect(
+      PublicKey(List.filled(32, 1)),
+      'mine',
+      now: now,
+    );
+    await direct('!nodes');
+    expect(radio.sentTexts, ['mine']);
+    final bot = sync.queued.single;
+    container.read(coverModeProvider.notifier).raise();
+    await settle();
+    expect(sync.queued, isEmpty);
+    expect((await store.message(bot))!.status, MessageStatus.failed);
+    await sync.stopTrying(mine);
+    await settle();
+    expect(radio.sentTexts, ['mine']);
+  });
+
+  test('an answer waits for its turn only while it is of use', () async {
+    final timers = <Duration>[];
+    await runZoned(
+      () async {
+        await start(on);
+        await sync.sendDirect(PublicKey(List.filled(32, 1)), 'mine', now: now);
+        await direct('!nodes');
+      },
+      zoneSpecification: ZoneSpecification(
+        createTimer: (self, parent, zone, duration, f) {
+          timers.add(duration);
+          return parent.createTimer(zone, duration, f);
+        },
+      ),
+    );
+    expect(sync.queued, hasLength(1));
+    expect(timers, contains(botAnswerWait));
   });
 
   test('looks nothing up during an SOS', () async {

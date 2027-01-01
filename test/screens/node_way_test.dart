@@ -114,6 +114,7 @@ void main() {
         ),
       ),
     );
+    await app.tap(find.byKey(const ValueKey('uipg-settings')));
     expect(find.text('As the radio is set up'), findsOneWidget);
     await app.tap(find.byKey(const ValueKey('node-region')));
     await app.tap(find.byKey(const ValueKey('region-pick-ny')));
@@ -150,6 +151,7 @@ void main() {
         ),
       ),
     );
+    await app.tap(find.byKey(const ValueKey('uipg-settings')));
     expect(find.byKey(const ValueKey('node-region')), findsNothing);
     await app.close();
   });

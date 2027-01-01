@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../widgets/share_button.dart';
+import '../app/language.dart';
 import '../app/connection.dart';
 import '../app/trace.dart';
 import '../app/trace_card.dart';
@@ -23,7 +24,7 @@ final traceCardSaverProvider =
               await FilePicker.saveFile(
                     fileName: name,
                     bytes: bytes,
-                    dialogTitle: 'Save trace card',
+                    dialogTitle: ref.read(appL10nProvider).pdevSaveFile,
                   ) !=
                   null,
     );

@@ -53,6 +53,7 @@ import 'repeater_logins.dart';
 import 'rule_web.dart';
 import 'analyzer_server.dart';
 import 'safety.dart';
+import 'stay_awake.dart';
 import 'sentinel.dart';
 import 'support_file.dart' show supportFileSaverProvider;
 import 'tak_feed.dart';
@@ -67,6 +68,8 @@ import 'coverage_report.dart';
 import 'db_encryption_control.dart';
 import 'gifs.dart';
 import 'home_widget.dart';
+import 'icon_badge.dart';
+import 'bluetooth_switch.dart';
 import 'map_cache.dart';
 import 'map_packs.dart';
 import 'multicast_lock.dart';
@@ -214,8 +217,12 @@ List<Override> demoOverrides(
   messageNotifierProvider.overrideWithValue(const _NoNotifications()),
   checkInAlarmProvider.overrideWithValue(const _NoAlarm()),
   keepAliveProvider.overrideWithValue(const NoBackgroundKeeper()),
+  stayAwakeProvider.overrideWithValue(const NoStayAwake()),
   deepLinkProvider.overrideWith((ref) => const Stream.empty()),
   homeWidgetSyncProvider.overrideWithValue(null),
+  iconBadgeSetterProvider.overrideWithValue(null),
+  bluetoothSwitchProvider.overrideWithValue(null),
+  notificationSettingsProvider.overrideWithValue(null),
   // Secrets: kept in memory, never in the phone's secure storage.
   pinVaultProvider.overrideWithValue(_MemoryVault()),
   loginVaultProvider.overrideWithValue(_MemoryLogins()),
@@ -262,6 +269,7 @@ List<Override> demoOverrides(
   // without asking for permission.
   phonePositionProvider.overrideWithValue(() async => _demoPlace),
   allowedPhonePositionProvider.overrideWithValue(() async => _demoPlace),
+  knownPhonePositionProvider.overrideWithValue(() async => null),
   gapLastKnownFixProvider.overrideWithValue(() async => null),
   coverageFixesProvider.overrideWithValue(() => const Stream.empty()),
   coverageFixNowProvider.overrideWithValue(() async => null),
@@ -357,7 +365,19 @@ class _DemoSafety extends Safety {
       throw SafetyException(ref.read(appL10nProvider).demoNoSafety);
 
   @override
-  Future<bool> sendSos() async => _refuse();
+  Future<bool> sendSos({
+    bool Function()? go,
+    bool reopen = false,
+    bool look = true,
+  }) async => _refuse();
+
+  @override
+  Future<bool> sendHelpOnce(
+    String? own, {
+    bool Function()? go,
+    bool again = false,
+    bool look = true,
+  }) async => _refuse();
 
   @override
   Future<bool> checkIn([CheckInKind kind = CheckInKind.ok]) async => _refuse();
@@ -391,6 +411,8 @@ final class _NoNotifications implements MessageNotifier {
     String? draft,
     bool offLockScreen = false,
     SpokenMessage? spoken,
+    int? message,
+    List<SpokenMessage> earlier = const [],
   }) async {}
 
   @override
@@ -485,6 +507,9 @@ final class _NoDbKey implements DbKeyStore {
 
   @override
   Future<void> delete() async => throw NotInDemo();
+
+  @override
+  Future<void> putAside(String at) async => throw NotInDemo();
 }
 
 final class _NoBackupFiles implements BackupFiles {

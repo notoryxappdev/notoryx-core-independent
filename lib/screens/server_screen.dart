@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,9 +8,9 @@ import 'repeater_region_switches_card.dart';
 
 import '../app/connection.dart';
 import '../app/console_help.dart';
+import '../app/repeater_clock.dart';
 import '../app/repeater_command_line.dart';
 import '../app/repeater_logins.dart';
-import '../app/repeater_report.dart';
 import '../app/risky_commands.dart';
 import '../data/data.dart';
 import '../radio/radio.dart';
@@ -16,23 +18,28 @@ import 'antenna_hunt_screen.dart';
 import 'console_parts.dart';
 import 'conversation_screen.dart';
 import 'key_loss_guard.dart';
-import 'node_avatar.dart';
 import 'node_details.dart';
+import 'node_region_tile.dart';
 import 'path_filter_sheet.dart';
 import 'ping_card.dart';
 import 'repeater_settings_screen.dart';
-import 'repeater_login_card.dart';
 import 'repeater_report_card.dart';
 import 'repeater_tools.dart';
 import 'server_cards.dart';
 import 'battery_watch_screen.dart';
 import 'server_history_card.dart';
-import '../app/server_history.dart';
+import 'server_status_card.dart';
+import 'server_top_card.dart';
+import '../app/status_check.dart';
 import 'telemetry_screen.dart';
 import '../l10n/l10n.dart';
 
-/// A repeater or room server: log in, check its status, open the room, and
-/// (as admin) use its console.
+/// The parts of a repeater's or room server's page.
+enum ServerSection { status, neighbours, settings, commands, more }
+
+/// A repeater or room server. At the top the login and what matters most,
+/// and below that one section at a time: status, neighbours, settings, the
+/// command line, and everything else.
 class ServerScreen extends ConsumerStatefulWidget {
   const ServerScreen({required this.node, super.key});
 
@@ -42,20 +49,36 @@ class ServerScreen extends ConsumerStatefulWidget {
   ConsumerState<ServerScreen> createState() => _ServerScreenState();
 }
 
-class _ServerScreenState extends ConsumerState<ServerScreen> {
+class _ServerScreenState extends ConsumerState<ServerScreen>
+    with SingleTickerProviderStateMixin {
   final _command = TextEditingController();
-  bool _loadingStatus = false;
   bool _sending = false;
-  ServerStatus? _status;
-  int _checks = 0;
-  String? _statusNote;
+
+  /// Asks for the neighbours again when the page is pulled down there.
+  final _askNeighbours = _Again();
 
   PublicKey get _key => PublicKey.fromHex(widget.node.publicKey);
   bool get _isRoom => widget.node.type == NodeType.room;
 
   @override
+  void initState() {
+    super.initState();
+    // Once for each time the page opens, and only when the time isn't known.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        ref
+            .read(clockWorkProvider(widget.node.publicKey).notifier)
+            .askOnOpening(),
+      );
+    });
+  }
+
+  @override
   void dispose() {
     _command.dispose();
+    _tabs.dispose();
+    _askNeighbours.dispose();
     super.dispose();
   }
 
@@ -66,52 +89,6 @@ class _ServerScreenState extends ConsumerState<ServerScreen> {
       SnackBar(content: Text(context.l10n.connectToTheRadioFirst)),
     );
     return null;
-  }
-
-  Future<void> _refreshStatus() async {
-    final sync = _sync();
-    if (sync == null) return;
-    setState(() {
-      _loadingStatus = true;
-      _statusNote = null;
-    });
-    try {
-      final status = await sync.requestStatus(_key);
-      final radioKey = ref.read(radioKeyProvider);
-      if (status != null && radioKey != null) {
-        await keepServerCheck(
-          ref.read(storeProvider),
-          radioKey,
-          widget.node.publicKey,
-          status,
-          DateTime.now(),
-        );
-        await noteRepeaterChecked(
-          ref.read(storeProvider),
-          radioKey,
-          widget.node.publicKey,
-          DateTime.now(),
-        );
-        _checks++;
-      }
-      if (mounted) {
-        final doubt = ref.read(
-          loginDoubtProvider(widget.node.publicKey).notifier,
-        );
-        status == null ? doubt.missed() : doubt.answered();
-      }
-      if (!mounted) return;
-      setState(() {
-        _status = status ?? _status;
-        _statusNote = status == null ? context.l10n.noReplyFromServer : null;
-      });
-    } on RadioRequestException {
-      if (mounted) {
-        setState(() => _statusNote = context.l10n.radioCouldNotSendRequest);
-      }
-    } finally {
-      if (mounted) setState(() => _loadingStatus = false);
-    }
   }
 
   Future<void> _sendCommand() async {
@@ -168,297 +145,351 @@ class _ServerScreenState extends ConsumerState<ServerScreen> {
     }
   }
 
+  late final _sections = [
+    for (final s in ServerSection.values)
+      // Room servers pass nothing on, so they keep no neighbours.
+      if (s != ServerSection.neighbours || !_isRoom) s,
+  ];
+  late final _tabs = TabController(
+    length: _sections.length,
+    vsync: this,
+    animationDuration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : null,
+  )..addListener(_openSection);
+
+  /// Sections that were opened. They stay as they are behind the one that
+  /// shows, so a list that took a minute to arrive is not asked for again
+  /// and a repeating check goes on.
+  final _opened = {ServerSection.status};
+
+  ServerSection get _section => _sections[_tabs.index];
+
+  void _openSection() => setState(() => _opened.add(_section));
+
+  Future<void> _pulledDown() async {
+    final loggedIn =
+        ref.read(serverRolesProvider)[widget.node.publicKey] != null;
+    if (_section == ServerSection.neighbours && loggedIn) {
+      _askNeighbours.ask();
+    } else {
+      unawaited(_checkStatus());
+    }
+    // How it is getting on shows on the page, so the spinner can go.
+  }
+
+  Future<void> _checkStatus({int tries = statusTries}) => ref
+      .read(statusCheckProvider(widget.node.publicKey).notifier)
+      .check(tries: tries);
+
+  void _push(Widget page) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+
   @override
   Widget build(BuildContext context) {
-    final role = ref.watch(serverRolesProvider)[widget.node.publicKey];
+    final l10n = context.l10n;
+    final publicKey = widget.node.publicKey;
+    final checks = ref.watch(
+      statusCheckProvider(publicKey).select((s) => s.kept),
+    );
+    final role = ref.watch(serverRolesProvider)[publicKey];
     final radioKey = ref.watch(radioKeyProvider);
-    final theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(title: Text(widget.node.name)),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Row(
+      body: RefreshIndicator(
+        onRefresh: _pulledDown,
+        // Not a lazy list: what was asked for stays when it scrolls away.
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              NodeAvatar(
-                publicKey: widget.node.publicKey,
-                name: widget.node.name,
-                type: widget.node.type,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  '${nodeKind(widget.node.type, context.l10n)} · '
-                  '${routeText(widget.node.outPathLength, context.l10n)}',
+              ServerTopCard(
+                node: widget.node,
+                onLoggedIn: () => unawaited(
+                  ref
+                      .read(statusCheckProvider(publicKey).notifier)
+                      .afterLogin(),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          // Login
-          RepeaterLoginCard(node: widget.node),
-
-          if (_isRoom)
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.forum_outlined),
-                title: Text(context.l10n.openTheRoom),
-                subtitle: Text(context.l10n.postsArriveAfterYouLogIn),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => ConversationScreen(
-                      thread: Threads.direct(widget.node.publicKey),
+              if (_isRoom)
+                _LinkCard(
+                  icon: Icons.forum_outlined,
+                  title: l10n.openTheRoom,
+                  subtitle: l10n.postsArriveAfterYouLogIn,
+                  onTap: () => _push(
+                    ConversationScreen(
+                      thread: Threads.direct(publicKey),
                       title: widget.node.name,
                     ),
                   ),
                 ),
-              ),
-            ),
-
-          // Status
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  CardHeader(
-                    title: context.l10n.status,
-                    busy: _loadingStatus,
-                    action: context.l10n.getStatusOrRefresh(
-                      '${_status == null}',
+              TabBar(
+                key: const ValueKey('uipg-sections'),
+                controller: _tabs,
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                tabs: [
+                  for (final s in _sections)
+                    Tab(
+                      key: ValueKey('uipg-${s.name}'),
+                      text: switch (s) {
+                        ServerSection.status => l10n.status,
+                        ServerSection.neighbours => l10n.neighbors,
+                        ServerSection.settings => l10n.setgTitle,
+                        ServerSection.commands => l10n.commandLine,
+                        ServerSection.more => l10n.more,
+                      },
                     ),
-                    onAction: _refreshStatus,
-                  ),
-                  if (_statusNote case final note?) Text(note),
-                  if (_status case final s?) ..._statusRows(s),
                 ],
               ),
-            ),
-          ),
-          if (radioKey != null)
-            ServerHistoryCard(
-              radioKey: radioKey,
-              nodeKey: widget.node.publicKey,
-              version: _checks,
-            ),
-          if (radioKey != null)
-            RepeaterReportCard(
-              radioKey: radioKey,
-              nodeKey: widget.node.publicKey,
-              name: widget.node.name,
-              version: _checks,
-              onCheck: _refreshStatus,
-            ),
-          if (radioKey != null)
-            BatteryWatchCard(
-              radioKey: radioKey,
-              nodeKey: widget.node.publicKey,
-              name: widget.node.name,
-              title: context.l10n.battTitle,
-            ),
-
-          if (radioKey != null && role != null && !_isRoom) ...[
-            NeighboursCard(radioKey: radioKey, repeater: _key),
-            RepeaterInfoCard(repeater: _key),
-          ],
-          if (radioKey != null && !_isRoom) RepeaterRegionsCard(repeater: _key),
-          if (radioKey != null && role == ServerRole.admin)
-            AccessListCard(radioKey: radioKey, server: _key),
-          if (radioKey != null && role == ServerRole.admin && !_isRoom)
-            RepeaterRegionSwitchesCard(publicKey: widget.node.publicKey),
-
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.sensors),
-              title: Text(context.l10n.telemetry),
-              subtitle: Text(context.l10n.batteryAndSensorsOverTime),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => TelemetryScreen(
-                    nodeKey: widget.node.publicKey,
-                    name: widget.node.name,
-                    type: widget.node.type,
+              const SizedBox(height: 8),
+              for (final s in _sections)
+                if (_opened.contains(s))
+                  Visibility(
+                    key: ValueKey('uipg-section-${s.name}'),
+                    visible: s == _section,
+                    maintainState: true,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: switch (s) {
+                        ServerSection.status => _statusCards(radioKey, checks),
+                        ServerSection.neighbours => _neighbourCards(
+                          radioKey,
+                          role,
+                        ),
+                        ServerSection.settings => _settingCards(radioKey, role),
+                        ServerSection.commands => _commandCards(radioKey, role),
+                        ServerSection.more => _moreCards(radioKey, role),
+                      },
+                    ),
                   ),
-                ),
-              ),
-            ),
+            ],
           ),
-
-          RepeaterPingCard(publicKey: widget.node.publicKey),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.settings_input_antenna),
-              title: Text(context.l10n.antennaHunt),
-              subtitle: Text(context.l10n.clicksFasterAsThisOneGets),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => AntennaHuntScreen(
-                    publicKey: widget.node.publicKey,
-                    name: widget.node.name,
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-          // Console
-          if (role == ServerRole.admin && radioKey != null)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      context.l10n.console,
-                      style: theme.textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    RepeaterAdminTools(
-                      radioKey: radioKey,
-                      server: _key,
-                      lines:
-                          ref
-                              .watch(
-                                consoleProvider((
-                                  radioKey: radioKey,
-                                  thread: Threads.direct(widget.node.publicKey),
-                                )),
-                              )
-                              .value ??
-                          const [],
-                    ),
-                    if (!_isRoom)
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
-                          icon: const Icon(Icons.tune),
-                          label: Text(context.l10n.rsetTitle),
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => RepeaterSettingsScreen(
-                                publicKey: widget.node.publicKey,
-                                name: widget.node.name,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (!_isRoom)
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
-                          icon: const Icon(Icons.filter_alt_outlined),
-                          label: Text(context.l10n.pathFilterTitle),
-                          onPressed: () async {
-                            final command = await showPathFilterSheet(context);
-                            if (command != null) _command.text = command;
-                          },
-                        ),
-                      ),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
-                        icon: const Icon(Icons.map_outlined),
-                        label: Text(context.l10n.regionSetup),
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => RegionSetupScreen(
-                              publicKey: widget.node.publicKey,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    _Console(
-                      radioKey: radioKey,
-                      thread: Threads.direct(widget.node.publicKey),
-                    ),
-                    const SizedBox(height: 8),
-                    ConsoleInput(
-                      kind: ConsoleKind.repeater,
-                      controller: _command,
-                      busy: _sending,
-                      hint: context.l10n.commandEGVerOrClock,
-                      onSend: _sendCommand,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
+        ),
       ),
     );
   }
 
-  List<Widget> _statusRows(ServerStatus s) => [
-    _Stat(
-      context.l10n.infoBattery,
-      '${(s.batteryMillivolts / 1000).toStringAsFixed(2)} V',
-    ),
-    _Stat(context.l10n.statUpFor, _duration(s.upTimeSeconds)),
-    _Stat(
-      context.l10n.statLastSignal,
-      '${s.lastRssi} dBm · SNR ${s.lastSnr.toStringAsFixed(1)} dB',
-    ),
-    _Stat(context.l10n.noiseFloor, '${s.noiseFloor} dBm'),
-    _Stat(
-      context.l10n.statPackets,
-      context.l10n.statPacketsValue(s.packetsReceived, s.packetsSent),
-    ),
-    _Stat(
-      context.l10n.statFlood,
-      context.l10n.statInOut(s.receivedFlood, s.sentFlood),
-    ),
-    _Stat(
-      context.l10n.statDirect,
-      context.l10n.statInOut(s.receivedDirect, s.sentDirect),
-    ),
-    _Stat(
-      context.l10n.statDuplicates,
-      '${s.floodDuplicates + s.directDuplicates}',
-    ),
-    _Stat(context.l10n.statTransmitting, _duration(s.airTimeSeconds)),
-    if (s.receiveAirTimeSeconds case final rx?)
-      _Stat(context.l10n.statReceiving, _duration(rx)),
-    _Stat(context.l10n.statSendQueue, '${s.txQueue}'),
-    if (s.posts case final posts?) _Stat(context.l10n.statPosts, '$posts'),
-    if (s.receiveErrors case final e?)
-      _Stat(context.l10n.statReceiveErrors, '$e'),
+  List<Widget> _statusCards(String? radioKey, int checks) => [
+    ServerStatusCard(publicKey: widget.node.publicKey),
+    if (radioKey != null) ...[
+      ServerHistoryCard(
+        radioKey: radioKey,
+        nodeKey: widget.node.publicKey,
+        version: checks,
+      ),
+      RepeaterReportCard(
+        radioKey: radioKey,
+        nodeKey: widget.node.publicKey,
+        name: widget.node.name,
+        version: checks,
+        // Goes on by itself, so a silent repeater is asked once a round.
+        onCheck: () => _checkStatus(tries: 1),
+      ),
+      BatteryWatchCard(
+        radioKey: radioKey,
+        nodeKey: widget.node.publicKey,
+        name: widget.node.name,
+        title: context.l10n.battTitle,
+      ),
+    ],
   ];
 
-  static String _duration(int seconds) {
-    final d = Duration(seconds: seconds);
-    if (d.inDays > 0) return '${d.inDays} d ${d.inHours % 24} h';
-    if (d.inHours > 0) return '${d.inHours} h ${d.inMinutes % 60} min';
-    if (d.inMinutes > 0) return '${d.inMinutes} min';
-    return '${d.inSeconds} s';
+  List<Widget> _neighbourCards(String? radioKey, ServerRole? role) => [
+    if (radioKey == null || role == null)
+      _HintCard(context.l10n.uipgNeighboursLogin)
+    else
+      NeighboursCard(
+        radioKey: radioKey,
+        repeater: _key,
+        refresh: _askNeighbours,
+      ),
+  ];
+
+  List<Widget> _settingCards(String? radioKey, ServerRole? role) {
+    final l10n = context.l10n;
+    final admin = radioKey != null && role == ServerRole.admin;
+    return [
+      if (!admin) _HintCard(l10n.uipgSettingsAdmin),
+      if (admin && !_isRoom)
+        _LinkCard(
+          icon: Icons.tune,
+          title: l10n.rsetTitle,
+          onTap: () => _push(
+            RepeaterSettingsScreen(
+              publicKey: widget.node.publicKey,
+              name: widget.node.name,
+            ),
+          ),
+        ),
+      if (admin)
+        _LinkCard(
+          icon: Icons.map_outlined,
+          title: l10n.regionSetup,
+          onTap: () =>
+              _push(RegionSetupScreen(publicKey: widget.node.publicKey)),
+        ),
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Column(
+            children: [
+              SwitchListTile(
+                key: const ValueKey('rclock-switch'),
+                contentPadding: EdgeInsets.zero,
+                value:
+                    ref
+                        .watch(clockSwitchProvider(widget.node.publicKey))
+                        .value ??
+                    true,
+                onChanged: (on) => ref
+                    .read(clockSwitchProvider(widget.node.publicKey).notifier)
+                    .set(on: on),
+                title: Text(l10n.rclockSwitch),
+                subtitle: Text(l10n.rclockSwitchHint),
+              ),
+              if (radioKey != null)
+                NodeRegionTile(radioKey: radioKey, node: widget.node),
+            ],
+          ),
+        ),
+      ),
+      if (admin) AccessListCard(radioKey: radioKey, server: _key),
+      if (admin && !_isRoom)
+        RepeaterRegionSwitchesCard(publicKey: widget.node.publicKey),
+    ];
+  }
+
+  List<Widget> _commandCards(String? radioKey, ServerRole? role) {
+    final l10n = context.l10n;
+    if (radioKey == null || role != ServerRole.admin) {
+      return [_HintCard(l10n.uipgCommandsAdmin)];
+    }
+    final thread = Threads.direct(widget.node.publicKey);
+    return [
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              RepeaterAdminTools(
+                radioKey: radioKey,
+                server: _key,
+                lines:
+                    ref
+                        .watch(
+                          consoleProvider((radioKey: radioKey, thread: thread)),
+                        )
+                        .value ??
+                    const [],
+              ),
+              if (!_isRoom)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    icon: const Icon(Icons.filter_alt_outlined),
+                    label: Text(l10n.pathFilterTitle),
+                    onPressed: () async {
+                      final command = await showPathFilterSheet(context);
+                      if (command != null && mounted) _command.text = command;
+                    },
+                  ),
+                ),
+              _Console(radioKey: radioKey, thread: thread),
+              const SizedBox(height: 8),
+              ConsoleInput(
+                kind: ConsoleKind.repeater,
+                controller: _command,
+                busy: _sending,
+                hint: l10n.commandEGVerOrClock,
+                onSend: _sendCommand,
+              ),
+            ],
+          ),
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _moreCards(String? radioKey, ServerRole? role) {
+    final l10n = context.l10n;
+    return [
+      _LinkCard(
+        icon: Icons.sensors,
+        title: l10n.telemetry,
+        subtitle: l10n.batteryAndSensorsOverTime,
+        onTap: () => _push(
+          TelemetryScreen(
+            nodeKey: widget.node.publicKey,
+            name: widget.node.name,
+            type: widget.node.type,
+          ),
+        ),
+      ),
+      if (radioKey != null && !_isRoom) ...[
+        if (role != null) RepeaterInfoCard(repeater: _key),
+        RepeaterRegionsCard(repeater: _key),
+      ],
+      RepeaterPingCard(publicKey: widget.node.publicKey),
+      _LinkCard(
+        icon: Icons.settings_input_antenna,
+        title: l10n.antennaHunt,
+        subtitle: l10n.clicksFasterAsThisOneGets,
+        onTap: () => _push(
+          AntennaHuntScreen(
+            publicKey: widget.node.publicKey,
+            name: widget.node.name,
+          ),
+        ),
+      ),
+    ];
   }
 }
 
-class _Stat extends StatelessWidget {
-  const _Stat(this.label, this.value);
+/// Tells a card to ask again.
+class _Again extends ChangeNotifier {
+  void ask() => notifyListeners();
+}
 
-  final String label;
-  final String value;
+/// A card that leads to another page.
+class _LinkCard extends StatelessWidget {
+  const _LinkCard({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.subtitle,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 3),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(label, style: Theme.of(context).textTheme.bodySmall),
-        ),
-        Text(value),
-      ],
+  Widget build(BuildContext context) => Card(
+    child: ListTile(
+      leading: Icon(icon),
+      title: Text(title),
+      subtitle: subtitle == null ? null : Text(subtitle!),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: onTap,
     ),
+  );
+}
+
+/// Says what has to happen before a section has anything in it.
+class _HintCard extends StatelessWidget {
+  const _HintCard(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(padding: const EdgeInsets.all(16), child: Text(text)),
   );
 }
 

@@ -33,7 +33,7 @@ void main() {
     authCode: 0,
     hashBytes: 1,
     hashes: [0x11, 0x22, 0x11],
-    snrs: [7.5, -4.25, 2],
+    snrs: [7.5, -7.25, 2],
     finalSnr: -12,
   );
   final sentAt = DateTime(2026, 11, 13, 9, 30);
@@ -148,7 +148,7 @@ void main() {
     expect(text, contains('Trace to Barn'));
     expect(text, contains('Sent by Base'));
     expect(text, contains('Round trip 4250 ms through 2 repeaters'));
-    expect(text, contains('Tower → Barn: -4.3 dB (Usable)'));
+    expect(text, contains('Tower → Barn: -7.3 dB (Usable)'));
     expect(text, contains('Tower → Base: -12.0 dB (Weak)'));
     expect(text, contains('Tower: 35.20000, -80.80000'));
     expect(text, contains('Base: 35.22000, -80.84000'));
@@ -187,7 +187,7 @@ void main() {
       ),
     );
     expect(
-      find.bySemanticsLabel('Tower to Barn, -4.3 dB, Usable signal'),
+      find.bySemanticsLabel('Tower to Barn, -7.3 dB, Usable signal'),
       findsOneWidget,
     );
     expect(

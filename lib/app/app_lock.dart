@@ -5,15 +5,19 @@
 /// check-in reminders keep running behind it.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
 
+import '../data/data.dart';
+import '../data/secure_storage.dart';
 import 'app_pin.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
+import 'quiet_call.dart';
 
 const appLockSetting = 'app_lock';
 
@@ -136,26 +140,94 @@ final class AppLockState {
   }
 }
 
+/// What is known, after the person started over, of a PIN from before:
+/// 'waiting' while secure storage can't be read, 'none' when it says there is
+/// none, which it may take back later, and 'done' once there is one, old or
+/// new.
+const pinAfterStartOverSetting = 'pin_after_start_over_v1';
+
+/// How often secure storage is asked for that PIN while it can't be read.
+const pinLookAgain = Duration(seconds: 10);
+
 class AppLock extends Notifier<AppLockState> {
   DateTime? _leftAt;
   bool _asking = false;
 
+  /// When the duress PIN last opened the app.
+  DateTime? _coveredAt;
+
   @override
   AppLockState build() {
     Future.microtask(_load);
+    ref.onDispose(() => _lookAgain?.cancel());
     return const AppLockState();
   }
 
   Future<void> _load() async {
-    final raw = await ref.read(storeProvider).setting(appLockSetting);
+    final store = ref.read(storeProvider);
+    final raw = await store.setting(appLockSetting);
     if (!ref.mounted) return;
     final saved = parseAppLock(raw);
+    final kept = await _pinFromBefore(chosen: raw != null);
+    if (!ref.mounted) return;
     state = state.copyWith(
-      enabled: saved.enabled,
+      enabled: saved.enabled || kept,
       timeout: saved.timeout,
-      locked: saved.enabled,
-      method: saved.method,
+      locked: saved.enabled || kept,
+      method: kept ? LockMethod.pin : saved.method,
     );
+    if (kept) await _keepPin();
+  }
+
+  Timer? _lookAgain;
+
+  /// Whether a PIN from before the person started over may still turn up.
+  bool _mayTurnUp = false;
+
+  /// After the person started over, the lock's settings are gone but the PIN
+  /// and everything else in secure storage may still be there, or turn up
+  /// once that can be read. Gives whether there is a PIN, which then locks
+  /// the app again. While that can't be read, nothing else in secure storage
+  /// is given out, and it is asked for again and again.
+  ///
+  /// That happens once. What the person chooses afterwards stands, as does
+  /// what they had [chosen] before this was looked at.
+  Future<bool> _pinFromBefore({required bool chosen}) async {
+    if (!startedOverBefore) return false;
+    final store = ref.read(storeProvider);
+    final note = await store.setting(pinAfterStartOverSetting);
+    if (!ref.mounted) return false;
+    _mayTurnUp = note != 'done' && (note != null || !chosen);
+    if (!_mayTurnUp) return false;
+    if (note != 'none') secretsHeldBack = true;
+    final hasPin = await ref.read(appPinProvider.notifier).hasPinNow();
+    if (!ref.mounted) return false;
+    if (hasPin == null) {
+      secretsHeldBack = true;
+      _lookAgain = Timer(pinLookAgain, () => unawaited(_lookForPin()));
+    } else if (!hasPin) {
+      secretsHeldBack = false;
+    }
+    final now = hasPin == null ? 'waiting' : 'none';
+    if (hasPin != true && note != now) {
+      await store.saveSetting(pinAfterStartOverSetting, now);
+    }
+    return hasPin ?? false;
+  }
+
+  Future<void> _lookForPin() async {
+    _lookAgain?.cancel();
+    if (!await _pinFromBefore(chosen: false) || !ref.mounted) return;
+    state = state.copyWith(enabled: true, locked: true, method: LockMethod.pin);
+    await _keepPin();
+  }
+
+  /// Saves that the PIN from before locks the app, now that it does.
+  Future<void> _keepPin() async {
+    secretsHeldBack = false;
+    _mayTurnUp = false;
+    await _save();
+    await ref.read(storeProvider).saveSetting(pinAfterStartOverSetting, 'done');
   }
 
   Future<void> _save() => ref
@@ -178,11 +250,20 @@ class AppLock extends Notifier<AppLockState> {
 
   /// The app came back. Locks if it was away long enough.
   void returned() {
+    if (_mayTurnUp) unawaited(_lookForPin());
     final left = _leftAt;
     _leftAt = null;
     if (_asking || left == null || !state.enabled) return;
-    final away = ref.read(appLockClockProvider)().difference(left);
-    if (away >= state.timeout) state = state.copyWith(locked: true);
+    final now = ref.read(appLockClockProvider)();
+    // Just after the duress PIN any look away locks, so that someone who
+    // mistyped gets the pad back in time for the real one. It does so
+    // whatever that PIN is set to do, as it would show otherwise.
+    final covered = _coveredAt;
+    final justCovered =
+        covered != null && now.difference(covered).abs() < quietWait;
+    if (justCovered || now.difference(left) >= state.timeout) {
+      state = state.copyWith(locked: true);
+    }
   }
 
   Future<AuthResult> _ask() async {
@@ -235,10 +316,15 @@ class AppLock extends Notifier<AppLockState> {
     final cover = ref.read(coverModeProvider.notifier);
     switch (answer.match) {
       case PinMatch.real:
+        _coveredAt = null;
         cover.drop();
+        // Also when the cover wasn't up yet again after a restart.
+        ref.read(quietCallProvider.notifier).opened();
         state = state.copyWith(locked: false);
       case PinMatch.duress:
+        _coveredAt = ref.read(appLockClockProvider)();
         cover.raise();
+        ref.read(quietCallProvider.notifier).secondPinUsed();
         state = state.copyWith(locked: false);
       case PinMatch.wrong || PinMatch.waiting:
         break;

@@ -27,6 +27,8 @@ import 'path_graph_screen.dart';
 import 'pin_pad.dart';
 import 'radio_noise_screen.dart';
 import 'signal_stats_screen.dart';
+import '../widgets/light_tap.dart';
+import '../widgets/empty_note.dart';
 
 /// How often the page works out its figures again, so ages stay true.
 const fieldStatsEvery = Duration(seconds: 30);
@@ -58,6 +60,16 @@ class _FieldStatsScreenState extends ConsumerState<FieldStatsScreen> {
     unawaited(_locate());
   }
 
+  /// Asks the connected radio for its figures, and works out the rest again.
+  Future<void> _refresh(String radioKey) async {
+    if (ref.read(connectionProvider) case Connected(:final sync)) {
+      await sync.sampleRadioStats();
+    }
+    if (!mounted) return;
+    ref.invalidate(directRepeatersProvider(radioKey));
+    setState(() {});
+  }
+
   /// Only when location is already allowed; the page never asks.
   Future<void> _locate() async {
     final at = await ref.read(allowedPhonePositionProvider)();
@@ -86,14 +98,9 @@ class _FieldStatsScreenState extends ConsumerState<FieldStatsScreen> {
     if (radioKey == null) {
       return Scaffold(
         appBar: AppBar(title: Text(l10n.statFieldTitle)),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              l10n.connectToTheRadioFirst,
-              textAlign: TextAlign.center,
-            ),
-          ),
+        body: EmptyNote(
+          icon: Icons.query_stats,
+          title: l10n.connectToTheRadioFirst,
         ),
       );
     }
@@ -151,164 +158,168 @@ class _FieldStatsScreenState extends ConsumerState<FieldStatsScreen> {
           ),
         ],
       ),
-      body: ListView(
-        key: const ValueKey('field-list'),
-        padding: const EdgeInsets.only(bottom: 32),
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.lg, Gap.lg, 0),
-            child: Text(
-              l10n.statFieldIntro(all.length),
-              key: const ValueKey('field-total'),
-              style: theme.textTheme.bodySmall,
+      body: RefreshIndicator(
+        onRefresh: () => _refresh(radioKey),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          key: const ValueKey('field-list'),
+          padding: const EdgeInsets.only(bottom: 32),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.lg, Gap.lg, 0),
+              child: Text(
+                l10n.statFieldIntro(all.length),
+                key: const ValueKey('field-total'),
+                style: theme.textTheme.bodySmall,
+              ),
             ),
-          ),
-          SectionLabel(l10n.statRadioNow),
-          _Card([
-            if (sample == null)
-              Text(l10n.noReadingsSavedYet)
-            else ...[
-              StatLine(l10n.statsNoiseFloor, l10n.dbm2(sample.noiseFloor)),
-              Text(
-                noiseVerdict(sample.noiseFloor, l10n),
-                style: theme.textTheme.bodySmall,
-              ),
-              Text(
-                l10n.airtimeSinceTheRadioStartedSending(
-                  formatAirtime(sample.txAirSeconds),
-                  formatAirtime(sample.rxAirSeconds),
+            SectionLabel(l10n.statRadioNow),
+            _Card([
+              if (sample == null)
+                Text(l10n.noReadingsSavedYet)
+              else ...[
+                StatLine(l10n.statsNoiseFloor, l10n.dbm2(sample.noiseFloor)),
+                Text(
+                  noiseVerdict(sample.noiseFloor, l10n),
+                  style: theme.textTheme.bodySmall,
                 ),
-                style: theme.textTheme.bodySmall,
-              ),
-            ],
-          ]),
-          SectionLabel(l10n.statAround),
-          _CountRows(
-            rows: [
-              for (final g in HeardGroup.values)
-                (
-                  id: g.name,
-                  label: _heardText(g, l10n),
-                  nodes: stats.heard[g]!,
+                Text(
+                  l10n.airtimeSinceTheRadioStartedSending(
+                    formatAirtime(sample.txAirSeconds),
+                    formatAirtime(sample.rxAirSeconds),
+                  ),
+                  style: theme.textTheme.bodySmall,
                 ),
-            ],
-            onOpen: _openNodes,
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.xl, Gap.lg, 0),
-            child: Wrap(
-              spacing: Gap.sm,
-              children: [
-                for (final r in FieldRange.values)
-                  ChoiceChip(
-                    key: ValueKey('field-${r.name}'),
-                    label: Text(_rangeText(r, l10n)),
-                    selected: r == _range,
-                    onSelected: (_) => setState(() => _range = r),
+              ],
+            ]),
+            SectionLabel(l10n.statAround),
+            _CountRows(
+              rows: [
+                for (final g in HeardGroup.values)
+                  (
+                    id: g.name,
+                    label: _heardText(g, l10n),
+                    nodes: stats.heard[g]!,
                   ),
               ],
+              onOpen: _openNodes,
             ),
-          ),
-          SectionLabel(l10n.statLastHeardChart),
-          _Card([
-            _HeardBars(
-              range: _range,
-              bars: [for (final b in stats.bars) b.length],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.xl, Gap.lg, 0),
+              child: Wrap(
+                spacing: Gap.sm,
+                children: [
+                  for (final r in FieldRange.values)
+                    ChoiceChip(
+                      key: ValueKey('field-${r.name}'),
+                      label: Text(_rangeText(r, l10n)),
+                      selected: r == _range,
+                      onSelected: ticked((_) => setState(() => _range = r)),
+                    ),
+                ],
+              ),
             ),
-            const SizedBox(height: Gap.sm),
-            Text(l10n.statChartNote, style: theme.textTheme.bodySmall),
-          ]),
-          SectionLabel(l10n.statKinds),
-          _CountRows(
-            rows: [
-              for (final MapEntry(:key, :value) in stats.kinds.entries)
-                (
-                  id: 'kind-${key.name}',
-                  label: _kindText(key, l10n),
-                  nodes: value,
-                ),
-            ],
-            onOpen: _openNodes,
-          ),
-          SectionLabel(l10n.statReach),
-          _CountRows(
-            rows: [
-              for (final MapEntry(:key, :value) in stats.reach.entries)
-                (
-                  id: 'reach-${key.name}',
-                  label: _reachText(key, l10n),
-                  nodes: value,
-                ),
-            ],
-            onOpen: _openNodes,
-          ),
-          SectionLabel(l10n.statDistance),
-          if (stats.nearest case final near? when near.isNotEmpty) ...[
-            for (final p in near) _PlacedRow(p, unit: unit),
-            if (stats.farthest.isNotEmpty) ...[
-              SectionLabel(l10n.statFarthest),
-              for (final p in stats.farthest) _PlacedRow(p, unit: unit),
-            ],
-          ] else
+            SectionLabel(l10n.statLastHeardChart),
             _Card([
-              Text(here == null ? l10n.statNoPlace : l10n.statNoneWithPlace),
+              _HeardBars(
+                range: _range,
+                bars: [for (final b in stats.bars) b.length],
+              ),
+              const SizedBox(height: Gap.sm),
+              Text(l10n.statChartNote, style: theme.textTheme.bodySmall),
             ]),
-          SectionLabel(l10n.statBestDirect),
-          if (direct.isEmpty)
-            _Card([Text(l10n.statNoneDirect)])
-          else
-            for (final r in direct)
-              ActionRow(
-                key: ValueKey('direct-${r.node.publicKey}'),
-                icon: nodeIcon(r.node.type),
-                title: r.node.name,
-                note: timeAgo(r.at.millisecondsSinceEpoch ~/ 1000, now, l10n),
-                trailing: SnrReading(r.snr),
-                onTap: () => openStatNode(context, ref, r.node),
-              ),
-          SectionLabel(l10n.statNeedsLook),
-          if (weak.isEmpty && stats.quietFavourites.isEmpty)
-            _Card([Text(l10n.statAllWell)])
-          else ...[
-            for (final row in weak)
-              _WeakRow(row, onTap: () => _open(const BatteryWatchScreen())),
-            for (final n in stats.quietFavourites.take(10))
-              ActionRow(
-                key: ValueKey('quiet-${n.publicKey}'),
-                icon: Icons.star_outline,
-                title: n.name,
-                note: l10n.statQuietFavourite(
-                  timeAgo(
-                    (n.heardAt?.millisecondsSinceEpoch ?? 0) ~/ 1000,
-                    now,
-                    l10n,
+            SectionLabel(l10n.statKinds),
+            _CountRows(
+              rows: [
+                for (final MapEntry(:key, :value) in stats.kinds.entries)
+                  (
+                    id: 'kind-${key.name}',
+                    label: _kindText(key, l10n),
+                    nodes: value,
                   ),
+              ],
+              onOpen: _openNodes,
+            ),
+            SectionLabel(l10n.statReach),
+            _CountRows(
+              rows: [
+                for (final MapEntry(:key, :value) in stats.reach.entries)
+                  (
+                    id: 'reach-${key.name}',
+                    label: _reachText(key, l10n),
+                    nodes: value,
+                  ),
+              ],
+              onOpen: _openNodes,
+            ),
+            SectionLabel(l10n.statDistance),
+            if (stats.nearest case final near? when near.isNotEmpty) ...[
+              for (final p in near) _PlacedRow(p, unit: unit),
+              if (stats.farthest.isNotEmpty) ...[
+                SectionLabel(l10n.statFarthest),
+                for (final p in stats.farthest) _PlacedRow(p, unit: unit),
+              ],
+            ] else
+              _Card([
+                Text(here == null ? l10n.statNoPlace : l10n.statNoneWithPlace),
+              ]),
+            SectionLabel(l10n.statBestDirect),
+            if (direct.isEmpty)
+              _Card([Text(l10n.statNoneDirect)])
+            else
+              for (final r in direct)
+                ActionRow(
+                  key: ValueKey('direct-${r.node.publicKey}'),
+                  icon: nodeIcon(r.node.type),
+                  title: r.node.name,
+                  note: timeAgo(r.at.millisecondsSinceEpoch ~/ 1000, now, l10n),
+                  trailing: SnrReading(r.snr),
+                  onTap: () => openStatNode(context, ref, r.node),
                 ),
-                onTap: () => openStatNode(context, ref, n),
-              ),
+            SectionLabel(l10n.statNeedsLook),
+            if (weak.isEmpty && stats.quietFavourites.isEmpty)
+              _Card([Text(l10n.statAllWell)])
+            else ...[
+              for (final row in weak)
+                _WeakRow(row, onTap: () => _open(const BatteryWatchScreen())),
+              for (final n in stats.quietFavourites.take(10))
+                ActionRow(
+                  key: ValueKey('quiet-${n.publicKey}'),
+                  icon: Icons.star_outline,
+                  title: n.name,
+                  note: l10n.statQuietFavourite(
+                    timeAgo(
+                      (n.heardAt?.millisecondsSinceEpoch ?? 0) ~/ 1000,
+                      now,
+                      l10n,
+                    ),
+                  ),
+                  onTap: () => openStatNode(context, ref, n),
+                ),
+            ],
+            SectionLabel(l10n.statMore),
+            ActionRow(
+              icon: Icons.signal_cellular_alt,
+              title: l10n.statSignalTitle,
+              onTap: () => _open(const SignalStatsScreen()),
+            ),
+            ActionRow(
+              icon: Icons.graphic_eq,
+              title: l10n.noiseFloorHistory,
+              onTap: () => _open(const RadioNoiseScreen()),
+            ),
+            ActionRow(
+              icon: Icons.account_tree_outlined,
+              title: l10n.pathGraph,
+              onTap: () => _open(const PathGraphScreen()),
+            ),
+            ActionRow(
+              icon: Icons.menu_book_outlined,
+              title: l10n.nodeJournal,
+              onTap: () => _open(const NodeJournalScreen()),
+            ),
           ],
-          SectionLabel(l10n.statMore),
-          ActionRow(
-            icon: Icons.signal_cellular_alt,
-            title: l10n.statSignalTitle,
-            onTap: () => _open(const SignalStatsScreen()),
-          ),
-          ActionRow(
-            icon: Icons.graphic_eq,
-            title: l10n.noiseFloorHistory,
-            onTap: () => _open(const RadioNoiseScreen()),
-          ),
-          ActionRow(
-            icon: Icons.account_tree_outlined,
-            title: l10n.pathGraph,
-            onTap: () => _open(const PathGraphScreen()),
-          ),
-          ActionRow(
-            icon: Icons.menu_book_outlined,
-            title: l10n.nodeJournal,
-            onTap: () => _open(const NodeJournalScreen()),
-          ),
-        ],
+        ),
       ),
     );
   }

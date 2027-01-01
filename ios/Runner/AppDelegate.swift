@@ -33,6 +33,19 @@ import flutter_local_notifications
     let messenger = engineBridge.applicationRegistrar.messenger()
     DeepLinks.shared.register(with: messenger)
     wifiRadios.register(with: messenger)
+    // The number of unread messages on the icon, for `icon_badge.dart`.
+    FlutterMethodChannel(name: "notoryx/badge", binaryMessenger: messenger)
+      .setMethodCallHandler { call, result in
+        guard call.method == "set", let count = call.arguments as? Int else {
+          return result(FlutterMethodNotImplemented)
+        }
+        if #available(iOS 16.0, *) {
+          UNUserNotificationCenter.current().setBadgeCount(count)
+        } else {
+          UIApplication.shared.applicationIconBadgeNumber = count
+        }
+        result(nil)
+      }
     hasPlugins = true
   }
 

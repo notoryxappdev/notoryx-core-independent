@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 
@@ -25,12 +26,15 @@ class MessageBox extends ConsumerWidget {
     required this.squeezed,
     required this.inArea,
     this.contact,
+    this.focusNode,
   });
 
   final TextEditingController controller;
 
   /// What was typed, as it goes out.
   final String Function(String typed) outgoing;
+
+  /// Called for Enter, and for the send key of a phone's keyboard.
   final VoidCallback onSend;
   final bool enabled;
   final bool isChannel;
@@ -45,6 +49,32 @@ class MessageBox extends ConsumerWidget {
 
   /// Who a direct message goes to, when the radio knows them.
   final Contact? contact;
+  final FocusNode? focusNode;
+
+  /// Enter sends, and with Shift it starts a new line. While letters are
+  /// being put together, as for Japanese, Enter stays with that.
+  KeyEventResult _onKey(KeyEvent event) {
+    final enter =
+        event.logicalKey == LogicalKeyboardKey.enter ||
+        event.logicalKey == LogicalKeyboardKey.numpadEnter;
+    final value = controller.value;
+    if (!enter || (value.composing.isValid && !value.composing.isCollapsed)) {
+      return KeyEventResult.ignored;
+    }
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    if (HardwareKeyboard.instance.isShiftPressed) {
+      final at = value.selection.isValid
+          ? value.selection
+          : TextSelection.collapsed(offset: value.text.length);
+      controller.value = TextEditingValue(
+        text: value.text.replaceRange(at.start, at.end, '\n'),
+        selection: TextSelection.collapsed(offset: at.start + 1),
+      );
+    } else if (event is KeyDownEvent) {
+      onSend();
+    }
+    return KeyEventResult.handled;
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -74,25 +104,37 @@ class MessageBox extends ConsumerWidget {
         final sent = squeezed ? utf8.encode(smazWrap(text)).length : plain;
         // Compression makes room on a channel only.
         final used = isChannel ? sent : plain;
-        return TextField(
-          controller: controller,
-          enabled: enabled,
-          textCapitalization: TextCapitalization.sentences,
-          minLines: 1,
-          maxLines: 4,
-          decoration: InputDecoration(
-            hintText: hint,
-            hintMaxLines: 2,
-            helperText: text.isEmpty || radio == null
-                ? null
-                : _sendingTime(l10n, radio, sent),
-            helperMaxLines: 2,
-            counterText: used > max * 3 ~/ 4 ? '$used/$max' : null,
-            counterStyle: used > max
-                ? TextStyle(color: Theme.of(context).colorScheme.error)
-                : null,
+        return Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          includeSemantics: false,
+          onKeyEvent: (_, event) => _onKey(event),
+          child: TextField(
+            controller: controller,
+            focusNode: focusNode,
+            // Gives phones a send key, and the text still wraps.
+            keyboardType: TextInputType.text,
+            textInputAction: TextInputAction.send,
+            enabled: enabled,
+            textCapitalization: TextCapitalization.sentences,
+            minLines: 1,
+            maxLines: 4,
+            decoration: InputDecoration(
+              hintText: hint,
+              hintMaxLines: 2,
+              helperText: text.isEmpty || radio == null
+                  ? null
+                  : _sendingTime(l10n, radio, sent),
+              helperMaxLines: 2,
+              counterText: used > max * 3 ~/ 4 ? '$used/$max' : null,
+              counterStyle: used > max
+                  ? TextStyle(color: Theme.of(context).colorScheme.error)
+                  : null,
+            ),
+            // The box keeps the keyboard, for the next message.
+            onEditingComplete: () {},
+            onSubmitted: (_) => onSend(),
           ),
-          onSubmitted: (_) => onSend(),
         );
       },
     );

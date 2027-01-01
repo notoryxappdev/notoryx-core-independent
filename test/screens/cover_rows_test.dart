@@ -76,6 +76,7 @@ void main() {
             radioKey: app.radioKey,
             radioName: 'Base',
             onShowNodes: () {},
+            onShowChats: () {},
           ),
         ),
       );

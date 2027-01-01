@@ -6,16 +6,19 @@
 /// counted there too, so closing the app doesn't reset the wait.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:pointycastle/export.dart';
 
-import 'app_lock.dart' show appLockClockProvider;
+import '../data/data.dart';
+import '../data/secure_storage.dart';
+import 'app_lock.dart' show appLockClockProvider, pinAfterStartOverSetting;
+import 'connection.dart' show storeProvider;
 
 const pinMinLength = 4;
 const pinMaxLength = 8;
@@ -46,6 +49,9 @@ enum PinProblem {
 
   /// The same as the other PIN.
   sameAsOther,
+
+  /// So near the other PIN that one slip gives that one.
+  tooClose,
 }
 
 /// What is wrong with [pin] as a new PIN, or null when it can be used.
@@ -135,7 +141,7 @@ abstract interface class PinVault {
 final class SecurePinVault implements PinVault {
   const SecurePinVault();
 
-  static const _storage = FlutterSecureStorage();
+  static const _storage = secureStorage;
 
   @override
   Future<String?> read(String name) => _storage.read(key: name);
@@ -269,6 +275,17 @@ class AppPin extends AsyncNotifier<PinSetup> {
   /// memory beside the stored time, and whichever is later counts.
   Duration? _waitUntilUptime;
 
+  Completer<void>? _checking;
+  bool _unreadable = false;
+
+  /// Whether the last try was wrong only because secure storage didn't
+  /// answer.
+  bool get unreadable => _unreadable;
+
+  /// Done when the try that is being worked out now has its answer. Null
+  /// when there is none.
+  Future<void>? get checking => _checking?.future;
+
   @override
   Future<PinSetup> build() => _read();
 
@@ -353,23 +370,72 @@ class AppPin extends AsyncNotifier<PinSetup> {
   /// wait would show itself to be the duress PIN.
   ///
   /// Secure storage that can't be read opens nothing: the try comes back
-  /// as wrong, without being counted.
+  /// as wrong, without being counted. Only a spoiled count or a
+  /// spoiled duress PIN doesn't keep the owner out: see [_triesSoFar] and
+  /// [_duressRecord].
   Future<PinAnswer> check(String pin, {bool realOnly = false}) async {
+    final checking = _checking = Completer<void>();
     try {
-      return await _check(pin, realOnly);
+      final answer = await _check(pin, realOnly);
+      _unreadable = false;
+      return answer;
     } on Object {
+      _unreadable = true;
       return (match: PinMatch.wrong, wait: Duration.zero);
     } finally {
+      checking.complete();
+      if (identical(_checking, checking)) _checking = null;
       // Storage that failed earlier may be readable again by now.
       if (ref.mounted && state.hasError) await _refresh();
     }
   }
 
+  /// The stored count. One that can't be read while the PIN can would shut
+  /// the owner out for good, so it counts as many wrong tries instead: this
+  /// one is looked at, and one more wrong one means the longest wait.
+  Future<PinTries> _triesSoFar() async {
+    try {
+      return await _tries();
+    } on Object {
+      await _vault.read(appPinName);
+      return const PinTries(wrong: 100);
+    }
+  }
+
+  /// The duress PIN's record, asked for twice. One that still can't be read
+  /// counts as none: the app PIN must open the app all the same, and any
+  /// other PIN is a wrong try that is counted, so this gives no free tries.
+  Future<PinRecord?> _duressRecord() async {
+    for (var i = 0; i < 2; i++) {
+      try {
+        return PinRecord.decode(await _vault.read(duressPinName));
+      } on Object {
+        continue;
+      }
+    }
+    return null;
+  }
+
+  /// Whether there is an app PIN, asked anew. Null when that can't be read.
+  Future<bool?> hasPinNow() async {
+    final bool has;
+    try {
+      has = PinRecord.decode(await _vault.read(appPinName)) != null;
+    } on Object {
+      return null;
+    }
+    if (ref.mounted && state.value?.hasPin != has) await _refresh();
+    return has;
+  }
+
   Future<PinAnswer> _check(String pin, bool realOnly) async {
-    final before = await _tries();
+    final before = await _triesSoFar();
     final left = _left(before);
     if (left > Duration.zero) return (match: PinMatch.waiting, wait: left);
 
+    // Read before the try is counted: storage that fails here is no try.
+    final app = PinRecord.decode(await _vault.read(appPinName));
+    final duress = await _duressRecord();
     final wrong = before.wrong + 1;
     final wait = pinWaitAfter(wrong);
     await _vault.write(
@@ -380,8 +446,6 @@ class AppPin extends AsyncNotifier<PinSetup> {
       ).encode(),
     );
 
-    final app = PinRecord.decode(await _vault.read(appPinName));
-    final duress = PinRecord.decode(await _vault.read(duressPinName));
     final [isReal, isDuress] = await Future.wait([
       _matches(pin, app),
       _matches(pin, duress),
@@ -424,8 +488,16 @@ class AppPin extends AsyncNotifier<PinSetup> {
 
   /// Sets or replaces the app PIN. Returns what is wrong with [pin], or
   /// null once it is saved. The caller has already checked who is asking.
-  Future<PinProblem?> setPin(String pin) =>
-      _set(pin, appPinName, duressPinName);
+  Future<PinProblem?> setPin(String pin) async {
+    final problem = await _set(pin, appPinName, duressPinName);
+    if (problem == null && startedOverBefore) {
+      // It took the place of one from before, so none of those turns up.
+      await ref
+          .read(storeProvider)
+          .saveSetting(pinAfterStartOverSetting, 'done');
+    }
+    return problem;
+  }
 
   /// Sets or replaces the duress PIN. It needs an app PIN to stand beside.
   Future<PinProblem?> setDuress(String pin) async {

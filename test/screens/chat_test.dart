@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notoryx_core/app/cover_mode.dart';
 import 'package:notoryx_core/app/area_messages.dart';
 import 'package:notoryx_core/app/scheduled_messages.dart';
 import 'package:notoryx_core/app/troubleshooting.dart' show Trouble;
+import 'package:notoryx_core/app/side_chat.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/radio/radio.dart';
 import 'package:notoryx_core/screens/chats_tab.dart';
@@ -325,6 +327,7 @@ void main() {
           app.store.saveSetting(areaMessagesSetting, '{"on":true,"radius":8}'),
     );
     final toggle = find.byKey(const ValueKey('area-toggle'));
+    await app.tap(find.byKey(const ValueKey('chat-plus')));
     await app.tap(toggle);
     await app.tap(find.byKey(const ValueKey('corridor-km-30')));
     await app.setConnected(false);
@@ -340,6 +343,7 @@ void main() {
     // Without the limit it can wait. The notice covers the box for a moment.
     await tester.pump(const Duration(seconds: 5));
     await app.settle();
+    await app.tap(find.byKey(const ValueKey('chat-plus')));
     await app.tap(toggle);
     expect(find.text('Message (within 30 km)'), findsNothing);
     await app.tap(find.byTooltip('Send'));
@@ -367,6 +371,7 @@ void main() {
           );
         },
       );
+      await app.tap(find.byKey(const ValueKey('chat-plus')));
       await app.tap(find.byKey(const ValueKey('area-toggle')));
       await app.tap(find.byKey(const ValueKey('corridor-km-30')));
       return app;
@@ -376,14 +381,15 @@ void main() {
 
     testWidgets('no photo is sent and nothing is scheduled', (tester) async {
       final app = await limited(tester);
-      await app.tap(find.byTooltip('Share position or contact'));
+      await app.tap(find.byKey(const ValueKey('chat-plus')));
       await app.tap(find.text('Photo'));
       expect(refused, findsOneWidget);
       await tester.pump(const Duration(seconds: 5));
       await app.settle();
 
       await tester.enterText(find.byType(TextField), 'back at six');
-      await app.tap(find.byTooltip('Schedule message'));
+      await app.tap(find.byKey(const ValueKey('chat-menu')));
+      await app.tap(find.text('Schedule message'));
       expect(find.text('In 1 hour'), findsNothing);
       expect(refused, findsOneWidget);
       expect(find.text('back at six'), findsOneWidget, reason: 'in the box');
@@ -406,16 +412,55 @@ void main() {
       await app.close();
     });
 
-    testWidgets('others can ask, until the chat is left', (tester) async {
+    testWidgets('nothing is forwarded to another chat that keeps a limit', (
+      tester,
+    ) async {
+      final app = await limited(tester, texts: ['hi']);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ConversationScreen)),
+      );
+      final id = await app.run(() => chatIdNow(app.store, app.radioKey, 'c:0'));
+      container
+          .read(sideChatProvider.notifier)
+          .keep(app.radioKey, 'c:0', inArea: true, replyTo: null, id: id);
+      await hold(tester, app, 'hi');
+      await pick(tester, app, 'Forward');
+      await app.tap(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.widgetWithText(ListTile, 'Public'),
+        ),
+      );
+      expect(refused, findsOneWidget);
+      expect(app.radio.sentTexts, isEmpty);
+      await app.close();
+    });
+
+    testWidgets('others can ask, also once the chat is left', (tester) async {
       final app = await limited(tester);
       final container = ProviderScope.containerOf(
         tester.element(find.byType(ConversationScreen)),
       );
-      expect(container.read(chatLimitedProvider(trail)), isTrue);
-      expect(container.read(chatLimitedProvider('c:0')), isFalse);
+      bool limits(String thread, [String? radioKey]) => container.read(
+        chatLimitedProvider((
+          radioKey: radioKey ?? app.radioKey,
+          thread: thread,
+        )),
+      );
+      expect(limits(trail), isTrue);
+      expect(limits('c:0'), isFalse);
       Navigator.of(tester.element(find.byType(ConversationScreen))).pop();
       await app.settle(12);
-      expect(container.read(chatLimitedProvider(trail)), isFalse);
+      // It is still on when the chat is opened again.
+      expect(container.read(limitedChatsProvider), isEmpty);
+      expect(limits(trail), isTrue);
+      expect(limits('c:0'), isFalse);
+      expect(limits(trail, 'another radio'), isFalse);
+      // Under the cover nothing tells of it.
+      container.read(coverModeProvider.notifier).raise();
+      expect(limits(trail), isFalse);
+      container.read(coverModeProvider.notifier).drop();
+      expect(limits(trail), isTrue);
       await app.close();
     });
 
@@ -623,7 +668,8 @@ void main() {
     await hold(tester, app, 'hi');
     await pick(tester, app, 'Reply');
     await tester.enterText(find.byType(TextField), 'back at six');
-    await app.tap(find.byTooltip('Schedule message'));
+    await app.tap(find.byKey(const ValueKey('chat-menu')));
+    await app.tap(find.text('Schedule message'));
     await app.tap(find.text('In 1 hour'));
     expect(
       ProviderScope.containerOf(tester.element(find.byType(TextField)))
@@ -744,8 +790,13 @@ void main() {
     await app.tap(find.byKey(const ValueKey('chat-alerts')));
     await app.tap(find.textContaining('Nothing, not even'));
     await tester.enterText(find.byType(TextField), 'short');
-    for (final menu in ['Share position or contact', 'Schedule message']) {
-      await app.tap(find.byTooltip(menu));
+    for (final schedule in [false, true]) {
+      if (schedule) {
+        await app.tap(find.byKey(const ValueKey('chat-menu')));
+        await app.tap(find.text('Schedule message'));
+      } else {
+        await app.tap(find.byKey(const ValueKey('chat-plus')));
+      }
       expect(find.byType(BottomSheet), findsOneWidget);
       Navigator.of(tester.element(find.byType(BottomSheet))).pop();
       await app.settle();

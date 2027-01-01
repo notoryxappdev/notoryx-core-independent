@@ -9,14 +9,27 @@ typedef DeliveryReport = ({String headline, List<String> details});
 /// Explains [message]'s delivery from what the app recorded: its status,
 /// how many tries it took or used, whether the last one flooded, and the
 /// route the radio knows to [contact]. [mostTries] is how many tries it can
-/// come to, for one still being tried.
+/// come to, for one still being tried. [queued] says that it waits for those
+/// before it, and [unreadSlot] that the radio hasn't said yet which channel is
+/// in its slot.
 DeliveryReport deliveryReport(
   Message message, {
   required AppLocalizations l10n,
   required bool retrying,
+  bool queued = false,
+  bool unreadSlot = false,
   Contact? contact,
   int? mostTries,
 }) {
+  if (queued) {
+    return (headline: l10n.msndWaitsTurn, details: [l10n.msndWaitsTurnDetail]);
+  }
+  if (message.status == MessageStatus.waiting && unreadSlot) {
+    return (
+      headline: l10n.msndWaitsChannel,
+      details: [l10n.msndWaitsChannelDetail],
+    );
+  }
   if (message.status == MessageStatus.waiting) {
     return (
       headline: l10n.deliveryWaitingForRadio,
@@ -24,7 +37,7 @@ DeliveryReport deliveryReport(
     );
   }
   if (message.status == MessageStatus.held) {
-    return (headline: l10n.deliveryHeld, details: [l10n.deliveryHeldDetail]);
+    return (headline: l10n.deliveryHeld, details: [l10n.msndHeldDetail]);
   }
   if (message.kind == MessageKind.channel) {
     return (

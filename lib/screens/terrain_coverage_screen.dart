@@ -13,6 +13,7 @@ import '../presets/area_presets_provider.dart' show radioPositionProvider;
 import '../theme/core_palette.dart';
 import '../widgets/notice.dart';
 import 'terrain_widgets.dart';
+import '../widgets/light_tap.dart';
 
 /// Antenna coverage by terrain as a page of its own.
 class TerrainCoverageScreen extends StatelessWidget {
@@ -309,9 +310,11 @@ class _HeightAndRadius extends ConsumerWidget {
                 key: ValueKey('terrain-height-${height.round()}'),
                 label: Text(heightLabel(height, unit)),
                 selected: choices.coverageHeight == height,
-                onSelected: (_) => ref
-                    .read(terrainChoicesProvider.notifier)
-                    .use(choices.copyWith(coverageHeight: height)),
+                onSelected: ticked(
+                  (_) => ref
+                      .read(terrainChoicesProvider.notifier)
+                      .use(choices.copyWith(coverageHeight: height)),
+                ),
               ),
           ],
         ),
@@ -325,8 +328,11 @@ class _HeightAndRadius extends ConsumerWidget {
                 key: ValueKey('terrain-radius-${radius ~/ 1000}'),
                 label: Text(ringLabel(radius, unit)),
                 selected: choices.coverageRadius == radius,
-                onSelected: (_) =>
-                    ref.read(terrainSurveyProvider.notifier).setRadius(radius),
+                onSelected: ticked(
+                  (_) => ref
+                      .read(terrainSurveyProvider.notifier)
+                      .setRadius(radius),
+                ),
               ),
           ],
         ),

@@ -9,26 +9,30 @@ import '../app/chat_order.dart';
 import '../app/cover_mode.dart';
 import '../app/gifs.dart';
 import '../app/inbox.dart';
-import '../app/internet_posts.dart';
-import '../app/missed_posts.dart' show noteChannelCleared;
-import '../app/safety.dart' show safetyClockProvider;
+import '../app/node_look.dart' show emojiInName;
 import '../app/notifications.dart';
 import '../app/quick_messages.dart';
+import '../app/side_chat.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
 import '../theme/core_palette.dart';
+import '../widgets/back_closes.dart';
 import '../widgets/choice_tile.dart';
 import '../widgets/core_nav_bar.dart';
 import '../widgets/notice.dart';
+import '../widgets/read_again.dart';
 import 'background_layer.dart';
 import 'channel_mismatch_banner.dart';
 import 'chat_alerts.dart';
+import 'clear_chat.dart';
 import 'conversation_screen.dart';
 import 'manage_actions.dart';
 import 'message_status_icon.dart';
 import 'node_avatar.dart';
 import 'scheduled_screen.dart';
+import 'search_screen.dart';
+import 'unread_slots_note.dart';
 import 'unsent_strip.dart';
 
 /// Opens the chat [thread].
@@ -98,6 +102,15 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
   bool _wentToUnread = false;
   InboxFilter _filter = InboxFilter.all;
 
+  /// What is looked for, while the search is open in place of the chips.
+  TextEditingController? _query;
+
+  /// Whether the cover was up when this was last built.
+  bool? _covered;
+
+  /// The chat beside the list, kept as it is while the layout changes.
+  final _besideKey = GlobalKey();
+
   /// Every chat, as last shown.
   List<InboxEntry> _everything = const [];
 
@@ -112,6 +125,7 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
   @override
   void dispose() {
     _letGo?.cancel();
+    _query?.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -133,14 +147,160 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
     });
   }
 
+  /// The chat that is open beside the list, unless another channel has taken
+  /// its slot since.
+  SideChat? _beside(List<InboxEntry> everything) {
+    final chat = ref.watch(sideChatProvider);
+    if (chat == null || chat.radioKey != widget.radioKey) return null;
+    if (!chat.isChannel) return chat;
+    final now = everything.where((e) => e.thread == chat.thread).firstOrNull;
+    return now == null || (chat.id != null && chat.id != now.id) ? null : chat;
+  }
+
+  void _closeBeside() => ref.read(sideChatProvider.notifier).close();
+
+  /// Shows a chat: beside the list where there is room, else as a page.
+  void _open({
+    required String thread,
+    required String title,
+    required bool isChannel,
+  }) {
+    final entry = _everything.where((e) => e.thread == thread).firstOrNull;
+    // A channel that is gone from the radio has no place in the list.
+    if (chatsSideBySide(context) && (!isChannel || entry != null)) {
+      return ref
+          .read(sideChatProvider.notifier)
+          .open(
+            SideChat(
+              radioKey: widget.radioKey,
+              thread: thread,
+              title: title,
+              isChannel: isChannel,
+              id: entry?.id,
+            ),
+          );
+    }
+    openThread(context, thread: thread, title: title, isChannel: isChannel);
+  }
+
+  /// The window got too narrow for both, so the chat becomes a page.
+  void _toPage() {
+    final chat = ref.read(sideChatProvider);
+    if (!mounted || chat == null || chatsSideBySide(context)) return;
+    _closeBeside();
+    openThread(
+      context,
+      thread: chat.thread,
+      title: chat.title,
+      isChannel: chat.isChannel,
+    );
+  }
+
+  /// Nothing typed or opened on one side of the cover shows on the other.
+  void _atCover(bool up) {
+    final before = _covered;
+    _covered = up;
+    if (before == null || before == up) return;
+    _held = null;
+    _filter = InboxFilter.all;
+    if (_query case final query?) _dropSearch(query);
+  }
+
+  void _search() => setState(() => _query = TextEditingController());
+
+  void _endSearch() {
+    final query = _query;
+    if (query == null) return;
+    setState(() => _dropSearch(query));
+  }
+
+  void _dropSearch(TextEditingController query) {
+    _query = null;
+    // The box still uses it in this frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) => query.dispose());
+  }
+
   @override
   Widget build(BuildContext context) {
+    _atCover(ref.watch(coverModeProvider));
+    final everything = _everything = watchInbox(
+      ref,
+      context.l10n,
+      widget.radioKey,
+    );
+    final chat = _beside(everything);
+    final query = _query;
+    final list = query == null
+        ? ReadAgain(
+            read: (sync) => sync.readAllChannels(),
+            child: _list(context, everything, chat?.thread),
+          )
+        : BackCloses(
+            key: const ValueKey('chats-searching'),
+            onBack: _endSearch,
+            child: _Search(
+              radioKey: widget.radioKey,
+              query: query,
+              onOpen: _open,
+              onClose: _endSearch,
+            ),
+          );
+    final beside = chat == null
+        ? null
+        : BackCloses(
+            key: _besideKey,
+            onBack: _closeBeside,
+            child: ConversationScreen(
+              key: ValueKey((chat.radioKey, chat.thread, chat.id)),
+              thread: chat.thread,
+              title: chat.title,
+              isChannel: chat.isChannel,
+              onClose: _closeBeside,
+            ),
+          );
+    if (!chatsSideBySide(context)) {
+      if (beside == null) return list;
+      // What was asked on top of the chat, such as when to send a message,
+      // still has to reach it.
+      final busy = ref.read(sideChatProvider.notifier).busy;
+      if (busy != null) {
+        unawaited(
+          busy.whenComplete(() {
+            if (mounted) setState(() {});
+          }),
+        );
+      }
+      if (busy != null || !(ModalRoute.isCurrentOf(context) ?? true)) {
+        return beside;
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) => _toPage());
+      return list;
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          width: (MediaQuery.sizeOf(context).width * 0.36).clamp(340.0, 440.0),
+          child: list,
+        ),
+        const VerticalDivider(width: 1),
+        Expanded(child: beside ?? CentredNote(context.l10n.uichPickChat)),
+      ],
+    );
+  }
+
+  /// The list of chats, with the one that is [open] beside it marked.
+  Widget _list(
+    BuildContext context,
+    List<InboxEntry> everything,
+    String? open,
+  ) {
     final l10n = context.l10n;
     final key = widget.radioKey;
-    final everything = _everything = watchInbox(ref, l10n, key);
     final mismatches =
         ref.watch(channelMismatchesProvider(widget.radioKey)).value ?? const [];
-    if (everything.isEmpty && mismatches.isEmpty) {
+    final unread = ref.watch(unreadSlotsProvider).value ?? const <int>{};
+    if (everything.isEmpty && mismatches.isEmpty && unread.isEmpty) {
       return CentredNote(l10n.noChatsYet);
     }
     ref.listen(chatOrderProvider(key), (_, _) => _moved = null);
@@ -168,6 +328,7 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
     if (oldestUnread != null && !canDrag) _goToOldestUnread();
     final notes = [
       ChannelMismatchBanner(radioKey: widget.radioKey),
+      const UnreadSlotsNote(),
       const ScheduledStrip(),
       UnsentStrip(radioKey: widget.radioKey, onOpen: _openByThread),
       if (shown.isEmpty)
@@ -196,6 +357,12 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
                 unread: everything.where((e) => e.wantsReading).length,
                 onSelected: (f) => setState(() => _filter = f),
               ),
+            ),
+            IconButton(
+              key: const ValueKey('chats-search'),
+              tooltip: l10n.searchMessages,
+              icon: const Icon(Icons.search),
+              onPressed: _search,
             ),
             IconButton(
               key: const ValueKey('chats-sort'),
@@ -230,7 +397,7 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
                       key: ValueKey('own-${shown[i].thread}'),
                       index: i,
                       title: shown[i].title,
-                      child: _swipe(shown[i], _row(shown[i])),
+                      child: _swipe(shown[i], _row(shown[i], open)),
                     ),
                   ),
                 )
@@ -244,7 +411,7 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
                         key: e.thread == oldestUnread?.thread
                             ? _oldestUnreadKey
                             : null,
-                        child: _swipe(e, _row(e)),
+                        child: _swipe(e, _row(e, open)),
                       ),
                   ],
                 ),
@@ -340,16 +507,13 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
     return (at: among.indexWhere((x) => x.thread == e.thread), among: among);
   }
 
-  Widget _row(InboxEntry e) => GlassCard(
+  Widget _row(InboxEntry e, String? open) => GlassCard(
     child: _ChatRow(
       key: ValueKey('chat-${e.thread}'),
       entry: e,
-      onTap: () => openThread(
-        context,
-        thread: e.thread,
-        title: e.title,
-        isChannel: e.isChannel,
-      ),
+      open: e.thread == open,
+      onTap: () =>
+          _open(thread: e.thread, title: e.title, isChannel: e.isChannel),
       onLongPress: () => _showActions(e),
     ),
   );
@@ -363,12 +527,7 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
       thread,
     );
     if (!mounted) return;
-    openThread(
-      context,
-      thread: thread,
-      title: chat.title,
-      isChannel: chat.isChannel,
-    );
+    _open(thread: thread, title: chat.title, isChannel: chat.isChannel);
   }
 
   Future<void> _togglePin(InboxEntry e) =>
@@ -380,52 +539,6 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
     widget.radioKey,
     e.thread,
   );
-
-  /// Deletes everything in a chat from this phone, once the person agrees.
-  Future<void> _clear(InboxEntry e) async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.l10n.clearChatTitle),
-        content: Text(context.l10n.clearChatBody),
-        scrollable: true,
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.l10n.clearChat),
-          ),
-        ],
-      ),
-    );
-    if (sure != true || !mounted) return;
-    final store = ref.read(storeProvider);
-    if (ref.read(connectionProvider) case Connected(:final sync)) {
-      for (final id in await store.messagesIn(
-        widget.radioKey,
-        e.thread,
-        sync.retrying,
-      )) {
-        await sync.stopTrying(id);
-      }
-    }
-    // Their notifications go too, which needs the messages to still be there.
-    await _markRead(e);
-    final clearedAt = ref.read(safetyClockProvider)();
-    await store.clearThread(widget.radioKey, e.thread);
-    if (e.channel case final channel?) {
-      final mark = channelMark(channel.secret);
-      await noteChannelCleared(store, widget.radioKey, mark, clearedAt);
-      await forgetInternetPosts(
-        store,
-        widget.radioKey,
-        which: (p) => p.channel == mark,
-      );
-    }
-  }
 
   /// Swipe one way to mark a chat read, the other to pin it. Holding it
   /// offers the same, for anyone who can't swipe.
@@ -529,6 +642,12 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
       case 'read':
         await _markRead(e);
       case 'unread':
+        // While it is open it would be read again at once.
+        final open = ref.read(sideChatProvider);
+        if (open?.radioKey == widget.radioKey && open?.thread == e.thread) {
+          _closeBeside();
+          await WidgetsBinding.instance.endOfFrame;
+        }
         await store.markUnread(widget.radioKey, e.thread);
       case 'alerts':
         await pickChatAlerts(
@@ -538,7 +657,13 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
           thread: e.thread,
         );
       case 'clear':
-        await _clear(e);
+        await clearChat(
+          context,
+          ref,
+          radioKey: widget.radioKey,
+          thread: e.thread,
+          channel: e.channel,
+        );
       case 'channel':
         await showChannelActions(context, ref, channel: e.channel!);
     }
@@ -684,11 +809,15 @@ class _ChatRow extends StatelessWidget {
   const _ChatRow({
     super.key,
     required this.entry,
+    required this.open,
     required this.onTap,
     required this.onLongPress,
   });
 
   final InboxEntry entry;
+
+  /// Whether it is the chat beside the list.
+  final bool open;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
 
@@ -710,154 +839,216 @@ class _ChatRow extends StatelessWidget {
         ? null
         : Text(
             chatStamp(context, message.sentAt),
-            style: CorePalette.mono(size: 11.5, color: p.muted),
+            style: CorePalette.mono(
+              size: 11.5,
+              color: bold ? p.signal : p.muted,
+            ),
           );
     // Beside the name there would be no room left for it.
     final largeText = MediaQuery.textScalerOf(context).scale(10) > 14;
-    return InkWell(
-      onTap: onTap,
-      onLongPress: onLongPress,
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(Gap.sm, 12, 14, 12),
-        child: Row(
-          children: [
-            // A bar down the side marks a chat with something new in it.
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: bold ? p.accent : Colors.transparent,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: const SizedBox(width: 4, height: 42),
-            ),
-            const SizedBox(width: 10),
-            if (e.channel case final channel?)
-              _ChannelMark(channel: channel)
-            else
-              NodeAvatar(
-                publicKey: e.thread.substring(2),
-                name: e.title,
-                type: NodeType.chat,
-                radius: 26,
-              ),
-            const SizedBox(width: Gap.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 2,
-                children: [
-                  Row(
-                    spacing: 6,
+    return Semantics(
+      selected: open ? true : null,
+      child: Ink(
+        color: open ? p.accentBox : null,
+        child: InkWell(
+          onTap: onTap,
+          onLongPress: onLongPress,
+          onSecondaryTap: onLongPress,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(Gap.sm, 12, 14, 12),
+            child: Row(
+              children: [
+                // A bar down the side marks a chat with something new in it.
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: bold ? p.accent : Colors.transparent,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: const SizedBox(width: 4, height: 42),
+                ),
+                const SizedBox(width: 10),
+                if (e.channel case final channel?)
+                  _ChannelMark(channel: channel)
+                else
+                  NodeAvatar(
+                    publicKey: e.thread.substring(2),
+                    name: e.title,
+                    type: NodeType.chat,
+                    radius: 26,
+                  ),
+                const SizedBox(width: Gap.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
                     children: [
-                      Flexible(
-                        child: Text(
-                          e.title,
+                      Row(
+                        spacing: 6,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              e.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: p.ink,
+                                fontSize: 16.5,
+                                fontWeight: bold
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                          if (e.pinned)
+                            Icon(
+                              Icons.push_pin,
+                              size: 14,
+                              color: p.muted,
+                              semanticLabel: l10n.pinnedChat,
+                            ),
+                        ],
+                      ),
+                      if (e.draft case final draft?)
+                        Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: l10n.draftPrefix,
+                                style: TextStyle(
+                                  color: p.warn,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              TextSpan(text: draft),
+                            ],
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: p.muted, fontSize: 13.5),
+                        )
+                      else if (said != null)
+                        Text.rich(
+                          TextSpan(
+                            children: [
+                              if (message!.outgoing)
+                                WidgetSpan(
+                                  alignment: PlaceholderAlignment.middle,
+                                  child: Padding(
+                                    padding: const EdgeInsetsDirectional.only(
+                                      end: 4,
+                                    ),
+                                    child: _HowFar(message),
+                                  ),
+                                ),
+                              TextSpan(text: said),
+                            ],
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: p.ink,
-                            fontSize: 16.5,
-                            fontWeight: bold
-                                ? FontWeight.w700
-                                : FontWeight.w500,
+                            color: bold ? p.inkSoft : p.muted,
+                            fontSize: 13.5,
                           ),
                         ),
-                      ),
-                      if (e.pinned)
-                        Icon(
-                          Icons.push_pin,
-                          size: 14,
-                          color: p.muted,
-                          semanticLabel: l10n.pinnedChat,
-                        ),
+                      if (largeText) ?stamp,
                     ],
                   ),
-                  if (e.draft case final draft?)
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: l10n.draftPrefix,
-                            style: TextStyle(
-                              color: p.warn,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          TextSpan(text: draft),
-                        ],
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: p.muted, fontSize: 13.5),
-                    )
-                  else if (said != null)
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          if (message!.outgoing)
-                            WidgetSpan(
-                              alignment: PlaceholderAlignment.middle,
-                              child: Padding(
-                                padding: const EdgeInsetsDirectional.only(
-                                  end: 4,
-                                ),
-                                child: MessageStatusIcon(message.status),
-                              ),
-                            ),
-                          TextSpan(text: said),
-                        ],
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: bold ? p.inkSoft : p.muted,
-                        fontSize: 13.5,
-                      ),
-                    ),
-                  if (largeText) ?stamp,
-                ],
-              ),
-            ),
-            const SizedBox(width: Gap.sm),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              spacing: Gap.xs,
-              children: [
-                if (!largeText) ?stamp,
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 6,
+                ),
+                const SizedBox(width: Gap.sm),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  spacing: Gap.xs,
                   children: [
-                    if (quieter)
-                      Icon(
-                        chatAlertsIcon(e.alerts),
-                        size: 16,
-                        color: p.muted,
-                        semanticLabel: chatAlertsLabel(l10n, e.alerts),
-                      ),
-                    if (e.unread > 0)
-                      Badge(
-                        label: Text(e.unread > 99 ? '99+' : '${e.unread}'),
-                        backgroundColor: quieter ? p.high : null,
-                        textColor: quieter ? p.ink : null,
-                      ),
+                    if (!largeText) ?stamp,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 6,
+                      children: [
+                        if (quieter)
+                          Icon(
+                            chatAlertsIcon(e.alerts),
+                            size: 16,
+                            color: p.muted,
+                            semanticLabel: chatAlertsLabel(l10n, e.alerts),
+                          ),
+                        if (e.unread > 0)
+                          Badge(
+                            label: Text(e.unread > 99 ? '99+' : '${e.unread}'),
+                            backgroundColor: quieter ? p.high : null,
+                            textColor: quieter ? p.ink : null,
+                          ),
+                      ],
+                    ),
                   ],
                 ),
               ],
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// When a chat last had a message: the time today, else the date.
+/// The search in the list of chats: what to look for on top, and chats and
+/// messages that hold it below.
+class _Search extends StatelessWidget {
+  const _Search({
+    required this.radioKey,
+    required this.query,
+    required this.onOpen,
+    required this.onClose,
+  });
+
+  final String radioKey;
+  final TextEditingController query;
+  final OpenFound onOpen;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      Padding(
+        padding: const EdgeInsetsDirectional.only(start: Gap.lg),
+        child: Row(
+          children: [
+            const ExcludeSemantics(child: Icon(Icons.search)),
+            const SizedBox(width: Gap.sm),
+            Expanded(child: ChatSearchField(controller: query)),
+            IconButton(
+              key: const ValueKey('chats-search-close'),
+              tooltip: context.l10n.uichCloseSearch,
+              icon: const Icon(Icons.close),
+              onPressed: onClose,
+            ),
+          ],
+        ),
+      ),
+      Expanded(
+        child: ValueListenableBuilder(
+          valueListenable: query,
+          builder: (context, value, _) => ChatSearchResults(
+            radioKey: radioKey,
+            query: value.text,
+            onOpen: onOpen,
+            bottom: roomUnderList(context, button: true),
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+/// When a chat last had a message: the time today, yesterday, else the date.
 /// [sentAt] is in seconds.
 String chatStamp(BuildContext context, int sentAt, {DateTime? now}) {
   final at = DateTime.fromMillisecondsSinceEpoch(sentAt * 1000);
   final today = now ?? DateTime.now();
-  return DateUtils.isSameDay(at, today)
-      ? TimeOfDay.fromDateTime(at).format(context)
+  if (DateUtils.isSameDay(at, today)) {
+    return TimeOfDay.fromDateTime(at).format(context);
+  }
+  return DateUtils.isSameDay(at, DateUtils.addDaysToDate(today, -1))
+      ? context.l10n.uichYesterday
       : MaterialLocalizations.of(context).formatShortMonthDay(at);
 }
 
@@ -878,11 +1069,14 @@ class _ChannelMark extends StatelessWidget {
       ),
       child: SizedBox.square(
         dimension: 52,
-        child: Icon(
-          channel.slot == 0 ? Icons.public : Icons.tag,
-          size: 24,
-          color: colour,
-        ),
+        child: switch (emojiInName(channel.name)) {
+          final emoji? => NameEmoji(emoji, size: 26),
+          null => Icon(
+            channel.slot == 0 ? Icons.public : Icons.tag,
+            size: 24,
+            color: colour,
+          ),
+        },
       ),
     );
   }
@@ -927,6 +1121,21 @@ class CentredNote extends StatelessWidget {
         textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.bodyLarge,
       ),
+    ),
+  );
+}
+
+/// How far the newest message of a chat has got, when you wrote it.
+class _HowFar extends ConsumerWidget {
+  const _HowFar(this.message);
+
+  final Message message;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => MessageStatusIcon(
+    message.status,
+    queued: ref.watch(
+      queuedProvider.select((q) => q.value?.contains(message.id) ?? false),
     ),
   );
 }

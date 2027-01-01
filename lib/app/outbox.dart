@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/data.dart';
 import '../radio/radio.dart';
+import 'calls_for_help.dart';
 import 'channel_regions.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
@@ -50,6 +51,16 @@ bool waitedTooLong(Message message, DateTime now) =>
     now.difference(DateTime.fromMillisecondsSinceEpoch(message.storedAt)) >
     outboxMaxAge;
 
+/// Whether a message [body] to [thread] waits until the radio has said which
+/// channel is in its slot, one of those in [unread]. A call for help doesn't.
+bool waitsForSlot(Set<int> unread, String thread, String body) =>
+    unread.isNotEmpty &&
+    thread.startsWith('c:') &&
+    unread.contains(int.tryParse(thread.substring(2))) &&
+    !isSafetyText(body);
+
+bool _isDirect(Message m) => m.kind == MessageKind.direct;
+
 /// Whether [message]'s chat is still on its radio.
 Future<bool> chatStillThere(MeshStore store, Message message) async {
   final target = message.thread.substring(2);
@@ -62,16 +73,24 @@ Future<bool> chatStillThere(MeshStore store, Message message) async {
 
 /// Sends stored message [id] with your region and signing settings, as a
 /// typed post goes out.
-Future<void> sendStoredMessage(MeshSync sync, MeshStore store, int id) async =>
-    sync.sendStored(
-      id,
-      region: await sendRegionForThread(
-        store,
-        sync.radio?.key,
-        (await store.message(id))?.thread ?? '',
-      ),
-      signed: await store.setting(signAllSetting) == '1',
-    );
+///
+/// With [gap] it is one of those that go out by themselves, see
+/// [MeshSync.sendStored].
+Future<void> sendStoredMessage(
+  MeshSync sync,
+  MeshStore store,
+  int id, {
+  Duration? gap,
+}) async => sync.sendStored(
+  id,
+  gap: gap,
+  region: await sendRegionForThread(
+    store,
+    sync.radio?.key,
+    (await store.message(id))?.thread ?? '',
+  ),
+  signed: await store.setting(signAllSetting) == '1',
+);
 
 /// Sends what's waiting whenever its radio is connected.
 final outboxSenderProvider = Provider<void>((ref) {
@@ -81,9 +100,14 @@ final outboxSenderProvider = Provider<void>((ref) {
   );
   final radioKey = sync?.radio?.key;
   final away = ref.watch(awayFromHomeNetworkProvider.select((a) => a != null));
-  if (sync == null || radioKey == null || away) return;
+  if (sync == null || radioKey == null) return;
   // Under the cover nothing goes out by itself. It waits until that is off.
-  if (ref.watch(coverModeProvider)) return;
+  if (ref.watch(coverModeProvider)) {
+    // Nor does what a bot or a rule had put in line.
+    unawaited(sync.dropAutomatic());
+    return;
+  }
+  if (away) return;
   ref.onDispose(startOutbox(ref, sync, radioKey));
 });
 
@@ -100,17 +124,38 @@ void Function() startOutbox(Ref ref, MeshSync sync, String radioKey) {
   Future<void> run() async {
     var sent = false;
     while (!closed) {
-      final next = (await store.waitingMessages(radioKey)).firstOrNull;
+      // What already waits for its turn is looked after.
+      final queued = sync.queued;
+      final waiting = [
+        for (final m in await store.waitingMessages(radioKey))
+          if (!queued.contains(m.id) &&
+              !sync.queued.contains(m.id) &&
+              !waitsForSlot(sync.unreadSlots, m.thread, m.body))
+            m,
+      ];
+      // A call for help goes before all others, without a pause.
+      final urgent = waiting.where((m) => isSafetyText(m.body)).firstOrNull;
+      var next = urgent ?? waiting.firstOrNull;
       if (next == null) return;
+      if (sent && gap > Duration.zero && next.kind == MessageKind.channel) {
+        // Direct messages needn't wait out the pause before a post: they get
+        // their places now, ahead of any that is written meanwhile.
+        next = urgent ?? waiting.where(_isDirect).firstOrNull ?? next;
+      }
       if (waitedTooLong(next, clock()) || !await chatStillThere(store, next)) {
         await store.hold(next.id);
         continue;
       }
-      if (sent) await Future<void>.delayed(gap);
-      if (closed) return;
+      // Direct messages keep the pause themselves while they take turns, so
+      // that someone who doesn't answer holds up nobody else.
+      final direct = _isDirect(next);
+      if (sent && !direct && urgent == null) {
+        await Future<void>.delayed(gap);
+        if (closed) return;
+      }
       sent = true;
       try {
-        await sendStoredMessage(sync, store, next.id);
+        await sendStoredMessage(sync, store, next.id, gap: direct ? gap : null);
       } on RadioDisconnected {
         closed = true; // it waits for the next time the radio is back
       } on RadioRequestException catch (e) {
@@ -122,9 +167,8 @@ void Function() startOutbox(Ref ref, MeshSync sync, String radioKey) {
     }
   }
 
-  // Also catches one written in the moment the radio came back.
-  final sub = store.watchWaiting(radioKey).listen((waiting) async {
-    if (running || closed || waiting.isEmpty) return;
+  Future<void> look() async {
+    if (running) return;
     running = true;
     try {
       await run();
@@ -133,9 +177,20 @@ void Function() startOutbox(Ref ref, MeshSync sync, String radioKey) {
     } finally {
       running = false;
     }
+  }
+
+  // Also catches one written in the moment the radio came back.
+  final sub = store.watchWaiting(radioKey).listen((waiting) {
+    if (!closed && waiting.isNotEmpty) unawaited(look());
+  });
+  // The radio has said what is in a slot that posts wait for.
+  final slots = sync.unreadSlotChanges.listen((_) {
+    if (!closed) unawaited(look());
   });
   return () {
     closed = true;
+    unawaited(slots.cancel());
+    sync.letGoOfStored();
     unawaited(sub.cancel());
   };
 }

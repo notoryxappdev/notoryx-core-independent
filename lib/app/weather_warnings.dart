@@ -41,6 +41,10 @@ const weatherToldSetting = 'weather_warnings_told';
 /// How often the service is asked.
 const weatherLookEvery = Duration(minutes: 10);
 
+/// How long a warning may wait for its turn: until the next look, which has
+/// newer ones.
+const warningPostWait = weatherLookEvery;
+
 /// How long the service gets for one answer.
 const weatherLookTimeout = Duration(seconds: 15);
 
@@ -738,14 +742,21 @@ class WeatherWarnings extends Notifier<WarningStatus> {
       // Nothing from a server may pass for a person in trouble.
       if (text == null || isCallForHelp(text)) continue;
       if (await _held() || connection.sync.session.isClosed) return null;
-      if (ref.read(chatLimitedProvider(thread))) {
+      if (ref.read(chatLimitedProvider((radioKey: radioKey, thread: thread)))) {
         return WarningPostProblem.limited;
       }
       if (!budget.hasRoom(now)) return WarningPostProblem.hourFull;
       budget.note(now);
       posted++;
       try {
-        await sendToThread(connection, store, thread, text);
+        await sendToThread(
+          connection,
+          store,
+          thread,
+          text,
+          automatic: true,
+          usefulFor: warningPostWait,
+        );
       } on Object catch (e) {
         // Not remembered, so a later look tries it again: the next one, and
         // then less and less often, as each try takes one from the budget.

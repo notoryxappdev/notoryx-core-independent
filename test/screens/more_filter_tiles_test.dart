@@ -53,12 +53,12 @@ void main() {
       tester,
       home: (_) => const MessageOptionsScreen(),
     );
-    expect(find.textContaining('after about 56 seconds'), findsOneWidget);
+    expect(find.textContaining('after about 95 seconds'), findsOneWidget);
     expect(find.byKey(const ValueKey('tries-usual')), findsNothing);
     await app.tap(find.byKey(const ValueKey('tries-flood')));
     expect(find.text('5 tries'), findsNothing);
     await app.tap(find.text('1 try'));
-    expect(find.textContaining('after about 35 seconds'), findsOneWidget);
+    expect(find.textContaining('after about 50 seconds'), findsOneWidget);
     expect((await app.run(() => readTries(app.store))).floodAttempts, 1);
     await app.scrollTo(find.byKey(const ValueKey('tries-usual')));
     await app.tap(find.byKey(const ValueKey('tries-usual')));

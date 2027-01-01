@@ -392,11 +392,55 @@ void main() {
         match: PinMatch.wrong,
         wait: Duration.zero,
       ));
+      expect(pin.unreadable, isTrue);
 
       // Once storage answers again, the PIN works and is known to be set.
       flaky.broken = false;
       expect((await pin.check('2580')).match, PinMatch.real);
       expect(container.read(appPinProvider).value?.hasPin, isTrue);
+      expect(pin.unreadable, isFalse);
+    });
+
+    test('a try that storage cuts short is not counted', () async {
+      final flaky = FlakyPinVault();
+      final container = ProviderContainer(
+        overrides: [
+          ...pinTestOverrides(flaky),
+          appLockClockProvider.overrideWithValue(() => now),
+        ],
+      );
+      addTearDown(container.dispose);
+      final pin = container.read(appPinProvider.notifier);
+      await pin.setPin('2580');
+      // The count can be read, the PIN can't.
+      flaky.brokenNames = {appPinName};
+      for (var i = 0; i < 12; i++) {
+        expect((await pin.check('2580')).match, PinMatch.wrong);
+      }
+      flaky.brokenNames = {};
+      expect((await pin.check('2580')).match, PinMatch.real);
+    });
+
+    test('a duress PIN that can not be read does not shut the owner out, '
+        'and gives no free tries', () async {
+      final flaky = FlakyPinVault();
+      final container = ProviderContainer(
+        overrides: [
+          ...pinTestOverrides(flaky),
+          appLockClockProvider.overrideWithValue(() => now),
+        ],
+      );
+      addTearDown(container.dispose);
+      final pin = container.read(appPinProvider.notifier);
+      await pin.setPin('2580');
+      await pin.setDuress('1470');
+      flaky.brokenNames = {duressPinName};
+      expect((await pin.check('2580')).match, PinMatch.real);
+      expect((await pin.check('1470')).match, PinMatch.wrong);
+      expect(PinTries.decode(flaky.values[pinTriesName]).wrong, 1);
+
+      flaky.brokenNames = {};
+      expect((await pin.check('1470')).match, PinMatch.duress);
     });
   });
 }

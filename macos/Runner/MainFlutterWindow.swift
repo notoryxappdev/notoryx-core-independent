@@ -24,6 +24,18 @@ class MainFlutterWindow: NSWindow {
       result(nil)
     }
 
+    // The number of unread messages on the icon, for `icon_badge.dart`.
+    FlutterMethodChannel(
+      name: "notoryx/badge",
+      binaryMessenger: flutterViewController.engine.binaryMessenger
+    ).setMethodCallHandler { call, result in
+      guard call.method == "set", let count = call.arguments as? Int else {
+        return result(FlutterMethodNotImplemented)
+      }
+      NSApp.dockTile.badgeLabel = count > 0 ? "\(count)" : nil
+      result(nil)
+    }
+
     DeepLinks.shared.register(with: flutterViewController.engine.binaryMessenger)
 
     super.awakeFromNib()

@@ -9,6 +9,7 @@ import '../app/map_view.dart';
 import '../app/stale_nodes.dart';
 import '../l10n/l10n.dart';
 import 'map_nodes.dart';
+import '../widgets/light_tap.dart';
 
 /// Lets the person choose which nodes of [radioKey] the map draws, and what
 /// stands beside them.
@@ -143,6 +144,12 @@ class _MapFilterSheetState extends ConsumerState<MapFilterSheet> {
                   value: favourites,
                   onChanged: (on) => setFavouritesOnly(store, on),
                 ),
+                SwitchListTile(
+                  key: const Key('map-filter-readings'),
+                  title: Text(l10n.uishMapReadings),
+                  value: filter.readings,
+                  onChanged: (on) => _change((f) => f.copyWith(readings: on)),
+                ),
                 _Heading(l10n.gmapHeard),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -154,9 +161,12 @@ class _MapFilterSheetState extends ConsumerState<MapFilterSheet> {
                           key: Key('map-heard-${heard.name}'),
                           label: Text(_heardName(l10n, heard)),
                           selected: filter.heard == heard,
-                          onSelected: heard == MapHeard.stale && !canBeStale
-                              ? null
-                              : (_) => _change((f) => f.copyWith(heard: heard)),
+                          onSelected: ticked(
+                            heard == MapHeard.stale && !canBeStale
+                                ? null
+                                : (_) =>
+                                      _change((f) => f.copyWith(heard: heard)),
+                          ),
                         ),
                     ],
                   ),
@@ -289,7 +299,7 @@ class _Choices<T extends Enum> extends StatelessWidget {
                 key: Key('$name-${value.name}'),
                 label: Text(label(value)),
                 selected: value == picked,
-                onSelected: (_) => onPicked(value),
+                onSelected: ticked((_) => onPicked(value)),
               ),
           ],
         ),

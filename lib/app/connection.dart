@@ -124,12 +124,17 @@ final class HeldRadio {
     required this.target,
     required this.radioKey,
     required this.radioName,
+    this.newKey,
     this.attempt,
   });
 
   final RadioTarget target;
   final String radioKey;
   final String radioName;
+
+  /// The key it has had since it was given another identity, when what is
+  /// saved for it still stands under [radioKey].
+  final String? newKey;
 
   /// Its open connection. Null while it isn't connected.
   final RadioAttempt? attempt;
@@ -258,6 +263,12 @@ class ConnectionController extends Notifier<RadioConnectionState> {
 
   /// The radio last connected this run, for saving the reconnect setting.
   String? _lastKey;
+
+  /// The key the radio has had since the person gave it another identity.
+  /// What is saved for it stands under the earlier one until it connects.
+  String? _newKey;
+  String? get newKey => _newKey;
+
   String? _lastName;
   RadioTarget? _lastTarget;
 
@@ -405,6 +416,7 @@ class ConnectionController extends Notifier<RadioConnectionState> {
           target: target,
           radioKey: radio.key,
           radioName: sync.radio?.self.name ?? radio.self.name,
+          newKey: _newKey,
           attempt: _current,
         );
         _current = null;
@@ -413,6 +425,7 @@ class ConnectionController extends Notifier<RadioConnectionState> {
           target: target,
           radioKey: radioKey,
           radioName: radioName,
+          newKey: _newKey,
         );
         unawaited(_teardown());
       case _:
@@ -420,6 +433,7 @@ class ConnectionController extends Notifier<RadioConnectionState> {
         unawaited(_teardown());
     }
     _lastKey = next.radioKey;
+    _newKey = next.newKey;
     _lastName = next.radioName;
     _lastTarget = next.target;
     // Everything that follows the connection sees one radio go and another
@@ -525,12 +539,32 @@ class ConnectionController extends Notifier<RadioConnectionState> {
     } finally {
       final radio = current.sync.radio;
       if (radio != null && ref.mounted && state == current) {
+        // Begun first: who hears of the new state asks for the key.
+        final noted = _noteNewKey(radio, current.target);
         state = Connected(
           radio: radio,
           sync: current.sync,
           target: current.target,
         );
+        await noted;
       }
+    }
+  }
+
+  /// Remembers that the radio at [target] has another identity now, so that
+  /// it isn't taken for another radio the next time.
+  Future<void> _noteNewKey(ConnectedRadio radio, RadioTarget target) async {
+    final key = radio.self.publicKey.hex;
+    if (key == radio.key || key == _newKey) return;
+    _newKey = key;
+    try {
+      await _saveLast(
+        autoConnect: true,
+        target: target,
+        generation: _generation,
+      );
+    } on Object catch (error) {
+      _log.add('could not save the last radio: $error');
     }
   }
 
@@ -563,10 +597,17 @@ class ConnectionController extends Notifier<RadioConnectionState> {
       radioName: saved.radioName,
     );
     state = reconnecting;
+    _newKey = saved.newKey;
     _tryReconnect(reconnecting, generation);
   }
 
-  Future<void> _open(RadioTarget target, int generation) async {
+  /// Connects to [target]. Given [known], the key of the radio that was
+  /// there, a USB radio that turns out to be another one is let go of.
+  Future<void> _open(
+    RadioTarget target,
+    int generation, {
+    String? known,
+  }) async {
     final attempts = ref.read(radioAttemptsProvider);
     final own = _current = attempts.begin(target);
     bool stale() => own.givenUp || _stale(generation);
@@ -601,13 +642,19 @@ class ConnectionController extends Notifier<RadioConnectionState> {
       final radio = await sync.start(
         accept: (key) async {
           if (stale()) throw const RadioDisconnected();
+          if (known != null && isOtherUsbRadio(target, {known, _newKey}, key)) {
+            throw const UsbUnavailable(UsbProblem.other);
+          }
           await others?.letGoOf(key);
         },
       );
       if (stale()) return await _drop(own);
+      target = await targetToKeep(ref.read(radioConnectorProvider), target);
+      if (stale()) return await _drop(own);
       _lastTarget = target;
       _lastName = radio.self.name;
       _lastKey = radio.key;
+      _newKey = null;
       state = Connected(radio: radio, sync: sync, target: target);
       ref.read(collectedProvider).add(sync);
     } on Object {
@@ -676,7 +723,7 @@ class ConnectionController extends Notifier<RadioConnectionState> {
   Future<void> _tryReconnect(Reconnecting from, int generation) async {
     if (_stale(generation)) return;
     try {
-      await _open(from.target, generation);
+      await _open(from.target, generation, known: from.radioKey);
     } on Object catch (error) {
       if (!ref.mounted) return;
       _log.add('reconnect failed: $error');
@@ -719,6 +766,7 @@ class ConnectionController extends Notifier<RadioConnectionState> {
         'target': chosen.toJson(),
         'radioKey': key,
         'radioName': name,
+        'newKey': ?_newKey,
         'autoConnect': autoConnect,
       }),
     );
@@ -737,6 +785,7 @@ class ConnectionController extends Notifier<RadioConnectionState> {
         target: target,
         radioKey: json['radioKey']! as String,
         radioName: json['radioName']! as String,
+        newKey: json['newKey'] as String?,
         autoConnect: json['autoConnect'] == true,
       );
     } on Object {
@@ -747,6 +796,8 @@ class ConnectionController extends Notifier<RadioConnectionState> {
   static String _describe(Object error) => switch (error) {
     BluetoothUnavailable() => error.message,
     SerialPortNotAllowed() => _serialNotAllowed,
+    UsbUnavailable(:final problem, details: null) => problem.text,
+    UsbUnavailable(:final details) => '$_couldNotOpenUsb$details',
     RadioTimeout() => _radioDidNotAnswer,
     RadioUnexpectedReply() => _unexpectedReply,
     RadioDisconnected() || LinkClosedException() => _closedBeforeSetup,
@@ -770,6 +821,7 @@ const _serialNotAllowed =
     'This account is not allowed to use serial ports. Add it to the dialout '
     'group, then log out and in again.';
 const _couldNotConnect = 'Could not connect: ';
+const _couldNotOpenUsb = 'The USB radio could not be opened: ';
 
 /// [error] from the connection state, in [l10n]'s language where known.
 String connectionErrorText(AppLocalizations l10n, String error) =>
@@ -780,11 +832,28 @@ String connectionErrorText(AppLocalizations l10n, String error) =>
       _closedBeforeSetup => l10n.errClosedBeforeSetup,
       _unexpectedReply => l10n.errRadioUnexpectedReply,
       _serialNotAllowed => l10n.linuxSerialNotAllowed('dialout'),
-      _ when error.startsWith(_couldNotConnect) => l10n.errCouldNotConnect(
-        error.substring(_couldNotConnect.length),
-      ),
-      _ => error,
+      BluetoothUnavailable.notAllowed => l10n.pdevBtDenied,
+      BluetoothUnavailable.off => l10n.trblBtOff,
+      BluetoothUnavailable.none => l10n.pdevBtNone,
+      BluetoothUnavailable.notReady => l10n.pdevBtNotReady,
+      _ when error == UsbProblem.gone.text => l10n.pdevUsbGone,
+      _ when error == UsbProblem.other.text => l10n.pdevUsbOther,
+      _ when error == UsbProblem.cantOpen.text => l10n.pdevUsbCantOpen,
+      _ when error.startsWith(_couldNotOpenUsb) => l10n.pdevUsbCantOpen,
+      _ => l10n.pdevCouldNotConnect,
     };
+
+/// What the system said about [error], in its own words, or null when the
+/// app's own text says it all. Only for a page that the person asks for it.
+String? connectionErrorDetails(String error) {
+  for (final start in const [_couldNotConnect, _couldNotOpenUsb]) {
+    if (error.startsWith(start)) return error.substring(start.length);
+  }
+  return null;
+}
+
+/// Whether [error] from the connection state says that Bluetooth is off.
+bool isBluetoothOff(String? error) => error == BluetoothUnavailable.off;
 
 /// One try at a connection, from opening the link on, with all it opened.
 final class RadioAttempt {
@@ -872,6 +941,7 @@ typedef _SavedRadio = ({
   RadioTarget target,
   String radioKey,
   String radioName,
+  String? newKey,
   bool autoConnect,
 });
 
@@ -979,6 +1049,29 @@ final retryingProvider = StreamProvider<Set<int>>((ref) async* {
   }
   yield state.sync.retrying;
   yield* state.sync.retryingChanges;
+});
+
+/// Ids of direct messages that wait for their turn on the connected radio.
+final queuedProvider = StreamProvider<Set<int>>((ref) async* {
+  final state = ref.watch(connectionProvider);
+  if (state is! Connected) {
+    yield const {};
+    return;
+  }
+  yield state.sync.queued;
+  yield* state.sync.queuedChanges;
+});
+
+/// Channel slots the connected radio didn't answer about, for which what was
+/// saved here still counts.
+final unreadSlotsProvider = StreamProvider<Set<int>>((ref) async* {
+  final state = ref.watch(connectionProvider);
+  if (state is! Connected) {
+    yield const {};
+    return;
+  }
+  yield state.sync.unreadSlots;
+  yield* state.sync.unreadSlotChanges;
 });
 
 /// Unread incoming messages per thread.

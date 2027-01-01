@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'language.dart';
 import '../data/data.dart';
 import '../radio/radio.dart';
 import 'csv.dart';
@@ -156,7 +157,7 @@ final contactsFileSaverProvider =
               await FilePicker.saveFile(
                 fileName: name,
                 bytes: bytes,
-                dialogTitle: 'Save contacts',
+                dialogTitle: ref.read(appL10nProvider).pdevSaveFile,
               ) !=
               null,
     );

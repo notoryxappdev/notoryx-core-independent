@@ -44,10 +44,14 @@ final dbEncryptionDefaultProvider = FutureProvider<EncryptionDefault>((
 ) async {
   if (ref.read(demoModeProvider)) return EncryptionDefault.notHere;
   try {
+    final file = await meshDatabaseFile();
     final result = await applyEncryptionDefault(
       ref.read(databaseProvider),
-      await meshDatabaseFile(),
+      file,
       ref.read(dbKeyStoreProvider),
+      // What was encrypted before the person started over stays so, also
+      // where that is theirs to choose, and also if this is a later start.
+      byDefault: encryptsByDefault() || encryptedChatsWereSetAside(file),
     );
     if (result == EncryptionDefault.encrypted) {
       ref.invalidate(dbEncryptionProvider);

@@ -17,6 +17,11 @@ typedef ShownNotification = ({
 /// Records notifications instead of showing them.
 class FakeNotifier implements MessageNotifier {
   final shown = <ShownNotification>[];
+
+  /// For each one shown, the earlier messages it lists, and the message it
+  /// is about.
+  final earlierLines = <List<String>>[];
+  final aboutMessage = <int?>[];
   void Function(NotificationPayload tapped)? onOpen;
 
   @override
@@ -36,19 +41,25 @@ class FakeNotifier implements MessageNotifier {
     String? draft,
     bool offLockScreen = false,
     SpokenMessage? spoken,
-  }) async => shown.add((
-    id: id,
-    title: title,
-    body: body,
-    chat: chat,
-    kind: kind,
-    radioKey: radioKey,
-    canReply: canReply,
-    sender: sender,
-    draft: draft,
-    offLockScreen: offLockScreen,
-    spoken: spoken,
-  ));
+    int? message,
+    List<SpokenMessage> earlier = const [],
+  }) async {
+    earlierLines.add([for (final m in earlier) m.text]);
+    aboutMessage.add(message);
+    shown.add((
+      id: id,
+      title: title,
+      body: body,
+      chat: chat,
+      kind: kind,
+      radioKey: radioKey,
+      canReply: canReply,
+      sender: sender,
+      draft: draft,
+      offLockScreen: offLockScreen,
+      spoken: spoken,
+    ));
+  }
 
   /// What was taken away.
   final gone = <int>{};

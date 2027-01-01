@@ -10,6 +10,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'language.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import 'connection.dart';
@@ -492,7 +493,7 @@ final checklistFileSaverProvider =
               await FilePicker.saveFile(
                 fileName: name,
                 bytes: bytes,
-                dialogTitle: 'Save checklist',
+                dialogTitle: ref.read(appL10nProvider).pdevSaveFile,
               ) !=
               null,
     );
@@ -501,7 +502,9 @@ final checklistFileSaverProvider =
 /// backed out. Tests replace this.
 final checklistFilePickerProvider = Provider<Future<String?> Function()>(
   (ref) => () async {
-    final file = await FilePicker.pickFile(dialogTitle: 'Import checklist');
+    final file = await FilePicker.pickFile(
+      dialogTitle: ref.read(appL10nProvider).pdevChooseFile,
+    );
     if (file == null) return null;
     // Far bigger than any list; the reader turns it down.
     if ((await file.length() ?? 0) > 1024 * 1024) return '';

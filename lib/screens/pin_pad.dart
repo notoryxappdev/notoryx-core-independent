@@ -279,6 +279,7 @@ class PinCheckPane extends ConsumerStatefulWidget {
 class _PinCheckPaneState extends ConsumerState<PinCheckPane> {
   bool _busy = false;
   bool _wrong = false;
+  bool _unreadable = false;
   DateTime? _until;
   Timer? _tick;
 
@@ -328,7 +329,10 @@ class _PinCheckPaneState extends ConsumerState<PinCheckPane> {
       case PinMatch.real || PinMatch.duress:
         widget.onMatch(answer.match);
       case PinMatch.wrong || PinMatch.waiting:
-        setState(() => _wrong = answer.match == PinMatch.wrong);
+        setState(() {
+          _wrong = answer.match == PinMatch.wrong;
+          _unreadable = ref.read(appPinProvider.notifier).unreadable;
+        });
         if (answer.wait > Duration.zero) _wait(answer.wait);
     }
   }
@@ -359,7 +363,7 @@ class _PinCheckPaneState extends ConsumerState<PinCheckPane> {
             children: [
               if (_wrong)
                 Text(
-                  l10n.pinWrong,
+                  _unreadable ? l10n.pdevPinUnreadable : l10n.pinWrong,
                   textAlign: TextAlign.center,
                   style: TextStyle(color: theme.colorScheme.error),
                 ),
@@ -473,6 +477,7 @@ String pinProblemText(AppLocalizations l10n, PinProblem problem) =>
       PinProblem.allSame => l10n.pinProblemAllSame,
       PinProblem.run => l10n.pinProblemRun,
       PinProblem.sameAsOther => l10n.pinProblemSameAsOther,
+      PinProblem.tooClose => l10n.hpinTooClose,
     };
 
 class _NewPinScreenState extends State<NewPinScreen> {
@@ -503,7 +508,20 @@ class _NewPinScreenState extends State<NewPinScreen> {
       _saving = true;
       _problem = null;
     });
-    final problem = await widget.save(pin);
+    final String? problem;
+    try {
+      final said = await widget.save(pin);
+      problem = said == null ? null : pinProblemText(l10n, said);
+    } on Object {
+      // Secure storage didn't answer, so the PIN is as it was.
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _first = null;
+        _problem = l10n.pdevEncryptNoStorage;
+      });
+      return;
+    }
     if (!mounted) return;
     if (problem == null) {
       nav.pop(true);
@@ -512,7 +530,7 @@ class _NewPinScreenState extends State<NewPinScreen> {
     setState(() {
       _saving = false;
       _first = null;
-      _problem = pinProblemText(l10n, problem);
+      _problem = problem;
     });
   }
 

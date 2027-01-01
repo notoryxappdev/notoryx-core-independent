@@ -178,7 +178,7 @@ final trackFileSaverProvider =
               await FilePicker.saveFile(
                 fileName: name,
                 bytes: bytes,
-                dialogTitle: 'Save track',
+                dialogTitle: ref.read(appL10nProvider).pdevSaveFile,
               ) !=
               null,
     );

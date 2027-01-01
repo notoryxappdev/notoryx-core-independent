@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_about">Radioverbinding, batterij en ongelezen berichten, met knoppen voor inchecken en SOS</string>
+    <string name="widget_sample_status">Verbonden</string>
+    <string name="widget_sample_counts">Batterij 80% · Ongelezen: 2</string>
+    <string name="widget_check_in">Inchecken</string>
+</resources>

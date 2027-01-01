@@ -22,6 +22,7 @@ import 'wardrive_map.dart';
 import 'wardrive_noise.dart';
 import '../app/demo_mode.dart';
 import 'demo_gate.dart';
+import '../widgets/light_tap.dart';
 
 export 'wardrive_map.dart' show wardriveColor;
 
@@ -534,7 +535,7 @@ class _ViewChips extends ConsumerWidget {
           FilterChip(
             label: Text(l10n.wdAllDrives),
             selected: all,
-            onSelected: onAll,
+            onSelected: ticked(onAll),
           ),
           if (repeaters.isNotEmpty)
             ActionChip(

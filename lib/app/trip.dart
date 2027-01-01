@@ -785,7 +785,7 @@ final tripFileSaverProvider =
               await FilePicker.saveFile(
                 fileName: name,
                 bytes: bytes,
-                dialogTitle: 'Save trip log',
+                dialogTitle: ref.read(appL10nProvider).pdevSaveFile,
               ) !=
               null,
     );

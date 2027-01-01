@@ -8,6 +8,7 @@ import '../widgets/core_widgets.dart';
 import '../widgets/notice.dart';
 import 'mqtt_screen.dart' show mqttSignInText;
 import 'pin_pad.dart';
+import '../widgets/light_tap.dart';
 
 /// The settings of one MQTT server, or of a new one.
 class MqttServerScreen extends ConsumerStatefulWidget {
@@ -176,7 +177,7 @@ class _MqttServerScreenState extends ConsumerState<MqttServerScreen> {
                         local ? l10n.mqPresetLocal : l10n.mqPresetCustom,
                       ),
                       selected: _local == local,
-                      onSelected: (_) => _preset(local: local),
+                      onSelected: ticked((_) => _preset(local: local)),
                     ),
                 ],
               ),

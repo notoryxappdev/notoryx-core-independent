@@ -146,7 +146,7 @@ void main() {
     fakeAsync((async) {
       final link = FakeRadioLink();
       final session = RadioSession(link, timeout: const Duration(seconds: 5));
-      ContactSync? result;
+      ContactList? result;
       session.fetchContacts().then((r) => result = r);
       async.flushMicrotasks();
 
@@ -339,5 +339,307 @@ void main() {
   test('send-only commands expect no reply', () async {
     await session.sendOnly(const Reboot());
     expect(link.sentCodes, [CommandCode.reboot]);
+  });
+
+  group('an answer that never comes while connecting', () {
+    /// Reads the channels of a radio that answers as [answer] says; null for
+    /// not at all.
+    void read(
+      List<List<int>>? Function(List<int> frame, int asked) answer,
+      void Function(
+        List<ChannelInfo>? channels,
+        List<int> missed,
+        Object? error,
+        FakeRadioLink link,
+      )
+      check, {
+      int count = 4,
+    }) => fakeAsync((async) {
+      final link = FakeRadioLink();
+      final asked = <String, int>{};
+      link.onSend = (frame) => frame[0] == CommandCode.deviceQuery
+          ? answer(frame, 0) ?? [deviceInfoFrame()]
+          : answer(
+                  frame,
+                  asked.update('$frame', (n) => n + 1, ifAbsent: () => 1),
+                ) ??
+                [];
+      final session = RadioSession(link, timeout: const Duration(seconds: 5));
+      final missed = <int>[];
+      List<ChannelInfo>? channels;
+      Object? error;
+      session
+          .fetchChannels(count, onMissed: missed.add)
+          .then<void>((c) => channels = c, onError: (Object e) => error = e);
+      async.elapse(const Duration(minutes: 3));
+      check(channels, missed, error, link);
+      session.close();
+      async.flushMicrotasks();
+    });
+
+    test('is asked for again, and then all is as usual', () {
+      read(
+        (f, asked) => f[0] == CommandCode.deviceQuery
+            ? null
+            : f[1] == 1 && asked < 3
+            ? null
+            : [channelInfoFrame(f[1], 'c${f[1]}')],
+        (channels, missed, error, link) {
+          expect(error, isNull);
+          expect(missed, isEmpty);
+          expect(channels!.map((c) => c.name), ['c0', 'c1', 'c2', 'c3']);
+        },
+      );
+    });
+
+    test('leaves a hole for a slot, not an empty one', () {
+      read(
+        (f, _) => f[0] == CommandCode.deviceQuery || f[1] == 1
+            ? null
+            : [channelInfoFrame(f[1], 'c${f[1]}')],
+        (channels, missed, error, link) {
+          expect(error, isNull);
+          expect(missed, [1]);
+          expect(channels!.map((c) => c.index), [0, 2, 3]);
+          expect(
+            link.sent.where((f) => f[0] == CommandCode.getChannel && f[1] == 1),
+            hasLength(3),
+          );
+        },
+      );
+    });
+
+    test('ends it when the radio answers nothing at all', () {
+      read(
+        (f, _) => f[0] == CommandCode.deviceQuery
+            ? []
+            : f[1] > 0
+            ? null
+            : [channelInfoFrame(0, 'c0')],
+        (channels, missed, error, link) {
+          expect(error, isA<RadioTimeout>());
+          expect(missed, isEmpty);
+        },
+      );
+    });
+
+    test('and then comes late, is not taken for the next one', () {
+      read(
+        (f, asked) => f[0] == CommandCode.deviceQuery
+            ? null
+            : f[1] == 1
+            ? null
+            // The answer about slot 1 comes just before the one about 2.
+            : [
+                if (f[1] == 2) channelInfoFrame(1, 'late'),
+                channelInfoFrame(f[1], 'c${f[1]}'),
+              ],
+        (channels, missed, error, link) {
+          expect(missed, [1]);
+          expect(channels!.map((c) => c.name), ['c0', 'c2', 'c3']);
+        },
+      );
+    });
+
+    test('a step that can be missed is, and the clock is one', () {
+      fakeAsync((async) {
+        final link = FakeRadioLink();
+        link.onSend = (frame) => switch (frame[0]) {
+          CommandCode.appStart => [selfInfoFrame()],
+          CommandCode.deviceQuery => [deviceInfoFrame()],
+          _ => [],
+        };
+        final session = RadioSession(link, timeout: const Duration(seconds: 5));
+        Object? started;
+        session
+            .start(now: DateTime.utc(2027))
+            .then<void>((s) => started = s, onError: (Object e) => started = e);
+        async.elapse(const Duration(seconds: 20));
+        expect(started, isNot(isA<Exception>()));
+        expect(started, isNotNull);
+        expect(
+          link.sentCodes.where((c) => c == CommandCode.setDeviceTime),
+          hasLength(3),
+        );
+        session.close();
+        async.flushMicrotasks();
+      });
+    });
+  });
+
+  test('a message that comes after its request ended is not lost', () {
+    fakeAsync((async) {
+      final link = FakeRadioLink();
+      final session = RadioSession(link, timeout: const Duration(seconds: 5));
+      final got = <ReplyFrame>[];
+      session.messages.listen(got.add);
+      session.syncMessages().then<void>((_) {}, onError: (Object _) {});
+      async.elapse(const Duration(seconds: 6));
+      link.emit(channelMessageFrame('Ridge: late'));
+      async.flushMicrotasks();
+      expect(got, hasLength(1));
+      session.close();
+      async.flushMicrotasks();
+    });
+  });
+
+  group('a contact list asked for after one that stalled', () {
+    final old = [
+      [ResponseCode.contactsStart, ...u32(4)],
+      for (var i = 1; i <= 4; i++)
+        contactFrame('N$i', keyByte: i, lastModified: i),
+      [ResponseCode.endOfContacts, ...u32(4)],
+    ];
+    final fresh = [
+      [ResponseCode.contactsStart, ...u32(5)],
+      for (var i = 1; i <= 5; i++)
+        contactFrame('N$i', keyByte: i, lastModified: i),
+      [ResponseCode.endOfContacts, ...u32(5)],
+    ];
+
+    /// Has the radio stall after [sent] frames of the first list. [then] says
+    /// what follows the question for the next one.
+    void stall(
+      int sent,
+      void Function(FakeAsync async, FakeRadioLink link) then,
+      void Function(ContactList? list, Object? error, FakeRadioLink link) check,
+    ) => fakeAsync((async) {
+      final link = FakeRadioLink();
+      final session = RadioSession(link, timeout: const Duration(seconds: 5));
+      Object? first;
+      session.fetchContacts().then<void>(
+        (_) {},
+        onError: (Object e) => first = e,
+      );
+      async.flushMicrotasks();
+      old.take(sent).forEach(link.emit);
+      async.elapse(const Duration(seconds: 6));
+      expect(first, isA<RadioTimeout>());
+      ContactList? list;
+      Object? error;
+      session.fetchContacts().then<void>(
+        (l) => list = l,
+        onError: (Object e) => error = e,
+      );
+      async.flushMicrotasks();
+      then(async, link);
+      async.flushMicrotasks();
+      check(list, error, link);
+      session.close();
+      async.flushMicrotasks();
+    });
+
+    for (var sent = 0; sent < old.length; sent++) {
+      test('leaves out the rest of that one, after $sent frames', () {
+        stall(
+          sent,
+          (async, link) {
+            old.skip(sent).forEach(link.emit);
+            fresh.forEach(link.emit);
+          },
+          (list, error, _) {
+            expect(error, isNull);
+            // All of a list that hadn't begun yet is an answer too.
+            expect(list!.contacts, hasLength(sent == 0 ? 4 : 5));
+            expect(list.contacts.length, list.total);
+            expect(list.cut, isFalse);
+          },
+        );
+      });
+
+      test('is asked for again when the radio was busy, $sent frames in', () {
+        stall(
+          sent,
+          (async, link) {
+            link.emit(errorFrame(RadioErrorCode.badState));
+            async.flushMicrotasks();
+            expect(link.sent, hasLength(2));
+            for (final frame in old.skip(sent)) {
+              async.elapse(const Duration(seconds: 4));
+              link.emit(frame);
+            }
+            async.flushMicrotasks();
+            expect(link.sent, hasLength(3));
+            fresh.forEach(link.emit);
+          },
+          (list, error, _) {
+            expect(error, isNull);
+            expect(list!.contacts, hasLength(5));
+            expect(list.total, 5);
+          },
+        );
+      });
+    }
+
+    test('is given up on when the radio stays busy', () {
+      stall(
+        2,
+        (async, link) {
+          for (var i = 0; i < 5; i++) {
+            link.emit(errorFrame(RadioErrorCode.badState));
+            async.elapse(const Duration(seconds: 6));
+          }
+        },
+        (list, error, link) {
+          expect(list, isNull);
+          expect(error, isA<RadioRejected>());
+          expect(link.sent, hasLength(4));
+        },
+      );
+    });
+
+    test('starts over when the radio does', () {
+      stall(
+        2,
+        (async, link) {
+          fresh.take(3).forEach(link.emit);
+          old.forEach(link.emit);
+        },
+        (list, error, _) {
+          expect(list!.contacts, hasLength(4));
+          expect(list.total, 4);
+        },
+      );
+    });
+
+    test('says when the newest one did not arrive', () {
+      stall(
+        2,
+        (async, link) {
+          for (final frame in [...fresh]..removeAt(5)) {
+            link.emit(frame);
+          }
+        },
+        (list, error, _) {
+          expect(list!.contacts, hasLength(4));
+          expect(list.total, 5);
+          expect(list.cut, isTrue);
+        },
+      );
+    });
+
+    test('and its rest answers nothing else either', () {
+      fakeAsync((async) {
+        final link = FakeRadioLink();
+        final session = RadioSession(link, timeout: const Duration(seconds: 5));
+        session.fetchContacts().then<void>((_) {}, onError: (Object _) {});
+        async.flushMicrotasks();
+        old.take(2).forEach(link.emit);
+        async.elapse(const Duration(seconds: 6));
+        Object? ended;
+        session
+            .run(const SendSelfAdvert())
+            .then<void>((_) => ended = true, onError: (Object e) => ended = e);
+        async.flushMicrotasks();
+        old.skip(2).forEach(link.emit);
+        async.flushMicrotasks();
+        expect(ended, isNull);
+        link.emit(okFrame());
+        async.flushMicrotasks();
+        expect(ended, isTrue);
+        session.close();
+        async.flushMicrotasks();
+      });
+    });
   });
 }

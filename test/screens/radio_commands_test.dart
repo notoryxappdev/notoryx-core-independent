@@ -315,6 +315,7 @@ void main() {
                     ...[...List.filled(6, 0x99), ...u32(3700), 40],
                   ],
       );
+      await app.tap(find.byKey(const ValueKey('uipg-neighbours')));
       await app.scrollTo(ask('Neighbors'));
       await app.tap(ask('Neighbors'));
       await app.waitForNoAnswer();
@@ -351,6 +352,7 @@ void main() {
               0, 0,
             ],
       );
+      await app.tap(find.byKey(const ValueKey('uipg-settings')));
       await app.scrollTo(ask('Who has access'));
       await app.tap(ask('Who has access'));
 
@@ -397,6 +399,7 @@ void main() {
 
     testWidgets('guests are not offered the access list', (tester) async {
       final app = await open(tester, role: ServerRole.guest);
+      await app.tap(find.byKey(const ValueKey('uipg-settings')));
       expect(find.text('Who has access', skipOffstage: false), findsNothing);
       await app.close();
     });
@@ -413,6 +416,7 @@ void main() {
       await tester.runAsync(
         () => app.store.saveSetting(regionKnownSetting, 'va, nc'),
       );
+      await app.tap(find.byKey(const ValueKey('uipg-more')));
       await app.scrollTo(ask('Regions it passes on'));
       await app.tap(ask('Regions it passes on'));
       expect(find.widgetWithText(Chip, 'tn'), findsOneWidget);
@@ -435,6 +439,7 @@ void main() {
           'UPDATE contacts SET out_path_length = $pathUnknown',
         ),
       );
+      await app.tap(find.byKey(const ValueKey('uipg-more')));
       await app.scrollTo(ask('Regions it passes on'));
       await app.tap(ask('Regions it passes on'));
       expect(find.textContaining('No route to this repeater'), findsOneWidget);
@@ -450,6 +455,7 @@ void main() {
             radio.answers[(0x42, NodeRequestType.ownerInfo)] = (_) =>
                 utf8.encode('v1.18.0\nHill\nSolar, checked in spring'),
       );
+      await app.tap(find.byKey(const ValueKey('uipg-more')));
       await app.scrollTo(ask('About this repeater'));
       await app.tap(ask('About this repeater'));
       expect(find.text('Firmware: v1.18.0'), findsOneWidget);
@@ -457,6 +463,7 @@ void main() {
         find.text('Owner’s note: Solar, checked in spring'),
         findsOneWidget,
       );
+      await app.tap(find.byKey(const ValueKey('uipg-neighbours')));
       await app.tap(ask('Neighbors'));
       await app.waitForNoAnswer();
       expect(find.text('No reply from the server.'), findsOneWidget);

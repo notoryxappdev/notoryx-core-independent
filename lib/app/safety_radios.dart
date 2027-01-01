@@ -9,10 +9,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/data.dart';
 import '../radio/radio.dart';
 import 'connection.dart';
-import 'heard_twice.dart';
 import 'post_signing.dart';
+import 'quiet_call.dart';
 import 'radios.dart';
 import 'safety.dart';
+import 'safety_chats.dart';
 
 /// Setting that is '1' when calls for help go out on every radio.
 const sosOnAllSetting = 'mradio_sos_all';
@@ -49,18 +50,26 @@ final othersCanCallProvider = Provider<bool>(
       (ref.watch(sosOnAllProvider).value ?? false),
 );
 
+/// How many messages other radios sent, and which chats of the radio in use
+/// have the people and channels those went to.
+typedef ReachedElsewhere = ({int count, Set<String> threads});
+
+const ReachedElsewhere nobodyElsewhere = (count: 0, threads: {});
+
 /// Sends [text] to [recipients], chats of the radio in use, on the other
 /// connected radios that have the same people and channels. Does nothing
-/// unless the person turned that on. Says how many messages went out, and
-/// never throws: the radio in use matters more.
+/// unless the person turned that on. Says what went out, and never
+/// throws: the radio in use matters more.
 ///
 /// An SOS is noted for each radio it is tried on, with [isSos], as the same
-/// people have to hear when it is over. That waits for [noteAfter].
-Future<int> callOnOthers(
+/// people have to hear when it is over. That waits for [noteAfter]. Without
+/// [repeats] they get no later round of it.
+Future<ReachedElsewhere> callOnOthers(
   Ref ref,
   String text,
   List<String> recipients, {
   bool isSos = false,
+  bool repeats = true,
   Future<void>? noteAfter,
 }) async {
   final others = [
@@ -68,41 +77,93 @@ Future<int> callOnOthers(
       if ((r.sync, r.radioKey) case (final sync?, final key?))
         (sync: sync, key: key),
   ];
-  if (others.isEmpty) return 0;
+  if (others.isEmpty) return nobodyElsewhere;
   final log = ref.read(connectionLogProvider);
   final store = ref.read(storeProvider);
-  final from = ref.read(radioKeyProvider);
   try {
-    if (from == null || !await ref.read(sosOnAllProvider.future)) return 0;
-    Future<int> callOn(({MeshSync sync, String key}) radio) async {
-      final threads = <String>[];
+    if (!await ref.read(sosOnAllProvider.future)) {
+      return nobodyElsewhere;
+    }
+    Future<List<String>> callOn(({MeshSync sync, String key}) radio) async {
+      // By the chat there, the one here.
+      final threads = <String, String>{};
       for (final thread in recipients) {
         try {
-          final there = await sameChatOn(
-            store,
-            from: from,
-            thread: thread,
-            to: radio.key,
-          );
-          if (there != null) threads.add(there);
+          final there = await chatOn(store, thread, radio.key);
+          if (there != null) threads[there] = thread;
         } on Object catch (e) {
           log.add('call on another radio: $e');
         }
       }
-      if (threads.isEmpty) return 0;
+      if (threads.isEmpty) return const [];
       if (isSos) {
         await noteAfter;
-        await noteSosCarrier(ref, radio.key, threads);
+        await noteSosCarrier(ref, radio.key, threads.keys, repeats: repeats);
       }
-      final missed = await sayOn(ref, radio.sync, text, threads);
-      return threads.length - missed.length;
+      final missed = await sayOn(
+        ref,
+        radio.sync,
+        text,
+        threads.keys.toList(),
+        isCall: isSos,
+      );
+      missed.forEach(threads.remove);
+      return threads.values.toList();
     }
 
-    final sent = await Future.wait(others.map(callOn));
-    return sent.fold<int>(0, (sum, n) => sum + n);
+    final sent = (await Future.wait(others.map(callOn))).expand((t) => t);
+    return (count: sent.length, threads: sent.toSet());
   } on Object catch (e) {
     log.add('call on other radios: $e');
-    return 0;
+    return nobodyElsewhere;
+  }
+}
+
+/// The chats that refused a call for help, by radio. That is in the chat once
+/// already, and isn't written there again with each further try.
+final failedCallsProvider = Provider<Set<String>>((ref) => {});
+
+/// Sends [text] on [sync] to one [chat], as kept in `safety_chats.dart`, and
+/// returns the id of the stored message. With [isCall] it is a call for help
+/// that can be tried many times.
+Future<int> sayInChat(
+  Ref ref,
+  MeshSync sync,
+  String chat,
+  String text, {
+  required bool signed,
+  bool isCall = false,
+}) async {
+  final failed = ref.read(failedCallsProvider);
+  final mark = '${sync.radio?.key}|${whoIs(chat)}';
+  final keepFailed = !isCall || !failed.contains(mark);
+  final id = threadOf(chat).substring(2);
+  final key = keyOf(chat);
+  try {
+    final message = chat.startsWith('c:')
+        ? await sync.sendChannel(
+            int.parse(id),
+            text,
+            signed: signed,
+            // Safety messages must be readable by every app.
+            compress: false,
+            safety: true,
+            channelKey: key == null ? null : fromHex(key),
+            keepFailed: keepFailed,
+          )
+        : await sync.sendDirect(
+            PublicKey.fromHex(id),
+            text,
+            compress: false,
+            safety: true,
+            keepFailed: keepFailed,
+          );
+    if (isCall) failed.remove(mark);
+    return message;
+  } on RadioRequestException catch (e) {
+    // Where the channel isn't there any more nothing was stored.
+    if (isCall && e is! RadioChannelMoved) failed.add(mark);
+    rethrow;
   }
 }
 
@@ -113,8 +174,9 @@ Future<List<String>> sayOn(
   Ref ref,
   MeshSync sync,
   String text,
-  List<String> threads,
-) async {
+  List<String> threads, {
+  bool isCall = false,
+}) async {
   final log = ref.read(connectionLogProvider);
   final missed = <String>[];
   var signed = false;
@@ -124,23 +186,17 @@ Future<List<String>> sayOn(
     log.add('signing a call: $e');
   }
   for (final thread in threads) {
-    final id = thread.substring(2);
     try {
       await RadioSession.urgently(
         () => RadioSession.whileAway(
-          () => thread.startsWith('c:')
-              ? sync.sendChannel(
-                  int.parse(id),
-                  text,
-                  signed: signed,
-                  compress: false,
-                )
-              : sync.sendDirect(
-                  PublicKey.fromHex(id),
-                  text,
-                  compress: false,
-                  safety: true,
-                ),
+          () => sayInChat(
+            ref,
+            sync,
+            thread,
+            text,
+            signed: signed,
+            isCall: isCall,
+          ),
         ),
       );
     } on Object catch (e) {
@@ -175,7 +231,8 @@ Future<Map<String, List<String>>> sayOnRadios(
 }
 
 /// Setting that holds which radios sent the SOS going on now, and to which
-/// of their chats, as JSON by the radio's key.
+/// of their chats, as JSON by the radio's key. Those who only have to hear
+/// that it is over are under the key with a plus behind it.
 const sosCarriersSetting = 'mradio_sos_radios';
 
 Map<String, List<String>> _decodeCarriers(String? raw) {
@@ -190,33 +247,45 @@ Map<String, List<String>> _decodeCarriers(String? raw) {
   }
 }
 
-/// Which radios sent the SOS going on now, and to which of their chats.
-Future<Map<String, List<String>>> sosCarriers(Ref ref) async {
+/// Which radios sent the SOS going on now, and to which of their chats: all
+/// who have to hear that it is over, or only those who get its [rounds].
+Future<Map<String, List<String>>> sosCarriers(
+  Ref ref, {
+  bool rounds = false,
+}) async {
   try {
-    return _decodeCarriers(
+    final all = _decodeCarriers(
       await ref.read(storeProvider).setting(sosCarriersSetting),
     );
+    return {
+      for (final key in {for (final k in all.keys) k.replaceAll('+', '')})
+        if (!rounds || all.containsKey(key))
+          key: eachOnce([...?all[key], if (!rounds) ...?all['$key+']]),
+    };
   } on Object catch (e) {
     ref.read(connectionLogProvider).add('SOS radios: $e');
     return {};
   }
 }
 
-/// Remembers that the radio [radioKey] sends the SOS to its chats [threads].
-/// Never throws, as the SOS itself matters more.
+/// Remembers that the radio [radioKey] sends the SOS to its chats [threads],
+/// or without [repeats] only that they have to hear when it is over. Never
+/// throws, as the SOS itself matters more.
 Future<void> noteSosCarrier(
   Ref ref,
   String radioKey,
-  Iterable<String> threads,
-) async {
+  Iterable<String> threads, {
+  bool repeats = true,
+}) async {
+  final at = repeats ? radioKey : '$radioKey+';
   if (threads.isEmpty || !ref.mounted) return;
   final log = ref.read(connectionLogProvider);
   try {
     await ref.read(storeProvider).changeSetting(sosCarriersSetting, (raw) {
       final all = _decodeCarriers(raw);
-      if (all.length >= _maxTargets && !all.containsKey(radioKey)) return raw;
-      final known = all[radioKey] ?? const <String>[];
-      all[radioKey] = {...known, ...threads}.take(_maxTargets).toList();
+      if (all.length >= _maxTargets * 2 && !all.containsKey(at)) return raw;
+      final known = all[at] ?? const <String>[];
+      all[at] = eachOnce([...known, ...threads]).take(_maxTargets).toList();
       return jsonEncode(all);
     });
   } on Object catch (e) {
@@ -230,6 +299,7 @@ Future<void> noteSosCarrier(
 typedef MovedTarget = ({
   Map<String, String> remembered,
   String? target,
+  String? name,
   bool same,
 });
 
@@ -255,43 +325,55 @@ Future<MovedTarget> safetyTargetFor(
 }) async {
   final remembered = _decodeTargets(await store.setting(safetyTargetsSetting));
   if (from == null || from == to) {
-    return (remembered: remembered, target: target, same: true);
+    return (remembered: remembered, target: target, name: null, same: true);
   }
   final before = remembered[to];
   remembered.remove(from);
+  // By the key, which an earlier version didn't keep.
+  if (target != null) target = await withKey(store, from, target);
   if (target != null) remembered[from] = target;
   while (remembered.length > _maxTargets) {
     remembered.remove(remembered.keys.first);
   }
-  final same = target == null
-      ? null
-      : await sameChatOn(store, from: from, thread: target, to: to);
+  final same = target == null ? null : await chatOn(store, target, to);
   var all = true;
   for (final key in people) {
     all = all && await store.contact(to, key) != null;
   }
-  if (same != null) return (remembered: remembered, target: same, same: all);
-  final still = before != null && await _exists(store, to, before);
+  Future<String?> nameOf(String chat) async =>
+      (await channelAt(store, to, threadOf(chat)))?.name;
+  if (same != null) {
+    return (
+      remembered: remembered,
+      target: same,
+      name: await nameOf(same),
+      same: all,
+    );
+  }
+  final still = before == null
+      ? null
+      : await chatOn(store, await withKey(store, to, before), to);
   return (
     remembered: remembered,
-    target: still ? before : null,
-    same: target == null && !still && all,
+    target: still,
+    name: still == null ? null : await nameOf(still),
+    same: target == null && still == null && all,
   );
-}
-
-Future<bool> _exists(MeshStore store, String radioKey, String thread) async {
-  final id = thread.substring(2);
-  return thread.startsWith('d:')
-      ? await store.contact(radioKey, id) != null
-      : (await store.channels(radioKey)).any((c) => '${c.slot}' == id);
 }
 
 /// Puts [moved] in place in the same moment as the radio [to] is put in use,
 /// so nothing is ever sent to the chat of one radio on the other. Has the
 /// person told when the calls go to someone else now.
 void applySafetyTarget(Ref ref, MovedTarget moved, {required String to}) {
-  if (ref.read(safetyProvider).value?.target != moved.target) {
-    ref.read(safetyProvider.notifier).moveTarget(moved.target);
+  final target = moved.target;
+  if (ref.read(safetyProvider).value?.list.main != target) {
+    final key = target == null ? null : keyOf(target);
+    ref
+        .read(safetyProvider.notifier)
+        .moveTarget(
+          target == null ? null : threadOf(target),
+          channel: key == null ? null : (key: key, name: moved.name ?? ''),
+        );
   }
   if (!moved.same) ref.read(safetyMovedProvider.notifier).tell(to);
 }
@@ -306,20 +388,49 @@ Future<void> keepSafetyTarget(Ref ref, MovedTarget moved) async {
   await ref.read(safetyProvider.notifier).keepTarget();
 }
 
-/// Whether the radio in use has any of the people and channels that calls
-/// for help go to. Yes while that isn't known yet.
+final _carriersProvider = StreamProvider<Map<String, List<String>>>(
+  (ref) => ref
+      .watch(storeProvider)
+      .watchSettingsWithPrefix(sosCarriersSetting)
+      // By what follows the prefix, which is nothing.
+      .map((all) => _decodeCarriers(all[''])),
+);
+
+/// The chats that the next round of the SOS going on goes to on the radio in
+/// use, whatever became of the list since. Under the cover it tells nothing
+/// of a call that hides.
+final sosChatsProvider = Provider<List<String>>((ref) {
+  final list = ref.watch(shownSafetyProvider).chats;
+  final went = ref.watch(_carriersProvider).value?[ref.watch(radioKeyProvider)];
+  final call = ref.watch(quietReportProvider);
+  return eachOnce([
+    ...list,
+    ...?went,
+    if (call != null && !call.practice && !call.over)
+      if (call.use == SecondPinUse.sos)
+        for (final p in call.people) p.chat,
+  ]);
+});
+
+/// Whether the radio in use has any of the people and channels that the SOS
+/// going on goes to. Yes while that isn't known yet.
 final callsReachSomeoneProvider = Provider<bool>((ref) {
   final radioKey = ref.watch(radioKeyProvider);
-  final safety = ref.watch(safetyProvider).value;
-  if (radioKey == null || safety == null) return true;
+  if (radioKey == null ||
+      !ref.watch(safetyProvider).hasValue ||
+      !ref.watch(_carriersProvider).hasValue) {
+    return true;
+  }
   final channels = ref.watch(channelsProvider(radioKey)).value;
   final contacts = ref.watch(contactsProvider(radioKey)).value;
   if (channels == null || contacts == null) return true;
-  return safety.recipients.any(
-    (thread) => thread.startsWith('c:')
-        ? channels.any((c) => Threads.channel(c.slot) == thread)
-        : contacts.any((c) => Threads.direct(c.publicKey) == thread),
-  );
+  return ref
+      .watch(sosChatsProvider)
+      .any(
+        (thread) => thread.startsWith('c:')
+            ? channelOf(channels, thread) != null
+            : contacts.any((c) => Threads.direct(c.publicKey) == thread),
+      );
 });
 
 /// The radio whose main safety chat the person should look at, because

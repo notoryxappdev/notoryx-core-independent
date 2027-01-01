@@ -8,11 +8,13 @@ import '../app/cover_mode.dart';
 import '../app/demo_mode.dart';
 import '../app/getting_started.dart';
 import '../app/radios.dart' show maxRadios;
+import '../app/tools_shown.dart';
 import '../l10n/l10n.dart';
 import '../theme/core_palette.dart';
 import '../widgets/backdrop.dart';
 import '../widgets/core_nav_bar.dart';
 import '../widgets/core_widgets.dart';
+import '../widgets/search_box.dart';
 import 'about_screen.dart';
 import 'advert_reach_screen.dart';
 import 'alerts_screen.dart';
@@ -787,8 +789,23 @@ class ToolsList extends ConsumerStatefulWidget {
 }
 
 class _ToolsListState extends ConsumerState<ToolsList> {
-  final _search = TextEditingController();
+  var _search = TextEditingController();
   String _query = '';
+
+  /// Whether the cover was up when this was last built.
+  bool? _covered;
+
+  /// What was typed on one side of the cover doesn't show on the other.
+  void _atCover(bool up) {
+    final before = _covered;
+    _covered = up;
+    if (before == null || before == up) return;
+    final typed = _search;
+    _search = TextEditingController();
+    _query = '';
+    // The box still uses it in this frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) => typed.dispose());
+  }
 
   @override
   void dispose() {
@@ -811,16 +828,32 @@ class _ToolsListState extends ConsumerState<ToolsList> {
       final min => firmware != null && firmware >= min,
     };
     final cover = ref.watch(coverModeProvider);
+    _atCover(cover);
     final demo = ref.watch(demoModeProvider);
     final areaLimits = ref.watch(areaOfferedProvider);
-    final shown = [
+    final usable = [
       for (final t in allTools)
-        if (t.matches(l10n, _query) &&
-            runsOn(t) &&
+        if (runsOn(t) &&
             (areaLimits || !t.needsAreaLimits) &&
             !(cover && coverHiddenTools.contains(t.id)) &&
             !(demo && demoHiddenTools.contains(t.id)))
           t,
+    ];
+    final all = ref.watch(showAllToolsProvider).value ?? false;
+    // Settings has its own place at the top, until something is searched.
+    final shown = [
+      for (final t in usable)
+        if (_query.isEmpty
+            ? t.id != 'settings' && (all || commonTools.contains(t.id))
+            : t.matches(l10n, _query))
+          t,
+    ];
+    final rare = usable.where((t) => !commonTools.contains(t.id)).length;
+    final found = {for (final t in shown) t.id};
+    final settings = [
+      if (_query.isNotEmpty)
+        for (final s in ref.watch(usableSettingsProvider))
+          if (!found.contains(s.id) && s.matches(l10n, _query)) s,
     ];
     return Center(
       child: ConstrainedBox(
@@ -831,18 +864,22 @@ class _ToolsListState extends ConsumerState<ToolsList> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: TextField(
+              child: SearchBox(
                 key: const ValueKey('tools-search'),
                 controller: _search,
                 onChanged: (v) =>
                     setState(() => _query = v.trim().toLowerCase()),
-                decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.search),
-                  labelText: l10n.searchTools,
-                ),
+                label: l10n.uishSearchAll,
               ),
             ),
-            if (shown.isEmpty)
+            if (_query.isEmpty)
+              for (final tool in usable)
+                if (tool.id == 'settings')
+                  Padding(
+                    padding: const EdgeInsets.only(top: Gap.sm),
+                    child: _ToolTile(tool: tool, enabled: true),
+                  ),
+            if (shown.isEmpty && settings.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(l10n.noToolsMatch, textAlign: TextAlign.center),
@@ -857,6 +894,31 @@ class _ToolsListState extends ConsumerState<ToolsList> {
                       enabled: connected || !tool.needsRadio,
                     ),
               ],
+            if (settings.isNotEmpty) ...[
+              SectionLabel(l10n.setgTitle),
+              for (final s in settings) SettingRow(s, showGroup: true),
+            ],
+            if (_query.isEmpty && rare > 0)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  Gap.lg,
+                  Gap.sm,
+                  Gap.lg,
+                  Gap.sm,
+                ),
+                child: OutlinedButton.icon(
+                  key: const ValueKey('tools-show-all'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                  ),
+                  icon: Icon(all ? Icons.unfold_less : Icons.unfold_more),
+                  label: Text(
+                    all ? l10n.uishFewerTools : l10n.uishMoreTools(rare),
+                  ),
+                  onPressed: () =>
+                      ref.read(showAllToolsProvider.notifier).set(!all),
+                ),
+              ),
             if (listHidden && _query.isEmpty)
               ListTile(
                 key: const ValueKey('tools-show-getting-started'),

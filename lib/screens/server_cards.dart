@@ -14,6 +14,7 @@ import '../l10n/l10n.dart';
 import '../radio/protocol/region_scope.dart';
 import '../radio/radio.dart';
 import 'node_details.dart';
+import '../widgets/light_tap.dart';
 
 /// Asks a repeater or room server something, and keeps track of whether
 /// it's still being asked and why no answer came. Answers can take a while,
@@ -154,11 +155,15 @@ class NeighboursCard extends ConsumerStatefulWidget {
   const NeighboursCard({
     required this.radioKey,
     required this.repeater,
+    this.refresh,
     super.key,
   });
 
   final String radioKey;
   final PublicKey repeater;
+
+  /// Asks again each time it says something changed.
+  final Listenable? refresh;
 
   @override
   ConsumerState<NeighboursCard> createState() => _NeighboursCardState();
@@ -170,7 +175,28 @@ class _NeighboursCardState extends ConsumerState<NeighboursCard>
   DateTime? _at;
   bool _strongest = false;
 
+  @override
+  void initState() {
+    super.initState();
+    widget.refresh?.addListener(_load);
+  }
+
+  @override
+  void didUpdateWidget(NeighboursCard old) {
+    super.didUpdateWidget(old);
+    if (old.refresh == widget.refresh) return;
+    old.refresh?.removeListener(_load);
+    widget.refresh?.addListener(_load);
+  }
+
+  @override
+  void dispose() {
+    widget.refresh?.removeListener(_load);
+    super.dispose();
+  }
+
   Future<void> _load() async {
+    if (_busy) return;
     final list = await _ask((nodes) => nodes.neighbours(widget.repeater));
     if (list == null) return;
     unawaited(
@@ -223,7 +249,9 @@ class _NeighboursCardState extends ConsumerState<NeighboursCard>
                 ChoiceChip(
                   label: Text(label),
                   selected: _strongest == strongest,
-                  onSelected: (_) => setState(() => _strongest = strongest),
+                  onSelected: ticked(
+                    (_) => setState(() => _strongest = strongest),
+                  ),
                 ),
             ],
           ),

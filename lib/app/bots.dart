@@ -868,7 +868,11 @@ final botRunnerProvider = Provider<void>((ref) {
           AutoSendHold.sos => BotOutcome.sos,
           AutoSendHold.busy when !waits => BotOutcome.busy,
           // An answer can't keep to the limit the person chose for this chat.
-          _ when ref.read(chatLimitedProvider(m.thread)) => BotOutcome.area,
+          _
+              when ref.read(
+                chatLimitedProvider((radioKey: m.radioKey, thread: m.thread)),
+              ) =>
+            BotOutcome.area,
           _ => null,
         };
     if (first.held ?? await stopped(waits: true) case final why?) {
@@ -888,7 +892,9 @@ final botRunnerProvider = Provider<void>((ref) {
     );
     if (reply == null) return;
     try {
-      // A late answer is no use, so it waits only this long for a scan.
+      // A late answer is no use, so it waits only this long: for a scan, and
+      // then for its turn.
+      final since = clock();
       if (!await state.sync.session.untilHome(botAnswerWait)) {
         return await note(BotOutcome.busy);
       }
@@ -904,7 +910,16 @@ final botRunnerProvider = Provider<void>((ref) {
       if (marked == null) return await note(BotOutcome.failed);
       if (await stopped() case final why?) return await note(why);
       if (ref.read(coverModeProvider)) return;
-      await sendToThread(state, store, m.thread, marked);
+      final left = botAnswerWait - clock().difference(since);
+      if (left <= Duration.zero) return await note(BotOutcome.busy);
+      await sendToThread(
+        state,
+        store,
+        m.thread,
+        marked,
+        automatic: true,
+        usefulFor: left,
+      );
       await note(BotOutcome.sent);
     } on Object catch (e) {
       ref.read(connectionLogProvider).add('auto-reply: $e');

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -12,6 +13,7 @@ import 'package:notoryx_core/app/bots.dart';
 import 'package:notoryx_core/app/chat_send.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/cover_mode.dart';
+import 'package:notoryx_core/app/outbox.dart';
 import 'package:notoryx_core/app/mesh_alerts.dart';
 import 'package:notoryx_core/app/area_messages.dart';
 import 'package:notoryx_core/app/notifications.dart';
@@ -556,6 +558,43 @@ void main() {
     container.read(coverModeProvider.notifier).drop();
     await direct('where to');
     expect(radio.sentTexts, hasLength(1));
+  });
+
+  test('what a rule put in line does not go out under the cover', () async {
+    await begin([
+      rule([SendAction(to: toAlice, text: 'Heard: {text}')]),
+    ]);
+    container.listen(outboxSenderProvider, (_, _) {});
+    final mine = await sync.sendDirect(PublicKey.fromHex(alice), 'mine');
+    await direct('where');
+    final queued = sync.queued.single;
+    container.read(coverModeProvider.notifier).raise();
+    await settle();
+    expect((await store.message(queued))!.status, MessageStatus.failed);
+    await sync.stopTrying(mine);
+    await settle();
+    expect(radio.sentTexts, ['mine']);
+  });
+
+  test('what a rule sends waits for its turn only so long', () async {
+    final timers = <Duration>[];
+    await runZoned(
+      () async {
+        await begin([
+          rule([SendAction(to: toAlice, text: 'Heard: {text}')]),
+        ]);
+        await sync.sendDirect(PublicKey.fromHex(alice), 'mine');
+        await direct('where');
+      },
+      zoneSpecification: ZoneSpecification(
+        createTimer: (self, parent, zone, duration, f) {
+          timers.add(duration);
+          return parent.createTimer(zone, duration, f);
+        },
+      ),
+    );
+    expect(sync.queued, hasLength(1));
+    expect(timers, contains(ruleSendWait));
   });
 
   test('a rule for trips waits for one', () async {

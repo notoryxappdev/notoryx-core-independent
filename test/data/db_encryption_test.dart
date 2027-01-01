@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:drift/drift.dart'
+    show ApplyInterceptor, QueryExecutor, QueryInterceptor;
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,6 +26,54 @@ final class _Keys implements DbKeyStore {
 
   @override
   Future<void> delete() async => value = null;
+
+  final aside = <String, String>{};
+
+  @override
+  Future<void> putAside(String at) async {
+    if (await read() case final key?) aside[at] = key;
+    value = null;
+  }
+}
+
+/// Cuts the safety copy in half while it is written, as a stopped app or a
+/// full disk would.
+final class _HalfCopies extends QueryInterceptor {
+  String? path;
+
+  @override
+  Future<void> runCustom(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) async {
+    await super.runCustom(executor, statement, args);
+    if (!statement.startsWith('VACUUM INTO')) return;
+    path = args.single! as String;
+    final copy = File(path!);
+    final bytes = await copy.readAsBytes();
+    await copy.writeAsBytes(bytes.sublist(0, bytes.length ~/ 2));
+  }
+}
+
+/// Lets encrypting fail, with [spoil] done to the file at that moment.
+final class _FailedRekey extends QueryInterceptor {
+  _FailedRekey([this.spoil]);
+
+  final void Function()? spoil;
+
+  @override
+  Future<void> runCustom(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) async {
+    if (!statement.startsWith('PRAGMA rekey')) {
+      return super.runCustom(executor, statement, args);
+    }
+    spoil?.call();
+    throw StateError('disk I/O error');
+  }
 }
 
 void main() {
@@ -100,24 +150,101 @@ void main() {
     await encryptDatabase(db, file, keys);
     await db.close();
     keys.broken = true;
-    await expectLater(prepareDatabase(file, keys), throwsA(anything));
+    await expectLater(
+      prepareDatabase(file, keys),
+      throwsA(isA<DbKeyUnavailable>()),
+    );
     expect(file.existsSync(), isTrue);
   });
 
-  test('a lost key sets the file aside, never deletes it', () async {
+  test('a missing or spoiled key is no reason to begin anew', () async {
     final db = open(null);
     await encryptDatabase(db, file, keys);
     await db.close();
-    keys.value = null;
-    File? aside;
-    final key = await prepareDatabase(
-      file,
-      keys,
-      onUnreadable: (f) => aside = f,
+    final bytes = await file.readAsBytes();
+    for (final said in [null, 'Data has been reset']) {
+      keys.value = said;
+      await expectLater(
+        prepareDatabase(file, keys),
+        throwsA(isA<DbKeyUnavailable>()),
+      );
+      expect(keys.value, said);
+    }
+    expect(await file.readAsBytes(), bytes);
+    expect(dir.listSync(), hasLength(1));
+  });
+
+  test('a database that needs no key opens without secure storage', () async {
+    keys.broken = true;
+    expect(await prepareDatabase(file, keys), isNull);
+    await file.delete();
+    expect(await prepareDatabase(file, keys), isNull);
+  });
+
+  test(
+    'starting over keeps the old file and, once it is read, its key',
+    () async {
+      var db = open(null);
+      await encryptDatabase(db, file, keys);
+      await db.close();
+      final old = keys.value!;
+      await File('${file.path}-journal').writeAsString('old');
+      for (final end in ['.converting', '.converting-part']) {
+        await File('${file.path}$end').writeAsString('old');
+      }
+      expect(
+        await setAsideDatabase(file, keys),
+        isNull,
+        reason: 'it can be opened after all',
+      );
+      expect(file.existsSync(), isTrue);
+
+      keys.broken = true;
+      final aside = (await setAsideDatabase(
+        file,
+        keys,
+        clock: () => DateTime.fromMillisecondsSinceEpoch(77),
+      ))!;
+      expect(aside.path, endsWith('.set-aside-77'));
+      expect(File('${aside.path}-journal').existsSync(), isTrue);
+      expect(File('${file.path}-journal').existsSync(), isFalse);
+      for (final end in ['.converting', '.converting-part']) {
+        expect(File('${file.path}$end').existsSync(), isFalse);
+        expect(File('${aside.path}$end').existsSync(), isTrue);
+      }
+
+      // The new one isn't encrypted while the old key can't be moved away.
+      expect(await prepareDatabase(file, keys), isNull);
+      db = open(null);
+      await expectLater(
+        encryptDatabase(db, file, keys),
+        throwsA(isA<DbEncryptionException>()),
+      );
+      expect(keys.value, old);
+
+      keys.broken = false;
+      await encryptDatabase(db, file, keys);
+      await db.close();
+      expect(keys.aside, {'77': old});
+      expect(keys.value, isNot(old));
+      final again = open(await prepareDatabase(file, keys));
+      expect(await saved(again), isNull);
+      await again.close();
+      await aside.rename(file.path);
+      final before = open(old);
+      expect(await saved(before), 'kept');
+      await before.close();
+    },
+  );
+
+  test('a backup without the key is refused, not made unreadable', () async {
+    final db = open(null);
+    await encryptDatabase(db, file, keys);
+    await expectLater(
+      backupPayload(db, temp: dir, appVersion: 'test'),
+      throwsA(isA<DbKeyUnavailable>()),
     );
-    expect(key, isNull);
-    expect(file.existsSync(), isFalse);
-    expect(aside!.existsSync(), isTrue);
+    await db.close();
   });
 
   test('an interrupted conversion goes back to the safety copy', () async {
@@ -128,6 +255,156 @@ void main() {
     final db = open(null);
     expect(await saved(db), 'kept');
     await db.close();
+  });
+
+  test('what comes in after encrypting failed is there next time', () async {
+    final db = MeshDatabase(NativeDatabase(file).interceptWith(_FailedRekey()));
+    expect(
+      await applyEncryptionDefault(db, file, keys, byDefault: true),
+      EncryptionDefault.failed,
+    );
+    expect(db.gaveUp, isFalse);
+    expect(dbSafetyCopy(file).existsSync(), isFalse);
+    await MeshStore(db).saveSetting('marker', 'later');
+    await db.close();
+
+    expect(await prepareDatabase(file, keys), isNull);
+    expect(dir.listSync(), hasLength(1));
+    final again = open(null);
+    expect(await saved(again), 'later');
+    expect(
+      await applyEncryptionDefault(again, file, keys, byDefault: true),
+      EncryptionDefault.failedBefore,
+    );
+    await again.close();
+  });
+
+  test('a database that was spoiled takes nothing more, and comes back from '
+      'the copy', () async {
+    void spoil() =>
+        file.writeAsBytesSync(List.filled(file.lengthSync(), 7), flush: true);
+    // It is tried once more, not at every start.
+    for (var i = 0; i < 2; i++) {
+      final db = MeshDatabase(
+        NativeDatabase(file).interceptWith(_FailedRekey(spoil)),
+      );
+      expect(
+        await applyEncryptionDefault(db, file, keys, byDefault: true),
+        EncryptionDefault.failed,
+      );
+      expect(db.gaveUp, isTrue);
+      await expectLater(
+        MeshStore(db).saveSetting('marker', 'lost'),
+        throwsA(anything),
+      );
+      expect(dbSafetyCopy(file).existsSync(), isTrue);
+      expect(await prepareDatabase(file, keys), isNull);
+    }
+    final again = open(null);
+    expect(await saved(again), 'kept');
+    expect(
+      await applyEncryptionDefault(again, file, keys, byDefault: true),
+      EncryptionDefault.failedBefore,
+    );
+    await again.close();
+  });
+
+  test('what a stopped conversion left isn’t played into the copy', () async {
+    final journal = File('${file.path}-journal');
+    final db = open(null);
+    // The copy is laid out anew, so the old pages belong elsewhere in it.
+    await db.customStatement('CREATE TABLE filler (id INTEGER, t TEXT)');
+    await db.customStatement(
+      'WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n '
+      'WHERE i < 2000) INSERT INTO filler SELECT i, hex(randomblob(200)) '
+      'FROM n',
+    );
+    await db.customStatement('DELETE FROM filler WHERE id % 3 = 0');
+    await db.customStatement('CREATE INDEX by_text ON filler (t)');
+    await db.customStatement('VACUUM INTO ?', [dbSafetyCopy(file).path]);
+    await db.customStatement('PRAGMA cache_size = 5');
+    final half = File('${dir.path}/half'), hot = File('${dir.path}/hot');
+    await db.transaction(() async {
+      await db.customStatement('UPDATE filler SET t = hex(randomblob(200))');
+      await file.copy(half.path);
+      await journal.copy(hot.path);
+    });
+    await db.close();
+    await half.rename(file.path);
+    await hot.rename(journal.path);
+    for (final end in ['-wal', '-shm']) {
+      await File('${file.path}$end').writeAsString('old');
+    }
+
+    expect(await prepareDatabase(file, keys), isNull);
+    final again = open(null);
+    final said = await again.customSelect('PRAGMA integrity_check').get();
+    expect([for (final row in said) row.data.values.single], ['ok']);
+    expect(await saved(again), 'kept');
+    await again.close();
+    expect(dir.listSync(), hasLength(1));
+  });
+
+  test('chats an earlier version set aside are no start over', () async {
+    // As version 0.1.0+59 named them, without asking anyone.
+    await File('${file.path}.unreadable-3').writeAsBytes(List.filled(4096, 7));
+    expect(chatsWereSetAside(file), isTrue);
+    expect(encryptedChatsWereSetAside(file), isTrue);
+    expect(personStartedOver(file), isFalse);
+    await setAsideDatabase(file, keys, evenIfOpen: true);
+    expect(personStartedOver(file), isTrue);
+  });
+
+  test('half a safety copy never takes the place of the database', () async {
+    final half = _HalfCopies();
+    final db = MeshDatabase(NativeDatabase(file).interceptWith(half));
+    await expectLater(
+      encryptDatabase(db, file, keys),
+      throwsA(isA<DbEncryptionException>()),
+    );
+    // Had the app been stopped while it was written, this is what is there.
+    expect(half.path, isNot(dbSafetyCopy(file).path));
+    expect(dbSafetyCopy(file).existsSync(), isFalse);
+    expect(File(half.path!).existsSync(), isFalse);
+    await db.close();
+    await File(half.path!).writeAsBytes(List.filled(4096, 7));
+    expect(await prepareDatabase(file, keys), isNull);
+    expect(File(half.path!).existsSync(), isFalse);
+    final again = open(null);
+    expect(await saved(again), 'kept');
+    await again.close();
+  });
+
+  test('chats that were encrypted are remembered by their file', () async {
+    expect(chatsWereSetAside(file), isFalse);
+    await setAsideDatabase(
+      file,
+      keys,
+      evenIfOpen: true,
+      clock: () => DateTime.fromMillisecondsSinceEpoch(5),
+    );
+    expect(file.existsSync(), isFalse);
+    expect(chatsWereSetAside(file), isTrue);
+    expect(encryptedChatsWereSetAside(file), isFalse);
+
+    var db = open(null);
+    await MeshStore(db).saveSetting('marker', 'second');
+    await encryptDatabase(db, file, keys);
+    await db.close();
+    final second = keys.value!;
+    await setAsideDatabase(
+      file,
+      keys,
+      evenIfOpen: true,
+      clock: () => DateTime.fromMillisecondsSinceEpoch(4),
+    );
+    expect(encryptedChatsWereSetAside(file), isTrue);
+    // Its key goes with it, not with the newer one that never had any.
+    expect(await prepareDatabase(file, keys), isNull);
+    expect(keys.aside, {'4': second});
+
+    // There is none to set aside now, which is no error.
+    expect(await setAsideDatabase(file, keys, evenIfOpen: true), isNull);
   });
 
   test('a leftover key with a plain file is cleared', () async {
@@ -215,6 +492,10 @@ void main() {
       await applyEncryptionDefault(db, file, keys, byDefault: true),
       EncryptionDefault.failed,
     );
+    expect(isPlainDatabase(file), isTrue);
+
+    // Any other failure isn't tried again each time.
+    await MeshStore(db).saveSetting(dbEncryptionDefaultFailedSetting, 'no');
     keys.broken = false;
     expect(
       await applyEncryptionDefault(db, file, keys, byDefault: true),
@@ -222,6 +503,21 @@ void main() {
     );
     expect(isPlainDatabase(file), isTrue);
     expect(await saved(db), 'kept');
+    await db.close();
+  });
+
+  test('secure storage that answers again encrypts after all', () async {
+    final db = open(null);
+    // Word for word what version 0.1.0+59 noted.
+    await MeshStore(db).saveSetting(
+      dbEncryptionDefaultFailedSetting,
+      'This device’s secure storage isn’t available, so nothing changed.',
+    );
+    expect(
+      await applyEncryptionDefault(db, file, keys, byDefault: true),
+      EncryptionDefault.encrypted,
+    );
+    expect(await MeshStore(db).setting(dbEncryptionDefaultFailedSetting), null);
     await db.close();
   });
 }

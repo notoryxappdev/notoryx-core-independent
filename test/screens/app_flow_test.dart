@@ -218,6 +218,7 @@ void main() {
     await tester.tap(find.text('#trail'));
     await settle(tester);
     await tester.enterText(find.byType(TextField), 'heading down');
+    await tester.pump();
     await tester.tap(find.byTooltip('Send'));
     await settle(tester);
 
@@ -264,20 +265,36 @@ void main() {
     await tester.tap(find.text('#trail'));
     await settle(tester);
 
-    const offTip = 'Sending to everyone: tap to choose how far it goes';
-    expect(find.byTooltip(offTip), findsOneWidget);
-    await tester.tap(find.byTooltip(offTip));
+    final plus = find.byKey(const ValueKey('chat-plus'));
+    await tester.tap(plus);
+    await settle(tester);
+    final toggle = find.byKey(const ValueKey('area-toggle'));
+    const off = 'Sending to everyone: tap to choose how far it goes';
+    expect(
+      find.descendant(of: toggle, matching: find.text(off)),
+      findsOneWidget,
+    );
+    await tester.tap(toggle);
     await settle(tester);
     await tester.tap(find.byKey(const ValueKey('corridor-km-30')));
     await settle(tester);
     expect(find.text('Limited to 30 km around your radio'), findsOneWidget);
-    const onTip = 'Limited to 30 km around you: tap to send to everyone';
+    await tester.tap(plus);
+    await settle(tester);
     expect(
-      tester.getSemantics(find.byKey(const ValueKey('area-toggle'))),
-      isSemantics(tooltip: onTip, isSelected: true, isButton: true),
+      tester.getSemantics(toggle),
+      isSemantics(
+        label:
+            'Limit to an area\n'
+            'Limited to 30 km around you: tap to send to everyone',
+        isToggled: true,
+      ),
     );
+    Navigator.of(tester.element(toggle)).pop();
+    await settle(tester);
 
     await tester.enterText(find.byType(TextField), 'trail closed');
+    await tester.pump();
     await tester.tap(find.byTooltip('Send'));
     await settle(tester);
     expect(find.text('trail closed'), findsOneWidget);
@@ -297,8 +314,14 @@ void main() {
     await tester.tap(find.text('#trail'));
     await settle(tester);
 
+    await tester.tap(find.byKey(const ValueKey('chat-plus')));
+    await settle(tester);
+    expect(find.text('Quick messages'), findsOneWidget);
     expect(find.byKey(const ValueKey('area-toggle')), findsNothing);
+    Navigator.of(tester.element(find.text('Quick messages'))).pop();
+    await settle(tester);
     await tester.enterText(find.byType(TextField), 'heading down');
+    await tester.pump();
     await tester.tap(find.byTooltip('Send'));
     await settle(tester);
     expect(link.sent.last[0], CommandCode.sendChannelText);
@@ -403,6 +426,7 @@ void main() {
 
     radio.refuseText = true;
     await tester.enterText(find.byType(TextField), 'ping');
+    await tester.pump();
     await tester.tap(find.byTooltip('Send'));
     await settle(tester);
     expect(find.byIcon(Icons.error_outline), findsOneWidget);
@@ -510,14 +534,18 @@ void main() {
     await tester.tap(find.text('#trail'));
     await settle(tester);
 
-    await tester.tap(find.byTooltip('Quick messages'));
+    await tester.tap(find.byKey(const ValueKey('chat-plus')));
+    await settle(tester);
+    await tester.tap(find.text('Quick messages'));
     await settle(tester);
     await tester.tap(find.text('On my way'));
     await settle(tester);
     expect(find.text('On my way'), findsOneWidget, reason: 'the sent bubble');
 
     // "Change before sending" puts it in the box instead.
-    await tester.tap(find.byTooltip('Quick messages'));
+    await tester.tap(find.byKey(const ValueKey('chat-plus')));
+    await settle(tester);
+    await tester.tap(find.text('Quick messages'));
     await settle(tester);
     await tester.tap(find.byTooltip('Change before sending').at(2));
     await settle(tester);
@@ -782,7 +810,9 @@ void main() {
     await settle(tester);
     await tester.enterText(find.byType(TextField), 'Back by six');
     await tester.pump();
-    await tester.tap(find.byTooltip('Schedule message'));
+    await tester.tap(find.byKey(const ValueKey('chat-menu')));
+    await settle(tester);
+    await tester.tap(find.text('Schedule message'));
     await settle(tester);
     await tester.tap(find.text('In 1 hour'));
     await settle(tester);
@@ -827,6 +857,7 @@ void main() {
     await settle(tester);
     expect(find.text('Replying to Ridge'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'yes please');
+    await tester.pump();
     await tester.tap(find.byTooltip('Send'));
     await settle(tester);
     expect(find.text('Replying to Ridge'), findsNothing);
@@ -1296,12 +1327,27 @@ void main() {
     await settle(tester);
     expect(find.text('Logged in as Admin'), findsOneWidget);
 
-    await tester.tap(find.text('Get status'));
-    await settle(tester);
-    expect(find.text('4.10 V'), findsOneWidget);
-    expect(find.text('1 d 1 h'), findsOneWidget, reason: 'up time');
+    // The status comes by itself after the login.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('uipg-battery')),
+        matching: find.text('4.10 V'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('1 d 1 h'), findsWidgets, reason: 'up time');
 
-    await tester.scrollUntilVisible(find.byTooltip('Send command'), 200);
+    Future<void> section(String name) async {
+      final tab = find.byKey(ValueKey('uipg-$name'));
+      await tester.ensureVisible(tab);
+      await settle(tester);
+      await tester.tap(tab);
+      await settle(tester);
+    }
+
+    await section('commands');
+    await tester.ensureVisible(find.byTooltip('Send command'));
+    await settle(tester);
     await tester.enterText(find.byType(TextField).last, 'ver');
     await tester.tap(find.byTooltip('Send command'));
     await settle(tester);
@@ -1309,23 +1355,17 @@ void main() {
     expect(find.text('v1.18.0'), findsOneWidget);
 
     radio.consoleReply = '42AABBCC:90:-22';
-    await tester.scrollUntilVisible(
-      find.text('Neighbors'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump();
-    await tester.tap(find.text('Neighbors'));
+    final neighbours = find.widgetWithText(ActionChip, 'Neighbors');
+    await tester.ensureVisible(neighbours);
+    await settle(tester);
+    await tester.tap(neighbours);
     await settle(tester);
     expect(find.text('> neighbors'), findsOneWidget);
     expect(find.textContaining('-5.5 dB'), findsOneWidget);
 
-    await tester.scrollUntilVisible(
-      find.text('Ping'),
-      -200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump();
+    await section('more');
+    await tester.ensureVisible(find.text('Ping'));
+    await settle(tester);
     await tester.tap(find.text('Ping'));
     await settle(tester);
     // Five pings in a row, each with its own line.
@@ -1478,6 +1518,9 @@ void main() {
     await connect(tester);
     await goTo(tester, 'Home', settle);
     await tester.tap(find.byTooltip('Disconnect'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey('home-disconnect-yes')));
     await settle(tester);
     expect(find.textContaining('No radio connected'), findsOneWidget);
 
@@ -1513,6 +1556,9 @@ void main() {
     await connect(tester);
     await goTo(tester, 'Home', settle);
     await tester.tap(find.byTooltip('Disconnect'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey('home-disconnect-yes')));
     await settle(tester);
     final opens = connector.opened.length;
 
@@ -1536,6 +1582,9 @@ void main() {
 
     await goTo(tester, 'Home', settle);
     await tester.tap(find.byTooltip('Disconnect'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey('home-disconnect-yes')));
     await settle(tester);
     expect(keepAlive.calls.last, 'stop');
     await cleanUp(tester);
@@ -1615,7 +1664,7 @@ void main() {
     await tester.tap(find.text('#trail'));
     await settle(tester);
 
-    await tester.tap(find.byTooltip('Share position or contact'));
+    await tester.tap(find.byKey(const ValueKey('chat-plus')));
     await settle(tester);
     await tester.tap(find.text('My position'));
     await settle(tester);

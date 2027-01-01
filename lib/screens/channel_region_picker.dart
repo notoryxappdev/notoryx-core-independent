@@ -6,18 +6,23 @@ import '../app/connection.dart';
 import '../l10n/l10n.dart';
 import 'my_regions_screen.dart';
 
-/// A channel's name with the region its posts go out in underneath.
+/// A channel's name. Underneath: whether it is public or private, and the
+/// region its posts go out in.
 class ChannelRegionTitle extends ConsumerWidget {
   const ChannelRegionTitle({
     required this.title,
     required this.radioKey,
     required this.slot,
+    this.open,
     super.key,
   });
 
   final String title;
   final String radioKey;
   final int slot;
+
+  /// Whether anyone can work out its key. Null while that isn't known.
+  final bool? open;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -28,12 +33,17 @@ class ChannelRegionTitle extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title),
+        Text(title, overflow: TextOverflow.ellipsis),
         Text(
-          region == null
-              ? context.l10n.rgnWholeMesh
-              : context.l10n.rgnSendsIn(region),
+          [
+            if (open case final open?)
+              open ? context.l10n.uichPublic : context.l10n.uichPrivate,
+            region == null
+                ? context.l10n.rgnWholeMesh
+                : context.l10n.rgnSendsIn(region),
+          ].join(' · '),
           key: const ValueKey('channel-region-label'),
+          overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.bodySmall,
         ),
       ],
@@ -42,38 +52,16 @@ class ChannelRegionTitle extends ConsumerWidget {
 }
 
 /// Opens the region picker of one channel.
-class ChannelRegionButton extends ConsumerWidget {
-  const ChannelRegionButton({
-    required this.radioKey,
-    required this.slot,
-    super.key,
-  });
-
-  final String radioKey;
-  final int slot;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final region = ref
-        .watch(channelRegionProvider((radioKey: radioKey, slot: slot)))
-        .value;
-    return IconButton(
-      key: const ValueKey('channel-region'),
-      tooltip: region == null
-          ? '${context.l10n.rgnPickerTitle}: ${context.l10n.rgnWholeMesh}'
-          : '${context.l10n.rgnPickerTitle}: $region',
-      isSelected: region != null,
-      icon: const Icon(Icons.place_outlined),
-      selectedIcon: const Icon(Icons.place),
-      onPressed: () => showModalBottomSheet<void>(
-        context: context,
-        showDragHandle: true,
-        isScrollControlled: true,
-        builder: (_) => _RegionSheet(radioKey: radioKey, slot: slot),
-      ),
-    );
-  }
-}
+Future<void> showChannelRegionPicker(
+  BuildContext context, {
+  required String radioKey,
+  required int slot,
+}) => showModalBottomSheet<void>(
+  context: context,
+  showDragHandle: true,
+  isScrollControlled: true,
+  builder: (_) => _RegionSheet(radioKey: radioKey, slot: slot),
+);
 
 class _RegionSheet extends ConsumerWidget {
   const _RegionSheet({required this.radioKey, required this.slot});

@@ -20,6 +20,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'backup_crypto.dart';
 import 'database.dart';
+import 'db_encryption.dart' show DbKeyUnavailable, isPlainDatabase;
 import 'mesh_store.dart' show secretsMaskedSetting;
 
 /// What a backup says about itself.
@@ -61,6 +62,8 @@ Future<Uint8List> backupPayload(
         copy.close();
       }
     }
+    // Without the key the copy would be as unreadable as the database.
+    if (!isPlainDatabase(file)) throw const DbKeyUnavailable.missing();
     final sqlite = await file.readAsBytes();
     final header = utf8.encode(
       jsonEncode({
@@ -98,21 +101,19 @@ Future<Uint8List> backupPayload(
       exportedAt: DateTime.parse(json['exportedAt']! as String),
     );
     if (info.schemaVersion > currentSchema) {
-      throw const BackupException(
-        'This backup was made by a newer version of the app. Update it first.',
-      );
+      throw const BackupException(BackupProblem.newerVersion);
     }
     final sqlite = Uint8List.fromList(gzip.decode(payload.sublist(4 + length)));
     if (sqlite.length < 16 ||
         ascii.decode(sqlite.sublist(0, 15), allowInvalid: true) !=
             'SQLite format 3') {
-      throw const BackupException('That backup file is damaged.');
+      throw const BackupException(BackupProblem.damaged);
     }
     return (info: info, sqlite: sqlite);
   } on BackupException {
     rethrow;
   } on Object {
-    throw const BackupException('That backup file is damaged.');
+    throw const BackupException(BackupProblem.damaged);
   }
 }
 

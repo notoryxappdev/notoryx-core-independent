@@ -15,6 +15,7 @@ import 'package:notoryx_core/app/notifications.dart';
 import 'package:notoryx_core/app/outbox.dart';
 import 'package:notoryx_core/app/radio_connector.dart';
 import 'package:notoryx_core/app/safety.dart';
+import 'package:notoryx_core/app/side_chat.dart';
 import 'package:notoryx_core/app/short_letters.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/l10n/l10n.dart';
@@ -431,6 +432,44 @@ void main() {
       limits.setLimited('screen', null);
       await ping('Barn');
       expect(radio.sentTexts, ['[auto] pong']);
+    });
+
+    test('a limit kept in a chat that was left counts as well', () async {
+      await store.saveSetting(areaMessagesSetting, '{"on":true,"radius":8}');
+      start();
+      container.read(areaMessagesProvider);
+      await pumpEventQueue();
+      final chats = container.read(sideChatProvider.notifier);
+      Future<void> keep({required bool inArea}) async => chats.keep(
+        key,
+        trail,
+        inArea: inArea,
+        replyTo: null,
+        id: await chatIdNow(store, key, trail),
+      );
+      await keep(inArea: true);
+      await press(payload(), text: 'On my way');
+      expect(radio.sentTexts, isEmpty);
+      expect(await store.draft(key, trail), '@[Ridge] On my way');
+
+      final bots = container.read(botsProvider.notifier);
+      await bots.setEnabled(true);
+      await bots.saveRule(trigger: 'ping', reply: 'pong', onChannels: true);
+      container.listen(botRunnerProvider, (_, _) {});
+      radio.queue.add(
+        channelMessageFrame('Ridge: ping', channel: 1)..replaceRange(
+          7,
+          11,
+          u32(DateTime.now().millisecondsSinceEpoch ~/ 1000),
+        ),
+      );
+      link.emit([PushCode.messagesWaiting]);
+      await pumpEventQueue(times: 200);
+      expect(radio.sentTexts, isEmpty);
+
+      await keep(inArea: false);
+      await press(payload(), text: 'On my way');
+      expect(radio.sentTexts, ['@[Ridge] On my way']);
     });
 
     test('length counts bytes, and a direct chat has its own', () async {

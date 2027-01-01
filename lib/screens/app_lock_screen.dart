@@ -1,17 +1,27 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemNavigator;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/app_lock.dart';
 import '../app/app_pin.dart';
+import '../app/connection.dart' show connectionLogProvider;
 import '../app/cover_mode.dart';
 import '../app/db_encryption_control.dart';
+import '../app/keep_alive.dart';
+import '../app/quiet_call.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../widgets/core_widgets.dart';
 import 'pin_pad.dart';
+import 'quiet_call_screen.dart';
 import 'safety_screen.dart';
+import 'storage_way_out.dart';
 import '../app/demo_mode.dart';
+import 'connection_error_help.dart' show showErrorDetails;
 import 'demo_gate.dart';
+import 'demo_layer.dart' show demoNavigator;
 
 /// Covers the app while it is locked, and asks to unlock at launch.
 class AppLockGate extends ConsumerStatefulWidget {
@@ -40,6 +50,8 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final lock = ref.read(appLockProvider.notifier);
+    // The phone may have slept through a moment that was due.
+    ref.read(quietCallProvider.notifier).catchUp();
     switch (state) {
       case AppLifecycleState.paused || AppLifecycleState.hidden:
         lock.left();
@@ -57,13 +69,17 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
     return Stack(
       fit: StackFit.expand,
       children: [
-        ExcludeSemantics(excluding: covered, child: widget.child),
+        BackStaysOnTop(
+          covered: covered,
+          child: ExcludeSemantics(excluding: covered, child: widget.child),
+        ),
         if (!lock.loaded)
           ColoredBox(color: Theme.of(context).scaffoldBackgroundColor)
         else if (lock.locked)
           // Its own navigator, so SOS can open on top of the lock.
           HeroControllerScope.none(
             child: Navigator(
+              key: _lockNavigator,
               onGenerateRoute: (_) => MaterialPageRoute<void>(
                 builder: (_) => const _LockedScreen(),
               ),
@@ -72,6 +88,71 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
       ],
     );
   }
+}
+
+/// The pages of the lock itself, for Back.
+final _lockNavigator = GlobalKey<NavigatorState>();
+
+/// Keeps Back away from the pages under the lock, and from those under the
+/// demo. Goes above the app's navigator, which would otherwise be asked first
+/// and close a page, or a search on one, that can't be seen.
+class LockBackGuard extends ConsumerStatefulWidget {
+  const LockBackGuard({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  ConsumerState<LockBackGuard> createState() => _LockBackGuardState();
+}
+
+class _LockBackGuardState extends ConsumerState<LockBackGuard>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    // Before the navigator below does the same: the first one added is
+    // asked first.
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  Future<bool> didPopRoute() async {
+    final lock = ref.read(appLockProvider);
+    if (!lock.loaded || lock.locked) {
+      await _lockNavigator.currentState?.maybePop();
+      return true;
+    }
+    final demo = demoNavigator.currentState;
+    if (demo == null) return false;
+    // With nothing left to close in the demo, Back closes the app.
+    if (!await demo.maybePop()) await SystemNavigator.pop();
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// Swallows what a page that is [covered] says about Back, so Android
+/// doesn't close the app past the page on top of it.
+class BackStaysOnTop extends StatelessWidget {
+  const BackStaysOnTop({required this.covered, required this.child, super.key});
+
+  final bool covered;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      NotificationListener<NavigationNotification>(
+        onNotification: (said) => covered && !said.canHandlePop,
+        child: child,
+      );
 }
 
 class _LockedScreen extends ConsumerStatefulWidget {
@@ -83,6 +164,9 @@ class _LockedScreen extends ConsumerStatefulWidget {
 
 class _LockedScreenState extends ConsumerState<_LockedScreen> {
   bool _failed = false;
+
+  /// Whether the PIN couldn't be read for a try, nor when asked once more.
+  bool _stuck = false;
 
   @override
   void initState() {
@@ -97,9 +181,31 @@ class _LockedScreenState extends ConsumerState<_LockedScreen> {
     if (mounted && !pin) await _unlock();
   }
 
+  Future<PinAnswer> _tryPin(String pin) async {
+    final answer = await ref.read(appLockProvider.notifier).unlockWithPin(pin);
+    if (!mounted) return answer;
+    final pins = ref.read(appPinProvider.notifier);
+    final stuck = pins.unreadable && await pins.hasPinNow() == null;
+    if (mounted) setState(() => _stuck = stuck);
+    return answer;
+  }
+
   Future<void> _unlock() async {
     final ok = await ref.read(appLockProvider.notifier).unlock();
     if (mounted) setState(() => _failed = !ok);
+  }
+
+  /// Back leaves the app and stays locked. With a radio connected the app
+  /// keeps running, so its alerts still come.
+  void _leave() {
+    final away = ref.read(holdsRadioProvider)
+        ? ref.read(toBackgroundProvider)
+        : null;
+    unawaited(
+      (away ?? SystemNavigator.pop)().catchError(
+        (Object e) => ref.read(connectionLogProvider).add('leaving: $e'),
+      ),
+    );
   }
 
   @override
@@ -111,54 +217,80 @@ class _LockedScreenState extends ConsumerState<_LockedScreen> {
     // PINs that can't be read keep the PIN pad: see [AppLock.pinInUse].
     final usesPin =
         method != LockMethod.phone && (setup?.hasPin ?? pins.hasError);
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.lock_outline, size: 56),
-                const SizedBox(height: 16),
-                Text(
-                  l10n.appLocked,
-                  style: Theme.of(context).textTheme.titleLarge,
-                  textAlign: TextAlign.center,
-                ),
-                if (_failed) ...[
-                  const SizedBox(height: 8),
-                  Text(l10n.thatDidnTUnlockItTry, textAlign: TextAlign.center),
-                ],
-                const SizedBox(height: 24),
-                if (setup == null && !pins.hasError)
-                  const SizedBox.shrink()
-                else if (usesPin)
-                  PinCheckPane(
-                    title: l10n.pinEnter,
-                    submitLabel: l10n.unlock,
-                    check: ref.read(appLockProvider.notifier).unlockWithPin,
-                    // The lock has opened by then, and this screen is gone.
-                    onMatch: (_) {},
-                    onPhone: method == LockMethod.either ? _unlock : null,
-                  )
-                else
-                  FilledButton.icon(
-                    icon: const Icon(Icons.fingerprint),
-                    label: Text(l10n.unlock),
-                    onPressed: _unlock,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (left, _) {
+        if (!left) _leave();
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.lock_outline, size: 56),
+                  const SizedBox(height: 16),
+                  Text(
+                    l10n.appLocked,
+                    style: Theme.of(context).textTheme.titleLarge,
+                    textAlign: TextAlign.center,
                   ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.health_and_safety_outlined),
-                  label: Text(l10n.sosAndCheckIns),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const SafetyScreen(),
+                  if (_failed) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      l10n.thatDidnTUnlockItTry,
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                  const SizedBox(height: 24),
+                  if (setup == null && !pins.hasError)
+                    const SizedBox.shrink()
+                  else if (usesPin)
+                    PinCheckPane(
+                      title: l10n.pinEnter,
+                      submitLabel: l10n.unlock,
+                      check: _tryPin,
+                      // The lock has opened by then, and this screen is gone.
+                      onMatch: (_) {},
+                      onPhone: method == LockMethod.either ? _unlock : null,
+                    )
+                  else
+                    FilledButton.icon(
+                      icon: const Icon(Icons.fingerprint),
+                      label: Text(l10n.unlock),
+                      onPressed: _unlock,
+                    ),
+                  // Also where the phone may open it: one that has no lock
+                  // of its own any more can't. The cover shows that the PIN
+                  // could be read.
+                  if (_stuck &&
+                      method != LockMethod.phone &&
+                      !ref.watch(coverModeProvider)) ...[
+                    const SizedBox(height: 12),
+                    TextButton(
+                      key: const ValueKey('lock-way-out'),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const LockWayOutScreen(),
+                        ),
+                      ),
+                      child: Text(l10n.pdevStartOver),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.health_and_safety_outlined),
+                    label: Text(l10n.sosAndCheckIns),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const SafetyScreen(),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -289,8 +421,9 @@ class AppLockSettingsScreen extends ConsumerWidget {
             ListTile(
               leading: Icon(Icons.warning_amber),
               title: Text(l10n.earlierChatHistoryCouldnTBe),
-              subtitle: Text(l10n.itsKeyIsGoneFromThis),
+              subtitle: Text(l10n.pdevAsideWhy),
             ),
+          const StorageResetTile(),
           const _EncryptHistoryTile(),
           Padding(
             padding: EdgeInsets.all(16),
@@ -394,11 +527,18 @@ class _PinTiles extends ConsumerWidget {
     final l10n = context.l10n;
     final nav = Navigator.of(context);
     if (await confirmOwner(context, ref) == null) return;
+    // While the second PIN calls for help, the two must stay far apart. That
+    // can only be seen with both of them typed.
+    String? other;
+    if (setup.hasDuress && ref.read(quietCallProvider).on) {
+      other = await nav.push<String>(askPinRoute(PinMatch.duress));
+      if (other == null) return;
+    }
     final saved = await nav.push<bool>(
       MaterialPageRoute(
         builder: (_) => NewPinScreen(
           title: setup.hasPin ? l10n.pinChange : l10n.pinSet,
-          save: ref.read(appPinProvider.notifier).setPin,
+          save: farFrom(other, ref.read(appPinProvider.notifier).setPin),
         ),
       ),
     );
@@ -483,12 +623,18 @@ class _DuressTiles extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     final nav = Navigator.of(context);
-    if (await confirmOwner(context, ref) == null) return;
+    String? other;
+    if (setup.hasDuress && ref.read(quietCallProvider).on) {
+      other = await nav.push<String>(askPinRoute(PinMatch.real));
+      if (other == null) return;
+    } else if (await confirmOwner(context, ref) == null) {
+      return;
+    }
     final saved = await nav.push<bool>(
       MaterialPageRoute(
         builder: (_) => NewPinScreen(
           title: setup.hasDuress ? l10n.pinDuressChange : l10n.pinDuressSet,
-          save: ref.read(appPinProvider.notifier).setDuress,
+          save: farFrom(other, ref.read(appPinProvider.notifier).setDuress),
         ),
       ),
     );
@@ -539,6 +685,7 @@ class _DuressTiles extends ConsumerWidget {
             title: Text(l10n.pinDuressRemove),
             onTap: () => _remove(context, ref),
           ),
+        if (setup.hasDuress) const QuietCallTile(),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
           child: Text(
@@ -553,6 +700,7 @@ class _DuressTiles extends ConsumerWidget {
           l10n.pinCoverHides4,
           l10n.pinCoverHides5,
           l10n.pinCoverHides6,
+          l10n.hpinCoverHidesSos,
         ])
           _Bullet(line),
         Padding(
@@ -604,6 +752,7 @@ class _EncryptHistoryTileState extends ConsumerState<_EncryptHistoryTile> {
 
   Future<void> _change(bool on) async {
     final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
     if (on) {
       final sure = await showDialog<bool>(
         context: context,
@@ -628,7 +777,26 @@ class _EncryptHistoryTileState extends ConsumerState<_EncryptHistoryTile> {
     try {
       await ref.read(dbEncryptionProvider.notifier).set(on);
     } on DbEncryptionException catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(switch (e.problem) {
+            DbEncryptionProblem.noSecureStorage => l10n.pdevEncryptNoStorage,
+            DbEncryptionProblem.notChanged => l10n.pdevEncryptFailed,
+          }),
+        ),
+      );
+    } on Object catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(l10n.pdevEncryptFailed),
+          action: SnackBarAction(
+            label: l10n.pdevDetails,
+            onPressed: () {
+              if (mounted) showErrorDetails(context, '$e');
+            },
+          ),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _working = false);
     }
@@ -636,11 +804,27 @@ class _EncryptHistoryTileState extends ConsumerState<_EncryptHistoryTile> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final encrypted = ref.watch(dbEncryptionProvider).value;
-    if (encrypted == null) return const SizedBox.shrink();
+    final failed = switch (ref.watch(dbEncryptionDefaultProvider).value) {
+      EncryptionDefault.failed || EncryptionDefault.failedBefore => true,
+      _ => false,
+    };
+    if (encrypted == null) {
+      if (!failed) return const SizedBox.shrink();
+      return ListTile(
+        leading: const Icon(Icons.warning_amber),
+        title: Text(l10n.encryptChatHistory2),
+        subtitle: Text(l10n.pdevNotEncrypted),
+      );
+    }
     return SwitchListTile(
-      title: Text(context.l10n.encryptChatHistory2),
-      subtitle: Text(context.l10n.protectsChatsStoredOnThisDevice),
+      title: Text(l10n.encryptChatHistory2),
+      subtitle: Text(
+        failed && !encrypted
+            ? l10n.pdevNotEncrypted
+            : l10n.protectsChatsStoredOnThisDevice,
+      ),
       value: encrypted,
       onChanged: _working ? null : _change,
     );

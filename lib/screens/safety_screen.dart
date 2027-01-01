@@ -14,7 +14,10 @@ import 'trip_brief_screen.dart';
 import '../app/app_lock.dart';
 import '../app/connection.dart';
 import '../app/cover_mode.dart';
+import '../app/quiet_call.dart';
 import '../app/safety.dart';
+import '../app/safety_chats.dart';
+import '../app/safety_people.dart';
 import '../app/safety_radios.dart';
 import '../data/data.dart';
 import '../radio/radio.dart';
@@ -22,8 +25,9 @@ import '../l10n/l10n.dart';
 import '../theme/core_palette.dart';
 import '../app/sos_relay.dart';
 import '../app/post_signing.dart';
-import '../app/radios.dart';
+import 'quiet_call_screen.dart';
 import 'radios_screen.dart';
+import 'sos_ask.dart';
 
 /// SOS, "I'm OK" check-ins, and the check-in timer.
 class SafetyScreen extends ConsumerStatefulWidget {
@@ -66,9 +70,25 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
   }
 
   Future<void> _startSos(String who) => _run(
-    () => ref.read(safetyProvider.notifier).sendSos(),
+    () => ref.read(openedSosProvider.notifier).send(),
     context.l10n.sosSentTo(who, ref.read(sosRepeatProvider).inMinutes),
   );
+
+  /// The SOS with nobody chosen yet: who gets it is picked first.
+  Future<void> _startFirstSos() async {
+    final to = await chooseSosRecipient(context);
+    if (to == null || !mounted) return;
+    final log = ref.read(connectionLogProvider);
+    await _run(
+      () => sendFirstSos(
+        ref.read(safetyProvider.notifier),
+        to,
+        send: ref.read(openedSosProvider.notifier).send,
+        onError: (e) => log.add('keeping the main chat: $e'),
+      ),
+      context.l10n.sosSentTo(to.name, ref.read(sosRepeatProvider).inMinutes),
+    );
+  }
 
   Future<void> _endSos({required bool allClear}) async {
     if (!allClear) {
@@ -92,7 +112,7 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
       if (stop != true || !mounted) return;
     }
     await _run(
-      () => ref.read(safetyProvider.notifier).endSos(allClear: allClear),
+      () => ref.read(openedSosProvider.notifier).end(allClear: allClear),
       context.l10n.sosEnded('$allClear'),
     );
   }
@@ -137,7 +157,7 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
     final theme = Theme.of(context);
     final radioKey = ref.watch(radioKeyProvider);
     final connected = ref.watch(connectionProvider) is Connected;
-    final safety = ref.watch(safetyProvider).value ?? const SafetyState();
+    final safety = ref.watch(shownSafetyProvider);
     // While the app is locked, the only copy of this page that can be seen
     // is the one opened from the lock screen.
     final shut = ref.watch(
@@ -155,12 +175,26 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
       for (final c in channels) Threads.channel(c.slot): c.name,
       for (final c in contacts) Threads.direct(c.publicKey): c.name,
     };
-    final target = targets.containsKey(safety.target) ? safety.target : null;
-    String nameOf(String thread) =>
-        targets[thread] ?? context.l10n.unknownThread(thread.substring(2, 8));
-    final recipients = safety.recipients
-        .where((t) => t != safety.target || target != null)
-        .toList();
+    final people = ref.watch(safetyPeopleProvider);
+    final main = people.where((p) => p.isMain).firstOrNull;
+    final target =
+        main != null && !main.gone && targets.containsKey(main.thread)
+        ? main.thread
+        : null;
+    String nameOf(String chat) =>
+        (chat.startsWith('c:')
+            ? channelOf(channels, chat)?.name ??
+                  (chat == main?.chat ? main?.name : null)
+            : targets[chat]) ??
+        context.l10n.unknownThread(
+          chat.startsWith('c:')
+              ? threadOf(chat).substring(2)
+              : chat.substring(2, 8),
+        );
+    final recipients = [
+      for (final p in people)
+        if (!p.isMain || target != null) p.chat,
+    ];
     final trip = safety.tripContacts;
     final who = _who(
       context.l10n,
@@ -168,10 +202,13 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
       trip.length,
     );
     final canSend = connected && recipients.isNotEmpty && !_busy;
-    // An SOS can also go out on another radio while this one is away.
+    // One that goes on has those it went to, whatever became of the list. An
+    // SOS can also go out on another radio while this one is away.
+    final anyone =
+        recipients.isNotEmpty ||
+        safety.sosActive && ref.watch(sosChatsProvider).isNotEmpty;
     final canCall =
-        canSend ||
-        (recipients.isNotEmpty && !_busy && ref.watch(othersCanCallProvider));
+        anyone && !_busy && (connected || ref.watch(othersCanCallProvider));
     final notifier = ref.read(safetyProvider.notifier);
 
     return BackgroundLayer(
@@ -182,6 +219,7 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (!shut) const QuietReportCard(),
             DropdownButtonFormField<String?>(
               initialValue: target,
               isExpanded: true,
@@ -206,8 +244,18 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
                     ),
                   ),
               ],
-              onChanged: notifier.setTarget,
+              // Who gets the SOS is not for whoever holds a locked phone.
+              onChanged: shut ? null : notifier.setTarget,
             ),
+            if (main != null && main.gone)
+              Padding(
+                key: const ValueKey('hpin-main-gone'),
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  context.l10n.hpinMainGone(main.name ?? context.l10n.theChat),
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              ),
             const SizedBox(height: 16),
             Text(context.l10n.tripContacts, style: theme.textTheme.titleSmall),
             Text(
@@ -220,15 +268,21 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
               runSpacing: 4,
               children: [
                 for (final key in trip)
-                  InputChip(
-                    avatar: const Icon(Icons.person, size: 18),
-                    label: Text(nameOf(Threads.direct(key))),
-                    deleteButtonTooltipMessage: context.l10n.removeHop(
-                      nameOf(Threads.direct(key)),
+                  if (shut)
+                    Chip(
+                      avatar: const Icon(Icons.person, size: 18),
+                      label: Text(nameOf(Threads.direct(key))),
+                    )
+                  else
+                    InputChip(
+                      avatar: const Icon(Icons.person, size: 18),
+                      label: Text(nameOf(Threads.direct(key))),
+                      deleteButtonTooltipMessage: context.l10n.removeHop(
+                        nameOf(Threads.direct(key)),
+                      ),
+                      onDeleted: () => notifier.removeTripContact(key),
                     ),
-                    onDeleted: () => notifier.removeTripContact(key),
-                  ),
-                if (trip.length < maxTripContacts)
+                if (trip.length < maxTripContacts && !shut)
                   ActionChip(
                     avatar: const Icon(Icons.person_add_alt, size: 18),
                     label: Text(context.l10n.addTripContact),
@@ -243,7 +297,6 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
             const SizedBox(height: 24),
             const SosRadioOffer(),
             if (safety.sosActive &&
-                ref.watch(otherRadiosProvider).isNotEmpty &&
                 !ref.watch(coverModeProvider) &&
                 !ref.watch(callsReachSomeoneProvider))
               Padding(
@@ -260,16 +313,21 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
                 time: _time,
                 busy: _busy,
                 canSend: canCall,
-                onSendAgain: () =>
-                    _run(notifier.sendSos, context.l10n.sosSentAgain),
+                onSendAgain: () => _run(
+                  ref.read(openedSosProvider.notifier).send,
+                  context.l10n.sosSentAgain,
+                ),
                 onSafe: () => _endSos(allClear: true),
                 onStop: () => _endSos(allClear: false),
               )
             else
               HoldToSendButton(
                 label: context.l10n.holdForSos,
-                enabled: canCall,
-                onSend: () => _startSos(who),
+                who: recipients.isEmpty ? null : who,
+                enabled: canCall || (connected && !_busy && recipients.isEmpty),
+                onSend: () => recipients.isEmpty
+                    ? unawaited(_startFirstSos())
+                    : _startSos(who),
               ),
             const SizedBox(height: 12),
             SizedBox(
@@ -341,7 +399,7 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
                   style: theme.textTheme.bodySmall,
                 ),
               ),
-            if (trip.isNotEmpty) ...[
+            if (trip.isNotEmpty && !shut) ...[
               const SizedBox(height: 16),
               DropdownButtonFormField<Duration?>(
                 initialValue: safety.quietLimit,
@@ -363,9 +421,10 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
                 onChanged: notifier.setQuietLimit,
               ),
             ],
-            const Divider(height: 40),
+            if (!shut) const Divider(height: 40),
             // Behind the lock this page is for SOS and check-ins only: what
-            // was sent and received, and the reports, wait for an unlock.
+            // was sent and received, the reports, the timer and the other
+            // choices wait for an unlock.
             for (final report in const [saluteReport, nineLineReport])
               if (!shut)
                 ListTile(
@@ -406,36 +465,43 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
                   ),
                 ),
               ),
-            const SizedBox(height: 16),
-            Text(context.l10n.checkInTimer, style: theme.textTheme.titleMedium),
-            const SizedBox(height: 4),
-            Text(
-              context.l10n.goingSomewhereAloneSetHowOften,
-              style: theme.textTheme.bodySmall,
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<Duration?>(
-              initialValue: safety.timerOn ? safety.every : null,
-              decoration: InputDecoration(labelText: context.l10n.checkInEvery),
-              items: [
-                DropdownMenuItem(value: null, child: Text(context.l10n.off)),
-                for (final d in checkInChoices)
-                  DropdownMenuItem(
-                    value: d,
-                    child: Text(_every(context.l10n, d)),
-                  ),
-              ],
-              onChanged: recipients.isEmpty
-                  ? null
-                  : (d) {
-                      final safety = ref.read(safetyProvider.notifier);
-                      if (d == null) {
-                        safety.stopTimer();
-                      } else {
-                        unawaited(_startTimer(d));
-                      }
-                    },
-            ),
+            if (!shut) ...[
+              const SizedBox(height: 16),
+              Text(
+                context.l10n.checkInTimer,
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                context.l10n.goingSomewhereAloneSetHowOften,
+                style: theme.textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<Duration?>(
+                initialValue: safety.timerOn ? safety.every : null,
+                decoration: InputDecoration(
+                  labelText: context.l10n.checkInEvery,
+                ),
+                items: [
+                  DropdownMenuItem(value: null, child: Text(context.l10n.off)),
+                  for (final d in checkInChoices)
+                    DropdownMenuItem(
+                      value: d,
+                      child: Text(_every(context.l10n, d)),
+                    ),
+                ],
+                onChanged: recipients.isEmpty
+                    ? null
+                    : (d) {
+                        final safety = ref.read(safetyProvider.notifier);
+                        if (d == null) {
+                          safety.stopTimer();
+                        } else {
+                          unawaited(_startTimer(d));
+                        }
+                      },
+              ),
+            ],
             if (safety.due case final due? when safety.timerOn)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -444,45 +510,47 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
                   style: theme.textTheme.titleSmall,
                 ),
               ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(context.l10n.signSafetyTitle),
-              subtitle: Text(context.l10n.signSafetySubtitle),
-              value: ref.watch(postSigningProvider).value?.safety ?? true,
-              onChanged: (on) =>
-                  ref.read(postSigningProvider.notifier).set(safety: on),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(context.l10n.signAllTitle),
-              subtitle: Text(context.l10n.signAllSubtitle),
-              value: ref.watch(postSigningProvider).value?.all ?? false,
-              onChanged: (on) =>
-                  ref.read(postSigningProvider.notifier).set(all: on),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(context.l10n.relaySosTitle),
-              subtitle: Text(context.l10n.relaySosSubtitle),
-              value: ref.watch(sosRelaySwitchProvider).value ?? false,
-              onChanged: ref.read(sosRelaySwitchProvider.notifier).set,
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(
-                context.l10n.tellIfIMiss(
-                  recipients.isEmpty ? context.l10n.theChat : who,
-                ),
+            if (!shut) ...[
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(context.l10n.signSafetyTitle),
+                subtitle: Text(context.l10n.signSafetySubtitle),
+                value: ref.watch(postSigningProvider).value?.safety ?? true,
+                onChanged: (on) =>
+                    ref.read(postSigningProvider.notifier).set(safety: on),
               ),
-              subtitle: Text(
-                context.l10n.minutesAfterTheReminderNeedsThe(
-                  ref.watch(checkInGraceProvider).inMinutes,
-                ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(context.l10n.signAllTitle),
+                subtitle: Text(context.l10n.signAllSubtitle),
+                value: ref.watch(postSigningProvider).value?.all ?? false,
+                onChanged: (on) =>
+                    ref.read(postSigningProvider.notifier).set(all: on),
               ),
-              value: safety.alertOnMiss,
-              onChanged: (v) =>
-                  ref.read(safetyProvider.notifier).setAlertOnMiss(v),
-            ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(context.l10n.relaySosTitle),
+                subtitle: Text(context.l10n.relaySosSubtitle),
+                value: ref.watch(sosRelaySwitchProvider).value ?? false,
+                onChanged: ref.read(sosRelaySwitchProvider.notifier).set,
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  context.l10n.tellIfIMiss(
+                    recipients.isEmpty ? context.l10n.theChat : who,
+                  ),
+                ),
+                subtitle: Text(
+                  context.l10n.minutesAfterTheReminderNeedsThe(
+                    ref.watch(checkInGraceProvider).inMinutes,
+                  ),
+                ),
+                value: safety.alertOnMiss,
+                onChanged: (v) =>
+                    ref.read(safetyProvider.notifier).setAlertOnMiss(v),
+              ),
+            ],
           ],
         ),
       ),
@@ -495,16 +563,22 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
 }
 
 /// A big red button that sends only after being held for [hold], so a
-/// pocket or a stray tap can't call for help. Screen readers can trigger
-/// it with their long-press action.
+/// pocket or a stray tap can't call for help. Moving the finger away calls
+/// it off at any time. A screen reader or a keyboard has nothing to hold, so
+/// for them it asks first.
 class HoldToSendButton extends StatefulWidget {
   const HoldToSendButton({
     required this.label,
     required this.onSend,
     this.enabled = true,
     this.hold = const Duration(seconds: 2),
+    this.who,
     super.key,
   });
+
+  /// Who it goes to, for the question. With null [onSend] asks by itself,
+  /// so there is no second question.
+  final String? who;
 
   final String label;
   final VoidCallback onSend;
@@ -520,14 +594,52 @@ class _HoldToSendButtonState extends State<HoldToSendButton>
   late final AnimationController _progress = AnimationController(
     vsync: this,
     duration: widget.hold,
+    // This is time to think, not decoration. Without it a phone set to less
+    // motion would send after a twentieth of the hold.
+    animationBehavior: AnimationBehavior.preserve,
   )..addStatusListener(_done);
+
+  /// How far a finger may slide before the hold is called off.
+  static const _slack = 24.0;
+
+  bool _focused = false;
+  bool _asking = false;
 
   void _done(AnimationStatus status) {
     if (status == AnimationStatus.completed) {
       _progress.reset();
+      // Some screen readers pass a hold on as it is.
+      if (MediaQuery.accessibleNavigationOf(context)) {
+        unawaited(_ask());
+        return;
+      }
       // A firm buzz says it went, for someone not looking at the screen.
       HapticFeedback.heavyImpact();
       widget.onSend();
+    }
+  }
+
+  void _start() {
+    HapticFeedback.lightImpact();
+    _progress.forward();
+  }
+
+  void _moved(LongPressMoveUpdateDetails to) {
+    // Stays off until the next press, as only that starts it.
+    if (to.offsetFromOrigin.distance > _slack) _progress.reset();
+  }
+
+  Future<void> _ask() async {
+    if (_asking) return;
+    final who = widget.who;
+    if (who == null) return widget.onSend();
+    _asking = true;
+    try {
+      if (!await askToSendSos(context, who: who) || !mounted) return;
+      HapticFeedback.heavyImpact();
+      widget.onSend();
+    } finally {
+      _asking = false;
     }
   }
 
@@ -555,79 +667,93 @@ class _HoldToSendButtonState extends State<HoldToSendButton>
       button: true,
       enabled: enabled,
       label: widget.label,
-      hint: context.l10n.holdForSeconds(widget.hold.inSeconds),
-      onLongPress: enabled ? widget.onSend : null,
+      hint: context.l10n.uishSosHint,
+      focusable: enabled,
+      focused: _focused,
+      onTap: enabled ? _ask : null,
+      onLongPress: enabled ? _ask : null,
       excludeSemantics: true,
-      child: GestureDetector(
-        onTap: enabled ? _hint : null,
-        onLongPressDown: enabled ? (_) => _progress.forward() : null,
-        onLongPressCancel: () => _progress.reverse(),
-        onLongPressUp: () {
-          if (_progress.status != AnimationStatus.completed) {
-            _progress.reverse();
-          }
+      child: FocusableActionDetector(
+        enabled: enabled,
+        onShowFocusHighlight: (on) => setState(() => _focused = on),
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) => _ask(),
+          ),
         },
-        // A long press is recognised well before [hold]; the controller
-        // decides when it sends.
-        onLongPress: enabled ? () {} : null,
-        child: AnimatedBuilder(
-          animation: _progress,
-          builder: (context, _) => Container(
-            constraints: const BoxConstraints(minHeight: 56),
-            decoration: BoxDecoration(
-              color: background,
-              borderRadius: BorderRadius.circular(22),
-              boxShadow: enabled
-                  ? [
-                      BoxShadow(
-                        color: p.alert.withValues(alpha: 0.35),
-                        blurRadius: 18,
-                        offset: const Offset(0, 6),
+        child: GestureDetector(
+          onTap: enabled ? _hint : null,
+          onLongPressDown: enabled ? (_) => _start() : null,
+          onLongPressMoveUpdate: _moved,
+          onLongPressCancel: () => _progress.reverse(),
+          onLongPressUp: () {
+            if (_progress.status != AnimationStatus.completed) {
+              _progress.reverse();
+            }
+          },
+          // A long press is recognised well before [hold]; the controller
+          // decides when it sends.
+          onLongPress: enabled ? () {} : null,
+          child: AnimatedBuilder(
+            animation: _progress,
+            builder: (context, _) => Container(
+              constraints: const BoxConstraints(minHeight: 56),
+              decoration: BoxDecoration(
+                color: background,
+                borderRadius: BorderRadius.circular(22),
+                border: _focused ? Border.all(color: p.ink, width: 3) : null,
+                boxShadow: enabled
+                    ? [
+                        BoxShadow(
+                          color: p.alert.withValues(alpha: 0.35),
+                          blurRadius: 18,
+                          offset: const Offset(0, 6),
+                        ),
+                      ]
+                    : null,
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Positioned.fill(
+                    child: FractionallySizedBox(
+                      alignment: AlignmentDirectional.centerStart,
+                      widthFactor: _progress.value,
+                      child: ColoredBox(
+                        color: foreground.withValues(alpha: 0.25),
                       ),
-                    ]
-                  : null,
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Positioned.fill(
-                  child: FractionallySizedBox(
-                    alignment: AlignmentDirectional.centerStart,
-                    widthFactor: _progress.value,
-                    child: ColoredBox(
-                      color: foreground.withValues(alpha: 0.25),
                     ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 14,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    spacing: 8,
-                    children: [
-                      Icon(Icons.sos_rounded, size: 24, color: foreground),
-                      Flexible(
-                        child: Text(
-                          _progress.value > 0
-                              ? context.l10n.keepHolding
-                              : widget.label,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: foreground,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.4,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 14,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      spacing: 8,
+                      children: [
+                        Icon(Icons.sos_rounded, size: 24, color: foreground),
+                        Flexible(
+                          child: Text(
+                            _progress.value > 0
+                                ? context.l10n.keepHolding
+                                : widget.label,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: foreground,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.4,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -750,8 +876,8 @@ class SosBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.watch(safetyProvider).value;
-    if (s == null || !s.sosActive) return const SizedBox.shrink();
+    final s = ref.watch(shownSafetyProvider);
+    if (!s.sosActive) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
     final answered = s.sosAnsweredBy;
     return Material(

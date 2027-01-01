@@ -30,6 +30,30 @@ void main() {
   final alice = Threads.direct('01' * 32);
   var now = DateTime.utc(2026, 12, 30, 9);
 
+  /// Lets the sender run for a radio that is connected.
+  Future<void> show(ConnectedRadio connected, MeshSync sync) async {
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        storeProvider.overrideWithValue(store),
+        safetyClockProvider.overrideWithValue(() => now),
+        outboxGapProvider.overrideWithValue(Duration.zero),
+        connectionProvider.overrideWith(
+          () => _Fixed(
+            Connected(
+              radio: connected,
+              sync: sync,
+              target: const BleTarget(deviceId: 'aa', label: 'x', rssi: -60),
+            ),
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(outboxSenderProvider, (_, _) {});
+    await pumpEventQueue(times: 200);
+  }
+
   /// Connects the scripted radio, and lets the sender run.
   Future<(ScriptedRadio, MeshSync, FakeRadioLink)> connect({
     void Function(ScriptedRadio)? prepare,
@@ -42,28 +66,7 @@ void main() {
     final connected = await sync.start(now: now);
     key = connected.key;
     addTearDown(sync.stop);
-    if (send) {
-      final container = ProviderContainer(
-        overrides: [
-          databaseProvider.overrideWithValue(db),
-          storeProvider.overrideWithValue(store),
-          safetyClockProvider.overrideWithValue(() => now),
-          outboxGapProvider.overrideWithValue(Duration.zero),
-          connectionProvider.overrideWith(
-            () => _Fixed(
-              Connected(
-                radio: connected,
-                sync: sync,
-                target: const BleTarget(deviceId: 'aa', label: 'x', rssi: -60),
-              ),
-            ),
-          ),
-        ],
-      );
-      addTearDown(container.dispose);
-      container.listen(outboxSenderProvider, (_, _) {});
-      await pumpEventQueue(times: 200);
-    }
+    if (send) await show(connected, sync);
     return (radio, sync, link);
   }
 
@@ -94,6 +97,29 @@ void main() {
       expect(m.status, MessageStatus.sent);
       expect(m.sentAt, now.millisecondsSinceEpoch ~/ 1000);
     }
+  });
+
+  test('a call for help goes before all others', () async {
+    await write('one');
+    await write('two', thread: alice);
+    await write('SOS I am hurt');
+    final (radio, _, _) = await connect();
+    expect(radio.sentTexts.first, 'SOS I am hurt');
+    expect(radio.sentTexts.toSet(), {'one', 'two', 'SOS I am hurt'});
+  });
+
+  test('one to somebody at a time, which holds up no post', () async {
+    final first = await write('one', thread: alice);
+    final second = await write('two', thread: alice);
+    await write('a post');
+    final (radio, sync, _) = await connect();
+    expect(radio.sentTexts, ['one', 'a post']);
+    expect(sync.queued, {second});
+    expect((await state(second)).status, MessageStatus.waiting);
+    await sync.stopTrying(first);
+    await pumpEventQueue(times: 200);
+    expect(radio.sentTexts, ['one', 'a post', 'two']);
+    expect(sync.queued, isEmpty);
   });
 
   test('one written just as the radio is back goes too', () async {
@@ -188,5 +214,34 @@ void main() {
     );
     await sync.stop();
     expect((await state(id)).status, MessageStatus.failed);
+  });
+
+  test('a post waits until the radio has said what is in its slot', () async {
+    final post = await write('hello');
+    final other = await write('two', thread: Threads.channel(0));
+    final link = FakeRadioLink();
+    final radio = ScriptedRadio(link);
+    var silent = true;
+    final answer = link.onSend!;
+    link.onSend = (f) =>
+        silent && f[0] == CommandCode.getChannel && f[1] == 1 ? [] : answer(f);
+    final sync = MeshSync(
+      RadioSession(link, timeout: const Duration(milliseconds: 200)),
+      store,
+    );
+    addTearDown(sync.stop);
+    await show(await sync.start(now: now), sync);
+    expect(sync.unreadSlots, {1});
+    expect(radio.sentTexts, ['two']);
+    expect((await state(other)).status, MessageStatus.sent);
+    expect((await state(post)).status, MessageStatus.waiting);
+
+    // Whatever asks next, the answer sends what waited.
+    silent = false;
+    await sync.sendChannel(1, 'typed', now: now);
+    await pumpEventQueue(times: 200);
+    expect(sync.unreadSlots, isEmpty);
+    expect(radio.sentTexts.toSet(), {'two', 'typed', 'hello'});
+    expect((await state(post)).status, MessageStatus.sent);
   });
 }

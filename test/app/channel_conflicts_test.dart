@@ -57,4 +57,46 @@ void main() {
       matches(RegExp(r'^[0-9a-f]{4} [0-9a-f]{4}$')),
     );
   });
+
+  group('where the radio has a channel', () {
+    List<int> key(int fill) => List.filled(16, fill);
+    List<({int slot, List<int> secret})> saved(Map<int, int> fills) => [
+      for (final MapEntry(key: slot, value: fill) in fills.entries)
+        (slot: slot, secret: key(fill)),
+    ];
+
+    test('a change that was noted counts before the saved channels do', () {
+      final changed = [(mine: s(1, 'Crew', 2), radio: s(1, 'Base', 3))];
+      // Saved still says Crew is in slot 1.
+      expect(
+        slotHolding(key(2), saved: saved({1: 2}), mismatches: changed),
+        isNull,
+      );
+      expect(
+        slotHolding(key(2), saved: saved({1: 2, 4: 2}), mismatches: changed),
+        4,
+      );
+      expect(slotHolding(key(3), saved: saved({1: 2}), mismatches: changed), 1);
+    });
+
+    test('an emptied slot holds nothing, the same channel elsewhere does', () {
+      final changed = [(mine: s(1, 'Crew', 2), radio: null)];
+      expect(
+        slotHolding(key(2), saved: saved({1: 2, 3: 2}), mismatches: changed),
+        3,
+      );
+    });
+
+    test('of two places the one it was kept for', () {
+      expect(
+        slotHolding(
+          key(2),
+          saved: saved({1: 2, 3: 2}),
+          mismatches: const [],
+          first: 3,
+        ),
+        3,
+      );
+    });
+  });
 }

@@ -73,8 +73,9 @@ void main() {
       expect(radio.textAttempts, [0]);
       expect(sync.retrying, hasLength(1));
 
-      // Each try waits the radio's 5 s estimate plus 2 s.
-      async.elapse(const Duration(seconds: 7 * 8 + 1));
+      // Each try waits the radio's 5 s estimate plus 2 s, with pauses of 1,
+      // 2, 4 and then 8 s in between.
+      async.elapse(const Duration(seconds: 7 * 8 + 1 + 2 + 4 + 8 * 4 + 1));
 
       expect(radio.textAttempts, [0, 1, 2, 3, 4, 5, 6, 7]);
       expect(radio.pathResets, 1);
@@ -89,7 +90,7 @@ void main() {
     _withRadio((async, link, radio, sync, store, key) {
       sync.sendDirect(_alice, 'hello', now: _now);
       async.flushMicrotasks();
-      async.elapse(const Duration(seconds: 15)); // tries 0, 1 and 2 sent
+      async.elapse(const Duration(seconds: 18)); // tries 0, 1 and 2 sent
       expect(radio.textAttempts, [0, 1, 2]);
 
       // The ack for try 1 arrives late.
@@ -216,7 +217,7 @@ void main() {
       sync.sendDirect(_alice, 'y' * 159, now: _now).then((v) => id = v);
       async.flushMicrotasks();
       expect(sync.mostTries(id!), 4);
-      async.elapse(const Duration(seconds: 15));
+      async.elapse(const Duration(seconds: 18));
       // Two along the route, and two floods with numbers of their own.
       expect(radio.textAttempts, [0, 1, 2]);
       expect(radio.pathResets, 1);

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_about">무전기 연결, 배터리, 읽지 않은 메시지와 체크인, SOS 버튼</string>
+    <string name="widget_sample_status">연결됨</string>
+    <string name="widget_sample_counts">배터리 80% · 읽지 않음: 2</string>
+    <string name="widget_check_in">체크인</string>
+</resources>

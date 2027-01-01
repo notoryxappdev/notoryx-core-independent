@@ -2,39 +2,102 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:usb_serial/usb_serial.dart';
 
-import 'radio_link.dart';
 import 'serial_radio_link.dart';
+import 'usb_identity.dart';
+import 'windows_serial.dart';
 
 /// The companion firmware's USB serial speed.
 const meshCoreBaudRate = 115200;
 
 /// A USB serial device that may be a radio.
 final class UsbRadioPort {
-  const UsbRadioPort._(this.id, this.label, this._open);
+  const UsbRadioPort(this.id, this.label, this._open, [this.identity]);
 
-  /// Stable within a session: the Android USB device path.
+  /// Where it is now: a device path, or a COM port on Windows. It can be
+  /// another one after the device was unplugged.
   final String id;
 
   /// What to show the user, such as "RAK4631 (RAKwireless)".
   final String label;
 
   final Future<SerialByteChannel> Function() _open;
+
+  /// What it is, when the system says so.
+  final UsbIdentity? identity;
+}
+
+/// Why a USB radio can't be used now.
+enum UsbProblem {
+  /// Not plugged in, or not known for sure to be the one that is.
+  gone('The USB radio is not plugged in.'),
+
+  /// Refused by the person or the system, or in use by another program.
+  cantOpen('The USB radio could not be opened.'),
+
+  /// Plugged in where the remembered one was, or looking like it, but not it.
+  other('Another USB radio is plugged in.');
+
+  const UsbProblem(this.text);
+
+  /// In English, for the connection log.
+  final String text;
+}
+
+final class UsbUnavailable implements Exception {
+  const UsbUnavailable(this.problem, [this.details]);
+
+  final UsbProblem problem;
+
+  /// What the system said.
+  final String? details;
+
+  @override
+  String toString() =>
+      details == null ? problem.text : '${problem.text} $details';
 }
 
 /// Lists and opens USB serial ports: on Android through the USB plugin, on
 /// macOS and Linux through the serial device files (no plugin, so no LGPL
-/// libserialport). iOS apps can't open USB serial devices, and Windows COM
-/// ports need timeouts plain file access can't set, so neither is offered.
+/// libserialport), and on Windows through the system's own functions. iOS
+/// apps can't open USB serial devices.
 abstract final class UsbRadioPorts {
   static bool get isSupported =>
-      Platform.isAndroid || Platform.isMacOS || Platform.isLinux;
+      Platform.isAndroid ||
+      Platform.isMacOS ||
+      Platform.isLinux ||
+      Platform.isWindows;
 
   static Future<List<UsbRadioPort>> list() async {
     if (Platform.isAndroid) return _androidPorts();
     if (Platform.isMacOS || Platform.isLinux) return _ttyPorts();
+    if (Platform.isWindows) return _comPorts();
     return const [];
+  }
+
+  static List<UsbRadioPort> _comPorts() => [
+    for (final name in windowsComPorts())
+      UsbRadioPort(name, ttyLabel(name), () async {
+        final channel = await openWindowsPort(name, meshCoreBaudRate);
+        return channel ?? (throw const UsbUnavailable(UsbProblem.cantOpen));
+      }),
+  ];
+
+  /// The one of the devices plugged in that was remembered with [id] and
+  /// [identity], or null.
+  static Future<UsbRadioPort?> find(
+    String id,
+    UsbIdentity? identity, {
+    Future<List<UsbRadioPort>> Function() list = list,
+  }) async {
+    final ports = await list();
+    final found = findUsb(
+      [for (final p in ports) (id: p.id, identity: p.identity)],
+      (id: id, identity: identity),
+    );
+    return found == null ? null : ports[found];
   }
 
   static Future<List<UsbRadioPort>> _ttyPorts() async {
@@ -48,14 +111,39 @@ abstract final class UsbRadioPorts {
       return const [];
     }
     names.sort();
+    final known = names.isEmpty
+        ? const <String, UsbIdentity>{}
+        : await _ttyIdentities(names);
     return [
       for (final name in names)
-        UsbRadioPort._(
+        UsbRadioPort(
           '/dev/$name',
           ttyLabel(name),
           () => _TtyChannel.open('/dev/$name'),
+          known['/dev/$name'],
         ),
     ];
+  }
+
+  /// What the devices behind the ports [names] are, by path. A port that
+  /// can't be looked up is left out, and found again by its name.
+  static Future<Map<String, UsbIdentity>> _ttyIdentities(
+    List<String> names,
+  ) async {
+    try {
+      if (Platform.isMacOS) {
+        final said = await Process.run('/usr/sbin/ioreg', const [
+          ...['-r', '-c', 'IOUSBHostDevice', '-l', '-w', '0'],
+        ]).timeout(const Duration(seconds: 3));
+        return usbIdentitiesFromIoreg('${said.stdout}');
+      }
+      return {
+        for (final name in names)
+          '/dev/$name': ?await linuxUsbIdentity('/sys/class/tty/$name/device'),
+      };
+    } on Object {
+      return const {};
+    }
   }
 
   /// Opens [port] at the MeshCore baud rate and returns a link over it.
@@ -68,7 +156,7 @@ abstract final class UsbRadioPorts {
     final devices = await UsbSerial.listDevices();
     return [
       for (final device in devices)
-        UsbRadioPort._(
+        UsbRadioPort(
           device.deviceName,
           _label(
             device.productName,
@@ -76,6 +164,14 @@ abstract final class UsbRadioPorts {
             device.deviceName,
           ),
           () => _AndroidUsbChannel.open(device),
+          switch ((device.vid, device.pid)) {
+            (final maker?, final product?) => UsbIdentity(
+              maker: maker,
+              product: product,
+              serial: device.serial,
+            ),
+            _ => null,
+          },
         ),
     ];
   }
@@ -107,9 +203,14 @@ final class _AndroidUsbChannel implements SerialByteChannel {
   }
 
   static Future<_AndroidUsbChannel> open(UsbDevice device) async {
-    final port = await device.create();
+    final UsbPort? port;
+    try {
+      port = await device.create();
+    } on PlatformException catch (e) {
+      throw UsbUnavailable(UsbProblem.cantOpen, e.message);
+    }
     if (port == null || !await port.open()) {
-      throw const LinkClosedException('could not open the USB device');
+      throw const UsbUnavailable(UsbProblem.cantOpen);
     }
     await port.setPortParameters(
       meshCoreBaudRate,
@@ -152,6 +253,34 @@ final class _AndroidUsbChannel implements SerialByteChannel {
 bool isRadioTty(String name) => RegExp(
   r'^(cu\.(usbmodem|usbserial|SLAB_USBtoUART|wchusbserial)|ttyACM|ttyUSB)',
 ).hasMatch(name);
+
+/// The USB device that the folder [path] of Linux' `/sys` belongs to, or
+/// null. The numbers stand in the device's own folder, which is one of those
+/// around that of the port.
+Future<UsbIdentity?> linuxUsbIdentity(String path) async {
+  try {
+    var folder = Directory(await Directory(path).resolveSymbolicLinks());
+    for (var up = 0; up < 5; up++, folder = folder.parent) {
+      Future<String?> read(String name) async {
+        final file = File('${folder.path}/$name');
+        return await file.exists() ? (await file.readAsString()).trim() : null;
+      }
+
+      final maker = int.tryParse(await read('idVendor') ?? '', radix: 16);
+      final product = int.tryParse(await read('idProduct') ?? '', radix: 16);
+      if (maker == null || product == null) continue;
+      final serial = await read('serial');
+      return UsbIdentity(
+        maker: maker,
+        product: product,
+        serial: serial == null || serial.isEmpty ? null : serial,
+      );
+    }
+  } on FileSystemException {
+    // It may have been unplugged just now.
+  }
+  return null;
+}
 
 /// "USB serial (usbmodem14101)" for [name].
 String ttyLabel(String name) =>
@@ -206,12 +335,14 @@ final class _TtyChannel implements SerialByteChannel {
     );
     if (stty.exitCode != 0) {
       if (isPortRefusal('${stty.stderr}')) throw SerialPortNotAllowed(path);
-      throw FileSystemException(
-        'Could not set up the port: ${stty.stderr}',
-        path,
-      );
+      throw UsbUnavailable(UsbProblem.cantOpen, '${stty.stderr}'.trim());
     }
-    final writer = await File(path).open(mode: FileMode.writeOnlyAppend);
+    final RandomAccessFile writer;
+    try {
+      writer = await File(path).open(mode: FileMode.writeOnlyAppend);
+    } on FileSystemException catch (e) {
+      throw UsbUnavailable(UsbProblem.cantOpen, '$e');
+    }
     return _TtyChannel(writer, File(path).openRead());
   }
 

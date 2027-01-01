@@ -3,6 +3,7 @@ package com.bastionmesh.notoryx_core
 import android.content.Context
 import android.content.Intent
 import android.net.wifi.WifiManager
+import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.WindowManager
@@ -10,6 +11,7 @@ import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import java.security.KeyStore
 
 class MainActivity : FlutterFragmentActivity() {
     private var widgetChannel: MethodChannel? = null
@@ -19,15 +21,26 @@ class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         SecretClipboard.register(this, flutterEngine.dartExecutor.binaryMessenger)
+        StayAwake.register(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "notoryx/keep_alive")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "start" -> {
-                        KeepAliveService.show(this, call.argument<String>("text") ?: "")
+                        KeepAliveService.show(
+                            this,
+                            call.argument<String>("text") ?: "",
+                            call.argument<String>("name"),
+                            call.argument<String>("about"),
+                        )
                         result.success(null)
                     }
                     "stop" -> {
                         KeepAliveService.stop(this)
+                        result.success(null)
+                    }
+                    // Back on the first page: closing it could end the radio link.
+                    "toBackground" -> {
+                        moveTaskToBack(true)
                         result.success(null)
                     }
                     "batteryUnrestricted" -> result.success(batteryUnrestricted())
@@ -37,6 +50,28 @@ class MainActivity : FlutterFragmentActivity() {
                     "requestBatteryUnrestricted" -> {
                         requestBatteryUnrestricted()
                         result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        // Whether using Bluetooth needs the person's leave.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "notoryx/bluetooth")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "mustAsk" -> result.success(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+                    else -> result.notImplemented()
+                }
+            }
+        // Secure storage whose key is broken can't even be emptied by the
+        // package that keeps it, so its files and its key go here.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "notoryx/secure_storage")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "reset" -> try {
+                        resetSecureStorage()
+                        result.success(null)
+                    } catch (e: Exception) {
+                        result.error("reset", e.message, null)
                     }
                     else -> result.notImplemented()
                 }
@@ -105,6 +140,11 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        StayAwake.unregister(flutterEngine.dartExecutor.binaryMessenger)
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
     override fun onResume() {
         super.onResume()
         // Backstop for the scheduled clipboard clear (see SecretClipboard).
@@ -125,7 +165,24 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onDestroy() {
         releaseMulticast()
         StatusWidget.closed(this)
+        KeepAliveService.closed(this)
         super.onDestroy()
+    }
+
+    /** Empties secure storage and deletes its key, as on a new install. */
+    private fun resetSecureStorage() {
+        for (name in listOf(
+            "FlutterSecureStorage",
+            "FlutterSecureKeyStorage",
+            "FlutterSecureStorageConfiguration",
+            "FlutterSecureStorageConfiguration:FlutterSecureStorage",
+        )) {
+            getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
+        }
+        val keys = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        keys.aliases().toList()
+            .filter { it.startsWith("$packageName.FlutterSecureStoragePluginKey") }
+            .forEach(keys::deleteEntry)
     }
 
     private fun holdMulticast(): Boolean {

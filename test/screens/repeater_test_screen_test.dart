@@ -46,7 +46,7 @@ void main() {
       (
         publicKey: 'ab12cd34'.padRight(64, '0'),
         heardUs: 5.25,
-        weHeard: -3.5,
+        weHeard: -8.5,
         rssi: -97,
       ),
     ]);
@@ -56,7 +56,7 @@ void main() {
     expect(
       find.bySemanticsLabel(
         'Unknown repeater, Usable signal. It heard you at 5.3 dB, '
-        'you heard it at -3.5 dB, signal strength -97 dBm.',
+        'you heard it at -8.5 dB, signal strength -97 dBm.',
       ),
       findsOneWidget,
     );

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_about">Verbindung zum Funkgerät, Akku und ungelesene Nachrichten, mit Tasten zum Einchecken und für SOS</string>
+    <string name="widget_sample_status">Verbunden</string>
+    <string name="widget_sample_counts">Akku 80 % · Ungelesen: 2</string>
+    <string name="widget_check_in">Einchecken</string>
+</resources>

@@ -82,6 +82,27 @@ void main() {
   double bottomOf(WidgetTester tester, int row) =>
       tester.getRect(spot(row)).bottom;
 
+  testWidgets('the oldest row gets smaller while it is at the top', (
+    tester,
+  ) async {
+    var oldest = 60.0;
+    final chat = await open(
+      tester,
+      range(0, 100),
+      height: (row) => row == 0 ? oldest : 57,
+    );
+    for (var i = 0; i < 20; i++) {
+      scroll.jumpTo(scroll.position.maxScrollExtent);
+      await tester.pump();
+    }
+    expect(inView(tester).last, 0);
+    oldest = 58;
+    chat.show(range(0, 100));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(scroll.offset, scroll.position.maxScrollExtent);
+  });
+
   for (final count in [150, 200, 900]) {
     for (final (name, height) in <(String, double Function(int))>[
       ('mixed', mixed),

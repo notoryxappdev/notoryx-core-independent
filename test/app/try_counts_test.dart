@@ -38,7 +38,8 @@ void main() {
   });
 
   test('the wait follows the count', () {
-    expect(leastWait(8), const Duration(seconds: 56));
-    expect(leastWait(2), const Duration(seconds: 14));
+    // 7 s for each, and pauses of 1, 2, 4 and then 8 s.
+    expect(leastWait(8), const Duration(seconds: 56 + 39));
+    expect(leastWait(2), const Duration(seconds: 15));
   });
 }

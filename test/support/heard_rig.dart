@@ -46,13 +46,19 @@ class HeardRig {
 
   String get key => sync.radio!.key;
 
-  static Future<HeardRig> open({List<Override> overrides = const []}) async {
+  static Future<HeardRig> open({
+    List<Override> overrides = const [],
+    Duration answerTimeout = const Duration(seconds: 5),
+  }) async {
     TestWidgetsFlutterBinding.ensureInitialized();
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
     final rig = HeardRig._();
     rig.store = MeshStore(rig.db, clock: () => rig.now);
     rig.radio = ScriptedRadio(rig.link);
-    rig.sync = MeshSync(RadioSession(rig.link), rig.store);
+    rig.sync = MeshSync(
+      RadioSession(rig.link, timeout: answerTimeout),
+      rig.store,
+    );
     final connected = await rig.sync.start(now: rig.now);
     rig.container = ProviderContainer(
       overrides: [

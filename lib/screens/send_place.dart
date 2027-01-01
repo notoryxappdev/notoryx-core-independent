@@ -6,6 +6,7 @@ import '../app/area_messages.dart';
 import '../app/chat_send.dart';
 import '../app/connection.dart';
 import '../app/place_post.dart';
+import '../app/quiet_call.dart' show quietHushProvider;
 import '../app/safety.dart' show callingForHelpProvider;
 import '../app/team_bundle.dart' show isOpenChannel;
 import '../data/data.dart';
@@ -68,7 +69,7 @@ Future<void> sendPlace(
     if (sure != true) return;
   }
   onSending?.call();
-  if (app.read(chatLimitedProvider(thread))) {
+  if (app.read(chatLimitedProvider((radioKey: radioKey, thread: thread)))) {
     messenger.showSnackBar(SnackBar(content: Text(l10n.areaCantLimit)));
     return;
   }
@@ -85,7 +86,9 @@ Future<void> sendPlace(
     return;
   }
   // A call for help that is being made goes first, however long it takes.
-  while (calling.underWay) {
+  // Not one that the cover hides: waiting for it would tell of it, and it
+  // goes before everything else at the radio anyway.
+  while (calling.underWay && !app.read(quietHushProvider)) {
     await Future<void>.delayed(const Duration(milliseconds: 250));
   }
   String said;

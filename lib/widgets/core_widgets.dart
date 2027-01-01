@@ -4,8 +4,10 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../app/signal_scale.dart';
 import '../theme/core_palette.dart';
 import 'backdrop.dart';
+import 'light_tap.dart';
 
 /// A rounded, see-through surface that can be tapped.
 class CoreTile extends StatelessWidget {
@@ -32,7 +34,16 @@ class CoreTile extends StatelessWidget {
     ),
     borderRadius: BorderRadius.circular(radius),
     clipBehavior: Clip.antiAlias,
-    child: onTap == null ? child : InkWell(onTap: onTap, child: child),
+    child: switch (onTap) {
+      null => child,
+      final tap => InkWell(
+        onTap: () {
+          lightTap();
+          tap();
+        },
+        child: child,
+      ),
+    },
   );
 }
 
@@ -233,11 +244,10 @@ class SnrReading extends StatelessWidget {
 
   final double db;
 
-  static int barsFor(double db) => switch (db) {
-    >= 5 => 4,
-    >= 0 => 3,
-    >= -10 => 2,
-    _ => 1,
+  static int barsFor(double db) => switch (SignalGrade.of(db)) {
+    SignalGrade.good => db >= 5 ? 4 : 3,
+    SignalGrade.fair => 2,
+    SignalGrade.poor => 1,
   };
 
   @override

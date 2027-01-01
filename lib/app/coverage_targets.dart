@@ -7,9 +7,9 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../data/secure_storage.dart';
 import 'coverage_share.dart';
 
 // Secrets
@@ -28,7 +28,7 @@ abstract interface class CoverageVault {
 final class SecureCoverageVault implements CoverageVault {
   const SecureCoverageVault();
 
-  static const _storage = FlutterSecureStorage();
+  static const _storage = secureStorage;
 
   @override
   Future<String?> read(String name) => _storage.read(key: name);

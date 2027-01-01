@@ -1,14 +1,17 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 
+import '../app/calls_for_help.dart';
 import '../app/text_folding.dart';
 import '../app/secret_commands.dart';
 import '../radio/protocol/colour_photo.dart';
 import '../radio/protocol/mesh_photo.dart';
 import '../radio/protocol/photo_sets.dart';
 import '../radio/radio.dart';
+import 'answer_times.dart';
 import 'core_import.dart';
 import 'database.dart';
 
@@ -148,10 +151,16 @@ class MeshStore {
 
   /// Saves a contact download. [since] is what was passed to the download:
   /// after a full one (0 or null), contacts the radio no longer has are
-  /// removed here too.
-  Future<void> saveContacts(String radioKey, ContactSync sync, {int? since}) {
+  /// removed here too. Not when it isn't [complete]: then nobody knows
+  /// whether the missing ones are gone.
+  Future<void> saveContacts(
+    String radioKey,
+    ContactSync sync, {
+    int? since,
+    bool complete = true,
+  }) {
     return _db.transaction(() async {
-      final full = since == null || since == 0;
+      final full = complete && (since == null || since == 0);
       await _db.batch((batch) {
         for (final contact in sync.contacts) {
           batch.insert(
@@ -335,7 +344,8 @@ SELECT k FROM asked WHERE short IN (
   )..where((d) => d.radioKey.equals(radioKey))).get();
 
   /// Writes [rows] into the list of nodes heard but not added, and drops the
-  /// ones not heard for longest when it holds more than [keep].
+  /// ones not heard for longest when it holds more than [keep], as
+  /// [trimDiscovered] does.
   Future<void> mergeDiscovered(
     String radioKey,
     List<DiscoveredData> rows, {
@@ -346,6 +356,38 @@ SELECT k FROM asked WHERE short IN (
         batch.insert(_db.discovered, row, mode: InsertMode.insertOrReplace);
       }
     });
+    await _trimHeard(radioKey, keep);
+  });
+
+  /// Drops the nodes not heard for longest from the list of every radio that
+  /// holds more than [keep]. Those the person has something to do with
+  /// ([inUse]) stay, however long ago it was, and so do favourites and those
+  /// whose name is on a call for help.
+  Future<void> trimDiscovered({required int keep}) async {
+    final count = _db.discovered.publicKey.count();
+    final full =
+        await (_db.selectOnly(_db.discovered)
+              ..addColumns([_db.discovered.radioKey])
+              ..groupBy([
+                _db.discovered.radioKey,
+              ], having: count.isBiggerThanValue(keep)))
+            .map((row) => row.read(_db.discovered.radioKey)!)
+            .get();
+    for (final radioKey in full) {
+      await _trimHeard(radioKey, keep);
+    }
+  }
+
+  /// Settings that hold what the app worked out by itself, and so don't make
+  /// a node one the person has something to do with.
+  static const _workedOut = [
+    'hop_names',
+    'node_cleanup:',
+    'unproven_nodes:',
+    AnswerTimes.settings,
+  ];
+
+  Future<void> _trimHeard(String radioKey, int keep) async {
     final surplus =
         await (_db.select(_db.discovered)
               ..where((d) => d.radioKey.equals(radioKey))
@@ -355,10 +397,63 @@ SELECT k FROM asked WHERE short IN (
               ])
               ..limit(-1, offset: keep))
             .get();
-    for (final row in surplus) {
-      await removeDiscovered(radioKey, row.publicKey);
+    if (surplus.isEmpty) return;
+    final called = await _whoCalled({for (final row in surplus) row.name});
+    for (final some in _slices(surplus)) {
+      final keys = [for (final row in some) row.publicKey];
+      final stay = {
+        ...await inUse(keys, except: _workedOut),
+        ...await (_db.select(_db.contacts)
+              ..where((c) => c.publicKey.isIn(keys) & c.flags.equals(0).not()))
+            .map((c) => c.publicKey)
+            .get(),
+      };
+      final gone = [
+        for (final row in some)
+          if (!stay.contains(row.publicKey) && !called.contains(row.name))
+            row.publicKey,
+      ];
+      await (_db.delete(_db.discovered)..where(
+            // Not one that was heard again meanwhile.
+            (d) =>
+                d.radioKey.equals(radioKey) &
+                d.publicKey.isIn(gone) &
+                d.heardAt.isSmallerOrEqualValue(surplus.first.heardAt),
+          ))
+          .go();
     }
-  });
+  }
+
+  /// [all] in pieces that fit in one question to the database.
+  static Iterable<List<T>> _slices<T>(List<T> all) sync* {
+    for (var i = 0; i < all.length; i += 200) {
+      yield all.sublist(i, math.min(i + 200, all.length));
+    }
+  }
+
+  /// Those of [names] that wrote something on a channel that no filter may
+  /// hide, such as a call for help.
+  Future<Set<String>> _whoCalled(Set<String> names) async {
+    final found = <String>{};
+    for (final some in _slices(names.toList())) {
+      final posts =
+          await (_db.selectOnly(_db.messages)
+                ..addColumns([_db.messages.senderName, _db.messages.body])
+                ..where(
+                  _db.messages.outgoing.equals(false) &
+                      _db.messages.senderName.isIn(some),
+                ))
+              .get();
+      for (final post in posts) {
+        final name = post.read(_db.messages.senderName)!;
+        if (!found.contains(name) &&
+            neverHidden(post.read(_db.messages.body)!)) {
+          found.add(name);
+        }
+      }
+    }
+    return found;
+  }
 
   Future<void> removeDiscovered(String radioKey, String publicKeyHex) =>
       (_db.delete(_db.discovered)..where(
@@ -1145,26 +1240,32 @@ SELECT k FROM asked WHERE short IN (
   /// Takes a waiting or held message of [radioKey] to send it now, or null
   /// when it's no longer one. It goes out with the time it is taken, unless
   /// it was once before: the same time lets everyone who got that copy drop
-  /// this one.
-  Future<Message?> takeWaiting(String radioKey, int id) => _db.transaction(
-    () async {
-      final m = await message(id);
-      if (m == null || m.radioKey != radioKey) return null;
-      if (m.status != MessageStatus.waiting && m.status != MessageStatus.held) {
-        return null;
-      }
-      final untouched = m.attempts == 0 && m.sentAt == m.storedAt ~/ 1000;
-      await (_db.update(_db.messages)..where((r) => r.id.equals(id))).write(
-        MessagesCompanion(
-          status: const Value(MessageStatus.pending),
-          sentAt: untouched
-              ? Value(_clock().millisecondsSinceEpoch ~/ 1000)
-              : const Value.absent(),
-        ),
-      );
-      return message(id);
-    },
-  );
+  /// this one. With [orPending] it may also be one that is pending.
+  Future<Message?> takeWaiting(
+    String radioKey,
+    int id, {
+    bool orPending = false,
+  }) => _db.transaction(() async {
+    final m = await message(id);
+    if (m == null || m.radioKey != radioKey) return null;
+    if (m.status != MessageStatus.waiting &&
+        m.status != MessageStatus.held &&
+        !(orPending && m.status == MessageStatus.pending)) {
+      return null;
+    }
+    // Written and stored can fall on either side of a second.
+    final untouched =
+        m.attempts == 0 && (m.sentAt - m.storedAt ~/ 1000).abs() <= 1;
+    await (_db.update(_db.messages)..where((r) => r.id.equals(id))).write(
+      MessagesCompanion(
+        status: const Value(MessageStatus.pending),
+        sentAt: untouched
+            ? Value(_clock().millisecondsSinceEpoch ~/ 1000)
+            : const Value.absent(),
+      ),
+    );
+    return message(id);
+  });
 
   /// Puts a message back to waiting, when the radio went while it was being
   /// sent. It may have gone out, so it counts as one try, which keeps its
@@ -1176,6 +1277,10 @@ SELECT k FROM asked WHERE short IN (
           'attempts': const CustomExpression<int>('MAX(attempts, 1)'),
         }),
       );
+
+  /// Has a message that never went out wait, with nothing else about it
+  /// changed.
+  Future<void> markWaiting(int id) => _setStatus(id, MessageStatus.waiting);
 
   /// Stops a waiting message from going out by itself.
   Future<void> hold(int id) => _setStatus(id, MessageStatus.held);

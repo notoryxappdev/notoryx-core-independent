@@ -8,7 +8,6 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' show Client;
 import 'package:http/retry.dart';
@@ -16,6 +15,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../data/secure_storage.dart';
 import '../../l10n/l10n.dart';
 import '../../app/demo_mode.dart';
 import '../../app/map_cache.dart';
@@ -62,17 +62,11 @@ class SecureSarnegStorage implements SarnegStorage {
   /// Creates the storage.
   const SecureSarnegStorage();
 
-  static const _storage = FlutterSecureStorage();
+  static const _storage = secureStorage;
   static const _key = 'sarneg_keys';
 
   @override
-  Future<String?> read() async {
-    try {
-      return await _storage.read(key: _key);
-    } catch (_) {
-      return null;
-    }
-  }
+  Future<String?> read() => _storage.read(key: _key);
 
   @override
   Future<void> write(String? json) async {
@@ -113,11 +107,29 @@ class SarnegKeys extends ChangeNotifier {
   /// Whether the saved words have been read.
   bool get loaded => _loaded;
 
+  bool _unreadable = false;
+
+  /// Whether the phone's secure storage didn't answer, so there may be words
+  /// that are not shown.
+  bool get unreadable => _unreadable;
+
   /// Reads the saved words (once).
   Future<void> ensureLoaded() => _loading ??= _load();
 
+  /// Reads them again after secure storage didn't answer.
+  Future<void> tryAgain() => _unreadable ? _loading = _load() : ensureLoaded();
+
   Future<void> _load() async {
-    final raw = await _storage.read();
+    final String? raw;
+    try {
+      raw = await _storage.read();
+    } on Object {
+      _unreadable = true;
+      _loaded = true;
+      notifyListeners();
+      return;
+    }
+    _unreadable = false;
     SarnegKeySet? keys;
     var options = const SarnegOptions();
     if (raw != null) {
@@ -162,12 +174,15 @@ class SarnegKeys extends ChangeNotifier {
     _keys = keys;
     if (keys == null) _options = const SarnegOptions();
     await _write();
+    _unreadable = false;
     _loaded = true;
     notifyListeners();
   }
 
   /// Saves [options] next to the words.
   Future<void> saveOptions(SarnegOptions options) async {
+    // It would write over words that can't be read now.
+    if (_unreadable) return;
     _options = options;
     await _write();
     notifyListeners();
@@ -352,7 +367,20 @@ class _Body extends StatelessWidget {
         _Warning(t.sarneg_notEncryption),
         const SizedBox(height: 16),
         if (k == null) ...[
-          Text(t.sarneg_noWord),
+          if (store.unreadable) ...[
+            _Warning(t.pdevWordsUnreadable),
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton(
+                key: const ValueKey('sarneg-try-again'),
+                onPressed: store.tryAgain,
+                child: Text(t.tryNow),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ] else
+            Text(t.sarneg_noWord),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,

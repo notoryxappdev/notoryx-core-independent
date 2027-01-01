@@ -16,7 +16,8 @@ import 'short_letters.dart';
 /// Sends what was [written] to [thread] (`c:slot` or `d:key`). A channel post uses your
 /// region setting, as a typed post does. With [waitIfGone] it waits in the
 /// chat if the radio disconnects first, instead of failing; either way this
-/// throws. [replyTo] is the message it answers, if one was picked.
+/// throws. [replyTo] is the message it answers, if one was picked. See
+/// [MeshSync.sendDirect] for [automatic] and [usefulFor].
 Future<void> sendToThread(
   Connected connection,
   MeshStore store,
@@ -24,6 +25,8 @@ Future<void> sendToThread(
   String written, {
   bool waitIfGone = false,
   int? replyTo,
+  bool automatic = false,
+  Duration? usefulFor,
 }) async {
   final text = await asSentIn(store, connection.radio.key, thread, written);
   final target = thread.substring(2);
@@ -46,6 +49,8 @@ Future<void> sendToThread(
       text,
       waitIfGone: waitIfGone,
       replyTo: replyTo,
+      automatic: automatic,
+      usefulFor: usefulFor,
     );
   }
 }

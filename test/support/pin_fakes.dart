@@ -25,9 +25,14 @@ class MemoryPinVault implements PinVault {
 class FlakyPinVault extends MemoryPinVault {
   bool broken = false;
 
+  /// What can't be read while the rest can.
+  Set<String> brokenNames = {};
+
   @override
   Future<String?> read(String name) async {
-    if (broken) throw StateError('secure storage is not answering');
+    if (broken || brokenNames.contains(name)) {
+      throw StateError('secure storage is not answering');
+    }
     return super.read(name);
   }
 }
@@ -40,11 +45,13 @@ class DeriveCount {
 /// PIN storage and hashing that run at once in a test: a memory vault, few
 /// rounds, no second isolate, and salts that repeat from run to run. The
 /// app's running time follows the test's clock, unless [uptime] is given to
-/// let the two drift apart.
+/// let the two drift apart. [working] holds each try up, as the many rounds
+/// do on a phone.
 List<Override> pinTestOverrides(
   PinVault vault, {
   DeriveCount? count,
   Duration Function()? uptime,
+  Future<void> Function()? working,
 }) => [
   pinUptimeProvider.overrideWith((ref) {
     if (uptime != null) return uptime;
@@ -61,6 +68,7 @@ List<Override> pinTestOverrides(
     int rounds,
   ) async {
     count?.calls++;
+    await working?.call();
     return derivePin(pin, salt, rounds);
   }),
 ];

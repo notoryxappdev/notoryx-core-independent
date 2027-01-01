@@ -212,6 +212,15 @@ void main() {
       );
     });
 
+    test('a silent repeater is asked for its status once', () async {
+      radio.servers.remove(3);
+      expect(await fleet.status(ridge), isNull);
+      expect(
+        link.sent.where((f) => f[0] == CommandCode.sendStatusRequest),
+        hasLength(1),
+      );
+    });
+
     test('a command is tagged and gets the console answer', () async {
       radio.consoleReply = 'v1.18.0 (Build: 1 Dec 2026)';
       expect(await fleet.command(ridge, 'ver'), 'v1.18.0 (Build: 1 Dec 2026)');

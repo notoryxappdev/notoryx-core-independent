@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'alert_choices.dart';
+import 'app_lock.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
 import 'language.dart';
@@ -28,11 +30,20 @@ abstract interface class BackgroundKeeper {
 
 /// Talks to `KeepAliveService` in the Android app.
 final class AndroidBackgroundKeeper implements BackgroundKeeper {
+  AndroidBackgroundKeeper(this._l10n);
+
+  /// The app's texts in its current language, for what Android's settings
+  /// call the notification.
+  final AppLocalizations Function() _l10n;
+
   static const _channel = MethodChannel('notoryx/keep_alive');
 
   @override
-  Future<void> start(String text) =>
-      _channel.invokeMethod<void>('start', {'text': text});
+  Future<void> start(String text) => _channel.invokeMethod<void>('start', {
+    'text': text,
+    'name': _l10n().pdevNoticeName,
+    'about': _l10n().pdevNoticeAbout,
+  });
 
   @override
   Future<void> stop() => _channel.invokeMethod<void>('stop');
@@ -44,6 +55,10 @@ final class AndroidBackgroundKeeper implements BackgroundKeeper {
   @override
   Future<void> requestBatteryUnrestricted() =>
       _channel.invokeMethod<void>('requestBatteryUnrestricted');
+
+  /// Puts the app behind the others, as the phone's Home button does.
+  static Future<void> toBackground() =>
+      _channel.invokeMethod<void>('toBackground');
 }
 
 /// Platforms that don't stop a connected app in the background.
@@ -65,9 +80,24 @@ final class NoBackgroundKeeper implements BackgroundKeeper {
 
 final keepAliveProvider = Provider<BackgroundKeeper>(
   (ref) => Platform.isAndroid
-      ? AndroidBackgroundKeeper()
+      ? AndroidBackgroundKeeper(() => ref.read(appL10nProvider))
       : const NoBackgroundKeeper(),
 );
+
+/// Puts the app in the background and leaves it running, or null where a
+/// Back button doesn't close apps.
+final toBackgroundProvider = Provider<Future<void> Function()?>(
+  (ref) => Platform.isAndroid ? AndroidBackgroundKeeper.toBackground : null,
+);
+
+/// Whether leaving the app would end the link to a radio: one is connected
+/// or being got back, in use or beside it.
+final holdsRadioProvider = Provider<bool>((ref) {
+  final state = ref.watch(connectionProvider);
+  return state is Connected ||
+      state is Reconnecting ||
+      ref.watch(otherRadiosProvider).any((r) => r.live);
+});
 
 /// The notification text for [state], or null when nothing needs keeping.
 String? keepAliveText(RadioConnectionState state, [AppLocalizations? l10n]) =>
@@ -114,6 +144,19 @@ String? keepAliveTextCovered(
     keepAliveText(state, l10n) ??
     (others.any((r) => r.live) ? l10n.mradioConnected : null);
 
+/// How many unread messages the notification may tell of. None under the
+/// cover or with the app lock on: it can be read on the lock screen. None
+/// either when alerts may not show everything there, or until that is known.
+final keepAliveUnreadProvider = Provider<int>(
+  (ref) =>
+      ref.watch(coverModeProvider) ||
+          ref.watch(appLockProvider.select((l) => !l.loaded || l.enabled)) ||
+          ref.watch(alertChoicesProvider.select((c) => c.value?.shows)) !=
+              AlertShows.everything
+      ? 0
+      : ref.watch(allUnreadProvider),
+);
+
 /// Holds the app in the background while a radio is connected or being
 /// got back, and lets it go once the person disconnects.
 final keepAliveWatcherProvider = Provider<void>((ref) {
@@ -124,16 +167,15 @@ final keepAliveWatcherProvider = Provider<void>((ref) {
     final say = ref.read(coverModeProvider)
         ? keepAliveTextCovered
         : keepAliveTextForAll;
-    final text = say(
-      state,
-      ref.read(otherRadiosProvider),
-      ref.read(appL10nProvider),
-    );
+    final l10n = ref.read(appL10nProvider);
+    var text = say(state, ref.read(otherRadiosProvider), l10n);
+    final unread = ref.read(keepAliveUnreadProvider);
+    if (text != null && unread > 0) text = '$text · ${l10n.widUnread(unread)}';
     if (text == shown) return;
+    if ((text == null) != (shown == null)) {
+      log.add('background service: ${text == null ? 'off' : 'on'}');
+    }
     shown = text;
-    log.add(
-      text == null ? 'background service: off' : 'background service: on',
-    );
     final call = text == null ? keepAlive.stop() : keepAlive.start(text);
     unawaited(call.catchError((Object e) => log.add('background service: $e')));
   }
@@ -143,7 +185,8 @@ final keepAliveWatcherProvider = Provider<void>((ref) {
   void again(Object? _, Object? _) => apply(ref.read(connectionProvider));
   ref
     ..listen(otherRadiosProvider, again)
-    ..listen(coverModeProvider, again);
+    ..listen(coverModeProvider, again)
+    ..listen(keepAliveUnreadProvider, again);
 });
 
 /// Whether the battery saver may stop the app in the background, checked

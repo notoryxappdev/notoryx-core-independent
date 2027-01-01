@@ -53,6 +53,28 @@ base class RadioDisconnected extends RadioRequestException {
   const RadioDisconnected();
 }
 
+/// The radio hasn't said which channel is in [slot], not now either, so
+/// nothing may be done with that slot.
+final class RadioSlotUnread extends RadioRequestException {
+  const RadioSlotUnread(this.slot);
+
+  final int slot;
+
+  @override
+  String toString() => 'RadioSlotUnread: $slot';
+}
+
+/// The radio turns out to have another channel in [slot] than the one this
+/// was meant for.
+final class RadioChannelMoved extends RadioRequestException {
+  const RadioChannelMoved(this.slot);
+
+  final int slot;
+
+  @override
+  String toString() => 'RadioChannelMoved: $slot';
+}
+
 /// Why the radio isn't on its own network.
 enum AwayReason {
   /// A network scan has it on other people's networks.
@@ -76,6 +98,15 @@ typedef SessionStart = ({SelfInfo self, DeviceInfo device});
 
 /// The contact list and the value to pass as `since` next time.
 typedef ContactSync = ({List<RadioContact> contacts, int newestModified});
+
+/// One answer to a question for the contacts. `total` is how many the radio
+/// has in all, and `cut` says that the newest one it sent didn't arrive.
+typedef ContactList = ({
+  List<RadioContact> contacts,
+  int newestModified,
+  int total,
+  bool cut,
+});
 
 /// Talks to one radio over a [RadioLink]. Commands go out one at a time, as
 /// the firmware expects, and each reply is matched to the command in flight.
@@ -118,6 +149,10 @@ class RadioSession {
   bool _regionStuck = false;
   bool _closed = false;
   bool _syncing = false;
+
+  /// Whether an answer was ever missed. It can still come, in the middle of
+  /// something else, so answers are looked at more closely from then on.
+  bool _lateAnswers = false;
   bool _syncAgain = false;
 
   final _pushes = StreamController<PushFrame>.broadcast();
@@ -191,6 +226,12 @@ class RadioSession {
   static T urgently<T>(T Function() body) =>
       runZoned(body, zoneValues: {_urgentPass: true});
 
+  /// Runs [body] as if it was started on its own, outside [whileAway] and
+  /// [urgently]. For work that a call for help sets off on its way, but that
+  /// isn't part of it.
+  static T plainly<T>(T Function() body) =>
+      runZoned(body, zoneValues: {_awayPass: false, _urgentPass: false});
+
   bool _held(RadioCommand command) =>
       _away != null &&
       !isPassed &&
@@ -257,41 +298,154 @@ class RadioSession {
     final self = await request<SelfInfo>(AppStart(appName: appName));
     final device = await request<DeviceInfo>(const DeviceQuery());
     final seconds = (now ?? DateTime.now()).millisecondsSinceEpoch ~/ 1000;
-    try {
-      await run(SetDeviceTime(seconds));
-    } on RadioRejected catch (e) {
-      // The radio refuses to move its clock backwards; an ahead clock is fine.
-      if (e.code != RadioErrorCode.illegalArgument) rethrow;
-    }
+    await orWithout(() async {
+      try {
+        await run(SetDeviceTime(seconds));
+      } on RadioRejected catch (e) {
+        // The radio refuses to move its clock backwards; an ahead clock is
+        // fine.
+        if (e.code != RadioErrorCode.illegalArgument) rethrow;
+      }
+    });
     return (self: self, device: device);
+  }
+
+  /// How often something is asked before the answer counts as missed.
+  static const _asks = 3;
+
+  /// Runs [step], a part of setting up that the connection can do without.
+  /// When the answer doesn't come it is asked for twice more, and then this
+  /// gives false, as it does when the radio is too busy for it. A radio that answers nothing else either isn't there any
+  /// more: then this throws [RadioTimeout] all the same.
+  Future<bool> orWithout(Future<void> Function() step) async {
+    for (var ask = 1; ; ask++) {
+      try {
+        await step();
+        return true;
+      } on RadioTimeout {
+        if (ask < _asks) continue;
+        await request<DeviceInfo>(const DeviceQuery());
+        return false;
+      } on RadioRejected catch (e) {
+        // Busy with an older contact list, however long that was waited for.
+        // It is there, so the rest goes on without this.
+        if (e.code == RadioErrorCode.badState) return false;
+        // It can be the answer to what was asked before.
+        if (!_lateAnswers || ask >= _asks) rethrow;
+      }
+    }
   }
 
   /// Downloads the contact table, or only entries changed after [since].
   /// The timeout applies to each frame, so large tables don't time out.
-  Future<ContactSync> fetchContacts({int? since}) async {
-    final contacts = <RadioContact>[];
-    final end = await _enqueue(GetContacts(since: since), null, (reply, _) {
-      if (reply is ContactEntry) contacts.add(reply.contact);
-      return reply is! ContactsStart && reply is! ContactEntry;
-    });
-    if (end is! ContactsEnd) throw RadioUnexpectedReply(end);
-    return (contacts: contacts, newestModified: end.newestModified);
+  ///
+  /// A radio that stalled can still be sending the list it was asked for
+  /// before. What comes ahead of a list's own start is the rest of an older
+  /// one and is left out, and while the radio says that it is still busy
+  /// with that, it is asked again once it is through.
+  Future<ContactList> fetchContacts({int? since}) async {
+    for (var ask = 1; ; ask++) {
+      int? total;
+      final got = <String, RadioContact>{};
+      try {
+        final end = await _enqueue(GetContacts(since: since), null, (reply, _) {
+          switch (reply) {
+            case ContactsStart():
+              total = reply.total;
+              got.clear();
+              return false;
+            case ContactEntry(:final contact):
+              if (total != null) got[contact.publicKey.hex] = contact;
+              return false;
+            case ContactsEnd():
+              return total != null;
+            default:
+              return true;
+          }
+        });
+        if (end is! ContactsEnd) throw RadioUnexpectedReply(end);
+        final newest = got.values.fold(
+          since ?? 0,
+          (most, c) => c.lastModified > most ? c.lastModified : most,
+        );
+        return (
+          contacts: got.values.toList(),
+          newestModified: end.newestModified,
+          total: total!,
+          cut: end.newestModified > newest,
+        );
+      } on RadioRejected catch (e) {
+        if (e.code != RadioErrorCode.badState || ask >= _asks) rethrow;
+        _lateAnswers = true;
+        await _oldListOver();
+      }
+    }
+  }
+
+  /// Waits until the radio has sent the rest of a contact list nobody waits
+  /// for any more, or has been silent about it for [timeout].
+  Future<void> _oldListOver() async {
+    final over = Completer<void>();
+    void done() {
+      if (!over.isCompleted) over.complete();
+    }
+
+    var silence = Timer(timeout, done);
+    final sub = _unhandled.stream.listen((frame) {
+      if (frame is ContactsEnd) done();
+      if (frame is ContactsStart || frame is ContactEntry) {
+        silence.cancel();
+        silence = Timer(timeout, done);
+      }
+    }, onDone: done);
+    await over.future;
+    silence.cancel();
+    unawaited(sub.cancel());
   }
 
   /// Reads channel slots 0 to [count] - 1. Empty slots are included so slot
   /// numbers line up with list positions.
-  Future<List<ChannelInfo>> fetchChannels(int count) async {
+  ///
+  /// A slot the radio doesn't answer about is asked for twice more. Is there
+  /// still no answer, [onMissed] hears of it, and the slot is left out of the
+  /// list: nobody knows what is in it. Without [onMissed], and when the radio
+  /// answers nothing at all any more, this throws [RadioTimeout].
+  Future<List<ChannelInfo>> fetchChannels(
+    int count, {
+    void Function(int slot)? onMissed,
+  }) async {
     final channels = <ChannelInfo>[];
+    var missed = 0;
     for (var i = 0; i < count; i++) {
-      try {
-        channels.add(await request<ChannelInfo>(GetChannel(i)));
-      } on RadioRejected catch (e) {
-        if (e.code == RadioErrorCode.notFound) break;
-        rethrow;
+      // With many missing, each costs no more than it has to.
+      final asks = missed < _asks ? _asks : 1;
+      var refusals = 0;
+      for (var ask = 1; ; ask++) {
+        try {
+          channels.add(await request<ChannelInfo>(GetChannel(i)));
+          break;
+        } on RadioTimeout {
+          if (ask < asks) continue;
+          if (onMissed == null) rethrow;
+          // Is it there at all?
+          await request<DeviceInfo>(const DeviceQuery());
+          missed++;
+          onMissed(i);
+          break;
+        } on RadioRejected catch (e) {
+          if (e.code != RadioErrorCode.notFound) rethrow;
+          // A late answer to something else must not cut the list short.
+          if (_lateAnswers && ++refusals < 2) continue;
+          return channels;
+        }
       }
     }
     return channels;
   }
+
+  /// Takes what waits on the radio off it in the background, as when the
+  /// radio says that something does.
+  void collectMessages() => unawaited(_autoSync());
 
   /// Takes every queued message off the radio and emits each on [messages].
   /// Returns how many there were.
@@ -423,8 +577,16 @@ class RadioSession {
         // Replies don't say what they answer, so a clock reading that comes
         // too late mustn't pass for the answer to the next command.
         final overdue =
-            frame is CurrentTime && request?.command is! GetDeviceTime;
-        if (request == null || overdue) {
+            frame is CurrentTime && request?.command is! GetDeviceTime ||
+            request != null && _lateAnswers && !_fits(frame, request.command);
+        final message =
+            frame is ContactMessage ||
+            frame is ChannelMessage ||
+            frame is ChannelData;
+        if (message && request?.command is! SyncNextMessage) {
+          // The radio has let go of it, so it is taken whenever it comes.
+          _messages.add(frame);
+        } else if (request == null || overdue) {
           _unhandled.add(frame);
         } else if (frame is ErrorReply) {
           _finish(error: RadioRejected(frame.code));
@@ -442,9 +604,36 @@ class RadioSession {
     }
   }
 
+  /// Whether [frame] can be the answer to [command], for the ones whose
+  /// answer is easily known.
+  static bool _fits(ReplyFrame frame, RadioCommand command) =>
+      frame is ErrorReply ||
+      frame is DisabledReply ||
+      switch (command) {
+        GetChannel(:final index) =>
+          frame is ChannelInfo && frame.index == index,
+        GetContacts() =>
+          frame is ContactsStart ||
+              frame is ContactEntry ||
+              frame is ContactsEnd,
+        SyncNextMessage() =>
+          frame is NoMoreMessages ||
+              frame is ContactMessage ||
+              frame is ChannelMessage ||
+              frame is ChannelData,
+        DeviceQuery() => frame is DeviceInfo,
+        _ =>
+          frame is! ChannelInfo &&
+              frame is! DeviceInfo &&
+              frame is! ContactsStart &&
+              frame is! ContactEntry &&
+              frame is! ContactsEnd,
+      };
+
   void _finish({ReplyFrame? reply, RadioRequestException? error}) {
     final request = _current;
     if (request == null) return;
+    if (error is RadioTimeout) _lateAnswers = true;
     _current = null;
     request.cancelTimer();
     if (request.onDone case final onDone?) {

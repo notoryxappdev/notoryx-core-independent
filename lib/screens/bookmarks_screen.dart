@@ -16,6 +16,8 @@ import '../widgets/core_nav_bar.dart';
 import '../widgets/notice.dart';
 import 'background_layer.dart';
 import 'chats_tab.dart';
+import '../widgets/light_tap.dart';
+import '../widgets/empty_note.dart';
 
 /// The messages saved with one radio, the newest first, to read again, copy
 /// or open in their chat.
@@ -109,7 +111,10 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
         ),
         body: switch (all) {
           null => null,
-          [] when query.isEmpty => CentredNote(l10n.bookmarksEmpty),
+          [] when query.isEmpty => EmptyNote(
+            icon: Icons.bookmark_border_rounded,
+            title: l10n.bookmarksEmpty,
+          ),
           _ => ListView(
             padding: EdgeInsets.only(bottom: roomUnderList(context)),
             children: [
@@ -142,7 +147,7 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
                             BookmarkKind.channel => l10n.filterChannels,
                           }),
                           selected: kind == k,
-                          onSelected: (_) => setState(() => _kind = k),
+                          onSelected: ticked((_) => setState(() => _kind = k)),
                         ),
                     ],
                   ),

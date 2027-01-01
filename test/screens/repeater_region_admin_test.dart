@@ -423,6 +423,7 @@ void main() {
             .set(ridge.hex, ServerRole.admin);
         await app.settle(2);
       }
+      await app.tap(find.byKey(const ValueKey('uipg-settings')));
       return app;
     }
 

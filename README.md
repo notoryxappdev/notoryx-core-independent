@@ -33,8 +33,10 @@ from scratch for this repository, part of the NOTORYX family. MIT licensed.
 
 ## Status
 
-Test builds are out on the releases page. **Test 60** adds map filters, sharing to other
-apps, miles and °F, messages in the car, kept routes and US weather warnings. Test 59 is
+Test builds are out on the releases page. **Test 61** makes chats,
+contacts, repeaters and the map easier to use, sends messages in order, and can call for
+help from a second PIN. It also adds map filters, sharing to other apps, miles and °F,
+messages in the car, kept routes and US weather warnings. Test 59 is
 the biggest one so far: a new
 look with five tabs, safety tools, trips and teams, repeater care, coverage and route
 tools, automation, several radios at once, and many chat extras. Its features are listed in
@@ -69,8 +71,9 @@ and stays the one to use every day. The two install side by side:
 ## What it does
 
 **Connecting**
-- Bluetooth, USB (Android and Mac) or Wi-Fi to a MeshCore companion radio;
-  firmware v1.18 is the main target.
+- Bluetooth, USB (Android, Mac and Windows) or Wi-Fi to a MeshCore companion
+  radio; firmware v1.18 is the main target. USB on Windows is new and has not
+  been tried with a radio yet.
 - Reconnects by itself, and stays connected in the background on Android.
 - Change the radio's name, position, power and LoRa settings, or pick your
   area's usual settings from local and community presets.

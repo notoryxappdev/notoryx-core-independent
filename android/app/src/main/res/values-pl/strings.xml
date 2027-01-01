@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_about">Połączenie z radiem, bateria i nieprzeczytane wiadomości, z przyciskami meldunku i SOS</string>
+    <string name="widget_sample_status">Połączono</string>
+    <string name="widget_sample_counts">Bateria 80% · Nieprzeczytane: 2</string>
+    <string name="widget_check_in">Melduj się</string>
+</resources>

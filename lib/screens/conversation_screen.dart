@@ -5,6 +5,7 @@ import '../widgets/backdrop.dart';
 import 'background_layer.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
@@ -24,7 +25,13 @@ import '../app/post_signing.dart';
 import '../app/safety.dart';
 import '../app/scheduled_messages.dart';
 import '../app/channel_regions.dart';
+import '../app/message_runs.dart';
+import '../app/side_chat.dart';
+import 'add_each_other_note.dart';
 import 'channel_region_picker.dart';
+import 'chat_menu.dart';
+import 'chat_plus_menu.dart';
+import 'clear_chat.dart';
 import '../app/spam_filter.dart';
 import '../app/appearance.dart';
 import '../app/connection.dart';
@@ -50,6 +57,7 @@ import '../app/chat_translation.dart';
 import '../app/translate.dart';
 import '../app/who_heard.dart' show whoHeardId;
 import '../app/shared_items.dart';
+import '../app/team_bundle.dart' show isOpenChannel;
 import '../app/team_tracking.dart' show parseTeamPost;
 import '../data/data.dart';
 import '../radio/protocol/colour_photo.dart' show anyPhotoIdIn;
@@ -82,13 +90,16 @@ import 'places_screen.dart' show saveSharedPlace;
 import 'place_line.dart';
 import 'position_map_screen.dart';
 import 'quick_messages_screen.dart';
-import 'radios_screen.dart' show ContinueElsewhereButton;
+import 'radios_screen.dart' show chatElsewhereProvider, continueElsewhere;
+import 'route_screen.dart';
 import 'scheduled_screen.dart';
 import '../l10n/l10n.dart';
 import '../widgets/chat_scroll.dart';
 import '../widgets/chat_zoom.dart';
+import '../widgets/fade_in.dart';
 import '../widgets/linked_text.dart';
 import '../widgets/notice.dart';
+import '../widgets/swipe_to_reply.dart';
 import 'chat_text_sheet.dart';
 import 'link_preview_card.dart';
 import 'who_heard_sheet.dart';
@@ -106,12 +117,20 @@ class ConversationScreen extends ConsumerStatefulWidget {
     required this.thread,
     required this.title,
     this.isChannel = false,
+    this.onClose,
     super.key,
   });
 
   final String thread;
   final String title;
   final bool isChannel;
+
+  /// Closes the chat when it sits beside the list. Null when it is a page of
+  /// its own.
+  final VoidCallback? onClose;
+
+  /// How wide a chat gets at most.
+  static const maxWidth = 920.0;
 
   /// Lets the next photo go without the wait after the last one.
   @visibleForTesting
@@ -124,17 +143,27 @@ class ConversationScreen extends ConsumerStatefulWidget {
 class _ConversationScreenState extends ConsumerState<ConversationScreen>
     with WidgetsBindingObserver {
   final _text = TextEditingController();
+  final _box = FocusNode();
   bool _sending = false;
+
+  /// Whether the chat can be seen. Beside the list it stays open under a
+  /// page that covers it.
+  bool _inSight = true;
 
   /// Whether the next channel posts are limited to the area around the
   /// radio (experimental; only when the option is on).
   bool _inArea = false;
   late final LimitedChats _limitedChats;
   late final OpenThread _openThread;
+  late final SideChats _sideChats;
   late final MeshStore _store;
 
   /// The radio the draft in the box belongs to, once it has been loaded.
   String? _draftRadio;
+
+  /// Which chat this is, as a slot can hold another channel later. Null for
+  /// a channel that isn't on the radio.
+  String? _chatId;
 
   /// Tells whether another radio was put in use since this chat opened.
   late final int _radioSwitches;
@@ -159,6 +188,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
 
   /// The message being replied to, and who sent it.
   ({Message message, String name})? _replyTo;
+
+  /// The newest message that was there already. What comes after it fades in.
+  int? _oldNews;
 
   /// How many of the latest messages this chat loads. Grows by
   /// [threadPage] each time you scroll up to the oldest one loaded.
@@ -189,6 +221,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _openThread = ref.read(openThreadProvider.notifier);
+    _sideChats = ref.read(sideChatProvider.notifier);
     _radioSwitches = ref.read(radioSwitchesProvider);
     _limitedChats = ref.read(limitedChatsProvider.notifier);
     _store = ref.read(storeProvider);
@@ -207,8 +240,41 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     });
     // After this frame: providers can't change while the tree builds.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _openThread.open(widget.thread);
+      if (!mounted) return;
+      // There is only one chat open at a time.
+      if (widget.onClose == null) _sideChats.close();
+      if (_inSight) _openThread.open(widget.thread);
+      _opened = _inSight;
     });
+  }
+
+  /// Whether [_openThread] has this chat.
+  bool _opened = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (widget.onClose == null) return;
+    final inSight = TickerMode.valuesOf(context).enabled;
+    if (inSight == _inSight) return;
+    _inSight = inSight;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _opened == _inSight) return;
+      _opened = _inSight;
+      if (_opened) {
+        _openThread.open(widget.thread);
+        _findNew = true;
+        unawaited(_markRead());
+      } else {
+        _openThread.close(widget.thread);
+      }
+    });
+  }
+
+  /// Leaves the chat: the page, or the place beside the list.
+  void _leave() {
+    if (widget.onClose case final close?) return close();
+    Navigator.of(context).pop();
   }
 
   @override
@@ -217,14 +283,17 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     // Providers can't change while the tree is being torn down.
     final openThread = _openThread, thread = widget.thread;
     final limitedChats = _limitedChats, wasLimited = _inArea;
+    final opened = _opened;
     Future(() {
-      openThread.close(thread);
+      if (opened) openThread.close(thread);
       if (wasLimited) limitedChats.setLimited(this, null);
     });
     unawaited(_draftAdded.cancel());
-    _flushDraft();
+    // Only what isn't stored yet: the chat can be open elsewhere by now.
+    if (_draftSave != null) _flushDraft();
     _unmark?.cancel();
     _text.dispose();
+    _box.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -247,8 +316,19 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     // Under the cover no stored draft is shown, and none is written.
     if (radioKey == null || ref.read(coverModeProvider)) return;
     final draft = await _store.draft(radioKey, widget.thread);
+    final id = await chatIdNow(_store, radioKey, widget.thread);
+    final kept = await _keptChoices(radioKey, id);
     if (!mounted) return;
+    _chatId = id;
     _draftRadio = radioKey;
+    // Before the text shows, so it can't be sent without them.
+    if (kept != null) {
+      if (kept.inArea) _setInArea(true);
+      if (kept.replyTo case final reply? when _replyTo == null) {
+        setState(() => _replyTo = reply);
+      }
+    }
+    _keepChoices();
     if (draft != null && _text.text.isEmpty) {
       _text.value = TextEditingValue(
         text: draft,
@@ -256,6 +336,64 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       );
     }
   }
+
+  /// What was chosen here when the chat was last open, as far as it still
+  /// holds: the slot can have another channel by now, and the message
+  /// can be gone.
+  Future<ChatChoices?> _keptChoices(String radioKey, String? id) async {
+    final thread = widget.thread;
+    final kept = _sideChats.choicesIn(radioKey, thread);
+    if (kept == null) return null;
+    if (kept.id != id) {
+      _sideChats.forgetChoices(radioKey, thread);
+      return null;
+    }
+    final reply = kept.replyTo;
+    final there =
+        reply != null && await _store.message(reply.message.id) != null;
+    return (inArea: kept.inArea, replyTo: there ? reply : null, id: id);
+  }
+
+  /// The draft stays when the chat goes, so these have to as well.
+  void _keepChoices() {
+    final radioKey = _draftRadio;
+    if (radioKey == null) return;
+    _sideChats.keep(
+      radioKey,
+      widget.thread,
+      inArea: _inArea,
+      replyTo: _replyTo,
+      id: _chatId,
+    );
+  }
+
+  void _setReply(({Message message, String name})? reply) {
+    if (!mounted) return;
+    setState(() => _replyTo = reply);
+    _keepChoices();
+  }
+
+  /// The reply to [answered] went out, or is set to. The chat can be gone by
+  /// now, or be open anew.
+  void _replied(int? answered) {
+    if (mounted) return _setReply(null);
+    final radioKey = _draftRadio, thread = widget.thread;
+    if (radioKey == null || answered == null) return;
+    final kept = _sideChats.choicesIn(radioKey, thread);
+    if (kept?.replyTo?.message.id != answered) return;
+    _sideChats.keep(
+      radioKey,
+      thread,
+      inArea: kept!.inArea,
+      replyTo: null,
+      id: kept.id,
+    );
+  }
+
+  /// Runs [work], which ends in something this chat does. Beside the list
+  /// the chat stays until then.
+  Future<void> _hold(Future<void> work) =>
+      widget.onClose == null ? work : _sideChats.hold(work);
 
   /// Saves what's in the box shortly after typing stops.
   void _draftChanged() {
@@ -283,55 +421,36 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     );
   }
 
-  Future<void> _share(List<Contact> contacts) async {
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.my_location),
-              title: Text(context.l10n.myPosition),
-              subtitle: Text(context.l10n.fromThePhoneOrElseThe),
-              onTap: () => Navigator.pop(context, 'position'),
-            ),
-            if (widget.isChannel && ref.read(connectionProvider) is Connected)
-              ListTile(
-                leading: const Icon(Icons.photo_outlined),
-                title: Text(context.l10n.photo),
-                subtitle: Text(context.l10n.cphotoSubtitle),
-                onTap: () => Navigator.pop(context, 'photo'),
-              ),
-            ListTile(
-              leading: const Icon(Icons.gif_box_outlined),
-              title: Text(context.l10n.gifShare),
-              onTap: () => Navigator.pop(context, 'gif'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.contact_page_outlined),
-              title: Text(context.l10n.aContact),
-              subtitle: Text(context.l10n.theyCanAddItInOne),
-              onTap: () => Navigator.pop(context, 'contact'),
-            ),
-          ],
-        ),
-      ),
+  /// Opens the menu of the plus button and does what was picked.
+  Future<void> _plus(List<Contact> contacts, AreaChoice? area) async {
+    final choice = await showPlusMenu(
+      context,
+      offered: {
+        PlusChoice.quick,
+        PlusChoice.position,
+        PlusChoice.contact,
+        if (widget.isChannel && ref.read(connectionProvider) is Connected)
+          PlusChoice.photo,
+        PlusChoice.gif,
+      },
+      area: area,
     );
     if (!mounted || choice == null) return;
     final messenger = ScaffoldMessenger.of(context);
-    if (choice == 'photo') {
+    if (choice == PlusChoice.quick) return _pickQuick();
+    if (choice == PlusChoice.area) {
+      return _inArea ? _setInArea(false) : _limitArea();
+    }
+    if (choice == PlusChoice.photo) {
       await _sendPhoto();
       return;
     }
-    if (choice == 'gif') {
+    if (choice == PlusChoice.gif) {
       final gif = await pickGif(context, ref);
       if (gif != null && mounted) await _send(gif);
       return;
     }
-    if (choice == 'position') {
+    if (choice == PlusChoice.position) {
       LatLng? here;
       try {
         here = await ref
@@ -413,6 +532,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   void _setInArea(bool on) {
     setState(() => _inArea = on);
     _limitedChats.setLimited(this, on ? widget.thread : null);
+    _keepChoices();
   }
 
   /// Whether the next messages here are meant to be limited to an area.
@@ -446,7 +566,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
 
   Future<void> _markRead() async {
     final radioKey = ref.read(radioKeyProvider);
-    if (radioKey == null || _keepUnread) return;
+    if (radioKey == null || _keepUnread || !_inSight) return;
     // On its way out: the same place is another chat on that radio.
     if (_radioSwitches != ref.read(radioSwitchesProvider)) return;
     if (!ref.read(foregroundCheckProvider)()) return;
@@ -527,7 +647,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   /// Sends what's in the box (as a reply, when one is chosen), or [quick]
   /// as it is, leaving the box alone. With no radio connected it's kept, to
   /// go out when that radio is back.
-  Future<void> _send([String? quick]) async {
+  Future<void> _send([String? quick]) => _hold(_sendNow(quick));
+
+  Future<void> _sendNow(String? quick) async {
     final written = quick?.trim() ?? _outgoing(_text.text.trim());
     final radioKey = ref.read(radioKeyProvider);
     if (written.isEmpty || radioKey == null || _sending) return;
@@ -539,16 +661,17 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       SnackBar(content: Text(l10n.thatMessageIsTooLongTo)),
     );
     void done() {
-      if (quick == null) _clearBox();
-      if (!mounted) return;
       if (quick == null) {
-        setState(() => _replyTo = null);
-      } else if (parseReaction(quick) != null) {
+        _clearBox();
+        _replied(replyTo);
+      }
+      if (!mounted) return;
+      if (quick != null && parseReaction(quick) != null) {
         return; // it shows on the message, which is in view
       }
       // Someone who sends wants to see it in the chat. What others write
       // never moves the view.
-      if (_scroll.hasClients) _scroll.jumpTo(0);
+      unawaited(_scroll.goDown());
     }
 
     if (_limitUnusable()) return;
@@ -705,7 +828,17 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     if (_refusedByLimit()) return;
     final hold = _photoHold(widget.thread);
     if (hold() == PhotoStop.calling) {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.cphotoCalling)));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            _stopText(
+              l10n,
+              PhotoStop.calling,
+              covered: ref.read(coverModeProvider),
+            ),
+          ),
+        ),
+      );
       return;
     }
     final last = _lastPhoto;
@@ -736,10 +869,17 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     if (ok != true || !mounted || state is! Connected) return;
     if (_refusedByLimit()) return;
     if (hold() case final why?) {
-      messenger.showSnackBar(SnackBar(content: Text(_stopText(l10n, why))));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            _stopText(l10n, why, covered: ref.read(coverModeProvider)),
+          ),
+        ),
+      );
       return;
     }
     _lastPhoto = DateTime.now();
+    final app = ProviderScope.containerOf(context, listen: false);
     messenger.showSnackBar(SnackBar(content: Text(l10n.sendingPhoto)));
     try {
       final slot = int.parse(widget.thread.substring(2));
@@ -759,6 +899,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         SnackBar(content: Text(l10n.theRadioCouldNotSendIt)),
       );
     } on Object catch (e) {
+      // Over the covered app it would tell of the photo, or of a call for
+      // help.
+      if (app.read(coverModeProvider)) return;
       final why = e is PhotoStopped && e.why == PhotoStop.calling
           ? '${l10n.cphotoCalling} '
           : '';
@@ -768,16 +911,22 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     }
   }
 
-  static String _stopText(AppLocalizations l10n, PhotoStop why) =>
-      switch (why) {
-        PhotoStop.calling => l10n.cphotoCalling,
-        PhotoStop.limited => l10n.areaCantLimit,
-      };
+  /// Under the cover it doesn't say that a call for help is going out.
+  static String _stopText(
+    AppLocalizations l10n,
+    PhotoStop why, {
+    required bool covered,
+  }) => switch (why) {
+    PhotoStop.calling when covered => l10n.theRadioCouldNotSendIt,
+    PhotoStop.calling => l10n.cphotoCalling,
+    PhotoStop.limited => l10n.areaCantLimit,
+  };
 
   /// What stops a photo to [thread]. It can still be going out after this
   /// page is closed, so it doesn't lean on the page.
   PhotoHold _photoHold(String thread) {
     final app = ProviderScope.containerOf(context, listen: false);
+    final chat = (radioKey: ref.read(radioKeyProvider) ?? '', thread: thread);
     return () {
       if ((app.read(safetyProvider).value?.sosActive ?? false) ||
           app
@@ -785,7 +934,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
               .isOn(app.read(safetyClockProvider)())) {
         return PhotoStop.calling;
       }
-      return app.read(chatLimitedProvider(thread)) ? PhotoStop.limited : null;
+      return app.read(chatLimitedProvider(chat)) ? PhotoStop.limited : null;
     };
   }
 
@@ -845,6 +994,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     if (picked == null || !mounted) return;
     final (thread, title) = picked;
     if (thread == widget.thread && _refusedByLimit()) return;
+    if (thread != widget.thread &&
+        ref.read(chatLimitedProvider((radioKey: key, thread: thread)))) {
+      // The limit chosen in that chat is still on, and can't be kept here.
+      showNotice(context, l10n.areaCantLimit);
+      return;
+    }
     // A GIF is only one when nothing else is in the message.
     final text = gifIdIn(message.body) != null
         ? message.body
@@ -880,7 +1035,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   }
 
   /// Takes what's in the box and sets it to go out later.
-  Future<void> _schedule() async {
+  Future<void> _schedule() => _hold(_pickTime());
+
+  Future<void> _pickTime() async {
     final text = _outgoing(_text.text.trim());
     final replyTo = _replyTo?.message.id;
     final radioKey = ref.read(radioKeyProvider);
@@ -920,7 +1077,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
           replyTo: replyTo,
         );
     _clearBox();
-    if (mounted) setState(() => _replyTo = null);
+    _replied(replyTo);
     messenger.showSnackBar(SnackBar(content: Text(l10n.scheduled)));
   }
 
@@ -980,10 +1137,24 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     await _react(emoji, message);
   }
 
+  /// Starts a reply to [message], which [sender] wrote.
+  void _startReply(Message message, String sender) {
+    _setReply((message: message, name: sender));
+    _box.requestFocus();
+  }
+
+  /// Sends what is in the box, with a small buzz.
+  Future<void> _sendBox() async {
+    if (_text.text.trim().isEmpty || _sending) return;
+    unawaited(HapticFeedback.lightImpact());
+    await _send();
+  }
+
   Future<void> _showActions(
     ChatItem item,
     String sender, {
     required bool retrying,
+    required bool queued,
     required bool canWrite,
     Bookmark? bookmark,
     Contact? contact,
@@ -1012,7 +1183,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         if (message.status == MessageStatus.held) MessageAction.sendNow,
         if (message.status == MessageStatus.failed && connected)
           MessageAction.sendAgain,
-        if (retrying && connected) MessageAction.stopTrying,
+        if ((retrying || queued) && connected) MessageAction.stopTrying,
         if (!isPhoto) MessageAction.forward,
         if (!isPicture) ...[
           MessageAction.copy,
@@ -1034,7 +1205,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     if (action == null || !mounted) return;
     switch (action) {
       case MessageAction.reply:
-        setState(() => _replyTo = (message: message, name: sender));
+        _startReply(message, sender);
       case MessageAction.sendNow || MessageAction.sendAgain:
         await _sendAgain(message);
       case MessageAction.stopTrying:
@@ -1064,9 +1235,14 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
           widget.thread,
           from: message.id,
         );
-        if (mounted) Navigator.of(context).pop();
+        if (mounted) _leave();
       case MessageAction.details:
-        await _showDetails(message, retrying: retrying, contact: contact);
+        await _showDetails(
+          message,
+          retrying: retrying,
+          queued: queued,
+          contact: contact,
+        );
       case MessageAction.whoHeard:
         await showWhoHeard(context, packetId!);
       case MessageAction.path:
@@ -1098,12 +1274,14 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   Future<void> _showDetails(
     Message message, {
     required bool retrying,
+    required bool queued,
     Contact? contact,
   }) => showDeliveryHelp(
     context,
     ref,
     message,
     retrying: retrying,
+    queued: queued,
     contact: contact,
     onSend: () => _sendAgain(message),
   );
@@ -1118,6 +1296,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     final hold = _photoHold(message.thread);
+    final app = ProviderScope.containerOf(context, listen: false);
     try {
       if (message.status != MessageStatus.held) {
         if (state is Connected) {
@@ -1141,7 +1320,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         SnackBar(content: Text(l10n.thatMessageIsTooLongTo)),
       );
     } on PhotoStopped catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(_stopText(l10n, e.why))));
+      if (app.read(coverModeProvider)) return;
+      messenger.showSnackBar(
+        SnackBar(content: Text(_stopText(l10n, e.why, covered: false))),
+      );
     } on StateError {
       // The photo or its channel is gone from here.
       messenger.showSnackBar(
@@ -1272,7 +1454,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       ),
     );
     if (sure != true || !mounted) return;
-    if (_replyTo?.message.id == message.id) setState(() => _replyTo = null);
+    if (_replyTo?.message.id == message.id) _setReply(null);
     // It may have started to go out while the question was open.
     await _stopTrying(message);
     final now = await _store.message(message.id);
@@ -1331,7 +1513,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   }
 
   /// Picks how far the next messages go, then turns the limit on.
-  Future<void> _limitArea() async {
+  Future<void> _limitArea() => _hold(_pickArea());
+
+  Future<void> _pickArea() async {
     final notifier = ref.read(areaMessagesProvider.notifier);
     final code = await pickCorridorSize(
       context,
@@ -1343,43 +1527,96 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     if (mounted) _setInArea(true);
   }
 
-  /// The "limit to area" button beside the box, when the experimental option
-  /// is on and the radio's firmware can do it. Disabled, with the reason as
-  /// its tooltip, when the radio has no position.
-  Widget? _areaToggle(bool canWrite, RadioConnectionState connection) {
+  /// The limit to an area in the plus menu, when the experimental option is
+  /// on and the radio's firmware can do it. It can't be changed, and says
+  /// why, when the radio has no position.
+  AreaChoice? _areaChoice(RadioConnectionState connection) {
     final settings = ref.watch(areaMessagesProvider);
-    if (!settings.on) return null;
+    if (!widget.isChannel || !settings.on) return null;
     final l = context.l10n;
     final support = ref.watch(areaSupportProvider).value;
     final circle = connection is Connected
         ? areaAround(connection.radio.self, settings.radiusCode)
         : null;
-    final radius = areaRadiusLabel(ref);
-    final usable = support == AreaSupport.supported && circle != null;
     final on = _areaShownOn(connection);
     if (connection is Connected ? support != AreaSupport.supported : !on) {
       return null;
     }
-    final tooltip = switch (circle) {
-      _ when on => l.areaLimitOn(radius),
-      null => l.areaNeedsPosition,
-      _ => l.corridorOff,
-    };
-    // isSelected tells screen readers whether the limit is on.
-    return IconButton(
-      key: const ValueKey('area-toggle'),
-      tooltip: tooltip,
-      isSelected: on,
+    return (
+      on: on,
       // With the radio away it can only be turned off, so the post can wait.
-      onPressed:
-          canWrite && !_sending && (connection is Connected ? usable || on : on)
-          ? on
-                ? () => _setInArea(false)
-                : _limitArea
-          : null,
-      icon: const Icon(Icons.public),
-      selectedIcon: const Icon(Icons.radar),
+      canChange: on || circle != null,
+      note: switch (circle) {
+        _ when on => l.areaLimitOn(areaRadiusLabel(ref)),
+        null => l.areaNeedsPosition,
+        _ => l.corridorOff,
+      },
     );
+  }
+
+  Future<void> _openDetails(Contact person) async {
+    FocusScope.of(context).unfocus();
+    await openChatPerson(context, ref, person.radioKey, person.publicKey);
+  }
+
+  /// Does what was picked in the title bar's menu.
+  Future<void> _menu(
+    ChatMenuChoice choice, {
+    required String radioKey,
+    required Contact? person,
+    required Channel? channel,
+    required String? mark,
+    required bool compressed,
+  }) async {
+    switch (choice) {
+      case ChatMenuChoice.details:
+        if (person != null) await _openDetails(person);
+      case ChatMenuChoice.route:
+        if (person == null) return;
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => RouteScreen(contact: person)),
+        );
+      case ChatMenuChoice.region:
+        await showChannelRegionPicker(
+          context,
+          radioKey: radioKey,
+          slot: int.parse(widget.thread.substring(2)),
+        );
+      case ChatMenuChoice.elsewhere:
+        await continueElsewhere(
+          context,
+          ref,
+          thread: widget.thread,
+          takeText: () {
+            final text = _text.text;
+            _clearBox();
+            return text;
+          },
+          putBack: _insert,
+        );
+      case ChatMenuChoice.schedule:
+        await _schedule();
+      case ChatMenuChoice.text:
+        if (!hasTextChoices(ref, mark, _text.text)) {
+          return _toggleCompression(!compressed);
+        }
+        await showChatTextSheet(
+          context,
+          ref,
+          chat: (radioKey: radioKey, thread: widget.thread),
+          mark: mark!,
+          typed: _text.text,
+        );
+      case ChatMenuChoice.clear:
+        final cleared = await clearChat(
+          context,
+          ref,
+          radioKey: radioKey,
+          thread: widget.thread,
+          channel: channel,
+        );
+        if (cleared) _setReply(null);
+    }
   }
 
   /// The row above the oldest message loaded. Being shown means you
@@ -1460,6 +1697,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     // A full page means there may be older messages still to load.
     final hasOlder = messages.length >= _shown;
     final retrying = ref.watch(retryingProvider).value ?? const <int>{};
+    final queued = ref.watch(queuedProvider).value ?? const <int>{};
+    final unreadSlots = ref.watch(unreadSlotsProvider).value ?? const <int>{};
     final allContacts = radioKey == null
         ? null
         : ref.watch(contactsProvider(radioKey)).value;
@@ -1572,14 +1811,14 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
 
     // Posts that came over the internet go between the messages by the time
     // they came. They are only shown: nothing else here knows of them.
-    final secret = channelSlot == null || radioKey == null
+    final channel = channelSlot == null || radioKey == null
         ? null
         : ref
               .watch(channelsProvider(radioKey))
               .value
               ?.where((c) => c.slot == channelSlot)
-              .firstOrNull
-              ?.secret;
+              .firstOrNull;
+    final secret = channel?.secret;
     final rows = withInternetPosts(
       items,
       secret == null
@@ -1594,6 +1833,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       hasOlder: hasOlder,
     );
     _scroll.showRows([for (final row in rows) _rowId(row)]);
+    final oldNews = loaded == null ? null : _oldNews ??= newest ?? 0;
+    if (newest != null && oldNews != null && newest > oldNews) {
+      _afterFrame(() => _oldNews = newest);
+    }
     if (loaded != null) {
       if (_toNewLine && _new != null) {
         if (hasOlder &&
@@ -1614,59 +1857,38 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       }
     }
 
+    final area = _areaChoice(connection);
+
     return BackgroundLayer(
       scene: BackdropScene.chats,
       themeOnly: true,
       child: Scaffold(
         appBar: AppBar(
+          centerTitle: false,
+          leading: widget.onClose == null
+              ? null
+              : IconButton(
+                  key: const ValueKey('chat-close'),
+                  tooltip: context.l10n.uichCloseChat,
+                  icon: const Icon(Icons.close),
+                  onPressed: widget.onClose,
+                ),
           title: widget.isChannel && radioKey != null && channelSlot != null
               ? ChannelRegionTitle(
                   title: widget.title,
                   radioKey: radioKey,
                   slot: channelSlot,
+                  open: channel == null
+                      ? null
+                      : isOpenChannel(channel.name, channel.secret),
                 )
               : ChatPersonTitle(
                   title: widget.title,
-                  radioKey: radioKey ?? '',
-                  publicKey: person?.publicKey,
+                  person: person,
+                  onOpen: _openDetails,
                 ),
           actions: [
-            if (widget.isChannel && radioKey != null && channelSlot != null)
-              ChannelRegionButton(radioKey: radioKey, slot: channelSlot),
-            ContinueElsewhereButton(
-              thread: widget.thread,
-              title: widget.title,
-              takeText: () {
-                final text = _text.text;
-                _clearBox();
-                return text;
-              },
-              putBack: _insert,
-            ),
-            IconButton(
-              tooltip: context.l10n.scheduleMessage,
-              icon: const Icon(Icons.schedule_send),
-              onPressed: _schedule,
-            ),
-            IconButton(
-              tooltip: hasTextChoices(ref, mark, '')
-                  ? context.l10n.clangChatText
-                  : compressed
-                  ? context.l10n.compressionOn
-                  : context.l10n.compressionOff,
-              isSelected: compressed || short,
-              icon: const Icon(Icons.compress),
-              onPressed: () => hasTextChoices(ref, mark, _text.text)
-                  ? showChatTextSheet(
-                      context,
-                      ref,
-                      chat: (radioKey: radioKey!, thread: widget.thread),
-                      mark: mark!,
-                      typed: _text.text,
-                    )
-                  : _toggleCompression(!compressed),
-            ),
-            if (radioKey != null)
+            if (radioKey != null) ...[
               IconButton(
                 key: const ValueKey('chat-alerts'),
                 tooltip:
@@ -1680,291 +1902,414 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                   thread: widget.thread,
                 ),
               ),
+              ChatMenuButton(
+                labels: {
+                  if (person != null) ...{
+                    ChatMenuChoice.details: context.l10n.uichDetails,
+                    ChatMenuChoice.route: context.l10n.routeButton,
+                  },
+                  if (channelSlot != null)
+                    ChatMenuChoice.region: context.l10n.rgnPickerTitle,
+                  if (ref
+                      .watch(chatElsewhereProvider(widget.thread))
+                      .isNotEmpty)
+                    ChatMenuChoice.elsewhere: context.l10n.mradioContinue,
+                  ChatMenuChoice.schedule: context.l10n.scheduleMessage,
+                  ChatMenuChoice.text: hasTextChoices(ref, mark, '')
+                      ? context.l10n.clangChatText
+                      : compressed
+                      ? context.l10n.compressionOn
+                      : context.l10n.compressionOff,
+                  ChatMenuChoice.clear: context.l10n.clearChat,
+                },
+                on: {if (compressed || short) ChatMenuChoice.text},
+                onSelected: (choice) => _menu(
+                  choice,
+                  radioKey: radioKey,
+                  person: person,
+                  channel: channel,
+                  mark: mark,
+                  compressed: compressed,
+                ),
+              ),
+            ],
           ],
         ),
-        body: Column(
-          children: [
-            if (threadBlocked)
-              MaterialBanner(
-                content: Text(
-                  context.l10n.youBlockedTheirMessagesAreHidden(widget.title),
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () =>
-                        ref.read(blockingProvider).unblockKey(directKey),
-                    child: Text(context.l10n.unblock),
+        body: _Capped(
+          child: Column(
+            children: [
+              if (threadBlocked)
+                MaterialBanner(
+                  content: Text(
+                    context.l10n.youBlockedTheirMessagesAreHidden(widget.title),
                   ),
-                ],
-              ),
-            if (radioKey != null && directKey != null)
-              LookalikeNote(radioKey: radioKey, publicKey: directKey),
-            if (radioKey != null && shown.length < allowed.length)
-              TextButton.icon(
-                key: const ValueKey('hidden-here'),
-                icon: const Icon(Icons.visibility_off_outlined, size: 18),
-                label: Text(
-                  context.l10n.hiddenHere(allowed.length - shown.length),
-                ),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => HiddenPostsScreen(
-                      radioKey: radioKey,
-                      thread: widget.thread,
-                    ),
-                  ),
-                ),
-              ),
-            if (!widget.isChannel)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: Text(
-                  context.l10n.directMessagesOnlyArriveIfHas(widget.title),
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ),
-            Expanded(
-              child: rows.isEmpty && !hasOlder
-                  ? Center(child: Text(context.l10n.noMessagesYet))
-                  : _WithWayDown(
-                      show: _farUp,
-                      onDown: () => _scroll.jumpTo(0),
-                      child: ChatZoom(
-                        child: ListView.builder(
-                          controller: _scroll,
-                          reverse: true,
-                          padding: const EdgeInsets.all(12),
-                          itemCount: rows.length + (hasOlder ? 1 : 0),
-                          itemBuilder: (context, i) {
-                            if (i == rows.length) return _loadOlder(messages);
-                            final scaled = MediaQuery.of(context).copyWith(
-                              textScaler: TextScaler.linear(
-                                MediaQuery.textScalerOf(context).scale(1) *
-                                    chatScale,
-                              ),
-                            );
-                            final row = rows[rows.length - 1 - i];
-                            if (row is InternetPost) {
-                              return ChatSpot(
-                                controller: _scroll,
-                                row: _rowId(row),
-                                child: MediaQuery(
-                                  data: scaled,
-                                  child: InternetPostBubble(
-                                    post: row,
-                                    radioKey: radioKey!,
-                                  ),
-                                ),
-                              );
-                            }
-                            final item = row as ChatItem;
-                            final message = item.message;
-                            final replyTo = item.replyTo;
-                            final bookmark = _bookmarkOf(message, bookmarks);
-                            final bubble = MediaQuery(
-                              data: scaled,
-                              child: _Bubble(
-                                message: message,
-                                flagged: sentinel.banForMessage(message),
-                                body: item.replyText ?? message.body,
-                                showSender: widget.isChannel,
-                                author: _authorName(
-                                  context.l10n,
-                                  message.authorPrefix,
-                                  contacts,
-                                ),
-                                signedBy: _signerLabel(
-                                  context,
-                                  message,
-                                  contacts,
-                                ),
-                                replyTo: replyTo == null
-                                    ? null
-                                    : (
-                                        name: senderOf(replyTo),
-                                        body: replyTo.body,
-                                      ),
-                                onQuoteTap: replyTo == null
-                                    ? null
-                                    : () => _goToOriginal(replyTo),
-                                reactions: item.reactions,
-                                bookmarked: bookmark != null,
-                                mentionsMe:
-                                    !message.outgoing &&
-                                    mentions(message.body, myName),
-                                onShowPosition: switch (sharedPosition(
-                                  message.body,
-                                )) {
-                                  final p? => () => Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => PositionMapScreen(
-                                        position: p,
-                                        label: sharedPlaceLabel(
-                                          message.body,
-                                          senderOf(message),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  null => null,
-                                },
-                                onSavePosition: switch (sharedPosition(
-                                  message.body,
-                                )) {
-                                  final p? => () => saveSharedPlace(
-                                    context,
-                                    p,
-                                    name: sharedPlaceName(
-                                      message.body,
-                                      senderOf(message),
-                                    ),
-                                  ),
-                                  null => null,
-                                },
-                                link: message.outgoing
-                                    ? null
-                                    : sharedLink(message.body),
-                                onAddLink: (link) =>
-                                    addLink(context, ref, link),
-                                retrying: retrying.contains(message.id),
-                                onDetails: () => _showDetails(
-                                  message,
-                                  retrying: retrying.contains(message.id),
-                                  contact: _contact(contacts),
-                                ),
-                                onReact: canWrite && connected && !_sending
-                                    ? (emoji) => _react(emoji, message)
-                                    : null,
-                                onLongPress: () => _showActions(
-                                  item,
-                                  senderOf(message),
-                                  retrying: retrying.contains(message.id),
-                                  canWrite: canWrite,
-                                  bookmark: bookmark,
-                                  contact: _contact(contacts),
-                                ),
-                              ),
-                            );
-                            return ChatSpot(
-                              controller: _scroll,
-                              row: message.id,
-                              marked: message.id == _marked,
-                              child: message.id != newId
-                                  ? bubble
-                                  : Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [const _NewLine(), bubble],
-                                    ),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-            ),
-            if (widget.isChannel ||
-                _contact(contacts)?.type == NodeType.room.value)
-              MentionStrip(
-                controller: _text,
-                recent: () => [
-                  for (final m in shown.reversed)
-                    if (!m.outgoing)
-                      ?switch (m.authorPrefix) {
-                        final prefix? => _member(prefix, contacts)?.name,
-                        null => m.senderName,
-                      },
-                ],
-                others: () => [
-                  for (final c in contacts)
-                    if (c.type == NodeType.chat.value) c.name,
-                ],
-              ),
-            LanguageOffer(mark: mark),
-            if (canWrite)
-              TranslateStrip(
-                controller: _text,
-                mark: mark,
-                fits: (text) => fitsOneMessage(
-                  _store,
-                  widget.thread,
-                  _outgoing(text),
-                  radioKey: radioKey,
-                  radioName: ref.read(radioNameProvider) ?? '',
-                ),
-              ),
-            if (person != null && canWrite && !widget.isChannel)
-              RouteNoteStrip(contact: person, controller: _text),
-            if (_replyTo case final reply? when canWrite)
-              _ReplyBanner(
-                name: reply.name,
-                body: previewText(reply.message.body),
-                onCancel: () => setState(() => _replyTo = null),
-              ),
-            if (widget.isChannel && _areaShownOn(connection))
-              CorridorBanner(
-                radius: areaRadiusLabel(ref),
-                onRemove: () => _setInArea(false),
-              ),
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-                child: Row(
-                  children: [
-                    IconButton(
-                      tooltip: context.l10n.quickMessages,
-                      onPressed: canWrite && !_sending ? _pickQuick : null,
-                      icon: const Icon(Icons.bolt),
-                    ),
-                    if (widget.isChannel) ?_areaToggle(canWrite, connection),
-                    IconButton(
-                      tooltip: context.l10n.sharePositionOrContact,
-                      onPressed: canWrite && !_sending
-                          ? () => _share(contacts)
-                          : null,
-                      icon: const Icon(Icons.add_location_alt_outlined),
-                    ),
-                    SarnegComposeButton(controller: _text, enabled: canWrite),
-                    Expanded(
-                      child: MessageBox(
-                        controller: _text,
-                        outgoing: (typed) => short
-                            ? withShortLetters(_outgoing(typed))
-                            : _outgoing(typed),
-                        onSend: _send,
-                        enabled: canWrite,
-                        isChannel: widget.isChannel,
-                        squeezed: squeezed,
-                        inArea: _areaShownOn(connection),
-                        contact: _contact(contacts),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton.filled(
-                      tooltip: context.l10n.send,
-                      onPressed: canWrite && !_sending ? _send : null,
-                      icon: const Icon(Icons.send),
+                  actions: [
+                    TextButton(
+                      onPressed: () =>
+                          ref.read(blockingProvider).unblockKey(directKey),
+                      child: Text(context.l10n.unblock),
                     ),
                   ],
                 ),
+              if (radioKey != null && directKey != null)
+                LookalikeNote(radioKey: radioKey, publicKey: directKey),
+              if (radioKey != null && shown.length < allowed.length)
+                TextButton.icon(
+                  key: const ValueKey('hidden-here'),
+                  icon: const Icon(Icons.visibility_off_outlined, size: 18),
+                  label: Text(
+                    context.l10n.hiddenHere(allowed.length - shown.length),
+                  ),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => HiddenPostsScreen(
+                        radioKey: radioKey,
+                        thread: widget.thread,
+                      ),
+                    ),
+                  ),
+                ),
+              if (radioKey != null &&
+                  directKey != null &&
+                  person?.type != NodeType.room.value)
+                AddEachOtherNote(
+                  radioKey: radioKey,
+                  publicKey: directKey,
+                  name: widget.title,
+                  heard: messages.any((m) => !m.outgoing),
+                ),
+              Expanded(
+                child: rows.isEmpty && !hasOlder
+                    ? Center(child: Text(context.l10n.noMessagesYet))
+                    : _WithWayDown(
+                        show: _farUp,
+                        onDown: _scroll.goDown,
+                        child: ChatZoom(
+                          child: ListView.builder(
+                            controller: _scroll,
+                            reverse: true,
+                            padding: const EdgeInsets.all(12),
+                            itemCount: rows.length + (hasOlder ? 1 : 0),
+                            itemBuilder: (context, i) {
+                              if (i == rows.length) return _loadOlder(messages);
+                              final scaled = MediaQuery.of(context).copyWith(
+                                textScaler: TextScaler.linear(
+                                  MediaQuery.textScalerOf(context).scale(1) *
+                                      chatScale,
+                                ),
+                              );
+                              final row = rows[rows.length - 1 - i];
+                              if (row is InternetPost) {
+                                return ChatSpot(
+                                  controller: _scroll,
+                                  row: _rowId(row),
+                                  child: MediaQuery(
+                                    data: scaled,
+                                    child: InternetPostBubble(
+                                      post: row,
+                                      radioKey: radioKey!,
+                                    ),
+                                  ),
+                                );
+                              }
+                              final item = row as ChatItem;
+                              final message = item.message;
+                              final replyTo = item.replyTo;
+                              final bookmark = _bookmarkOf(message, bookmarks);
+                              final place = rows.length - 1 - i;
+                              // The line above what's new also starts a new run.
+                              bool runsInto(int upper) =>
+                                  upper >= 0 &&
+                                  upper + 1 < rows.length &&
+                                  switch ((rows[upper], rows[upper + 1])) {
+                                    (final ChatItem a, final ChatItem b) =>
+                                      b.message.id != newId &&
+                                          sameRun(a.message, b.message),
+                                    _ => false,
+                                  };
+                              final bubble = MediaQuery(
+                                data: scaled,
+                                child: _Bubble(
+                                  message: message,
+                                  goesOn: runsInto(place - 1),
+                                  hasMore: runsInto(place),
+                                  onReply: canWrite
+                                      ? () => _startReply(
+                                          message,
+                                          senderOf(message),
+                                        )
+                                      : null,
+                                  flagged: sentinel.banForMessage(message),
+                                  body: item.replyText ?? message.body,
+                                  showSender: widget.isChannel,
+                                  author: _authorName(
+                                    context.l10n,
+                                    message.authorPrefix,
+                                    contacts,
+                                  ),
+                                  signedBy: _signerLabel(
+                                    context,
+                                    message,
+                                    contacts,
+                                  ),
+                                  replyTo: replyTo == null
+                                      ? null
+                                      : (
+                                          name: senderOf(replyTo),
+                                          body: replyTo.body,
+                                        ),
+                                  onQuoteTap: replyTo == null
+                                      ? null
+                                      : () => _goToOriginal(replyTo),
+                                  reactions: item.reactions,
+                                  bookmarked: bookmark != null,
+                                  mentionsMe:
+                                      !message.outgoing &&
+                                      mentions(message.body, myName),
+                                  onShowPosition: switch (sharedPosition(
+                                    message.body,
+                                  )) {
+                                    final p? =>
+                                      () => Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) => PositionMapScreen(
+                                            position: p,
+                                            label: sharedPlaceLabel(
+                                              message.body,
+                                              senderOf(message),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    null => null,
+                                  },
+                                  onSavePosition: switch (sharedPosition(
+                                    message.body,
+                                  )) {
+                                    final p? => () => saveSharedPlace(
+                                      context,
+                                      p,
+                                      name: sharedPlaceName(
+                                        message.body,
+                                        senderOf(message),
+                                      ),
+                                    ),
+                                    null => null,
+                                  },
+                                  link: message.outgoing
+                                      ? null
+                                      : sharedLink(message.body),
+                                  onAddLink: (link) =>
+                                      addLink(context, ref, link),
+                                  retrying: retrying.contains(message.id),
+                                  queued: queued.contains(message.id),
+                                  unreadSlot: waitsForSlot(
+                                    unreadSlots,
+                                    message.thread,
+                                    message.body,
+                                  ),
+                                  onDetails: () => _showDetails(
+                                    message,
+                                    retrying: retrying.contains(message.id),
+                                    queued: queued.contains(message.id),
+                                    contact: _contact(contacts),
+                                  ),
+                                  onReact: canWrite && connected && !_sending
+                                      ? (emoji) => _react(emoji, message)
+                                      : null,
+                                  onLongPress: () => _showActions(
+                                    item,
+                                    senderOf(message),
+                                    retrying: retrying.contains(message.id),
+                                    queued: queued.contains(message.id),
+                                    canWrite: canWrite,
+                                    bookmark: bookmark,
+                                    contact: _contact(contacts),
+                                  ),
+                                ),
+                              );
+                              return ChatSpot(
+                                controller: _scroll,
+                                row: message.id,
+                                marked: message.id == _marked,
+                                child: FadeIn(
+                                  id: message.id,
+                                  fresh:
+                                      oldNews != null && message.id > oldNews,
+                                  child: message.id != newId
+                                      ? bubble
+                                      : Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          children: [const _NewLine(), bubble],
+                                        ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
               ),
-            ),
-          ],
+              if (widget.isChannel ||
+                  _contact(contacts)?.type == NodeType.room.value)
+                MentionStrip(
+                  controller: _text,
+                  recent: () => [
+                    for (final m in shown.reversed)
+                      if (!m.outgoing)
+                        ?switch (m.authorPrefix) {
+                          final prefix? => _member(prefix, contacts)?.name,
+                          null => m.senderName,
+                        },
+                  ],
+                  others: () => [
+                    for (final c in contacts)
+                      if (c.type == NodeType.chat.value) c.name,
+                  ],
+                ),
+              LanguageOffer(mark: mark),
+              if (canWrite)
+                TranslateStrip(
+                  controller: _text,
+                  mark: mark,
+                  fits: (text) => fitsOneMessage(
+                    _store,
+                    widget.thread,
+                    _outgoing(text),
+                    radioKey: radioKey,
+                    radioName: ref.read(radioNameProvider) ?? '',
+                  ),
+                ),
+              if (person != null && canWrite && !widget.isChannel)
+                RouteNoteStrip(contact: person, controller: _text),
+              if (_replyTo case final reply? when canWrite)
+                _ReplyBanner(
+                  name: reply.name,
+                  body: previewText(reply.message.body),
+                  onCancel: () => _setReply(null),
+                ),
+              if (widget.isChannel && _areaShownOn(connection))
+                CorridorBanner(
+                  radius: areaRadiusLabel(ref),
+                  onRemove: () => _setInArea(false),
+                ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        key: const ValueKey('chat-plus'),
+                        tooltip: context.l10n.uichPlus,
+                        onPressed: canWrite && !_sending
+                            ? () => _plus(contacts, area)
+                            : null,
+                        icon: const Icon(Icons.add),
+                      ),
+                      SarnegComposeButton(controller: _text, enabled: canWrite),
+                      Expanded(
+                        child: MessageBox(
+                          controller: _text,
+                          focusNode: _box,
+                          outgoing: (typed) => short
+                              ? withShortLetters(_outgoing(typed))
+                              : _outgoing(typed),
+                          onSend: _sendBox,
+                          enabled: canWrite,
+                          isChannel: widget.isChannel,
+                          squeezed: squeezed,
+                          inArea: _areaShownOn(connection),
+                          contact: _contact(contacts),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      _SendButton(
+                        controller: _text,
+                        onSend: canWrite && !_sending ? _sendBox : null,
+                        onSchedule: _schedule,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _Bubble extends StatelessWidget {
+/// Keeps a chat from getting so wide that the two sides lose each other.
+class _Capped extends StatelessWidget {
+  const _Capped({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.topCenter,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: ConversationScreen.maxWidth),
+      child: child,
+    ),
+  );
+}
+
+/// Sends what is in the box, and holding it schedules that. Off while the
+/// box is empty.
+class _SendButton extends StatelessWidget {
+  const _SendButton({
+    required this.controller,
+    required this.onSend,
+    required this.onSchedule,
+  });
+
+  final TextEditingController controller;
+  final VoidCallback? onSend;
+  final VoidCallback onSchedule;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: controller,
+    builder: (context, value, _) {
+      final ready = onSend != null && value.text.trim().isNotEmpty;
+      return Semantics(
+        onLongPressHint: ready ? context.l10n.scheduleMessage : null,
+        // Holding is for the schedule, so the name shows for a mouse only.
+        child: Tooltip(
+          message: context.l10n.send,
+          triggerMode: TooltipTriggerMode.manual,
+          child: IconButton.filled(
+            onPressed: ready ? onSend : null,
+            onLongPress: ready ? onSchedule : null,
+            icon: const Icon(Icons.send),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// The red of your own bubble when its message wasn't sent. The page's text
+/// reads on it in every theme.
+Color failedBubble(CorePalette p) =>
+    Color.alphaBlend(p.alert.withValues(alpha: 0.24), p.page);
+
+class _Bubble extends StatefulWidget {
   const _Bubble({
     required this.message,
+    this.goesOn = false,
+    this.hasMore = false,
+    this.onReply,
     this.signedBy,
     this.flagged,
     required this.body,
     required this.showSender,
     this.retrying = false,
+    this.queued = false,
+    this.unreadSlot = false,
     this.onLongPress,
     this.onDetails,
     this.onReact,
@@ -2007,6 +2352,12 @@ class _Bubble extends StatelessWidget {
   /// The moderators' ban on the sender, shown as a label (advisory).
   final SentinelBan? flagged;
   final bool retrying;
+
+  /// Whether it waits for those before it.
+  final bool queued;
+
+  /// Whether the radio hasn't said yet which channel is in its slot.
+  final bool unreadSlot;
   final VoidCallback? onLongPress;
 
   /// Shows how far your own message got.
@@ -2025,8 +2376,50 @@ class _Bubble extends StatelessWidget {
   /// Room posts: who wrote it.
   final String? author;
 
+  /// Whether it follows another message of the same run, and whether one
+  /// more of that run follows it.
+  final bool goesOn, hasMore;
+
+  /// Starts a reply to it; null when nothing can be written here.
+  final VoidCallback? onReply;
+
+  @override
+  State<_Bubble> createState() => _BubbleState();
+}
+
+class _BubbleState extends State<_Bubble> {
+  /// Whether a mouse is over the row, and whether the keyboard is on it.
+  bool _mouse = false, _keyboard = false;
+
   @override
   Widget build(BuildContext context) {
+    final _Bubble(
+      :message,
+      :signedBy,
+      :flagged,
+      :body,
+      :showSender,
+      :retrying,
+      :queued,
+      :unreadSlot,
+      :onLongPress,
+      :onDetails,
+      :onReact,
+      :author,
+      :replyTo,
+      :onQuoteTap,
+      :reactions,
+      :bookmarked,
+      :mentionsMe,
+      :onShowPosition,
+      :onSavePosition,
+      :link,
+      :onAddLink,
+      :goesOn,
+      :hasMore,
+      :onReply,
+    ) = widget;
+    final failed = message.outgoing && message.status == MessageStatus.failed;
     final scheme = Theme.of(context).colorScheme;
     final mine = message.outgoing;
     final shownName = mine
@@ -2049,213 +2442,274 @@ class _Bubble extends StatelessWidget {
       ?signedBy,
       if (!mine) ?_arrivedVia(context.l10n, message.pathLength),
       if (mine && retrying) context.l10n.tryNumber(message.attempts),
+      if (mine && queued) context.l10n.msndWaitsTurn,
+      if (mine && unreadSlot && message.status == MessageStatus.waiting)
+        context.l10n.msndWaitsChannel,
       if (message.status == MessageStatus.failed ||
           message.status == MessageStatus.held)
         context.l10n.holdForDetails,
     ].join(' · ');
 
-    return Align(
-      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: Semantics(
-        onLongPressHint: onLongPress == null ? null : context.l10n.showOptions,
+    const big = Radius.circular(18), small = Radius.circular(6);
+    final top = goesOn ? small : big, bottom = hasMore ? small : big;
+    final box = Semantics(
+      // Said for each message, though a run shows it once.
+      label: goesOn ? shownName : null,
+      onLongPressHint: onLongPress == null ? null : context.l10n.showOptions,
+      customSemanticsActions: {
+        CustomSemanticsAction(label: context.l10n.reply): ?onReply,
+      },
+      child: FocusableActionDetector(
+        enabled: onLongPress != null,
+        includeFocusSemantics: false,
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) => onLongPress?.call(),
+          ),
+        },
+        onShowFocusHighlight: (on) => setState(() => _keyboard = on),
         child: GestureDetector(
           onLongPress: onLongPress,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 320),
-            child: Container(
-              margin: const EdgeInsets.symmetric(vertical: 3),
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-              decoration: BoxDecoration(
-                color: mine
-                    ? CorePalette.of(context).mine
-                    : mentionsMe
-                    ? scheme.tertiaryContainer
-                    : scheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(18),
-                border: mentionsMe
-                    ? Border.all(color: scheme.tertiary, width: 2)
-                    : null,
-              ),
-              child: _BubbleColours(
-                own: mine,
-                child: Builder(
-                  builder: (context) {
-                    final scheme = Theme.of(context).colorScheme;
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (flagged case final ban?)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 2),
-                            child: SentinelFlag(ban),
-                          ),
-                        if (mentionsMe)
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.alternate_email,
-                                size: 14,
-                                color: scheme.onTertiaryContainer,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                context.l10n.mentionsYou,
-                                style: Theme.of(context).textTheme.labelSmall
-                                    ?.copyWith(
-                                      color: scheme.onTertiaryContainer,
-                                    ),
-                              ),
-                            ],
-                          ),
-                        if (shownName case final name?)
-                          Text(
-                            name,
-                            style: TextStyle(
-                              color: scheme.primary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        if (replyTo case final quoted?)
-                          _Quote(
-                            name: quoted.name,
-                            body: previewText(quoted.body),
-                            onTap: onQuoteTap,
-                          ),
-                        if (EmergencyText.isOne(message.body))
-                          LinkedText(body)
-                        else if (anyPhotoIdIn(body) != null)
-                          MeshPhotoView(
-                            caption: body,
-                            thread: message.thread,
-                            storedAt: message.storedAt,
-                          )
-                        else if (gifIdIn(body) case final id?)
-                          GifView(id: id)
-                        else if (helpInPlace(body) case final whole?)
-                          LinkedText(whole)
-                        else if (parseTeamPost(body) != null)
-                          TeamPositionLine(body: body)
-                        else if (parsePlacePost(body) case final place?)
-                          PlaceLine(place)
-                        else
-                          LinkedText(body),
-                        EmergencyLabel(message.body, mine: mine),
-                        TranslationUnder(message: message),
-                        if (!mine) OpenCheckInLabel(body),
-                        if (isSarnegMessage(body))
-                          SarnegDecodeLine(
-                            text: body,
-                            at: DateTime.fromMillisecondsSinceEpoch(
-                              message.sentAt * 1000,
-                            ),
-                          ),
-                        const SizedBox(height: 2),
+          onSecondaryTap: onLongPress,
+          child: Container(
+            margin: EdgeInsets.only(
+              top: goesOn ? 1 : 4,
+              bottom: hasMore ? 1 : 4,
+            ),
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+            decoration: BoxDecoration(
+              color: failed
+                  ? failedBubble(CorePalette.of(context))
+                  : mine
+                  ? CorePalette.of(context).mine
+                  : mentionsMe
+                  ? scheme.tertiaryContainer
+                  : scheme.surfaceContainerHigh,
+              borderRadius: mine
+                  ? BorderRadiusDirectional.only(
+                      topStart: big,
+                      bottomStart: big,
+                      topEnd: top,
+                      bottomEnd: bottom,
+                    )
+                  : BorderRadiusDirectional.only(
+                      topStart: top,
+                      bottomStart: bottom,
+                      topEnd: big,
+                      bottomEnd: big,
+                    ),
+              border: failed
+                  ? Border.all(color: scheme.error, width: 2)
+                  : mentionsMe
+                  ? Border.all(color: scheme.tertiary, width: 2)
+                  : null,
+            ),
+            // Outside, so the bubble keeps its size.
+            foregroundDecoration: _keyboard
+                ? BoxDecoration(
+                    border: Border.all(color: scheme.primary, width: 3),
+                    borderRadius: BorderRadius.circular(6),
+                  )
+                : null,
+            child: _BubbleColours(
+              // A message that failed is red, with the page's own text.
+              own: mine && !failed,
+              child: Builder(
+                builder: (context) {
+                  final scheme = Theme.of(context).colorScheme;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (flagged case final ban?)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 2),
+                          child: SentinelFlag(ban),
+                        ),
+                      if (mentionsMe)
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            // Wraps rather than overflowing a narrow bubble.
-                            Flexible(
-                              child: Text(
-                                details,
-                                style: Theme.of(context).textTheme.labelSmall,
-                              ),
+                            Icon(
+                              Icons.alternate_email,
+                              size: 14,
+                              color: scheme.onTertiaryContainer,
                             ),
-                            if (mine) ...[
-                              const SizedBox(width: 4),
-                              MessageStatusIcon(message.status),
-                            ],
-                            if (bookmarked) ...[
-                              const SizedBox(width: 4),
-                              Icon(
-                                Icons.bookmark,
-                                size: 14,
-                                semanticLabel: context.l10n.bookmarked,
-                              ),
-                            ],
+                            const SizedBox(width: 4),
+                            Text(
+                              context.l10n.mentionsYou,
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(color: scheme.onTertiaryContainer),
+                            ),
                           ],
                         ),
-                        if (onDetails case final details?)
-                          PassedOnSign(message: message, onTap: details),
-                        if (firstWebLink(body) case final url?)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: LinkPreviewCard(url: url),
+                      if (shownName case final name? when !goesOn)
+                        Text(
+                          name,
+                          style: TextStyle(
+                            color: scheme.primary,
+                            fontWeight: FontWeight.w600,
                           ),
-                        if (onShowPosition != null || link != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Wrap(
-                              spacing: 6,
-                              runSpacing: 4,
-                              children: [
-                                if (onShowPosition case final show?)
-                                  ActionChip(
-                                    avatar: const Icon(
-                                      Icons.map_outlined,
-                                      size: 18,
-                                    ),
-                                    label: Text(context.l10n.showOnMap),
-                                    onPressed: show,
-                                  ),
-                                if (onSavePosition case final keep?)
-                                  ActionChip(
-                                    avatar: const Icon(
-                                      Icons.add_location_alt_outlined,
-                                      size: 18,
-                                    ),
-                                    label: Text(
-                                      context.l10n.placesSaveAsWaypoint,
-                                    ),
-                                    onPressed: keep,
-                                  ),
-                                if (link case final link?)
-                                  ActionChip(
-                                    avatar: Icon(
-                                      link is ChannelLink
-                                          ? Icons.tag
-                                          : Icons.person_add_alt,
-                                      size: 18,
-                                    ),
-                                    label: Text(switch (link) {
-                                      ChannelLink(:final name) =>
-                                        context.l10n.joinName(name),
-                                      ContactLink(:final name) =>
-                                        context.l10n.addName(name),
-                                      AdvertLink() => context.l10n.addContact,
-                                    }),
-                                    onPressed: onAddLink == null
-                                        ? null
-                                        : () => onAddLink!(link),
-                                  ),
-                              ],
+                        ),
+                      if (replyTo case final quoted?)
+                        _Quote(
+                          name: quoted.name,
+                          body: previewText(quoted.body),
+                          onTap: onQuoteTap,
+                        ),
+                      DefaultTextStyle.merge(
+                        style: const TextStyle(fontSize: 16),
+                        child: _BubbleBody(message: message, body: body),
+                      ),
+                      EmergencyLabel(message.body, mine: mine),
+                      TranslationUnder(message: message),
+                      if (!mine) OpenCheckInLabel(body),
+                      if (isSarnegMessage(body))
+                        SarnegDecodeLine(
+                          text: body,
+                          at: DateTime.fromMillisecondsSinceEpoch(
+                            message.sentAt * 1000,
+                          ),
+                        ),
+                      const SizedBox(height: 2),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Wraps rather than overflowing a narrow bubble.
+                          Flexible(
+                            child: Text(
+                              details,
+                              style: Theme.of(context).textTheme.labelSmall,
                             ),
                           ),
-                        if (reactions.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Wrap(
-                              spacing: 4,
-                              runSpacing: 4,
-                              children: [
-                                for (final r in reactions)
-                                  _ReactionChip(
-                                    reaction: r,
-                                    onTap: r.mine || onReact == null
-                                        ? null
-                                        : () => onReact!(r.emoji),
-                                  ),
-                              ],
+                          if (mine) ...[
+                            const SizedBox(width: 4),
+                            MessageStatusIcon(message.status, queued: queued),
+                          ],
+                          if (bookmarked) ...[
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.bookmark,
+                              size: 14,
+                              semanticLabel: context.l10n.bookmarked,
                             ),
+                          ],
+                        ],
+                      ),
+                      if (onDetails case final details?)
+                        PassedOnSign(message: message, onTap: details),
+                      if (firstWebLink(body) case final url?)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: LinkPreviewCard(url: url),
+                        ),
+                      if (onShowPosition != null || link != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: [
+                              if (onShowPosition case final show?)
+                                ActionChip(
+                                  avatar: const Icon(
+                                    Icons.map_outlined,
+                                    size: 18,
+                                  ),
+                                  label: Text(context.l10n.showOnMap),
+                                  onPressed: show,
+                                ),
+                              if (onSavePosition case final keep?)
+                                ActionChip(
+                                  avatar: const Icon(
+                                    Icons.add_location_alt_outlined,
+                                    size: 18,
+                                  ),
+                                  label: Text(
+                                    context.l10n.placesSaveAsWaypoint,
+                                  ),
+                                  onPressed: keep,
+                                ),
+                              if (link case final link?)
+                                ActionChip(
+                                  avatar: Icon(
+                                    link is ChannelLink
+                                        ? Icons.tag
+                                        : Icons.person_add_alt,
+                                    size: 18,
+                                  ),
+                                  label: Text(switch (link) {
+                                    ChannelLink(:final name) =>
+                                      context.l10n.joinName(name),
+                                    ContactLink(:final name) =>
+                                      context.l10n.addName(name),
+                                    AdvertLink() => context.l10n.addContact,
+                                  }),
+                                  onPressed: onAddLink == null
+                                      ? null
+                                      : () => onAddLink(link),
+                                ),
+                            ],
                           ),
-                      ],
-                    );
-                  },
-                ),
+                        ),
+                      if (reactions.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Wrap(
+                            spacing: 4,
+                            runSpacing: 4,
+                            children: [
+                              for (final r in reactions)
+                                _ReactionChip(
+                                  reaction: r,
+                                  onTap: r.mine || onReact == null
+                                      ? null
+                                      : () => onReact(r.emoji),
+                                ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  );
+                },
               ),
             ),
           ),
         ),
+      ),
+    );
+    return MouseRegion(
+      opaque: false,
+      hitTestBehavior: HitTestBehavior.translucent,
+      onEnter: (_) => setState(() => _mouse = true),
+      onExit: (_) => setState(() => _mouse = false),
+      child: LayoutBuilder(
+        builder: (context, row) {
+          final bubble = Flexible(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: row.maxWidth * 0.84),
+              child: SwipeToReply(onReply: onReply, child: box),
+            ),
+          );
+          // In the room the bubble leaves, so nothing moves.
+          final reply = _mouse && onReply != null
+              ? ExcludeSemantics(
+                  child: ExcludeFocus(
+                    child: IconButton(
+                      key: const ValueKey('hover-reply'),
+                      tooltip: context.l10n.reply,
+                      icon: const Icon(Icons.reply),
+                      onPressed: onReply,
+                    ),
+                  ),
+                )
+              : null;
+          return Row(
+            mainAxisAlignment: mine
+                ? MainAxisAlignment.end
+                : MainAxisAlignment.start,
+            children: mine ? [?reply, bubble] : [bubble, ?reply],
+          );
+        },
       ),
     );
   }
@@ -2265,6 +2719,33 @@ class _Bubble extends StatelessWidget {
     if (pathLength == null) return null;
     final hops = pathLength == 0xFF ? 0 : pathLength & 0x3F;
     return l10n.arrivedVia(hops);
+  }
+}
+
+/// What a message says: text, a picture, a place or a position.
+class _BubbleBody extends StatelessWidget {
+  const _BubbleBody({required this.message, required this.body});
+
+  final Message message;
+
+  /// The text shown: a reply's leading mention is left off.
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    if (EmergencyText.isOne(message.body)) return LinkedText(body);
+    if (anyPhotoIdIn(body) != null) {
+      return MeshPhotoView(
+        caption: body,
+        thread: message.thread,
+        storedAt: message.storedAt,
+      );
+    }
+    if (gifIdIn(body) case final id?) return GifView(id: id);
+    if (helpInPlace(body) case final whole?) return LinkedText(whole);
+    if (parseTeamPost(body) != null) return TeamPositionLine(body: body);
+    if (parsePlacePost(body) case final place?) return PlaceLine(place);
+    return LinkedText(body);
   }
 }
 

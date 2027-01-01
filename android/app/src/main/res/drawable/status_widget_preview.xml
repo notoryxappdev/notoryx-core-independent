@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget as a picture, for the picker of Android 11 and older. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="180dp"
+    android:height="110dp"
+    android:viewportWidth="180"
+    android:viewportHeight="110">
+    <path
+        android:fillColor="#FF16242C"
+        android:pathData="M16,0H164A16,16 0 0 1 180,16V94A16,16 0 0 1 164,110H16A16,16 0 0 1 0,94V16A16,16 0 0 1 16,0Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M14,16H104V26H14ZM14,34H130V41H14Z" />
+    <path
+        android:fillColor="#FF455A64"
+        android:pathData="M14,62H86V96H14Z" />
+    <path
+        android:fillColor="#FFC62828"
+        android:pathData="M94,62H166V96H94Z" />
+</vector>

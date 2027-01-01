@@ -8,6 +8,7 @@ import '../app/app_background.dart';
 import '../theme/core_palette.dart';
 import '../widgets/backdrop.dart';
 import '../widgets/core_widgets.dart';
+import 'page_ground.dart';
 
 /// How the glass cards over a custom background should look, or null when
 /// the theme's own background is in use.
@@ -59,6 +60,9 @@ class BackgroundLayer extends ConsumerStatefulWidget {
 class _BackgroundLayerState extends ConsumerState<BackgroundLayer> {
   late final AppLifecycleListener _lifecycle;
 
+  /// The ground every page has, which this layer takes the place of.
+  PageGroundState? _ground;
+
   @override
   void initState() {
     super.initState();
@@ -66,11 +70,14 @@ class _BackgroundLayerState extends ConsumerState<BackgroundLayer> {
     _lifecycle = AppLifecycleListener(
       onResume: () => ref.invalidate(powerSaveProvider),
     );
+    _ground = context.findAncestorStateOfType<PageGroundState>()
+      ?..drawnBy(this, on: true);
   }
 
   @override
   void dispose() {
     _lifecycle.dispose();
+    _ground?.drawnBy(this, on: false);
     super.dispose();
   }
 
