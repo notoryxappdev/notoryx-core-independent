@@ -132,6 +132,19 @@ abstract interface class TargetKeeper {
   Future<RadioTarget> toKeep(RadioTarget target);
 }
 
+/// How to find the radio at [target] again, as well as [connector] can say.
+Future<RadioTarget> targetToKeep(
+  RadioConnector connector,
+  RadioTarget target,
+) async {
+  if (connector is! TargetKeeper) return target;
+  try {
+    return await (connector as TargetKeeper).toKeep(target);
+  } on Object {
+    return target;
+  }
+}
+
 final class DeviceRadioConnector implements RadioConnector, TargetKeeper {
   const DeviceRadioConnector({this.log});
 

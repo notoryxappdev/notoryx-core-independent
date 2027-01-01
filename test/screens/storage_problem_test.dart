@@ -58,9 +58,14 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('keystore says no'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('storage-details')),
+      100,
+    );
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('storage-details')));
     await tester.pump();
-    expect(find.text('keystore says no'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('keystore says no'), 100);
 
     problem = null;
     await tester.ensureVisible(find.byKey(const ValueKey('storage-try-again')));

@@ -773,7 +773,12 @@ class RadiosController implements OtherRadios {
         session.autoSyncMessages = true;
       },
     );
+    final keep = await targetToKeep(
+      _ref.read(radioConnectorProvider),
+      p.target,
+    );
     if (!wanted()) return own.end();
+    p.target = keep;
     p.key = radio.key;
     p.name = radio.self.name;
     p.state = Connected(radio: radio, sync: sync, target: p.target);

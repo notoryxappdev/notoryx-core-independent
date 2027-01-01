@@ -605,10 +605,8 @@ class ConnectionController extends Notifier<RadioConnectionState> {
         },
       );
       if (stale()) return await _drop(own);
-      if (ref.read(radioConnectorProvider) case final TargetKeeper keeper) {
-        target = await keeper.toKeep(target).catchError((Object _) => target);
-        if (stale()) return await _drop(own);
-      }
+      target = await targetToKeep(ref.read(radioConnectorProvider), target);
+      if (stale()) return await _drop(own);
       _lastTarget = target;
       _lastName = radio.self.name;
       _lastKey = radio.key;

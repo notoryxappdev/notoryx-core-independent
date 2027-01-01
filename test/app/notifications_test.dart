@@ -235,7 +235,10 @@ void main() {
     });
 
     test('a locked app lists nothing earlier', () async {
-      await store.saveSetting(appLockSetting, jsonEncode({'enabled': true, 'seconds': 60}));
+      await store.saveSetting(
+        appLockSetting,
+        jsonEncode({'enabled': true, 'seconds': 60}),
+      );
       await posts(2);
       expect(notifier.earlierLines, everyElement(isEmpty));
     });
