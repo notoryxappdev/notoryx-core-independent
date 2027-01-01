@@ -135,24 +135,24 @@ typedef _Sent = ({String? tag, ClockCommand? does, DateTime at});
 
 /// How a repeater is known here: by the radio that reaches it and the start
 /// of its own key, which is all some answers carry.
-typedef _Place = ({String radio, String server});
+typedef RepeaterPlace = ({String radio, String server});
 
-_Place _placeOf(String radioKey, String publicKey) =>
+RepeaterPlace _placeOf(String radioKey, String publicKey) =>
     (radio: radioKey, server: publicKey.toLowerCase().substring(0, 12));
 
 /// Listens to every connected radio and keeps the readings. It runs as long
 /// as the app, so an answer counts whichever page asked.
 final repeaterClocksProvider =
-    NotifierProvider<RepeaterClocks, Map<_Place, ClockReading>>(
+    NotifierProvider<RepeaterClocks, Map<RepeaterPlace, ClockReading>>(
       RepeaterClocks.new,
     );
 
-class RepeaterClocks extends Notifier<Map<_Place, ClockReading>> {
+class RepeaterClocks extends Notifier<Map<RepeaterPlace, ClockReading>> {
   final _listening = <MeshSync, List<StreamSubscription<Object>>>{};
-  final _sent = <_Place, List<_Sent>>{};
+  final _sent = <RepeaterPlace, List<_Sent>>{};
 
   @override
-  Map<_Place, ClockReading> build() {
+  Map<RepeaterPlace, ClockReading> build() {
     ref
       ..listen(connectionProvider, (_, _) => _follow())
       ..listen(otherRadiosProvider, (_, _) => _follow())
@@ -324,10 +324,10 @@ class RepeaterClocks extends Notifier<Map<_Place, ClockReading>> {
   static Duration _way(DateTime asked, DateTime heard) =>
       heard.isBefore(asked) ? Duration.zero : heard.difference(asked);
 
-  void _keep(_Place place, ClockReading reading) =>
+  void _keep(RepeaterPlace place, ClockReading reading) =>
       state = {...state, place: reading};
 
-  void _drop(_Place place) {
+  void _drop(RepeaterPlace place) {
     if (!state.containsKey(place)) return;
     state = {
       for (final e in state.entries)
