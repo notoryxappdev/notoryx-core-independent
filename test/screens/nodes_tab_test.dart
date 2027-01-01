@@ -444,8 +444,8 @@ void main() {
   });
 
   testWidgets('an empty list can be left', (tester) async {
-    await open(tester, []);
-    await tester.pumpWidget(const SizedBox());
+    final app = await open(tester, []);
+    await app.close();
     expect(tester.takeException(), isNull);
   });
 
