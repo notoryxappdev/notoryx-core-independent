@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/cover_mode.dart';
@@ -64,6 +65,43 @@ void main() {
     await open().read(shareCleanupProvider.future);
     expect(left().map((f) => f.path), [other.path]);
     expect(plugin.existsSync(), isFalse);
+  });
+
+  for (final platform in [TargetPlatform.windows, TargetPlatform.macOS]) {
+    test(
+      'folders of other programs are left alone on ${platform.name}',
+      () async {
+        debugDefaultTargetPlatformOverride = platform;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        for (final name in ['share_plus', 'shared_files']) {
+          File('${cache.path}/$name/theirs').createSync(recursive: true);
+        }
+        await open().read(shareCleanupProvider.future);
+        sheet.answer = ShareOutcome.cancelled;
+        await open()
+            .read(sharingProvider)
+            .file('a.gpx', bytes, anchor: _anchor);
+        expect(left(), hasLength(2));
+      },
+    );
+  }
+
+  test('without a sheet nothing is deleted', () async {
+    sheet.exists = false;
+    File('${cache.path}/$shareFolder/a').createSync(recursive: true);
+    await open().read(shareCleanupProvider.future);
+    expect(left(), hasLength(1));
+  });
+
+  test('a closed sheet also takes the copy the plugin made', () async {
+    sheet
+      ..answer = ShareOutcome.cancelled
+      ..copyTo = Directory('${cache.path}/share_plus');
+    await open().read(sharingProvider).file('a.gpx', bytes, anchor: _anchor);
+    expect(left(), isEmpty);
+    sheet.answer = ShareOutcome.shared;
+    await open().read(sharingProvider).file('a.gpx', bytes, anchor: _anchor);
+    expect(left(), hasLength(2));
   });
 
   test('the clean up never takes the file being shared', () async {

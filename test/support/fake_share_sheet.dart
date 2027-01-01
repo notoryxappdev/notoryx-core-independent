@@ -12,6 +12,9 @@ class FakeShareSheet implements ShareSheet {
   bool exists;
   ShareOutcome answer;
 
+  /// Where a copy of each file goes, as the plugin makes on Android.
+  Directory? copyTo;
+
   final files = <({String path, String name, List<int> bytes, Rect anchor})>[];
   final texts = <String>[];
 
@@ -23,6 +26,10 @@ class FakeShareSheet implements ShareSheet {
       bytes: File(path).readAsBytesSync(),
       anchor: anchor,
     ));
+    if (copyTo case final folder?) {
+      folder.createSync(recursive: true);
+      File(path).copySync('${folder.path}/${files.last.name}');
+    }
     return answer;
   }
 

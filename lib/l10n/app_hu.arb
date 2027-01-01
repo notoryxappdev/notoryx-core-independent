@@ -4556,5 +4556,7 @@
   "newsMapNodes": "Szűrd a térképet, tartsd nyomva a többihez, és lásd a megosztott helyeket",
   "newsShare": "Ossz meg fájlokat más appokkal, válassz mérföldet vagy °F-ot, és hallgasd az üzeneteket az autóban",
   "newsRoutes": "Állandó útvonal egy névjegyhez, régió minden átjátszóhoz és jobb csomagnapló",
-  "newsWeather": "Több botparancs és amerikai időjárási riasztások, ha bekapcsolod"
+  "newsWeather": "Több botparancs és amerikai időjárási riasztások, ha bekapcsolod",
+  "gshrTrackPausedLost": "Szünetel, amíg ez a rádió újra nem csatlakozik.",
+  "gshrTrackPausedGps": "Szünetel, amíg a rádió GPS-e újra be nem kapcsol."
 }

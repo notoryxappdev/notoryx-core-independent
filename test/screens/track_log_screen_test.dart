@@ -92,6 +92,55 @@ void main() {
       await app.close();
     });
 
+    testWidgets('GPS off on the way: paused, and no stored position', (
+      tester,
+    ) async {
+      final app = await open(tester);
+      await start(tester, app);
+      expect(find.byKey(const ValueKey('track-paused')), findsNothing);
+      expect(find.text('Recording'), findsOneWidget);
+      app.radio
+        ..customSettings['gps'] = '0'
+        ..selfTelemetry = _gps(40, 9, 10);
+      await tester.pump(trackRadioEvery);
+      await app.settle();
+      expect(await points(app), hasLength(1));
+      expect(
+        find.text('Paused until the radio’s GPS is on again.'),
+        findsNWidgets(2),
+      );
+      expect(find.text('Recording'), findsNothing);
+
+      app.radio
+        ..customSettings['gps'] = '1'
+        ..selfTelemetry = _gps(46.51, 8.25, 1850);
+      await tester.pump(trackRadioEvery);
+      await app.settle();
+      expect(await points(app), hasLength(2));
+      expect(find.byKey(const ValueKey('track-paused')), findsNothing);
+      await app.tap(find.text('Stop recording'));
+      await app.close();
+    });
+
+    testWidgets('a lost radio shows as paused until it is back', (
+      tester,
+    ) async {
+      final app = await open(tester);
+      await start(tester, app);
+      await app.setConnected(false);
+      expect(
+        find.text('Paused until this radio is connected again.'),
+        findsNWidgets(2),
+      );
+      expect(find.text('Stop recording'), findsOneWidget);
+      await app.setConnected(true);
+      expect(find.byKey(const ValueKey('track-paused')), findsNothing);
+      await app.setConnected(false);
+      await app.tap(find.text('Stop recording'));
+      expect(find.byKey(const ValueKey('track-paused')), findsNothing);
+      await app.close();
+    });
+
     for (final gps in [null, '0']) {
       testWidgets('a radio with GPS "$gps" says so, without a track', (
         tester,

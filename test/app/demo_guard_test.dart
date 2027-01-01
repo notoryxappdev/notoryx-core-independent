@@ -116,7 +116,7 @@ const _known = <String, (int, _How)>{
     _Harmless('only reached through Sharing, which refuses in the demo'),
   ),
   'app/sharing.dart#shareCleanupProvider': (1, _ChecksItself()),
-  'app/sharing.dart#Sharing': (2, _ChecksItself()),
+  'app/sharing.dart#Sharing': (3, _ChecksItself()),
   'app/support_file.dart#supportFileSaverProvider': (
     1,
     _Replaced('supportFileSaverProvider'),

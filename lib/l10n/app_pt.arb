@@ -4556,5 +4556,7 @@
   "newsMapNodes": "Filtre o mapa, mantenha premido para mais opções e veja os locais partilhados",
   "newsShare": "Partilhe ficheiros com outras apps, escolha milhas ou °F e ouça as mensagens no carro",
   "newsRoutes": "Uma rota fixa por contacto, uma região para cada repetidor e um melhor registo de pacotes",
-  "newsWeather": "Mais comandos do bot e avisos meteorológicos dos EUA, se os ativar"
+  "newsWeather": "Mais comandos do bot e avisos meteorológicos dos EUA, se os ativar",
+  "gshrTrackPausedLost": "Em pausa até este rádio se conectar de novo.",
+  "gshrTrackPausedGps": "Em pausa até o GPS do rádio ser ligado de novo."
 }

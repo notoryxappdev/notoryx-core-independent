@@ -4556,5 +4556,7 @@
   "newsMapNodes": "筛选地图、长按查看更多操作，并显示大家分享的地点",
   "newsShare": "与其他应用共享文件，可选英里或°F，开车时可听消息",
   "newsRoutes": "为联系人固定路线、为每个中继器设置区域，数据包日志也更好用",
-  "newsWeather": "更多机器人命令，开启后还有美国天气警报"
+  "newsWeather": "更多机器人命令，开启后还有美国天气警报",
+  "gshrTrackPausedLost": "已暂停，直到这台电台重新连接。",
+  "gshrTrackPausedGps": "已暂停，直到电台的 GPS 再次打开。"
 }

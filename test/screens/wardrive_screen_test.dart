@@ -64,6 +64,7 @@ void main() {
     Future<void> Function(ConnectedApp app)? before,
     WardriveSettings settings = const WardriveSettings(),
     bool embedded = false,
+    Locale region = const Locale('de', 'DE'),
   }) async {
     gps = StreamController.broadcast();
     saved = null;
@@ -83,6 +84,7 @@ void main() {
         await before?.call(app);
       },
       clock: () => _now,
+      region: region,
       overrides: [
         mapTilesProvider.overrideWithValue(null),
         wardriveScreenOffProvider.overrideWithValue(true),
@@ -230,6 +232,17 @@ void main() {
     await app.tap(find.text('All repeaters'));
     await app.tap(find.text('AB12CD34').last);
     expect(find.text('Both ways'), findsNothing, reason: 'signal colours now');
+    await app.close();
+  });
+
+  testWidgets('the square size follows the distance unit', (tester) async {
+    final app = await open(
+      tester,
+      before: _drive,
+      region: const Locale('en', 'US'),
+    );
+    await app.tap(find.text('980 ft'));
+    expect(find.text('330 ft'), findsOneWidget);
     await app.close();
   });
 
