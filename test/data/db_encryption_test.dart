@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:drift/drift.dart'
+    show ApplyInterceptor, QueryExecutor, QueryInterceptor;
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,6 +33,26 @@ final class _Keys implements DbKeyStore {
   Future<void> putAside(String at) async {
     if (await read() case final key?) aside[at] = key;
     value = null;
+  }
+}
+
+/// Cuts the safety copy in half while it is written, as a stopped app or a
+/// full disk would.
+final class _HalfCopies extends QueryInterceptor {
+  String? path;
+
+  @override
+  Future<void> runCustom(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) async {
+    await super.runCustom(executor, statement, args);
+    if (!statement.startsWith('VACUUM INTO')) return;
+    path = args.single! as String;
+    final copy = File(path!);
+    final bytes = await copy.readAsBytes();
+    await copy.writeAsBytes(bytes.sublist(0, bytes.length ~/ 2));
   }
 }
 
@@ -208,6 +230,58 @@ void main() {
     await db.close();
   });
 
+  test('half a safety copy never takes the place of the database', () async {
+    final half = _HalfCopies();
+    final db = MeshDatabase(NativeDatabase(file).interceptWith(half));
+    await expectLater(
+      encryptDatabase(db, file, keys),
+      throwsA(isA<DbEncryptionException>()),
+    );
+    // Had the app been stopped while it was written, this is what is there.
+    expect(half.path, isNot(dbSafetyCopy(file).path));
+    expect(dbSafetyCopy(file).existsSync(), isFalse);
+    expect(File(half.path!).existsSync(), isFalse);
+    await db.close();
+    await File(half.path!).writeAsBytes(List.filled(4096, 7));
+    expect(await prepareDatabase(file, keys), isNull);
+    expect(File(half.path!).existsSync(), isFalse);
+    final again = open(null);
+    expect(await saved(again), 'kept');
+    await again.close();
+  });
+
+  test('chats that were encrypted are remembered by their file', () async {
+    expect(chatsWereSetAside(file), isFalse);
+    await setAsideDatabase(
+      file,
+      keys,
+      evenIfOpen: true,
+      clock: () => DateTime.fromMillisecondsSinceEpoch(5),
+    );
+    expect(file.existsSync(), isFalse);
+    expect(chatsWereSetAside(file), isTrue);
+    expect(encryptedChatsWereSetAside(file), isFalse);
+
+    var db = open(null);
+    await MeshStore(db).saveSetting('marker', 'second');
+    await encryptDatabase(db, file, keys);
+    await db.close();
+    final second = keys.value!;
+    await setAsideDatabase(
+      file,
+      keys,
+      evenIfOpen: true,
+      clock: () => DateTime.fromMillisecondsSinceEpoch(4),
+    );
+    expect(encryptedChatsWereSetAside(file), isTrue);
+    // Its key goes with it, not with the newer one that never had any.
+    expect(await prepareDatabase(file, keys), isNull);
+    expect(keys.aside, {'4': second});
+
+    // There is none to set aside now, which is no error.
+    expect(await setAsideDatabase(file, keys, evenIfOpen: true), isNull);
+  });
+
   test('a leftover key with a plain file is cleared', () async {
     keys.value = 'stale';
     expect(await prepareDatabase(file, keys), isNull);
@@ -309,10 +383,10 @@ void main() {
 
   test('secure storage that answers again encrypts after all', () async {
     final db = open(null);
-    // As an earlier version noted it.
+    // Word for word what version 0.1.0+59 noted.
     await MeshStore(db).saveSetting(
       dbEncryptionDefaultFailedSetting,
-      'DbEncryptionException(noSecureStorage)',
+      'This device’s secure storage isn’t available, so nothing changed.',
     );
     expect(
       await applyEncryptionDefault(db, file, keys, byDefault: true),

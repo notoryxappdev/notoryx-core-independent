@@ -4737,7 +4737,7 @@
   "msndContactsNotRead": "La radio non ha inviato i suoi contatti. Non è cambiato nulla.",
   "msndNoInternet": "Ora non c’è internet. Si collega da solo quando torna.",
   "pdevStartOver": "Ricominciare senza le chat salvate",
-  "pdevStartOverWhat": "Fallo solo se riavviare il dispositivo non è servito. L’app ricomincia vuota, con nuove impostazioni e senza il blocco dell’app. Il vecchio file resta su questo dispositivo, ma l’app non lo aprirà più. Solo un backup può riportare le tue chat.",
+  "pdevStartOverWhat": "Fallo solo se riavviare il dispositivo non è servito. L’app ricomincia vuota, con nuove impostazioni. Il vecchio file resta su questo dispositivo, ma l’app non lo aprirà più. Solo un backup può riportare le tue chat.",
   "pdevStartOverYes": "Ricomincia",
   "pdevNotEncrypted": "Le tue chat sono salvate su questo dispositivo senza cifratura, perché non è stato possibile attivarla. Puoi riprovare nelle impostazioni del blocco dell’app.",
   "pdevPinUnreadable": "Ora non è possibile verificare il PIN: l’archivio sicuro di questo dispositivo non risponde. Riavvia il dispositivo e riprova.",
@@ -4750,5 +4750,14 @@
   "hpinSendingNow": "È in corso l’invio.",
   "hpinStillTrying": "Non ancora inviato a: {names}. L’app continua a provare finché non chiudi questa nota.",
   "msndWaitsChannel": "In attesa che la radio dica che canale è",
-  "msndWaitsChannelDetail": "Da quando è collegata, la radio non ha detto quale canale c’è in questo posto. Inviato ora, potrebbe arrivare ad altre persone. Parte da solo appena la radio ha risposto."
+  "msndWaitsChannelDetail": "Da quando è collegata, la radio non ha detto quale canale c’è in questo posto. Inviato ora, potrebbe arrivare ad altre persone. Parte da solo appena la radio ha risposto.",
+  "pdevPinReturns": "Se avevi impostato un PIN dell’app, la bloccherà di nuovo appena potrà essere letto.",
+  "pdevStartOverLast": "Dopo, l’app non potrà più mostrare le chat salvate, anche se più tardi il PIN potrà essere letto. Un SOS o un viaggio in corso si ferma.",
+  "pdevAsideWhy": "Sono state messe da parte in un file su questo dispositivo che l’app non aprirà più. Solo un backup può riportarle.",
+  "pdevReset": "Reimposta l’archivio sicuro",
+  "pdevResetWhy": "L’archivio sicuro di questo dispositivo non funziona ancora per questa app. Prima riavvia il dispositivo. Se non serve, puoi reimpostarlo.",
+  "pdevResetWhat": "Questo elimina per sempre ciò che l’app tiene nell’archivio sicuro: password e chiavi salvate, parole in codice e PIN. Si perde anche la chiave delle chat messe da parte, quindi nessuno potrà più aprire quel file. Le chat che vedi ora restano.",
+  "pdevResetYes": "Elimina e reimposta",
+  "pdevResetNotNeeded": "L’archivio sicuro funziona di nuovo, quindi non è stato eliminato nulla.",
+  "pdevResetFailed": "L’archivio sicuro non funziona ancora. Riavvia il dispositivo e riprova."
 }

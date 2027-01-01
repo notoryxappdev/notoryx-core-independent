@@ -4737,7 +4737,7 @@
   "msndContactsNotRead": "Das Funkgerät hat seine Kontakte nicht geschickt. Es wurde nichts geändert.",
   "msndNoInternet": "Gerade kein Internet. Die Verbindung kommt von selbst, sobald es wieder da ist.",
   "pdevStartOver": "Ohne die gespeicherten Chats neu beginnen",
-  "pdevStartOverWhat": "Tu das nur, wenn ein Neustart des Geräts nicht geholfen hat. Die App beginnt dann leer, mit neuen Einstellungen und ohne App-Sperre. Die alte Datei bleibt auf diesem Gerät, aber die App öffnet sie nicht mehr. Nur ein Backup kann deine Chats zurückbringen.",
+  "pdevStartOverWhat": "Tu das nur, wenn ein Neustart des Geräts nicht geholfen hat. Die App beginnt dann leer, mit neuen Einstellungen. Die alte Datei bleibt auf diesem Gerät, aber die App öffnet sie nicht mehr. Nur ein Backup kann deine Chats zurückbringen.",
   "pdevStartOverYes": "Neu beginnen",
   "pdevNotEncrypted": "Deine Chats sind auf diesem Gerät unverschlüsselt gespeichert, weil das Einschalten der Verschlüsselung nicht geklappt hat. Du kannst es in den Einstellungen der App-Sperre noch einmal versuchen.",
   "pdevPinUnreadable": "Die PIN kann gerade nicht geprüft werden: Der sichere Speicher dieses Geräts antwortet nicht. Starte das Gerät neu und versuche es noch einmal.",
@@ -4750,5 +4750,14 @@
   "hpinSendingNow": "Es wird gerade gesendet.",
   "hpinStillTrying": "Noch nicht gesendet an: {names}. Die App versucht es weiter, bis du diesen Hinweis schließt.",
   "msndWaitsChannel": "Wartet, bis das Funkgerät sagt, welcher Kanal das ist",
-  "msndWaitsChannelDetail": "Seit es verbunden ist, hat das Funkgerät nicht gesagt, welcher Kanal an diesem Platz ist. Jetzt gesendet, könnte das andere Leute erreichen. Es geht von selbst raus, sobald das Funkgerät geantwortet hat."
+  "msndWaitsChannelDetail": "Seit es verbunden ist, hat das Funkgerät nicht gesagt, welcher Kanal an diesem Platz ist. Jetzt gesendet, könnte das andere Leute erreichen. Es geht von selbst raus, sobald das Funkgerät geantwortet hat.",
+  "pdevPinReturns": "Wenn du eine App-PIN festgelegt hattest, sperrt sie die App wieder, sobald sie gelesen werden kann.",
+  "pdevStartOverLast": "Danach kann die App deine gespeicherten Chats nicht mehr zeigen, auch wenn die PIN später wieder gelesen werden kann. Ein laufender SOS oder eine laufende Tour endet.",
+  "pdevAsideWhy": "Sie liegen jetzt in einer Datei auf diesem Gerät, die die App nicht mehr öffnet. Nur ein Backup kann sie zurückbringen.",
+  "pdevReset": "Sicheren Speicher zurücksetzen",
+  "pdevResetWhy": "Der sichere Speicher dieses Geräts funktioniert für diese App immer noch nicht. Starte zuerst das Gerät neu. Wenn das nicht hilft, kannst du ihn zurücksetzen.",
+  "pdevResetWhat": "Das löscht endgültig, was die App im sicheren Speicher aufbewahrt: gespeicherte Passwörter und Schlüssel, Codewörter und PINs. Auch der Schlüssel zu den beiseitegelegten Chats geht verloren, sodass niemand diese Datei mehr öffnen kann. Die Chats, die du jetzt siehst, bleiben.",
+  "pdevResetYes": "Löschen und zurücksetzen",
+  "pdevResetNotNeeded": "Der sichere Speicher funktioniert wieder, deshalb wurde nichts gelöscht.",
+  "pdevResetFailed": "Der sichere Speicher funktioniert immer noch nicht. Starte das Gerät neu und versuche es noch einmal."
 }

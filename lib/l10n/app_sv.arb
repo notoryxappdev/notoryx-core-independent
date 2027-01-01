@@ -4737,7 +4737,7 @@
   "msndContactsNotRead": "Radion skickade inte sina kontakter. Inget ändrades.",
   "msndNoInternet": "Inget internet just nu. Det ansluter av sig självt när det finns igen.",
   "pdevStartOver": "Börja om utan dina sparade chattar",
-  "pdevStartOverWhat": "Gör det här bara om det inte hjälpte att starta om enheten. Appen börjar då tom, med nya inställningar och utan applås. Den gamla filen finns kvar på enheten, men appen öppnar den inte igen. Bara en säkerhetskopia kan ge dig chattarna tillbaka.",
+  "pdevStartOverWhat": "Gör det här bara om det inte hjälpte att starta om enheten. Appen börjar då tom, med nya inställningar. Den gamla filen finns kvar på enheten, men appen öppnar den inte igen. Bara en säkerhetskopia kan ge dig chattarna tillbaka.",
   "pdevStartOverYes": "Börja om",
   "pdevNotEncrypted": "Dina chattar sparas på enheten utan kryptering, eftersom det inte gick att slå på den. Du kan försöka igen i inställningarna för applåset.",
   "pdevPinUnreadable": "PIN-koden kan inte kontrolleras nu: enhetens säkra lagring svarar inte. Starta om enheten och försök igen.",
@@ -4750,5 +4750,14 @@
   "hpinSendingNow": "Det skickas just nu.",
   "hpinStillTrying": "Ännu inte skickat till: {names}. Appen fortsätter att försöka tills du stänger den här notisen.",
   "msndWaitsChannel": "Väntar på att radion säger vilken kanal det här är",
-  "msndWaitsChannelDetail": "Sedan den anslöts har radion inte sagt vilken kanal som finns på den här platsen. Om det skickas nu kan det nå andra personer. Det går iväg av sig självt när radion har svarat."
+  "msndWaitsChannelDetail": "Sedan den anslöts har radion inte sagt vilken kanal som finns på den här platsen. Om det skickas nu kan det nå andra personer. Det går iväg av sig självt när radion har svarat.",
+  "pdevPinReturns": "Om du hade en PIN-kod för appen låser den appen igen så snart den kan läsas.",
+  "pdevStartOverLast": "Efter det kan appen inte visa dina sparade chattar igen, även om PIN-koden kan läsas senare. En pågående SOS eller resa avbryts.",
+  "pdevAsideWhy": "De har lagts undan i en fil på enheten som appen inte öppnar igen. Bara en säkerhetskopia kan ge dig dem tillbaka.",
+  "pdevReset": "Återställ säker lagring",
+  "pdevResetWhy": "Enhetens säkra lagring fungerar fortfarande inte för den här appen. Starta om enheten först. Om det inte hjälper kan du återställa lagringen.",
+  "pdevResetWhat": "Det här raderar för alltid det som appen har i säker lagring: sparade lösenord och nycklar, kodord och PIN-koder. Nyckeln till chattarna som lades undan går också förlorad, så ingen kan öppna den filen igen. Chattarna du ser nu finns kvar.",
+  "pdevResetYes": "Radera och återställ",
+  "pdevResetNotNeeded": "Säker lagring fungerar igen, så inget raderades.",
+  "pdevResetFailed": "Säker lagring fungerar fortfarande inte. Starta om enheten och försök igen."
 }

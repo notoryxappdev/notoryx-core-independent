@@ -4737,7 +4737,7 @@
   "msndContactsNotRead": "Radio ni poslal svojih stikov. Nič se ni spremenilo.",
   "msndNoInternet": "Trenutno ni interneta. Poveže se samo, ko bo spet na voljo.",
   "pdevStartOver": "Začni znova brez shranjenih klepetov",
-  "pdevStartOverWhat": "To naredite samo, če ponovni zagon naprave ni pomagal. Aplikacija bo začela prazna, z novimi nastavitvami in brez zaklepa aplikacije. Stara datoteka ostane v tej napravi, vendar je aplikacija ne bo več odprla. Klepete lahko vrne samo varnostna kopija.",
+  "pdevStartOverWhat": "To naredite samo, če ponovni zagon naprave ni pomagal. Aplikacija bo začela prazna, z novimi nastavitvami. Stara datoteka ostane v tej napravi, vendar je aplikacija ne bo več odprla. Klepete lahko vrne samo varnostna kopija.",
   "pdevStartOverYes": "Začni znova",
   "pdevNotEncrypted": "Vaši klepeti so v tej napravi shranjeni brez šifriranja, ker ga ni bilo mogoče vklopiti. Znova lahko poskusite v nastavitvah zaklepa aplikacije.",
   "pdevPinUnreadable": "Kode PIN zdaj ni mogoče preveriti: varna shramba te naprave se ne odziva. Znova zaženite napravo in poskusite še enkrat.",
@@ -4750,5 +4750,14 @@
   "hpinSendingNow": "Pravkar se pošilja.",
   "hpinStillTrying": "Še ni poslano: {names}. Aplikacija poskuša naprej, dokler ne zaprete tega obvestila.",
   "msndWaitsChannel": "Čaka, da radio pove, kateri kanal je to",
-  "msndWaitsChannelDetail": "Odkar je povezan, radio ni povedal, kateri kanal je na tem mestu. Če bi šlo zdaj, bi lahko prišlo do drugih ljudi. Pošlje se samo, ko radio odgovori."
+  "msndWaitsChannelDetail": "Odkar je povezan, radio ni povedal, kateri kanal je na tem mestu. Če bi šlo zdaj, bi lahko prišlo do drugih ljudi. Pošlje se samo, ko radio odgovori.",
+  "pdevPinReturns": "Če ste nastavili kodo PIN aplikacije, jo bo znova zaklenila, takoj ko jo bo mogoče prebrati.",
+  "pdevStartOverLast": "Potem aplikacija ne bo mogla več prikazati shranjenih klepetov, tudi če bo kodo PIN pozneje mogoče prebrati. SOS ali pot, ki poteka, se ustavi.",
+  "pdevAsideWhy": "Umaknjeni so v datoteko v tej napravi, ki je aplikacija ne bo več odprla. Vrne jih lahko samo varnostna kopija.",
+  "pdevReset": "Ponastavi varno shrambo",
+  "pdevResetWhy": "Varna shramba te naprave za to aplikacijo še vedno ne deluje. Najprej znova zaženite napravo. Če to ne pomaga, jo lahko ponastavite.",
+  "pdevResetWhat": "To za vedno izbriše, kar aplikacija hrani v varni shrambi: shranjena gesla in ključe, kodne besede in kode PIN. Izgubi se tudi ključ umaknjenih klepetov, zato te datoteke nihče več ne bo mogel odpreti. Klepeti, ki jih vidite zdaj, ostanejo.",
+  "pdevResetYes": "Izbriši in ponastavi",
+  "pdevResetNotNeeded": "Varna shramba spet deluje, zato ni bilo nič izbrisano.",
+  "pdevResetFailed": "Varna shramba še vedno ne deluje. Znova zaženite napravo in poskusite še enkrat."
 }

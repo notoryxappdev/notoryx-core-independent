@@ -4737,7 +4737,7 @@
   "msndContactsNotRead": "La radio n’a pas envoyé ses contacts. Rien n’a changé.",
   "msndNoInternet": "Pas d’internet pour le moment. La connexion se fait toute seule dès qu’il revient.",
   "pdevStartOver": "Recommencer sans les discussions enregistrées",
-  "pdevStartOverWhat": "Ne faites cela que si le redémarrage de l’appareil n’a pas aidé. L’application commence alors vide, avec de nouveaux réglages et sans verrouillage. L’ancien fichier reste sur cet appareil, mais l’application ne l’ouvrira plus. Seule une sauvegarde peut rétablir vos discussions.",
+  "pdevStartOverWhat": "Ne faites cela que si le redémarrage de l’appareil n’a pas aidé. L’application commence alors vide, avec de nouveaux réglages. L’ancien fichier reste sur cet appareil, mais l’application ne l’ouvrira plus. Seule une sauvegarde peut rétablir vos discussions.",
   "pdevStartOverYes": "Recommencer",
   "pdevNotEncrypted": "Vos discussions sont enregistrées sur cet appareil sans chiffrement, car son activation n’a pas fonctionné. Vous pouvez réessayer dans les réglages du verrouillage de l’application.",
   "pdevPinUnreadable": "Le code PIN ne peut pas être vérifié pour le moment : le stockage sécurisé de cet appareil ne répond pas. Redémarrez l’appareil et réessayez.",
@@ -4750,5 +4750,14 @@
   "hpinSendingNow": "Envoi en cours.",
   "hpinStillTrying": "Pas encore envoyé à : {names}. L’application continue d’essayer jusqu’à ce que vous fermiez cette note.",
   "msndWaitsChannel": "Attend que la radio dise quel est ce canal",
-  "msndWaitsChannelDetail": "Depuis sa connexion, la radio n’a pas dit quel canal se trouve à cet emplacement. Envoyé maintenant, ce message pourrait atteindre d’autres personnes. Il partira tout seul dès que la radio aura répondu."
+  "msndWaitsChannelDetail": "Depuis sa connexion, la radio n’a pas dit quel canal se trouve à cet emplacement. Envoyé maintenant, ce message pourrait atteindre d’autres personnes. Il partira tout seul dès que la radio aura répondu.",
+  "pdevPinReturns": "Si vous aviez défini un code PIN pour l’application, il la verrouillera de nouveau dès qu’il pourra être lu.",
+  "pdevStartOverLast": "Ensuite, l’application ne pourra plus afficher vos discussions enregistrées, même si le code PIN peut être lu plus tard. Un SOS ou un trajet en cours s’arrête.",
+  "pdevAsideWhy": "Elles ont été mises de côté dans un fichier de cet appareil que l’application n’ouvrira plus. Seule une sauvegarde peut les rétablir.",
+  "pdevReset": "Réinitialiser le stockage sécurisé",
+  "pdevResetWhy": "Le stockage sécurisé de cet appareil ne fonctionne toujours pas pour cette application. Redémarrez d’abord l’appareil. Si cela n’aide pas, vous pouvez le réinitialiser.",
+  "pdevResetWhat": "Cela supprime définitivement ce que l’application garde dans le stockage sécurisé : mots de passe et clés enregistrés, mots de code et codes PIN. La clé des discussions mises de côté est perdue aussi, et plus personne ne pourra ouvrir ce fichier. Les discussions que vous voyez maintenant restent.",
+  "pdevResetYes": "Supprimer et réinitialiser",
+  "pdevResetNotNeeded": "Le stockage sécurisé fonctionne de nouveau, rien n’a donc été supprimé.",
+  "pdevResetFailed": "Le stockage sécurisé ne fonctionne toujours pas. Redémarrez l’appareil et réessayez."
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' show LazyDatabase, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -73,6 +75,29 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('storage-try-again')));
     await tester.pumpAndSettle();
     expect(find.text('the app'), findsOneWidget);
+  });
+
+  testWidgets('starting over leaves no page of the old app open', (
+    tester,
+  ) async {
+    // As in the app: a page keeps its place by this key.
+    final pages = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      AppRoot(
+        child: MaterialApp(navigatorKey: pages, home: const Text('home')),
+      ),
+    );
+    unawaited(
+      pages.currentState!.push(
+        MaterialPageRoute<void>(builder: (_) => const Text('an old chat')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('an old chat'), findsOneWidget);
+    AppRoot.startOver(tester.element(find.text('an old chat')));
+    await tester.pumpAndSettle();
+    expect(find.text('an old chat'), findsNothing);
+    expect(find.text('home'), findsOneWidget);
   });
 
   testWidgets('starting over needs a second tap and the phone’s owner', (

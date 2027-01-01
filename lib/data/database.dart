@@ -20,8 +20,13 @@ Future<File> meshDatabaseFile() async {
 }
 
 /// Whether the person started over since the app was opened, because the key
-/// to the encrypted database didn't come. The old one is set aside.
+/// to the encrypted database didn't come, or the PIN of the lock. The old
+/// one is set aside.
 bool databaseSetAside = false;
+
+/// Whether the person ever started over on this device, by the files that
+/// were set aside. Known once the database was opened.
+bool startedOverBefore = false;
 
 /// The app's on-device database.
 @DriftDatabase(
@@ -56,6 +61,7 @@ class MeshDatabase extends _$MeshDatabase {
       MeshDatabase(
         LazyDatabase(() async {
           final file = await meshDatabaseFile();
+          startedOverBefore = chatsWereSetAside(file);
           final key = await prepareDatabase(file, keys);
           return NativeDatabase.createInBackground(
             file,
