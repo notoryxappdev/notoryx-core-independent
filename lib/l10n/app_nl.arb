@@ -4220,5 +4220,15 @@
   "gshrPrivMap": "Als je een plek in de kaartenapp opent, krijgt die app de coördinaten. Op een computer zonder zo’n app opent de kaart in de browser, van openstreetmap.org.",
   "gshrLinkTitle": "Dit toevoegen?",
   "gshrLinkChannel": "Een link uit een andere app wil het kanaal “{name}” aan je radio toevoegen.",
-  "gshrLinkContact": "Een link uit een andere app wil het contact “{name}” aan je radio toevoegen."
+  "gshrLinkContact": "Een link uit een andere app wil het contact “{name}” aan je radio toevoegen.",
+  "gshrSignedCard": "Je ondertekende contactkaart",
+  "gshrSignedWarning": "Hierop staan de naam en sleutel van je radio, en ook de positie als je die in adverts deelt. Wie de kaart krijgt, kan die doorgeven.",
+  "gshrTrackExact": "Exacte plekken",
+  "gshrTrackRounded": "Afgerond op ongeveer {distance}",
+  "gshrTrackRoundedNote": "Zonder hoogtes. De weg die je nam kan nog te herkennen zijn.",
+  "gshrTrackDevice": "Dit apparaat",
+  "gshrTrackRadio": "De radio",
+  "gshrTrackRadioNote": "Vraagt de verbonden radio één keer per minuut waar die is. Er gaat niets over het mesh. De opname stopt als de app wordt gesloten.",
+  "gshrTrackNoRadio": "Maak eerst verbinding met een radio.",
+  "gshrTrackNoGps": "Deze radio heeft geen gps, of die staat uit."
 }

@@ -6592,5 +6592,16 @@
   "gshrLinkChannel": "A link from another app wants to add the channel “{name}” to your radio.",
   "@gshrLinkChannel": {"placeholders": {"name": {"type": "String"}}},
   "gshrLinkContact": "A link from another app wants to add the contact “{name}” to your radio.",
-  "@gshrLinkContact": {"placeholders": {"name": {"type": "String"}}}
+  "@gshrLinkContact": {"placeholders": {"name": {"type": "String"}}},
+  "gshrSignedCard": "Your signed contact card",
+  "gshrSignedWarning": "It holds your radio’s name and key, and its position too if you share that in adverts. Anyone who gets it can pass it on.",
+  "gshrTrackExact": "Exact places",
+  "gshrTrackRounded": "Rounded to about {distance}",
+  "@gshrTrackRounded": {"placeholders": {"distance": {"type": "String"}}},
+  "gshrTrackRoundedNote": "Without heights. The way you took can still be recognised.",
+  "gshrTrackDevice": "This device",
+  "gshrTrackRadio": "The radio",
+  "gshrTrackRadioNote": "Asks the connected radio where it is, once a minute. Nothing goes over the mesh. Recording stops if the app is closed.",
+  "gshrTrackNoRadio": "Connect to a radio first.",
+  "gshrTrackNoGps": "This radio has no GPS, or it is switched off."
 }

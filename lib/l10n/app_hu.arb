@@ -4220,5 +4220,15 @@
   "gshrPrivMap": "Amikor egy helyet a térképalkalmazásban nyit meg, az megkapja a koordinátákat. Olyan számítógépen, ahol nincs ilyen, a térkép a böngészőben nyílik meg, az openstreetmap.org oldaláról.",
   "gshrLinkTitle": "Hozzáadja ezt?",
   "gshrLinkChannel": "Egy másik alkalmazásból érkező hivatkozás a(z) „{name}” csatornát adná hozzá a rádiójához.",
-  "gshrLinkContact": "Egy másik alkalmazásból érkező hivatkozás a(z) „{name}” névjegyet adná hozzá a rádiójához."
+  "gshrLinkContact": "Egy másik alkalmazásból érkező hivatkozás a(z) „{name}” névjegyet adná hozzá a rádiójához.",
+  "gshrSignedCard": "Az Ön aláírt névjegye",
+  "gshrSignedWarning": "A rádiója nevét és kulcsát tartalmazza, és a pozícióját is, ha azt a hirdetésekben megosztja. Aki megkapja, továbbadhatja.",
+  "gshrTrackExact": "Pontos helyek",
+  "gshrTrackRounded": "Körülbelül {distance} pontosságra kerekítve",
+  "gshrTrackRoundedNote": "Magasságok nélkül. A megtett út így is felismerhető lehet.",
+  "gshrTrackDevice": "Ez az eszköz",
+  "gshrTrackRadio": "A rádió",
+  "gshrTrackRadioNote": "Percenként egyszer megkérdezi a csatlakoztatott rádiótól, hol van. A hálón semmi sem megy ki. A rögzítés leáll, ha az alkalmazást bezárják.",
+  "gshrTrackNoRadio": "Először csatlakozzon egy rádióhoz.",
+  "gshrTrackNoGps": "Ennek a rádiónak nincs GPS-e, vagy ki van kapcsolva."
 }

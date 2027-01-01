@@ -4220,5 +4220,15 @@
   "gshrPrivMap": "Quand vous ouvrez un lieu dans l’appli de cartes, elle reçoit les coordonnées. Sur un ordinateur qui n’en a pas, la carte s’ouvre dans le navigateur, depuis openstreetmap.org.",
   "gshrLinkTitle": "Ajouter ceci ?",
   "gshrLinkChannel": "Un lien venu d’une autre application veut ajouter le canal « {name} » à votre radio.",
-  "gshrLinkContact": "Un lien venu d’une autre application veut ajouter le contact « {name} » à votre radio."
+  "gshrLinkContact": "Un lien venu d’une autre application veut ajouter le contact « {name} » à votre radio.",
+  "gshrSignedCard": "Votre carte de contact signée",
+  "gshrSignedWarning": "Elle contient le nom et la clé de votre radio, et aussi sa position si vous la partagez dans les annonces. Toute personne qui la reçoit peut la transmettre.",
+  "gshrTrackExact": "Lieux exacts",
+  "gshrTrackRounded": "Arrondis à environ {distance}",
+  "gshrTrackRoundedNote": "Sans les altitudes. Le chemin suivi peut encore être reconnu.",
+  "gshrTrackDevice": "Cet appareil",
+  "gshrTrackRadio": "La radio",
+  "gshrTrackRadioNote": "Demande à la radio connectée où elle se trouve, une fois par minute. Rien ne passe par le réseau maillé. L’enregistrement s’arrête si l’application est fermée.",
+  "gshrTrackNoRadio": "Connectez d’abord une radio.",
+  "gshrTrackNoGps": "Cette radio n’a pas de GPS, ou il est éteint."
 }

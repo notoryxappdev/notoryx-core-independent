@@ -4220,5 +4220,15 @@
   "gshrPrivMap": "Quando apri un luogo nell’app delle mappe, quell’app riceve le coordinate. Su un computer che non ne ha una, la mappa si apre nel browser, da openstreetmap.org.",
   "gshrLinkTitle": "Aggiungere questo?",
   "gshrLinkChannel": "Un link da un’altra app vuole aggiungere il canale “{name}” alla tua radio.",
-  "gshrLinkContact": "Un link da un’altra app vuole aggiungere il contatto “{name}” alla tua radio."
+  "gshrLinkContact": "Un link da un’altra app vuole aggiungere il contatto “{name}” alla tua radio.",
+  "gshrSignedCard": "La tua scheda contatto firmata",
+  "gshrSignedWarning": "Contiene il nome e la chiave della tua radio, e anche la posizione se la condividi negli annunci. Chi la riceve può passarla ad altri.",
+  "gshrTrackExact": "Luoghi esatti",
+  "gshrTrackRounded": "Arrotondati a circa {distance}",
+  "gshrTrackRoundedNote": "Senza le altitudini. Il percorso fatto può ancora essere riconosciuto.",
+  "gshrTrackDevice": "Questo dispositivo",
+  "gshrTrackRadio": "La radio",
+  "gshrTrackRadioNote": "Chiede alla radio collegata dove si trova, una volta al minuto. Nulla passa sulla rete mesh. La registrazione si ferma se l’app viene chiusa.",
+  "gshrTrackNoRadio": "Collegati prima a una radio.",
+  "gshrTrackNoGps": "Questa radio non ha il GPS, oppure è spento."
 }

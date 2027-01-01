@@ -4220,5 +4220,15 @@
   "gshrPrivMap": "Wenn du einen Ort in der Karten-App öffnest, bekommt sie die Koordinaten. Auf einem Computer ohne solche App öffnet sich die Karte im Browser, von openstreetmap.org.",
   "gshrLinkTitle": "Das hinzufügen?",
   "gshrLinkChannel": "Ein Link aus einer anderen App will den Kanal „{name}“ zu deinem Funkgerät hinzufügen.",
-  "gshrLinkContact": "Ein Link aus einer anderen App will den Kontakt „{name}“ zu deinem Funkgerät hinzufügen."
+  "gshrLinkContact": "Ein Link aus einer anderen App will den Kontakt „{name}“ zu deinem Funkgerät hinzufügen.",
+  "gshrSignedCard": "Deine signierte Kontaktkarte",
+  "gshrSignedWarning": "Sie enthält den Namen und den Schlüssel deines Funkgeräts und auch seine Position, wenn du die in Adverts teilst. Wer sie bekommt, kann sie weitergeben.",
+  "gshrTrackExact": "Genaue Orte",
+  "gshrTrackRounded": "Auf etwa {distance} gerundet",
+  "gshrTrackRoundedNote": "Ohne Höhen. Dein Weg kann trotzdem noch zu erkennen sein.",
+  "gshrTrackDevice": "Dieses Gerät",
+  "gshrTrackRadio": "Funkgerät",
+  "gshrTrackRadioNote": "Fragt das verbundene Funkgerät einmal pro Minute, wo es ist. Über das Mesh geht nichts. Die Aufzeichnung endet, wenn die App geschlossen wird.",
+  "gshrTrackNoRadio": "Verbinde zuerst ein Funkgerät.",
+  "gshrTrackNoGps": "Dieses Funkgerät hat kein GPS, oder es ist ausgeschaltet."
 }

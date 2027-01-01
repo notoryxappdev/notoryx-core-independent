@@ -4220,5 +4220,15 @@
   "gshrPrivMap": "Ko kraj odprete v aplikaciji za zemljevide, ta dobi koordinate. Na računalniku brez nje se zemljevid odpre v brskalniku, z openstreetmap.org.",
   "gshrLinkTitle": "Želite to dodati?",
   "gshrLinkChannel": "Povezava iz druge aplikacije želi v vaš radio dodati kanal »{name}«.",
-  "gshrLinkContact": "Povezava iz druge aplikacije želi v vaš radio dodati stik »{name}«."
+  "gshrLinkContact": "Povezava iz druge aplikacije želi v vaš radio dodati stik »{name}«.",
+  "gshrSignedCard": "Vaša podpisana vizitka",
+  "gshrSignedWarning": "Vsebuje ime in ključ vašega radia, pa tudi njegov položaj, če ga delite v oglasih. Kdor jo dobi, jo lahko posreduje naprej.",
+  "gshrTrackExact": "Točni kraji",
+  "gshrTrackRounded": "Zaokroženi na približno {distance}",
+  "gshrTrackRoundedNote": "Brez višin. Vašo pot je še vedno mogoče prepoznati.",
+  "gshrTrackDevice": "Ta naprava",
+  "gshrTrackRadio": "Radio",
+  "gshrTrackRadioNote": "Enkrat na minuto vpraša povezani radio, kje je. Po omrežju ne gre nič. Snemanje se ustavi, če se aplikacija zapre.",
+  "gshrTrackNoRadio": "Najprej se povežite z radiem.",
+  "gshrTrackNoGps": "Ta radio nima GPS ali pa je izklopljen."
 }

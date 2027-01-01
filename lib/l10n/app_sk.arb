@@ -4220,5 +4220,15 @@
   "gshrPrivMap": "Keď otvoríte miesto v mapovej aplikácii, dostane súradnice. Na počítači bez takej aplikácie sa mapa otvorí v prehliadači, z openstreetmap.org.",
   "gshrLinkTitle": "Pridať toto?",
   "gshrLinkChannel": "Odkaz z inej aplikácie chce do vášho rádia pridať kanál „{name}“.",
-  "gshrLinkContact": "Odkaz z inej aplikácie chce do vášho rádia pridať kontakt „{name}“."
+  "gshrLinkContact": "Odkaz z inej aplikácie chce do vášho rádia pridať kontakt „{name}“.",
+  "gshrSignedCard": "Vaša podpísaná vizitka",
+  "gshrSignedWarning": "Obsahuje názov a kľúč vášho rádia a aj jeho polohu, ak ju zdieľate v oznámeniach. Kto ju dostane, môže ju poslať ďalej.",
+  "gshrTrackExact": "Presné miesta",
+  "gshrTrackRounded": "Zaokrúhlené asi na {distance}",
+  "gshrTrackRoundedNote": "Bez výšok. Cesta, ktorou ste šli, sa dá stále spoznať.",
+  "gshrTrackDevice": "Toto zariadenie",
+  "gshrTrackRadio": "Rádio",
+  "gshrTrackRadioNote": "Raz za minútu sa spýta pripojeného rádia, kde je. Cez sieť nejde nič. Nahrávanie sa zastaví, ak sa aplikácia zavrie.",
+  "gshrTrackNoRadio": "Najprv sa pripojte k rádiu.",
+  "gshrTrackNoGps": "Toto rádio nemá GPS alebo je vypnuté."
 }

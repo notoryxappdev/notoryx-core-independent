@@ -4220,5 +4220,15 @@
   "gshrPrivMap": "地図アプリで場所を開くと、そのアプリに座標が渡ります。地図アプリのないパソコンでは、ブラウザーで openstreetmap.org の地図が開きます。",
   "gshrLinkTitle": "これを追加しますか？",
   "gshrLinkChannel": "別のアプリのリンクが、チャンネル「{name}」を無線機に追加しようとしています。",
-  "gshrLinkContact": "別のアプリのリンクが、連絡先「{name}」を無線機に追加しようとしています。"
+  "gshrLinkContact": "別のアプリのリンクが、連絡先「{name}」を無線機に追加しようとしています。",
+  "gshrSignedCard": "署名付きの自分の連絡先カード",
+  "gshrSignedWarning": "無線機の名前と鍵が入っています。アドバートで位置を共有している場合は位置も入ります。受け取った人は誰にでも渡せます。",
+  "gshrTrackExact": "正確な位置",
+  "gshrTrackRounded": "約 {distance} に丸める",
+  "gshrTrackRoundedNote": "高さは含みません。それでも通った道は分かることがあります。",
+  "gshrTrackDevice": "この端末",
+  "gshrTrackRadio": "無線機",
+  "gshrTrackRadioNote": "接続中の無線機に1分に1回、位置を聞きます。メッシュには何も送りません。アプリを閉じると記録は止まります。",
+  "gshrTrackNoRadio": "先に無線機に接続してください。",
+  "gshrTrackNoGps": "この無線機にはGPSがないか、オフになっています。"
 }

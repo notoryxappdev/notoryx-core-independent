@@ -4220,5 +4220,15 @@
   "gshrPrivMap": "在地图应用中打开某个位置时，该应用会得到坐标。电脑上没有地图应用时，地图会在浏览器中打开，来自 openstreetmap.org。",
   "gshrLinkTitle": "要添加这个吗？",
   "gshrLinkChannel": "另一个应用的链接想把频道“{name}”添加到你的电台。",
-  "gshrLinkContact": "另一个应用的链接想把联系人“{name}”添加到你的电台。"
+  "gshrLinkContact": "另一个应用的链接想把联系人“{name}”添加到你的电台。",
+  "gshrSignedCard": "你的已签名联系人名片",
+  "gshrSignedWarning": "其中包含你的电台的名称和密钥；如果你在广播中共享位置，也包含位置。收到的人可以继续转发。",
+  "gshrTrackExact": "精确位置",
+  "gshrTrackRounded": "取整到约 {distance}",
+  "gshrTrackRoundedNote": "不含高度。你走过的路线仍可能被认出。",
+  "gshrTrackDevice": "本设备",
+  "gshrTrackRadio": "电台",
+  "gshrTrackRadioNote": "每分钟询问一次已连接的电台所在位置。不会通过网状网络发送任何内容。关闭应用后记录会停止。",
+  "gshrTrackNoRadio": "请先连接电台。",
+  "gshrTrackNoGps": "这台电台没有 GPS，或者 GPS 已关闭。"
 }

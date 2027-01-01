@@ -4220,5 +4220,15 @@
   "gshrPrivMap": "När du öppnar en plats i kartappen får den koordinaterna. På en dator utan en sådan öppnas kartan i webbläsaren, från openstreetmap.org.",
   "gshrLinkTitle": "Lägga till det här?",
   "gshrLinkChannel": "En länk från en annan app vill lägga till kanalen ”{name}” i din radio.",
-  "gshrLinkContact": "En länk från en annan app vill lägga till kontakten ”{name}” i din radio."
+  "gshrLinkContact": "En länk från en annan app vill lägga till kontakten ”{name}” i din radio.",
+  "gshrSignedCard": "Ditt signerade kontaktkort",
+  "gshrSignedWarning": "Det innehåller din radios namn och nyckel, och även dess position om du delar den i annonser. Den som får kortet kan skicka det vidare.",
+  "gshrTrackExact": "Exakta platser",
+  "gshrTrackRounded": "Avrundade till ungefär {distance}",
+  "gshrTrackRoundedNote": "Utan höjder. Vägen du tog kan ändå gå att känna igen.",
+  "gshrTrackDevice": "Den här enheten",
+  "gshrTrackRadio": "Radion",
+  "gshrTrackRadioNote": "Frågar den anslutna radion var den är, en gång i minuten. Inget går ut över nätet. Inspelningen stannar om appen stängs.",
+  "gshrTrackNoRadio": "Anslut till en radio först.",
+  "gshrTrackNoGps": "Den här radion har ingen GPS, eller så är den avstängd."
 }
