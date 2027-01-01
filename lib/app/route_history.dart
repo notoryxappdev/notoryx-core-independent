@@ -204,7 +204,10 @@ final class DeliveryCounter {
         // The route may have changed by the time the answer comes, so note
         // the one in use as the message leaves.
         if (contact != null && m.attempts > 0) {
-          final hops = routeHops(contact);
+          // One that flooded never was on the contact's route.
+          final hops = m.flooded == true && !_routes.containsKey(m.id)
+              ? null
+              : routeHops(contact);
           final size = routeHashBytes(contact);
           final before = _routes[m.id];
           if (before == null) {

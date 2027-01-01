@@ -119,6 +119,18 @@ Future<NodeRoute> nodeRoute(
         .toLowerCase()] ??
     const NodeRoute.automatic();
 
+/// Lets go of a route kept for [contact] after the person had the radio
+/// forget it. Left alone, the next message would bring it right back.
+Future<void> releaseKeptRoute(
+  MeshStore store,
+  String radioKey,
+  String contact,
+) async {
+  if ((await nodeRoute(store, radioKey, contact)).mode == RouteMode.keep) {
+    await setNodeRoute(store, radioKey, contact, const NodeRoute.automatic());
+  }
+}
+
 /// Chooses [route] for [contact] on [radioKey].
 Future<void> setNodeRoute(
   MeshStore store,

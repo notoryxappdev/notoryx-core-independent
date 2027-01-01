@@ -798,14 +798,26 @@ class MeshSync {
     }
   }
 
-  /// Contacts whose route was dropped here. The radio doesn't tell of it, so
-  /// the stored contact still shows the old one.
+  /// Contacts whose route was dropped here. The radio doesn't tell of it, and
+  /// a list it was sending just then may still bring the old one back.
   final _dropped = <String>{};
 
   Future<void> _dropRoute(PublicKey to) async {
     await _session.run(ResetPath(to));
     _dropped.add(to.hex);
+    try {
+      // The stored contact outlives this connection, and [_dropped] doesn't.
+      await _store.forgetRoute(_requireKey(), to);
+    } on Object catch (e) {
+      if (!_errors.isClosed) _errors.add(e);
+    }
   }
+
+  /// Whether a message that belongs to someone's safety is on its way to
+  /// [to]. Until it is over, nothing else gives the radio a route there: it
+  /// has to flood.
+  bool _callTo(PublicKey to) =>
+      _outbox.values.any((job) => job.safety && job.to == to);
 
   /// Drops the route to [to] before something that should flood. If the
   /// radio won't, it goes out all the same.
@@ -831,8 +843,9 @@ class MeshSync {
   }
 
   /// Gives the radio the route the person fixed for [to], if it has another
-  /// one now.
+  /// one now. Not while a call for help to them is on its way.
   Future<void> _holdRoute(PublicKey to, NodeRoute route) async {
+    if (_callTo(to)) return;
     final key = _requireKey();
     // An answer may just have taught the radio another route.
     await _trySyncContacts();
@@ -842,20 +855,35 @@ class MeshSync {
         route.matches(row.outPathLength, row.outPath)) {
       return;
     }
-    await _writeRoute(to, route.path, hashBytes: route.hashBytes);
+    await _writeRoute(
+      to,
+      route.path,
+      hashBytes: route.hashBytes,
+      unlessCall: true,
+    );
     await _trySyncContacts();
   }
 
   /// Gets the radio ready to send [job] the way the person chose. A call for
-  /// help waits for nothing but dropping a route it shouldn't take.
+  /// help waits for nothing but dropping a route it shouldn't take, and does
+  /// that before every try but the first: something else, or an answer, may
+  /// have given the radio a route again.
   Future<void> _prepareRoute(_DirectSend job) async {
     final first = job.directs + job.floods == 0;
+    if (job.safety && !first) return _dropRouteFirst(job.to);
     switch (job.route.mode) {
       case RouteMode.flood:
         if (!first) return; // [_onNoAck] sees to the tries after that.
         await _dropRouteFirst(job.to);
       case RouteMode.keep when !job.safety:
-        await _holdRoute(job.to, job.route);
+        try {
+          await _holdRoute(job.to, job.route);
+        } on RadioRequestException {
+          rethrow;
+        } on Object catch (e) {
+          // The phone's own trouble mustn't keep a message from going out.
+          if (!_errors.isClosed) _errors.add(e);
+        }
       case RouteMode.automatic
           when !job.safety &&
               job.directs == 2 &&
@@ -870,12 +898,19 @@ class MeshSync {
   /// Puts the radio on another route that is known to work, for the last
   /// tries before the flood.
   Future<void> _tryOtherRoute(PublicKey to) async {
+    if (_callTo(to)) return;
     try {
       final row = await _store.contact(_requireKey(), to.hex);
       if (row == null) return;
       final other = await otherRoute?.call(row);
       if (other == null) return;
-      await setRoute(to, other.path, hashBytes: other.hashBytes);
+      await _writeRoute(
+        to,
+        other.path,
+        hashBytes: other.hashBytes,
+        unlessCall: true,
+      );
+      await _syncContacts();
     } on Object catch (e) {
       // The old route is as good a try.
       if (!_errors.isClosed) _errors.add(e);
@@ -883,15 +918,21 @@ class MeshSync {
   }
 
   /// The region questions to [node] flood in. Only a repeater or a room can
-  /// have one.
+  /// have one. Not being able to read it mustn't keep anything from going
+  /// out.
   Future<String?> _regionOf(PublicKey node) async {
     final key = _requireKey();
-    final region = await nodeRegion(_store, key, node.hex);
-    if (region == null) return null;
-    final type = (await _store.contact(key, node.hex))?.type;
-    return type == NodeType.repeater.value || type == NodeType.room.value
-        ? region
-        : null;
+    try {
+      final region = await nodeRegion(_store, key, node.hex);
+      if (region == null) return null;
+      final type = (await _store.contact(key, node.hex))?.type;
+      return type == NodeType.repeater.value || type == NodeType.room.value
+          ? region
+          : null;
+    } on Object catch (e) {
+      if (!_errors.isClosed) _errors.add(e);
+      return null;
+    }
   }
 
   /// Sends [command] to the repeater or room [node], along the route and in
@@ -919,7 +960,13 @@ class MeshSync {
   /// Sends [command] in [region], or as the radio is set up without one.
   Future<SentReply> _sendIn(String? region, RadioCommand command) async {
     if (region == null) return _session.request<SentReply>(command);
-    await _noteRegionUse();
+    try {
+      await _noteRegionUse();
+    } on Object catch (e) {
+      // A region nobody would clear after a lost link is worse than none.
+      if (!_errors.isClosed) _errors.add(e);
+      return _session.request<SentReply>(command);
+    }
     final (sent, _) = await _session.requestInRegion<SentReply>(
       command,
       regionKey(region),
@@ -978,8 +1025,9 @@ class MeshSync {
       if (job.lastFlooded) _dropped.add(job.to.hex);
     } else if (!directLeft && !floodLeft) {
       return _fail(job);
-    } else if (!directLeft && !job.lastFlooded) {
-      // The route isn't working; drop it so the radio floods instead.
+    } else if (!directLeft && !job.lastFlooded && !job.safety) {
+      // The route isn't working; drop it so the radio floods instead. For
+      // someone's safety [_prepareRoute] does that before every try.
       try {
         await _dropRoute(job.to);
       } on RadioRequestException catch (e) {
@@ -1381,6 +1429,7 @@ class MeshSync {
     PublicKey contact,
     List<int> path, {
     required int hashBytes,
+    bool unlessCall = false,
   }) async {
     if (hashBytes < 1 || hashBytes > 3 || path.length % hashBytes != 0) {
       throw ArgumentError.value(path, 'path');
@@ -1392,6 +1441,8 @@ class MeshSync {
     final key = _requireKey();
     final row = await _store.contact(key, contact.hex);
     if (row == null) throw ArgumentError.value(contact.hex, 'contact');
+    // Asked last: a call may have begun while the above was looked up.
+    if (unlessCall && _callTo(contact)) return;
     await _session.run(
       AddOrUpdateContact(
         RadioContact(

@@ -281,11 +281,13 @@ typedef ConsoleLine = ({
 List<ConsoleLine> consoleLines(List<Message> lines) {
   final open = <Message>[];
   final out = <ConsoleLine>[];
+  final secrets = SecretAnswers();
   Message? before;
   for (final m in lines) {
     final (:tag, :text) = splitTag(m.body);
     if (m.outgoing) {
       open.add(m);
+      secrets.sent(m.body);
       out.add((
         text: withoutSecret(text),
         outgoing: true,
@@ -304,7 +306,7 @@ List<ConsoleLine> consoleLines(List<Message> lines) {
       open.remove(command);
       final late = command != null && since(command) > maxReplyWait;
       out.add((
-        text: withoutSecret(text),
+        text: splitTag(secrets.received(m.body)).text,
         outgoing: false,
         answers: command != null && (late || before?.id != command.id)
             ? withoutSecret(splitTag(command.body).text)

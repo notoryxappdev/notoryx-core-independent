@@ -132,10 +132,12 @@ class _RouteScreenState extends ConsumerState<RouteScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     final key = PublicKey.fromHex(contact.publicKey);
+    final store = ref.read(storeProvider);
     setState(() => _saving = true);
     try {
       if (hops == null) {
         await connection.sync.resetRoute(key);
+        await releaseKeptRoute(store, connection.radio.key, contact.publicKey);
       } else {
         await connection.sync.setRoute(key, routeBytes(hops), hashBytes: size);
       }
@@ -145,8 +147,10 @@ class _RouteScreenState extends ConsumerState<RouteScreen> {
         messenger.showSnackBar(SnackBar(content: Text(l10n.rankNotSet)));
         return;
       }
-      await _keepUp(connection.radio.key, hops, size);
-      if (!mounted) return;
+      if (hops != null) {
+        await _keepUp(connection.radio.key, hops, size);
+        if (!mounted) return;
+      }
       setState(() {
         _custom = null;
         _customSize = null;
@@ -169,17 +173,13 @@ class _RouteScreenState extends ConsumerState<RouteScreen> {
 
   /// A route picked by hand counts for what was chosen too: a fixed route
   /// becomes this one, and always flooding would never use it.
-  Future<void> _keepUp(String radioKey, List<String>? hops, int size) async {
+  Future<void> _keepUp(String radioKey, List<String> hops, int size) async {
     final store = ref.read(storeProvider);
     final to = widget.contact.publicKey;
     final next = switch ((await nodeRoute(store, radioKey, to)).mode) {
-      RouteMode.keep when hops != null => NodeRoute.keep(
-        routeBytes(hops),
-        hashBytes: size,
-      ),
-      RouteMode.keep => const NodeRoute.automatic(),
-      RouteMode.flood when hops != null => const NodeRoute.automatic(),
-      _ => null,
+      RouteMode.keep => NodeRoute.keep(routeBytes(hops), hashBytes: size),
+      RouteMode.flood => const NodeRoute.automatic(),
+      RouteMode.automatic => null,
     };
     if (next != null) await setNodeRoute(store, radioKey, to, next);
   }

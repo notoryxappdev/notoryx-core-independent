@@ -5,6 +5,7 @@ import 'package:notoryx_core/app/console_help.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/radio/radio.dart';
 import 'package:notoryx_core/screens/console_parts.dart';
+import 'package:notoryx_core/screens/radio_console_screen.dart';
 import 'package:notoryx_core/screens/trusted_console_screen.dart';
 
 import '../support/connected_app.dart';
@@ -12,6 +13,23 @@ import '../support/connected_app.dart';
 final _alice = PublicKey(List.filled(32, 1));
 
 void main() {
+  testWidgets('the radio’s own console leaves out a secret it tells', (
+    tester,
+  ) async {
+    final app = await ConnectedApp.open(
+      tester,
+      home: (_) => const RadioConsoleScreen(),
+    );
+    for (final command in ['get prv.key', 'get name']) {
+      await tester.enterText(find.byType(TextField), command);
+      await app.tap(find.byTooltip('Run command'));
+    }
+    expect(find.text('> ran get prv.key'), findsNothing);
+    expect(find.text('> ••••••'), findsOneWidget);
+    expect(find.text('> ran get name'), findsOneWidget);
+    await app.close();
+  });
+
   final box = find.byKey(const ValueKey('console-command'));
   String typed(WidgetTester tester) =>
       tester.widget<TextField>(box).controller!.text;

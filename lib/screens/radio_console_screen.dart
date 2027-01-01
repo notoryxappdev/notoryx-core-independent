@@ -54,7 +54,9 @@ class _RadioConsoleScreenState extends ConsumerState<RadioConsoleScreen> {
     if (mounted) {
       setState(() {
         _busy = false;
-        _lines.add(withoutSecret(reply));
+        _lines.add(
+          readsSecret(command) ? maskedAnswer(reply) : withoutSecret(reply),
+        );
       });
     }
   }

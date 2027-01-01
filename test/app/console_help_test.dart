@@ -116,6 +116,39 @@ void main() {
     expect((late[1].answers, late[1].late), ('password ••••••', true));
   });
 
+  test('the answer to a question for a secret is left out', () {
+    for (final asks in [
+      'get guest.password',
+      '4F|get prv.key',
+      'GET  bridge.secret',
+      'get wifi.pwd',
+    ]) {
+      expect(readsSecret(asks), isTrue, reason: asks);
+    }
+    for (final fine in ['get public.key', 'get name', 'get', 'set prv.key x']) {
+      expect(readsSecret(fine), isFalse, reason: fine);
+    }
+    final tagged = consoleLines([
+      _line(1, '01|get guest.password', out: true, at: 100),
+      _line(2, '02|ver', out: true, at: 101),
+      _line(3, '02|v1.14', at: 103),
+      _line(4, '01|> hunter2', at: 104),
+      _line(5, '01|> hunter2', at: 105),
+    ]);
+    expect(
+      [for (final l in tagged) l.text],
+      ['get guest.password', 'ver', 'v1.14', '> ••••••', '> ••••••'],
+    );
+    // Without a tag it could be either, so the first answer is left out.
+    final plain = consoleLines([
+      _line(1, 'get prv.key', out: true, at: 100),
+      _line(2, '00ff00ff', at: 900),
+      _line(3, 'ver', out: true, at: 901),
+      _line(4, 'v1.14', at: 902),
+    ]);
+    expect([for (final l in plain) l.text].skip(1), ['••••••', 'ver', 'v1.14']);
+  });
+
   test('the list has each command once, and asks before the risky ones', () {
     for (final kind in ConsoleKind.values) {
       final all = [for (final c in knownCommands(kind)) c.command];

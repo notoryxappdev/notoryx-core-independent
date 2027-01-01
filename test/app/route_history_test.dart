@@ -140,6 +140,32 @@ void main() {
     expect(history.routes.keys.last, '${maxRouteRecords + 8}');
   });
 
+  test('a route that was never tried does not count as failing', () {
+    final contacts = {contact().publicKey: contact()};
+    final counter = DeliveryCounter();
+    expect(
+      counter.take([message(MessageStatus.sent, flooded: true)], contacts),
+      isEmpty,
+    );
+    expect(
+      counter.take([message(MessageStatus.failed, flooded: true)], contacts),
+      [(key: floodKey(contact().publicKey), worked: false)],
+    );
+    // One that did go along the route first still counts.
+    counter.take([
+      message(MessageStatus.sent, id: 2, flooded: false),
+    ], contacts);
+    expect(
+      counter.take([
+        message(MessageStatus.delivered, id: 2, flooded: true, attempts: 2),
+      ], contacts),
+      [
+        (key: key, worked: false),
+        (key: floodKey(contact().publicKey), worked: true),
+      ],
+    );
+  });
+
   test('a trace to a repeater measures the link to it too', () {
     TraceData trace(List<double> snrs, double last) => TraceData(
       tag: 1,

@@ -214,6 +214,20 @@ void main() {
       expect((await fetch()).problem, StationProblem.tooBig);
     });
 
+    test('a page is only searched for a sign in at its start', () async {
+      // An answer that says it, but isn't a page.
+      server = (_) => http.Response('{"a":"<input type=password>"}', 200);
+      expect((await fetch()).problem, StationProblem.notStation);
+      server = (_) =>
+          http.Response('<html>${' ' * 70000}<input type=password>', 200);
+      expect((await fetch()).problem, StationProblem.notStation);
+      // Made to keep a phone busy.
+      server = (_) => http.Response('<input ' * 140000, 200);
+      final watch = Stopwatch()..start();
+      expect((await fetch()).problem, StationProblem.notStation);
+      expect(watch.elapsed, lessThan(const Duration(seconds: 10)));
+    });
+
     test('one odd history does not stop the others', () async {
       server = (r) =>
           r.url.path.contains('/1/') ? http.Response('{}', 200) : usual(r);
