@@ -1,10 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemNavigator;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/app_lock.dart';
 import '../app/app_pin.dart';
+import '../app/connection.dart' show connectionLogProvider;
 import '../app/cover_mode.dart';
 import '../app/db_encryption_control.dart';
+import '../app/keep_alive.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../widgets/core_widgets.dart';
@@ -57,13 +62,17 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
     return Stack(
       fit: StackFit.expand,
       children: [
-        ExcludeSemantics(excluding: covered, child: widget.child),
+        BackStaysOnTop(
+          covered: covered,
+          child: ExcludeSemantics(excluding: covered, child: widget.child),
+        ),
         if (!lock.loaded)
           ColoredBox(color: Theme.of(context).scaffoldBackgroundColor)
         else if (lock.locked)
           // Its own navigator, so SOS can open on top of the lock.
           HeroControllerScope.none(
             child: Navigator(
+              key: _lockNavigator,
               onGenerateRoute: (_) => MaterialPageRoute<void>(
                 builder: (_) => const _LockedScreen(),
               ),
@@ -72,6 +81,65 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
       ],
     );
   }
+}
+
+/// The pages of the lock itself, for Back.
+final _lockNavigator = GlobalKey<NavigatorState>();
+
+/// Keeps Back away from the pages under the lock. Goes above the app's
+/// navigator, which would otherwise be asked first and close a page that
+/// can't be seen.
+class LockBackGuard extends ConsumerStatefulWidget {
+  const LockBackGuard({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  ConsumerState<LockBackGuard> createState() => _LockBackGuardState();
+}
+
+class _LockBackGuardState extends ConsumerState<LockBackGuard>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    // Before the navigator below does the same: the first one added is
+    // asked first.
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  Future<bool> didPopRoute() async {
+    final lock = ref.read(appLockProvider);
+    if (lock.loaded && !lock.locked) return false;
+    await _lockNavigator.currentState?.maybePop();
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// Swallows what a page that is [covered] says about Back, so Android
+/// doesn't close the app past the page on top of it.
+class BackStaysOnTop extends StatelessWidget {
+  const BackStaysOnTop({required this.covered, required this.child, super.key});
+
+  final bool covered;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      NotificationListener<NavigationNotification>(
+        onNotification: (said) => covered && !said.canHandlePop,
+        child: child,
+      );
 }
 
 class _LockedScreen extends ConsumerStatefulWidget {
@@ -102,6 +170,19 @@ class _LockedScreenState extends ConsumerState<_LockedScreen> {
     if (mounted) setState(() => _failed = !ok);
   }
 
+  /// Back leaves the app and stays locked. With a radio connected the app
+  /// keeps running, so its alerts still come.
+  void _leave() {
+    final away = ref.read(holdsRadioProvider)
+        ? ref.read(toBackgroundProvider)
+        : null;
+    unawaited(
+      (away ?? SystemNavigator.pop)().catchError(
+        (Object e) => ref.read(connectionLogProvider).add('leaving: $e'),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -111,54 +192,63 @@ class _LockedScreenState extends ConsumerState<_LockedScreen> {
     // PINs that can't be read keep the PIN pad: see [AppLock.pinInUse].
     final usesPin =
         method != LockMethod.phone && (setup?.hasPin ?? pins.hasError);
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.lock_outline, size: 56),
-                const SizedBox(height: 16),
-                Text(
-                  l10n.appLocked,
-                  style: Theme.of(context).textTheme.titleLarge,
-                  textAlign: TextAlign.center,
-                ),
-                if (_failed) ...[
-                  const SizedBox(height: 8),
-                  Text(l10n.thatDidnTUnlockItTry, textAlign: TextAlign.center),
-                ],
-                const SizedBox(height: 24),
-                if (setup == null && !pins.hasError)
-                  const SizedBox.shrink()
-                else if (usesPin)
-                  PinCheckPane(
-                    title: l10n.pinEnter,
-                    submitLabel: l10n.unlock,
-                    check: ref.read(appLockProvider.notifier).unlockWithPin,
-                    // The lock has opened by then, and this screen is gone.
-                    onMatch: (_) {},
-                    onPhone: method == LockMethod.either ? _unlock : null,
-                  )
-                else
-                  FilledButton.icon(
-                    icon: const Icon(Icons.fingerprint),
-                    label: Text(l10n.unlock),
-                    onPressed: _unlock,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (left, _) {
+        if (!left) _leave();
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.lock_outline, size: 56),
+                  const SizedBox(height: 16),
+                  Text(
+                    l10n.appLocked,
+                    style: Theme.of(context).textTheme.titleLarge,
+                    textAlign: TextAlign.center,
                   ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.health_and_safety_outlined),
-                  label: Text(l10n.sosAndCheckIns),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const SafetyScreen(),
+                  if (_failed) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      l10n.thatDidnTUnlockItTry,
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                  const SizedBox(height: 24),
+                  if (setup == null && !pins.hasError)
+                    const SizedBox.shrink()
+                  else if (usesPin)
+                    PinCheckPane(
+                      title: l10n.pinEnter,
+                      submitLabel: l10n.unlock,
+                      check: ref.read(appLockProvider.notifier).unlockWithPin,
+                      // The lock has opened by then, and this screen is gone.
+                      onMatch: (_) {},
+                      onPhone: method == LockMethod.either ? _unlock : null,
+                    )
+                  else
+                    FilledButton.icon(
+                      icon: const Icon(Icons.fingerprint),
+                      label: Text(l10n.unlock),
+                      onPressed: _unlock,
+                    ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.health_and_safety_outlined),
+                    label: Text(l10n.sosAndCheckIns),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const SafetyScreen(),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

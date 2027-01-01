@@ -14,6 +14,8 @@ import 'fleet_bulk_screen.dart';
 import 'fleet_cards.dart';
 import 'fleet_repeater_screen.dart';
 import 'fleet_station_screen.dart';
+import '../widgets/chip_icon.dart';
+import '../widgets/light_tap.dart';
 
 /// When each repeater was last heard: by a poll, or by an advert the
 /// connected radio stored, whichever is later.
@@ -312,15 +314,18 @@ class _Controls extends ConsumerWidget {
                   key: const ValueKey('fleet-filter-all'),
                   label: Text(l10n.all),
                   selected: only == null,
-                  onSelected: (_) => onOnly(null),
+                  onSelected: ticked((_) => onOnly(null)),
                 ),
                 for (final s in FleetStatus.values)
                   ChoiceChip(
                     key: ValueKey('fleet-filter-${s.name}'),
-                    avatar: Icon(fleetStatusLook(s, l10n).icon, size: 18),
+                    avatar: ChipIcon(
+                      fleetStatusLook(s, l10n).icon,
+                      picked: only == s,
+                    ),
                     label: Text(fleetStatusLook(s, l10n).label),
                     selected: only == s,
-                    onSelected: (_) => onOnly(only == s ? null : s),
+                    onSelected: ticked((_) => onOnly(only == s ? null : s)),
                   ),
               ],
             ),

@@ -6,18 +6,20 @@ import 'package:latlong2/latlong.dart';
 import '../app/units.dart';
 import '../app/range_rings.dart';
 import '../app/safety.dart' show safetyClockProvider;
+import '../app/signal_scale.dart';
 import '../app/time_ago.dart';
 import '../app/wardrive.dart';
 import '../l10n/l10n.dart';
 import 'map_tab.dart' show mapTilesProvider;
 
 /// The colour for a link of [best] dB.
-Color wardriveColor(double? best) => switch (best) {
-  null => const Color(0xFF9E9E9E),
-  >= 5 => const Color(0xFF009E73),
-  >= -5 => const Color(0xFFE69F00),
-  _ => const Color(0xFFD55E00),
-};
+Color wardriveColor(double? best) => best == null
+    ? const Color(0xFF9E9E9E)
+    : switch (SignalGrade.of(best)) {
+        SignalGrade.good => const Color(0xFF009E73),
+        SignalGrade.fair => const Color(0xFFE69F00),
+        SignalGrade.poor => const Color(0xFFD55E00),
+      };
 
 /// The colour for what was found in a square.
 Color squareColor(SquareResult result) => switch (result) {

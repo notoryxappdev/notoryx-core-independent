@@ -32,6 +32,7 @@ import 'radio_noise_screen.dart';
 import 'radios_screen.dart';
 import 'repeater_test_screen.dart';
 import 'settings_screen.dart';
+import 'sos_ask.dart';
 import 'updates_screen.dart';
 import 'safety_screen.dart';
 import 'search_screen.dart';
@@ -39,6 +40,7 @@ import 'telemetry_screen.dart';
 import 'timeline_screen.dart';
 import 'trip_hub_screen.dart';
 import 'who_repeats_me_screen.dart';
+import '../app/mesh_alerts.dart' show silentLinkProvider;
 
 void _open(BuildContext context, Widget page) => unawaited(
   Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page)),
@@ -52,11 +54,13 @@ class HomeTab extends ConsumerWidget {
     required this.radioKey,
     required this.radioName,
     required this.onShowNodes,
+    required this.onShowChats,
   });
 
   final String radioKey;
   final String radioName;
   final VoidCallback onShowNodes;
+  final VoidCallback onShowChats;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -73,7 +77,12 @@ class HomeTab extends ConsumerWidget {
           onTap: () => _open(context, const ConnectScreen()),
         ),
       _KnownNodes(radioKey: radioKey, onTap: onShowNodes),
-      if (online) _QuickRow(radioKey: radioKey, onShowNodes: onShowNodes),
+      if (online)
+        _QuickRow(
+          radioKey: radioKey,
+          onShowNodes: onShowNodes,
+          onShowChats: onShowChats,
+        ),
       _SafetyBlock(radioKey: radioKey),
       const MeshHealthStrip(),
       const AppUpdateNote(),
@@ -132,6 +141,30 @@ String savedViewNote(BuildContext context, RadioConnectionState connection) =>
 class _Header extends ConsumerWidget {
   const _Header();
 
+  /// Asks first: the button sits next to search and the settings.
+  Future<void> _disconnect(BuildContext context, WidgetRef ref) async {
+    final controller = ref.read(connectionProvider.notifier);
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(context.l10n.uishDisconnectTitle),
+        content: Text(context.l10n.uishDisconnectBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(context.l10n.cancel),
+          ),
+          FilledButton(
+            key: const ValueKey('home-disconnect-yes'),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(context.l10n.disconnect),
+          ),
+        ],
+      ),
+    );
+    if (sure ?? false) await controller.disconnect();
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
@@ -180,8 +213,7 @@ class _Header extends ConsumerWidget {
             IconButton(
               tooltip: l10n.disconnect,
               icon: const Icon(Icons.link_off),
-              onPressed: () =>
-                  ref.read(connectionProvider.notifier).disconnect(),
+              onPressed: () => unawaited(_disconnect(context, ref)),
             ),
           ],
         ],
@@ -201,6 +233,7 @@ class _Hero extends ConsumerWidget {
     final l10n = context.l10n;
     final connection = ref.watch(connectionProvider);
     final online = connection is Connected;
+    final quiet = online && ref.watch(silentLinkProvider);
     final volts = batteryVolts(
       ref.watch(latestTelemetryProvider(radioKey)).value?[radioKey],
     );
@@ -218,12 +251,16 @@ class _Hero extends ConsumerWidget {
       child: RadioHeroCard(
         name: radioName.isEmpty ? l10n.widgetNoRadio : radioName,
         status: switch (connection) {
+          Connected(:final target) when quiet => l10n.uishHeroQuiet(
+            _link(target),
+          ),
           Connected(:final target) => l10n.heroLive(_link(target)),
           Reconnecting() => l10n.widgetReconnecting,
           Connecting() => l10n.widgetConnecting,
           _ => l10n.heroOffline,
         },
         online: online,
+        quiet: quiet,
         nodes: nodes,
         volts: online ? volts : null,
         percent: online && volts != null
@@ -294,19 +331,21 @@ class _KnownNodes extends ConsumerWidget {
 /// The everyday actions in one row: announce this radio, open its first
 /// channel, and look at the nodes.
 class _QuickRow extends ConsumerWidget {
-  const _QuickRow({required this.radioKey, required this.onShowNodes});
+  const _QuickRow({
+    required this.radioKey,
+    required this.onShowNodes,
+    required this.onShowChats,
+  });
 
   final String radioKey;
+  final VoidCallback onShowChats;
   final VoidCallback onShowNodes;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final channel = ref
-        .watch(channelsProvider(radioKey))
-        .value
-        ?.where((c) => c.slot == 0)
-        .firstOrNull;
+    final channels = ref.watch(channelsProvider(radioKey)).value;
+    final channel = channels?.where((c) => c.slot == 0).firstOrNull;
     return Padding(
       padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.xs, Gap.lg, 0),
       child: TileGrid(
@@ -329,6 +368,13 @@ class _QuickRow extends ConsumerWidget {
                 title: channel.name,
                 isChannel: true,
               ),
+            )
+          else if (channels != null)
+            _QuickTile(
+              key: const ValueKey('home-channels'),
+              icon: Icons.forum_rounded,
+              label: l10n.chatsTitle,
+              onTap: onShowChats,
             ),
           _QuickTile(
             key: const ValueKey('home-nodes'),
@@ -413,6 +459,23 @@ class _SafetyBlock extends ConsumerWidget {
     messenger.showSnackBar(SnackBar(content: Text(said)));
   }
 
+  /// The SOS with nobody chosen yet: who gets it is picked first.
+  Future<void> _firstSos(BuildContext context, WidgetRef ref) async {
+    final to = await chooseSosRecipient(context);
+    if (to == null || !context.mounted) return;
+    final log = ref.read(connectionLogProvider);
+    await _send(
+      context,
+      ref,
+      (safety) => sendFirstSos(
+        safety,
+        to,
+        onError: (e) => log.add('keeping the main chat: $e'),
+      ),
+      context.l10n.sosSentTo(to.name, ref.read(sosRepeatProvider).inMinutes),
+    );
+  }
+
   Future<void> _checkIn(BuildContext context, WidgetRef ref, String who) async {
     final l10n = context.l10n;
     final kind = await showModalBottomSheet<CheckInKind>(
@@ -456,7 +519,7 @@ class _SafetyBlock extends ConsumerWidget {
     };
     final who = safety.recipients.map((t) => names[t]).nonNulls.join(', ');
     final ready = safety.recipients.isNotEmpty;
-    // With nobody chosen yet, both lead to choosing who, not to a dead end.
+    // With nobody chosen yet, this leads to choosing who, not to a dead end.
     void choose() => _open(context, const SafetyScreen());
     return Padding(
       padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.md, Gap.lg, Gap.md),
@@ -467,6 +530,7 @@ class _SafetyBlock extends ConsumerWidget {
             HoldToSendButton(
               key: const ValueKey('home-sos'),
               label: l10n.holdForSos,
+              who: ready ? who : null,
               enabled: online,
               onSend: () => ready
                   ? _send(
@@ -478,7 +542,7 @@ class _SafetyBlock extends ConsumerWidget {
                         ref.read(sosRepeatProvider).inMinutes,
                       ),
                     )
-                  : choose(),
+                  : unawaited(_firstSos(context, ref)),
             ),
           const SizedBox(height: 10),
           OutlinedButton.icon(

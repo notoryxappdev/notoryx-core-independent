@@ -59,8 +59,10 @@ import 'screens/radios_screen.dart' show radioRefusalText;
 import 'screens/reading_bar.dart';
 import 'screens/safety_screen.dart';
 import 'widgets/notice.dart';
+import 'widgets/system_bars.dart';
 import 'app/telemetry_alerts.dart';
 import 'app/db_encryption_control.dart';
+import 'screens/page_ground.dart';
 
 void main() {
   LicenseRegistry.addLicense(_fontLicenses);
@@ -119,20 +121,24 @@ class NotoryxApp extends ConsumerWidget {
         _navigator.currentState?.popUntil((route) => route.isFirst);
       }
     });
-    return MaterialApp(
-      title: 'NOTORYX Independent',
-      navigatorKey: _navigator,
-      scaffoldMessengerKey: _messenger,
-      theme: themes.light,
-      darkTheme: themes.dark,
-      themeMode: themes.mode,
-      locale: ref.watch(languageProvider).value,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      builder: (_, child) => AppLockGate(
-        child: DemoLayer(child: ReadingBar(child: child!)),
+    return LockBackGuard(
+      child: MaterialApp(
+        title: 'NOTORYX Independent',
+        navigatorKey: _navigator,
+        scaffoldMessengerKey: _messenger,
+        theme: grounded(themes.light),
+        darkTheme: grounded(themes.dark),
+        themeMode: themes.mode,
+        locale: ref.watch(languageProvider).value,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (_, child) => SystemBars(
+          child: AppLockGate(
+            child: DemoLayer(child: ReadingBar(child: child!)),
+          ),
+        ),
+        home: const _RadioGate(),
       ),
-      home: const _RadioGate(),
     );
   }
 }

@@ -5,6 +5,7 @@ import '../app/connection.dart';
 import '../app/server_history.dart';
 import '../l10n/l10n.dart';
 import 'history_chart.dart';
+import '../widgets/light_tap.dart';
 
 /// A server's kept status replies, one value at a time, over a chosen span.
 class ServerHistoryCard extends ConsumerStatefulWidget {
@@ -101,7 +102,7 @@ class _ServerHistoryCardState extends ConsumerState<ServerHistoryCard> {
                       ChoiceChip(
                         label: Text(_label(v)),
                         selected: _value == v,
-                        onSelected: (_) => setState(() => _value = v),
+                        onSelected: ticked((_) => setState(() => _value = v)),
                       ),
                   ],
                 ),

@@ -48,9 +48,12 @@ List<Placed<T>> nearestFirst<T>(
 /// readable with a screen reader. Nodes nearest first, then the person's
 /// waypoints.
 class MapListScreen extends ConsumerStatefulWidget {
-  const MapListScreen({required this.radioKey, super.key});
+  const MapListScreen({required this.radioKey, this.onShowMap, super.key});
 
   final String radioKey;
+
+  /// Set when the list stands in for the map on its tab: shows the map.
+  final VoidCallback? onShowMap;
 
   @override
   ConsumerState<MapListScreen> createState() => _MapListScreenState();
@@ -101,81 +104,96 @@ class _MapListScreenState extends ConsumerState<MapListScreen> {
     final sure = nodes.isEmpty ? 1 : nodes.length;
     final nodeRows = sure + guesses.length;
     final waypointRows = waypoints.isEmpty ? 1 : waypoints.length;
+    final list = ListView.builder(
+      itemCount: 2 + nodeRows + waypointRows,
+      itemBuilder: (context, i) {
+        if (i == 0) {
+          return _Heading(
+            l10n.mapdlListNodes,
+            note: radio != null
+                ? l10n.mapdlListFromRadio
+                : me != null
+                ? l10n.mapdlListFromPhone
+                : l10n.mapdlListByName,
+            below: sorted.hiddenCount == 0 ? null : MapNodeCount(nodes: sorted),
+          );
+        }
+        if (i > sure && i <= nodeRows) {
+          final g = guesses[i - sure - 1];
+          return ListTile(
+            key: ValueKey('map-list-guess-${g.node.publicKey}'),
+            leading: const Icon(Icons.question_mark),
+            title: Text(g.node.name),
+            subtitle: Text(guessText(l10n, g.guess)),
+            onTap: () => showGuessedNode(context, ref, g),
+          );
+        }
+        if (i <= sure) {
+          if (nodes.isEmpty) return _Nothing(l10n.mapdlListNoNodes);
+          final (:item, :at, :metres) = nodes[i - 1];
+          return ListTile(
+            key: ValueKey('map-list-node-${item.publicKey}'),
+            leading: NodeAvatar(
+              publicKey: item.publicKey,
+              name: item.name,
+              type: item.type,
+            ),
+            title: Text(item.name),
+            subtitle: Text(
+              [
+                if (metres != null) _where(me!, at, metres, unit, points),
+                timeAgo(item.lastAdvert, DateTime.now(), l10n),
+                item.isContact
+                    ? routeText(item.outPathLength, l10n)
+                    : l10n.kindHeardNotAdded(nodeKind(item.type, l10n)),
+                if (unproven.contains(item.publicKey)) l10n.nodeioMark,
+                if (sharedIds[item.publicKey.toLowerCase()] case final id?)
+                  l10n.gmapSharedId(id.toUpperCase()),
+              ].join(' · '),
+            ),
+            onTap: () => showNodeDetails(context, ref, item, from: me),
+          );
+        }
+        if (i == nodeRows + 1) return _Heading(l10n.placesWaypoints);
+        if (waypoints.isEmpty) return _Nothing(l10n.placesNoWaypoints);
+        final (:item, :at, :metres) = waypoints[i - nodeRows - 2];
+        return ListTile(
+          key: ValueKey('map-list-waypoint-${item.id}'),
+          leading: const Icon(Icons.place_outlined),
+          title: Text(item.name),
+          subtitle: metres == null && item.note.isEmpty
+              ? null
+              : Text(
+                  [
+                    if (metres != null) _where(me!, at, metres, unit, points),
+                    if (item.note.isNotEmpty) item.note,
+                  ].join(' · '),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+          onTap: () => showWaypoint(context, item, kept.indexOf(item)),
+        );
+      },
+    );
+    if (widget.onShowMap case final showMap?) {
+      return Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: OutlinedButton.icon(
+              key: const ValueKey('map-list-show-map'),
+              icon: const Icon(Icons.map_outlined),
+              label: Text(l10n.uishShowMap),
+              onPressed: showMap,
+            ),
+          ),
+          Expanded(child: list),
+        ],
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: Text(l10n.mapdlListTitle)),
-      body: ListView.builder(
-        itemCount: 2 + nodeRows + waypointRows,
-        itemBuilder: (context, i) {
-          if (i == 0) {
-            return _Heading(
-              l10n.mapdlListNodes,
-              note: radio != null
-                  ? l10n.mapdlListFromRadio
-                  : me != null
-                  ? l10n.mapdlListFromPhone
-                  : l10n.mapdlListByName,
-              below: sorted.hiddenCount == 0
-                  ? null
-                  : MapNodeCount(nodes: sorted),
-            );
-          }
-          if (i > sure && i <= nodeRows) {
-            final g = guesses[i - sure - 1];
-            return ListTile(
-              key: ValueKey('map-list-guess-${g.node.publicKey}'),
-              leading: const Icon(Icons.question_mark),
-              title: Text(g.node.name),
-              subtitle: Text(guessText(l10n, g.guess)),
-              onTap: () => showGuessedNode(context, ref, g),
-            );
-          }
-          if (i <= sure) {
-            if (nodes.isEmpty) return _Nothing(l10n.mapdlListNoNodes);
-            final (:item, :at, :metres) = nodes[i - 1];
-            return ListTile(
-              key: ValueKey('map-list-node-${item.publicKey}'),
-              leading: NodeAvatar(
-                publicKey: item.publicKey,
-                name: item.name,
-                type: item.type,
-              ),
-              title: Text(item.name),
-              subtitle: Text(
-                [
-                  if (metres != null) _where(me!, at, metres, unit, points),
-                  timeAgo(item.lastAdvert, DateTime.now(), l10n),
-                  item.isContact
-                      ? routeText(item.outPathLength, l10n)
-                      : l10n.kindHeardNotAdded(nodeKind(item.type, l10n)),
-                  if (unproven.contains(item.publicKey)) l10n.nodeioMark,
-                  if (sharedIds[item.publicKey.toLowerCase()] case final id?)
-                    l10n.gmapSharedId(id.toUpperCase()),
-                ].join(' · '),
-              ),
-              onTap: () => showNodeDetails(context, ref, item, from: me),
-            );
-          }
-          if (i == nodeRows + 1) return _Heading(l10n.placesWaypoints);
-          if (waypoints.isEmpty) return _Nothing(l10n.placesNoWaypoints);
-          final (:item, :at, :metres) = waypoints[i - nodeRows - 2];
-          return ListTile(
-            key: ValueKey('map-list-waypoint-${item.id}'),
-            leading: const Icon(Icons.place_outlined),
-            title: Text(item.name),
-            subtitle: metres == null && item.note.isEmpty
-                ? null
-                : Text(
-                    [
-                      if (metres != null) _where(me!, at, metres, unit, points),
-                      if (item.note.isNotEmpty) item.note,
-                    ].join(' · '),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-            onTap: () => showWaypoint(context, item, kept.indexOf(item)),
-          );
-        },
-      ),
+      body: list,
     );
   }
 

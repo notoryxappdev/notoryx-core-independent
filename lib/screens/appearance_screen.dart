@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,7 +9,6 @@ import '../app/app_background.dart';
 import '../app/appearance.dart';
 import '../app/connection.dart';
 import '../l10n/l10n.dart';
-import '../theme/core_palette.dart';
 import '../app/language.dart';
 import '../app/link_preview.dart';
 import '../app/stale_nodes.dart';
@@ -16,11 +17,46 @@ import 'coordinates_view.dart';
 import 'gif_view.dart';
 import '../app/demo_mode.dart';
 import 'demo_gate.dart';
+import 'theme_cards.dart';
 import 'units_tiles.dart';
+import '../widgets/core_widgets.dart';
 
 /// Pick a theme and the size of chat text.
 class AppearanceScreen extends ConsumerWidget {
   const AppearanceScreen({super.key});
+
+  /// The person's own background covers the one of the theme just chosen,
+  /// so much of it would not be seen. Asks which one it should be.
+  static Future<void> _offerThemeGround(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final own = ref.read(appBackgroundProvider);
+    if (!own.isCustom) return;
+    final notifier = ref.read(appBackgroundProvider.notifier);
+    final back = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(context.l10n.uishGroundTitle),
+        content: Text(context.l10n.uishGroundBody),
+        actions: [
+          TextButton(
+            key: const ValueKey('ground-keep'),
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(context.l10n.uishGroundKeep),
+          ),
+          FilledButton(
+            key: const ValueKey('ground-use-theme'),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(context.l10n.uishGroundUse),
+          ),
+        ],
+      ),
+    );
+    if (back ?? false) {
+      await notifier.set(own.copyWith(kind: BackgroundKind.theme));
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -34,19 +70,38 @@ class AppearanceScreen extends ConsumerWidget {
         appBar: AppBar(title: Text(context.l10n.appearance)),
         body: ListView(
           children: [
-            const _LanguageTile(),
-            SwitchListTile(
-              secondary: const Icon(Icons.link),
-              title: Text(context.l10n.linkPreviewsAuto),
-              subtitle: Text(context.l10n.linkPreviewsAutoSubtitle),
-              value: ref.watch(linkPreviewsAutoProvider).value ?? false,
-              onChanged: ref.read(linkPreviewsAutoProvider.notifier).set,
+            SectionLabel(context.l10n.uishTheme),
+            ThemeCards(
+              chosen: look.theme,
+              onChosen: (theme) {
+                unawaited(notifier.setTheme(theme));
+                unawaited(_offerThemeGround(context, ref));
+              },
             ),
-            const GifTile(),
-            const _StaleAfterTile(),
-            const CoordinateFormatTile(),
-            const DistanceUnitTile(),
-            const TemperatureUnitTile(),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              key: const ValueKey('dark-theme'),
+              secondary: const Icon(Icons.dark_mode_outlined),
+              title: Text(context.l10n.darkSwitch),
+              subtitle: Text(context.l10n.darkSwitchNote),
+              value: look.darkOn,
+              onChanged: notifier.setDarkOn,
+            ),
+            if (look.darkOn) ...[
+              SectionLabel(context.l10n.uishDarkTheme),
+              ThemeCards(
+                chosen: look.darkTheme,
+                onChosen: (theme) {
+                  unawaited(notifier.setDarkTheme(theme));
+                  unawaited(_offerThemeGround(context, ref));
+                },
+                keyPrefix: 'dark-',
+              ),
+              const SizedBox(height: 8),
+            ],
+            const Divider(),
+            const BackgroundSection(),
+            const Divider(),
             Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -79,64 +134,24 @@ class AppearanceScreen extends ConsumerWidget {
               ),
             ),
             const Divider(),
-            const BackgroundSection(),
-            const Divider(),
-            _ThemeList(chosen: look.theme, onChosen: notifier.setTheme),
-            const Divider(),
+            const _LanguageTile(),
             SwitchListTile(
-              key: const ValueKey('dark-theme'),
-              secondary: const Icon(Icons.dark_mode_outlined),
-              title: Text(context.l10n.darkSwitch),
-              subtitle: Text(context.l10n.darkSwitchNote),
-              value: look.darkOn,
-              onChanged: notifier.setDarkOn,
+              secondary: const Icon(Icons.link),
+              title: Text(context.l10n.linkPreviewsAuto),
+              subtitle: Text(context.l10n.linkPreviewsAutoSubtitle),
+              value: ref.watch(linkPreviewsAutoProvider).value ?? false,
+              onChanged: ref.read(linkPreviewsAutoProvider.notifier).set,
             ),
-            if (look.darkOn)
-              _ThemeList(
-                chosen: look.darkTheme,
-                onChosen: notifier.setDarkTheme,
-                keyPrefix: 'dark-',
-              ),
+            const GifTile(),
+            const _StaleAfterTile(),
+            const CoordinateFormatTile(),
+            const DistanceUnitTile(),
+            const TemperatureUnitTile(),
           ],
         ),
       ),
     );
   }
-}
-
-/// Every theme, with [chosen] marked.
-class _ThemeList extends StatelessWidget {
-  const _ThemeList({
-    required this.chosen,
-    required this.onChosen,
-    this.keyPrefix = '',
-  });
-
-  final AppThemeChoice chosen;
-  final void Function(AppThemeChoice theme) onChosen;
-
-  /// Tells the rows of two lists on one page apart.
-  final String keyPrefix;
-
-  @override
-  Widget build(BuildContext context) => RadioGroup<AppThemeChoice>(
-    groupValue: chosen,
-    onChanged: (t) {
-      if (t != null) onChosen(t);
-    },
-    child: Column(
-      children: [
-        for (final t in AppThemeChoice.values)
-          RadioListTile<AppThemeChoice>(
-            key: ValueKey('${keyPrefix}theme-${t.name}'),
-            value: t,
-            title: Text(t.label(context.l10n)),
-            subtitle: Text(t.description(context.l10n)),
-            secondary: ThemeSwatch(t),
-          ),
-      ],
-    ),
-  );
 }
 
 /// How long a node can go unheard before the lists and map mark it stale.
@@ -415,49 +430,6 @@ class BackgroundSection extends ConsumerWidget {
           const SizedBox(height: 12),
         ],
       ],
-    );
-  }
-}
-
-/// Four of a theme's colours on its own page colour, so it can be judged
-/// before it's picked.
-class ThemeSwatch extends StatelessWidget {
-  const ThemeSwatch(this.choice, {super.key});
-
-  final AppThemeChoice choice;
-
-  @override
-  Widget build(BuildContext context) {
-    final p =
-        choice.palette ??
-        CorePalette.fromScheme(
-          schemeFor(choice, MediaQuery.platformBrightnessOf(context)),
-        );
-    return ExcludeSemantics(
-      child: Container(
-        width: 56,
-        height: 40,
-        decoration: BoxDecoration(
-          color: p.page,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: p.lineStrong),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          spacing: 3,
-          children: [
-            for (final colour in [p.accent, p.second, p.third, p.ink])
-              Container(
-                width: 9,
-                height: 20,
-                decoration: BoxDecoration(
-                  color: colour,
-                  borderRadius: BorderRadius.circular(5),
-                ),
-              ),
-          ],
-        ),
-      ),
     );
   }
 }

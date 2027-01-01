@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
 import 'core_palette.dart';
 
@@ -50,6 +51,20 @@ ColorScheme schemeOf(CorePalette p) {
   );
 }
 
+/// The phone's own bars over [p]: dark icons on a light page, and light ones
+/// on a dark page. Left alone, a see-through title bar gets light icons.
+SystemUiOverlayStyle systemBarsFor(CorePalette p) {
+  final icons = p.dark ? Brightness.light : Brightness.dark;
+  return SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: icons,
+    // iPhones ask for the brightness behind the icons instead.
+    statusBarBrightness: p.brightness,
+    systemNavigationBarColor: p.page,
+    systemNavigationBarIconBrightness: icons,
+  );
+}
+
 /// The whole theme: colours, type, and the shape of every stock control.
 ThemeData coreThemeData(CorePalette p, {ColorScheme? scheme}) {
   final colours = scheme ?? schemeOf(p);
@@ -74,6 +89,7 @@ ThemeData coreThemeData(CorePalette p, {ColorScheme? scheme}) {
     appBarTheme: AppBarTheme(
       backgroundColor: Colors.transparent,
       foregroundColor: p.ink,
+      systemOverlayStyle: systemBarsFor(p),
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
@@ -135,11 +151,20 @@ ThemeData coreThemeData(CorePalette p, {ColorScheme? scheme}) {
     ),
     chipTheme: base.chipTheme.copyWith(
       backgroundColor: p.card,
-      // Ink reads on this box in every theme, so the label keeps its colour.
-      selectedColor: p.accentBox,
+      selectedColor: p.accent,
+      checkmarkColor: p.onAccent,
       side: BorderSide(color: p.line),
       shape: const StadiumBorder(),
-      labelStyle: label.copyWith(fontSize: 13.5, color: p.ink),
+      labelStyle: label.copyWith(
+        fontSize: 13.5,
+        color: WidgetStateColor.resolveWith(
+          (states) =>
+              states.contains(WidgetState.selected) &&
+                  !states.contains(WidgetState.disabled)
+              ? p.onAccent
+              : p.ink,
+        ),
+      ),
     ),
     badgeTheme: BadgeThemeData(
       backgroundColor: p.alert,

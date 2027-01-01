@@ -24,6 +24,8 @@ import '../widgets/core_widgets.dart';
 import '../widgets/notice.dart';
 import 'conversation_screen.dart';
 import 'safety_screen.dart';
+import '../widgets/chip_icon.dart';
+import '../widgets/light_tap.dart';
 
 /// Why something with the radios can't be done now, in a sentence.
 String radioRefusalText(AppLocalizations l10n, RadioRefusal refusal) =>
@@ -474,7 +476,10 @@ class _SwitchChip extends StatelessWidget {
         materialTapTargetSize: MaterialTapTargetSize.padded,
         selected: selected,
         showCheckmark: false,
-        avatar: Icon(connected ? Icons.sensors : Icons.sensors_off, size: 18),
+        avatar: ChipIcon(
+          connected ? Icons.sensors : Icons.sensors_off,
+          picked: selected,
+        ),
         tooltip: connected ? l10n.mradioConnected : l10n.mradioPaused,
         label: Row(
           mainAxisSize: MainAxisSize.min,
@@ -486,7 +491,7 @@ class _SwitchChip extends StatelessWidget {
             if (unread > 0) ...[const SizedBox(width: Gap.sm), _Unread(unread)],
           ],
         ),
-        onSelected: (_) => onTap(),
+        onSelected: ticked((_) => onTap()),
       ),
     );
   }

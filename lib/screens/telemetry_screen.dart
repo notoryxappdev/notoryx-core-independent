@@ -169,83 +169,92 @@ class _TelemetryScreenState extends ConsumerState<TelemetryScreen> {
             ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(
-            widget.isSelf
-                ? context.l10n.telemetrySelfNote
-                : _needsLogin
-                ? context.l10n.telemetryServerNote
-                : context.l10n.telemetryNodeNote,
-            style: theme.textTheme.bodySmall,
-          ),
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: _asking ? null : _ask,
-            icon: _asking
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.sensors),
-            label: Text(context.l10n.askingOrRequest('$_asking')),
-          ),
-          if (_note case final note?)
-            Padding(padding: const EdgeInsets.only(top: 8), child: Text(note)),
-          const SizedBox(height: 8),
-          if (!widget.isSelf)
-            // Keyed, as the note above comes and goes and moves them.
-            AutoRefreshCard(
-              key: const ValueKey('auto-refresh-card'),
-              radioKey: radioKey,
-              nodeKey: widget.nodeKey,
-              onAsk: _ask,
+      body: RefreshIndicator(
+        onRefresh: () async {
+          if (!_asking) await _ask();
+        },
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(
+              widget.isSelf
+                  ? context.l10n.telemetrySelfNote
+                  : _needsLogin
+                  ? context.l10n.telemetryServerNote
+                  : context.l10n.telemetryNodeNote,
+              style: theme.textTheme.bodySmall,
             ),
-          if (widget.type == NodeType.sensor && !widget.isSelf)
-            LiveSensorCard(
-              key: const ValueKey('live-sensor-card'),
-              nodeKey: widget.nodeKey,
-              name: widget.name,
-              readings: liveChoices(samples),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: _asking ? null : _ask,
+              icon: _asking
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.sensors),
+              label: Text(context.l10n.askingOrRequest('$_asking')),
             ),
-          const SizedBox(height: 8),
-          if (latest != null) _Latest(sample: latest),
-          if (samples.isEmpty)
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Text(
-                context.l10n.noReadingsSavedYet,
-                textAlign: TextAlign.center,
-              ),
-            )
-          else ...[
-            const SizedBox(height: 16),
-            SegmentedButton<TelemetryRange>(
-              segments: [
-                for (final r in TelemetryRange.values)
-                  ButtonSegment(value: r, label: Text(r.label(context.l10n))),
-              ],
-              selected: {_range},
-              onSelectionChanged: (s) => setState(() => _range = s.first),
-            ),
-            const SizedBox(height: 8),
-            if (series.isEmpty)
+            if (_note case final note?)
               Padding(
-                padding: EdgeInsets.symmetric(vertical: 16),
-                child: Text(context.l10n.noReadingsInThisRange),
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(note),
               ),
-            for (final entry in series.entries)
-              _SeriesCard(
-                seriesKey: entry.key,
-                points: entry.value,
-                limit: limits[limitId(entry.key.channel, entry.key.kind)],
-                onSetLimit: radioKey == null || entry.key.index != 0
-                    ? null
-                    : () => _editLimit(radioKey, entry.key, limits),
+            const SizedBox(height: 8),
+            if (!widget.isSelf)
+              // Keyed, as the note above comes and goes and moves them.
+              AutoRefreshCard(
+                key: const ValueKey('auto-refresh-card'),
+                radioKey: radioKey,
+                nodeKey: widget.nodeKey,
+                onAsk: _ask,
               ),
+            if (widget.type == NodeType.sensor && !widget.isSelf)
+              LiveSensorCard(
+                key: const ValueKey('live-sensor-card'),
+                nodeKey: widget.nodeKey,
+                name: widget.name,
+                readings: liveChoices(samples),
+              ),
+            const SizedBox(height: 8),
+            if (latest != null) _Latest(sample: latest),
+            if (samples.isEmpty)
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Text(
+                  context.l10n.noReadingsSavedYet,
+                  textAlign: TextAlign.center,
+                ),
+              )
+            else ...[
+              const SizedBox(height: 16),
+              SegmentedButton<TelemetryRange>(
+                segments: [
+                  for (final r in TelemetryRange.values)
+                    ButtonSegment(value: r, label: Text(r.label(context.l10n))),
+                ],
+                selected: {_range},
+                onSelectionChanged: (s) => setState(() => _range = s.first),
+              ),
+              const SizedBox(height: 8),
+              if (series.isEmpty)
+                Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Text(context.l10n.noReadingsInThisRange),
+                ),
+              for (final entry in series.entries)
+                _SeriesCard(
+                  seriesKey: entry.key,
+                  points: entry.value,
+                  limit: limits[limitId(entry.key.channel, entry.key.kind)],
+                  onSetLimit: radioKey == null || entry.key.index != 0
+                      ? null
+                      : () => _editLimit(radioKey, entry.key, limits),
+                ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

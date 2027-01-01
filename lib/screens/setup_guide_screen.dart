@@ -19,9 +19,10 @@ import 'demo_gate.dart';
 class SetupGuideScreen extends ConsumerWidget {
   const SetupGuideScreen({super.key});
 
-  void _connect(BuildContext context) => unawaited(
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => const ConnectScreen())),
+  void _connect(BuildContext context, {bool wifi = false}) => unawaited(
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => ConnectScreen(wifi: wifi))),
   );
 
   @override
@@ -66,7 +67,7 @@ class SetupGuideScreen extends ConsumerWidget {
             icon: Icons.wifi,
             title: l10n.wifiHeader,
             detail: l10n.setupWifi,
-            onTap: kIsWeb ? null : () => _connect(context),
+            onTap: kIsWeb ? null : () => _connect(context, wifi: true),
           ),
           if (ref.watch(demoOfferedProvider))
             _Way(

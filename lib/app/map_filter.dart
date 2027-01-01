@@ -55,6 +55,7 @@ final class MapFilter {
     this.unadded = true,
     this.heard = MapHeard.any,
     this.keyStart = '',
+    this.readings = false,
     this.markSharedIds = false,
   });
 
@@ -71,6 +72,9 @@ final class MapFilter {
   /// Small hex letters; empty for every key.
   final String keyStart;
 
+  /// Only nodes whose battery or sensors were read.
+  final bool readings;
+
   /// Whether repeaters and rooms with the same short ID get a mark. It
   /// hides nothing.
   final bool markSharedIds;
@@ -82,6 +86,7 @@ final class MapFilter {
       !others ||
       !unadded ||
       heard != MapHeard.any ||
+      readings ||
       keyStart.isNotEmpty;
 
   MapFilter copyWith({
@@ -91,6 +96,7 @@ final class MapFilter {
     bool? unadded,
     MapHeard? heard,
     String? keyStart,
+    bool? readings,
     bool? markSharedIds,
   }) => MapFilter(
     people: people ?? this.people,
@@ -99,6 +105,7 @@ final class MapFilter {
     unadded: unadded ?? this.unadded,
     heard: heard ?? this.heard,
     keyStart: keyStart ?? this.keyStart,
+    readings: readings ?? this.readings,
     markSharedIds: markSharedIds ?? this.markSharedIds,
   );
 
@@ -114,7 +121,9 @@ final class MapFilter {
     required bool isContact,
     required DateTime now,
     required Duration? staleAfter,
+    bool hasReadings = false,
   }) {
+    if (readings && !hasReadings) return false;
     final kind = switch (type) {
       NodeType.repeater => repeaters,
       NodeType.room || NodeType.sensor => others,
@@ -144,6 +153,7 @@ final class MapFilter {
     if (!unadded) 'unadded': false,
     if (heard != MapHeard.any) 'heard': heard.name,
     if (keyStart.isNotEmpty) 'key': keyStart,
+    if (readings) 'readings': true,
     if (markSharedIds) 'ids': true,
   });
 
@@ -165,6 +175,7 @@ final class MapFilter {
       unadded: j['unadded'] != false,
       heard: MapHeard.values.asNameMap()[j['heard']] ?? MapHeard.any,
       keyStart: key is String ? cleanKeyStart(key) ?? '' : '',
+      readings: j['readings'] == true,
       markSharedIds: j['ids'] == true,
     );
   }

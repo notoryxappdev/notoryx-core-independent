@@ -16,6 +16,7 @@ import '../widgets/notice.dart';
 import 'background_layer.dart';
 import 'chats_tab.dart';
 import 'more_filter_tiles.dart';
+import '../widgets/empty_note.dart';
 
 /// Why a post is hidden, in words.
 String hiddenReasonText(AppLocalizations l10n, HiddenReason reason) =>
@@ -88,7 +89,10 @@ class HiddenPostsScreen extends ConsumerWidget {
           thread: thread,
           child: switch (hidden) {
             null => const SizedBox.shrink(),
-            (posts: [], mayBeMore: false) => CentredNote(l10n.filterHiddenNone),
+            (posts: [], mayBeMore: false) => EmptyNote(
+              icon: Icons.visibility_outlined,
+              title: l10n.filterHiddenNone,
+            ),
             (:final posts, :final mayBeMore) => Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 720),

@@ -10,6 +10,8 @@ import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
 import 'node_mark_view.dart';
+import '../widgets/chip_icon.dart';
+import '../widgets/light_tap.dart';
 
 /// Every node this radio has heard, newest first, with behaviour labels.
 /// Filter by label or tag, search by name.
@@ -85,11 +87,12 @@ class _NodeJournalScreenState extends ConsumerState<NodeJournalScreen> {
                 Padding(
                   padding: const EdgeInsets.all(4),
                   child: FilterChip(
-                    avatar: Icon(behaviourIcon(b), size: 18),
+                    avatar: ChipIcon(behaviourIcon(b), picked: _behaviour == b),
                     label: Text(behaviourName(l10n, b)),
                     selected: _behaviour == b,
-                    onSelected: (on) =>
-                        setState(() => _behaviour = on ? b : null),
+                    onSelected: ticked(
+                      (on) => setState(() => _behaviour = on ? b : null),
+                    ),
                   ),
                 ),
               for (final t in tags)
@@ -99,7 +102,9 @@ class _NodeJournalScreenState extends ConsumerState<NodeJournalScreen> {
                     avatar: const Icon(Icons.sell_outlined, size: 18),
                     label: Text(t),
                     selected: _tag == t,
-                    onSelected: (on) => setState(() => _tag = on ? t : null),
+                    onSelected: ticked(
+                      (on) => setState(() => _tag = on ? t : null),
+                    ),
                   ),
                 ),
             ],

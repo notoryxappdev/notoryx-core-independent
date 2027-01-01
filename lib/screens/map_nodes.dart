@@ -12,6 +12,7 @@ import '../app/repeater_ids.dart';
 import '../app/safety.dart' show safetyClockProvider;
 import '../app/shared_places.dart';
 import '../app/stale_nodes.dart';
+import '../app/telemetry.dart' show latestTelemetryProvider;
 import '../l10n/l10n.dart';
 import '../radio/radio.dart' show NodeType;
 import 'node_details.dart';
@@ -43,6 +44,10 @@ MapNodes watchMapNodes(WidgetRef ref, String radioKey) {
   final staleAfter =
       (ref.watch(staleAfterProvider).value ?? StaleAfter.fallback).after;
   final calls = ref.watch(helpCallsProvider(radioKey));
+  // Only asked for when it matters.
+  final read = filter.readings
+      ? ref.watch(latestTelemetryProvider(radioKey)).value ?? const {}
+      : const <String, Object>{};
   final now = ref.read(safetyClockProvider)();
   final guessed = {
     for (final g in ref.watch(guessedPlacesProvider(radioKey)))
@@ -60,6 +65,7 @@ MapNodes watchMapNodes(WidgetRef ref, String radioKey) {
           isContact: n.isContact,
           now: now,
           staleAfter: staleAfter,
+          hasReadings: read.containsKey(n.publicKey),
         );
     final drawn =
         fits || calledForHelp(calls, publicKey: n.publicKey, name: n.name);

@@ -9,6 +9,7 @@ import '../app/risky_commands.dart';
 import '../l10n/l10n.dart';
 import '../radio/protocol/region_scope.dart';
 import 'command_result_lines.dart';
+import '../widgets/light_tap.dart';
 
 enum _Tree {
   us('usa', usRegions),
@@ -182,13 +183,15 @@ class _RegionSetupScreenState extends ConsumerState<RegionSetupScreen> {
                 FilterChip(
                   label: Text(r.toUpperCase()),
                   selected: _picked.contains(r),
-                  onSelected: (on) => setState(() {
-                    if (on) {
-                      _picked.add(r);
-                    } else {
-                      _picked.remove(r);
-                    }
-                  }),
+                  onSelected: ticked(
+                    (on) => setState(() {
+                      if (on) {
+                        _picked.add(r);
+                      } else {
+                        _picked.remove(r);
+                      }
+                    }),
+                  ),
                 ),
             ],
           ),

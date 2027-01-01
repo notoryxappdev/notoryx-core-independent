@@ -20,7 +20,7 @@ void main() {
   test('signal rates by the weaker direction', () {
     expect(ResponderSignal.fromSnr(2), ResponderSignal.strong);
     expect(ResponderSignal.fromSnr(-6), ResponderSignal.usable);
-    expect(ResponderSignal.fromSnr(-11), ResponderSignal.weak);
+    expect(ResponderSignal.fromSnr(-12.5), ResponderSignal.weak);
     final r = responders([hit('aa', 8, -12)]).single;
     expect(r.weakerSnr, -12);
     expect(r.signal, ResponderSignal.weak);

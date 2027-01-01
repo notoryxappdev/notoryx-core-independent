@@ -14,21 +14,23 @@ import '../data/data.dart';
 import '../radio/radio.dart';
 import 'path_graph.dart';
 import 'route_history.dart';
+import 'signal_scale.dart';
 
-/// How usable a link is, from its signal-to-noise ratio in dB. Above 0 dB
-/// is comfortable; below −10 dB is close to what LoRa can still decode.
+/// How usable a link is, from its signal-to-noise ratio in dB. See
+/// [SignalGrade].
 enum LinkQuality {
   good,
   fair,
   poor,
   unknown;
 
-  static LinkQuality fromSnr(double? snr) => switch (snr) {
-    null => unknown,
-    >= 0 => good,
-    >= -10 => fair,
-    _ => poor,
-  };
+  static LinkQuality fromSnr(double? snr) => snr == null
+      ? unknown
+      : switch (SignalGrade.of(snr)) {
+          SignalGrade.good => good,
+          SignalGrade.fair => fair,
+          SignalGrade.poor => poor,
+        };
 
   /// The worse of two, ignoring unknowns.
   LinkQuality worse(LinkQuality other) {

@@ -11,8 +11,9 @@ import '../l10n/l10n.dart';
 import '../theme/core_palette.dart';
 import '../widgets/notice.dart';
 import 'background_layer.dart';
-import 'chats_tab.dart' show CentredNote;
 import 'trip_hub_screen.dart' show tripTime;
+import '../widgets/light_tap.dart';
+import '../widgets/empty_note.dart';
 
 /// A radio's trip log: what was sent, heard and noted, the newest first,
 /// with a search, a filter, and ways to add a note, export and delete.
@@ -151,7 +152,9 @@ class _TripLogViewState extends ConsumerState<TripLogView> {
                       key: ValueKey('trip-filter-${filter.name}'),
                       label: Text(filter.label(l10n)),
                       selected: _filter == filter,
-                      onSelected: (_) => setState(() => _filter = filter),
+                      onSelected: ticked(
+                        (_) => setState(() => _filter = filter),
+                      ),
                     ),
                   ),
                 ),
@@ -193,8 +196,11 @@ class _TripLogViewState extends ConsumerState<TripLogView> {
         ),
         Expanded(
           child: all != null && shown.isEmpty
-              ? CentredNote(
-                  all.isEmpty ? l10n.tripLogEmpty : l10n.tripLogNoMatch,
+              ? EmptyNote(
+                  icon: all.isEmpty
+                      ? Icons.menu_book_outlined
+                      : Icons.search_off,
+                  title: all.isEmpty ? l10n.tripLogEmpty : l10n.tripLogNoMatch,
                 )
               : ListView.builder(
                   padding: const EdgeInsets.only(top: Gap.sm, bottom: Gap.xl),

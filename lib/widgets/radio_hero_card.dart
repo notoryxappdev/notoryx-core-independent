@@ -16,6 +16,7 @@ class RadioHeroCard extends StatelessWidget {
     required this.status,
     required this.online,
     required this.nodes,
+    this.quiet = false,
     this.volts,
     this.percent,
     this.snr,
@@ -29,6 +30,10 @@ class RadioHeroCard extends StatelessWidget {
   /// The word by the dot, such as "Live · BLE".
   final String status;
   final bool online;
+
+  /// Connected, but nothing has come from the radio for a while. The card
+  /// turns amber then, as live would be wrong.
+  final bool quiet;
   final int nodes;
   final double? volts;
   final int? percent;
@@ -45,7 +50,12 @@ class RadioHeroCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = CorePalette.of(context);
     final l10n = context.l10n;
-    final statusColour = online ? p.signal : p.muted;
+    final quiet = online && this.quiet;
+    final statusColour = quiet
+        ? p.warn
+        : online
+        ? p.signal
+        : p.muted;
     final signalColour = switch (snr) {
       null => p.faint,
       final db => p.snr(db),
@@ -70,7 +80,9 @@ class RadioHeroCard extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              p.accent.withValues(alpha: 0.17),
+              quiet
+                  ? p.warn.withValues(alpha: 0.34)
+                  : p.accent.withValues(alpha: 0.17),
               Colors.white.withValues(alpha: p.dark ? 0.04 : 0.7),
               p.raised,
             ],

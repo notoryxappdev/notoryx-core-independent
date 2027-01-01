@@ -17,6 +17,7 @@ import '../radio/radio.dart';
 import '../theme/core_palette.dart';
 import 'chats_tab.dart' show ChipBar;
 import 'map_tab.dart' show mapTilesProvider;
+import '../widgets/light_tap.dart';
 
 /// The start or the end of a path: a name, and a place if it has one.
 typedef PathEnd = ({String label, LatLng? at});
@@ -311,13 +312,13 @@ class _PathMapViewState extends ConsumerState<PathMapView>
                   label: Text(l10n.animPath(i + 1)),
                   tooltip: l10n.hopsCount(p.hops.length),
                   selected: chosen == i,
-                  onSelected: (_) => _choose(i),
+                  onSelected: ticked((_) => _choose(i)),
                 ),
               ChoiceChip(
                 key: const ValueKey('anim-path-all'),
                 label: Text(l10n.filterAll),
                 selected: chosen == null,
-                onSelected: (_) => _choose(null),
+                onSelected: ticked((_) => _choose(null)),
               ),
             ],
           ),

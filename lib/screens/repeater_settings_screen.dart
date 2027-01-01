@@ -6,6 +6,7 @@ import '../app/repeater_settings.dart';
 import '../app/repeater_settings_form.dart';
 import '../app/risky_commands.dart';
 import '../l10n/l10n.dart';
+import '../widgets/light_tap.dart';
 
 /// A repeater's settings as a form, for its admin. Nothing is shown until
 /// it has been read from the repeater, and only what changed is sent.
@@ -717,11 +718,13 @@ class _ToggleSetting extends ConsumerWidget {
               key: Key('rset-field-${setting.name}-$value'),
               label: Text(label),
               selected: now == value,
-              onSelected: state.saving != null
-                  ? null
-                  : (picked) => ref
-                        .read(provider.notifier)
-                        .edit(setting, picked ? value : null),
+              onSelected: ticked(
+                state.saving != null
+                    ? null
+                    : (picked) => ref
+                          .read(provider.notifier)
+                          .edit(setting, picked ? value : null),
+              ),
             ),
         ],
       ),

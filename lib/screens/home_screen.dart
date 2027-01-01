@@ -10,8 +10,10 @@ import '../app/app_lock.dart';
 import '../app/incoming_link.dart';
 import 'link_question.dart';
 import '../app/connection.dart';
+import '../app/cover_mode.dart';
 import '../app/demo.dart';
 import '../app/getting_started.dart';
+import '../app/keep_alive.dart';
 import '../app/troubleshooting.dart' show Trouble;
 import '../l10n/l10n.dart';
 import '../widgets/backdrop.dart';
@@ -35,6 +37,7 @@ import 'search_screen.dart';
 import 'silent_link_banner.dart';
 import 'tools_screen.dart';
 import 'troubleshooting_screen.dart';
+import '../widgets/read_again.dart';
 
 /// The main tabs, in the order of the bar along the bottom.
 enum HomeSection { home, chats, nodes, map, more }
@@ -136,6 +139,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
   }
 
+  /// Back leads to Home from the other tabs. From there it puts the app away
+  /// without closing it, when closing would end the link to a radio.
+  void _back() {
+    if (_tab != HomeSection.home) return _show(HomeSection.home);
+    final away = ref.read(toBackgroundProvider);
+    if (away == null) return;
+    unawaited(
+      away().catchError(
+        (Object e) => ref.read(connectionLogProvider).add('to background: $e'),
+      ),
+    );
+  }
+
   void _offerLink() {
     final link = ref.read(incomingLinkProvider.notifier).take();
     if (link != null) unawaited(askAboutLink(context, ref, link));
@@ -206,63 +222,84 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final connection = ref.watch(connectionProvider);
     final onHome = _tab == HomeSection.home;
     final appBar = _appBar(l10n);
-    return BackgroundLayer(
-      scene: BackdropScene.values.byName(_tab.name),
-      child: Scaffold(
-        // The bar floats over the lists. The map keeps clear of it, since
-        // its own buttons sit along the bottom.
-        extendBody: _tab != HomeSection.map,
-        appBar: appBar,
-        body: SafeArea(
-          top: appBar == null,
-          bottom: false,
-          child: Column(
-            children: [
-              const SosBanner(),
-              const SosRadioOffer(),
-              const SafetyMovedBanner(),
-              if (connection case Reconnecting(:final attempt, :final error))
-                _ReconnectBanner(attempt: attempt, error: error),
-              // Home says the same in its own connect row.
-              if (connection is ViewingSaved && !onHome)
-                const _ViewingSavedBanner(),
-              const SilentLinkBanner(),
-              const BatteryBanner(),
-              const ContactsFullBanner(),
-              const AwayBanner(),
-              const AreaBanner(),
-              const RadioCheckBanner(),
-              Expanded(
-                child: switch (_tab) {
-                  HomeSection.home => HomeTab(
-                    radioKey: key,
-                    radioName: widget.radioName,
-                    onShowNodes: () => _show(HomeSection.nodes),
-                  ),
-                  HomeSection.chats => ChatsTab(radioKey: key),
-                  HomeSection.nodes => NodesTab(radioKey: key),
-                  HomeSection.map => MapTab(radioKey: key),
-                  HomeSection.more => const ToolsList(),
-                },
+    final keepsRunning =
+        ref.watch(toBackgroundProvider) != null &&
+        ref.watch(holdsRadioProvider);
+    return PopScope(
+      // While the demo is on top, Back belongs to it.
+      canPop: ref.watch(demoProvider) != null || (onHome && !keepsRunning),
+      onPopInvokedWithResult: (left, _) {
+        if (!left) _back();
+      },
+      child: BackgroundLayer(
+        scene: BackdropScene.values.byName(_tab.name),
+        child: Scaffold(
+          // The bar floats over the lists. The map keeps clear of it, since
+          // its own buttons sit along the bottom.
+          extendBody: _tab != HomeSection.map,
+          appBar: appBar,
+          body: SafeArea(
+            top: appBar == null,
+            bottom: false,
+            child: Column(
+              children: [
+                const SosBanner(),
+                const SosRadioOffer(),
+                const SafetyMovedBanner(),
+                if (connection case Reconnecting(:final attempt, :final error))
+                  _ReconnectBanner(attempt: attempt, error: error),
+                // Home says the same in its own connect row.
+                if (connection is ViewingSaved && !onHome)
+                  const _ViewingSavedBanner(),
+                const SilentLinkBanner(),
+                const BatteryBanner(),
+                const ContactsFullBanner(),
+                const AwayBanner(),
+                const AreaBanner(),
+                const RadioCheckBanner(),
+                Expanded(
+                  child: switch (_tab) {
+                    HomeSection.home => HomeTab(
+                      radioKey: key,
+                      radioName: widget.radioName,
+                      onShowNodes: () => _show(HomeSection.nodes),
+                      onShowChats: () => _show(HomeSection.chats),
+                    ),
+                    HomeSection.chats => ReadAgain(
+                      read: (sync) => sync.readAllChannels(),
+                      child: ChatsTab(radioKey: key),
+                    ),
+                    HomeSection.nodes => ReadAgain(
+                      read: (sync) => sync.readAllContacts(),
+                      child: NodesTab(radioKey: key),
+                    ),
+                    // Anew with the cover, so nothing that was open stays.
+                    HomeSection.map => MapTab(
+                      key: ValueKey(ref.watch(coverModeProvider)),
+                      radioKey: key,
+                    ),
+                    HomeSection.more => const ToolsList(),
+                  },
+                ),
+              ],
+            ),
+          ),
+          floatingActionButton: _addButton(l10n),
+          bottomNavigationBar: CoreNavBar(
+            selected: _tab.index,
+            onSelected: (i) => _show(HomeSection.values[i]),
+            items: [
+              (icon: Icons.speed_rounded, label: l10n.navHome, unread: 0),
+              (
+                icon: Icons.chat_bubble_rounded,
+                label: l10n.navChats,
+                unread: _unreadTotal(),
               ),
+              (icon: Icons.cell_tower_rounded, label: l10n.navNodes, unread: 0),
+              (icon: Icons.map_rounded, label: l10n.navMap, unread: 0),
+              (icon: Icons.grid_view_rounded, label: l10n.navMore, unread: 0),
             ],
           ),
-        ),
-        floatingActionButton: _addButton(l10n),
-        bottomNavigationBar: CoreNavBar(
-          selected: _tab.index,
-          onSelected: (i) => _show(HomeSection.values[i]),
-          items: [
-            (icon: Icons.speed_rounded, label: l10n.navHome, unread: 0),
-            (
-              icon: Icons.chat_bubble_rounded,
-              label: l10n.navChats,
-              unread: _unreadTotal(),
-            ),
-            (icon: Icons.cell_tower_rounded, label: l10n.navNodes, unread: 0),
-            (icon: Icons.map_rounded, label: l10n.navMap, unread: 0),
-            (icon: Icons.grid_view_rounded, label: l10n.navMore, unread: 0),
-          ],
         ),
       ),
     );

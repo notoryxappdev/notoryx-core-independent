@@ -29,6 +29,7 @@ import 'node_details.dart';
 import 'node_way.dart';
 import 'node_import_screen.dart';
 import 'server_screen.dart';
+import '../widgets/chip_icon.dart';
 
 /// Repeaters and rooms open their own screen; anything else shows details.
 void openNode(BuildContext context, WidgetRef ref, NodeSummary node) {
@@ -214,7 +215,10 @@ class _NodesTabState extends ConsumerState<NodesTab> {
           children: [
             FilterChip(
               key: const Key('favourites-only'),
-              avatar: Icon(favouritesOnly ? Icons.star : Icons.star_outline),
+              avatar: ChipIcon(
+                favouritesOnly ? Icons.star : Icons.star_outline,
+                picked: favouritesOnly,
+              ),
               showCheckmark: false,
               label: Text(l10n.favouritesOnly),
               selected: favouritesOnly,
@@ -232,7 +236,10 @@ class _NodesTabState extends ConsumerState<NodesTab> {
             for (final g in groups)
               ChoiceChip(
                 key: ValueKey('nodes-group-${g.id}'),
-                avatar: const Icon(Icons.group_outlined),
+                avatar: ChipIcon(
+                  Icons.group_outlined,
+                  picked: g.id == group?.id,
+                ),
                 label: Text(g.name),
                 selected: g.id == group?.id,
                 showCheckmark: false,

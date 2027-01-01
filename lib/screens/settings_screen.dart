@@ -11,6 +11,7 @@ import '../theme/core_palette.dart';
 import '../widgets/backdrop.dart';
 import '../widgets/core_nav_bar.dart';
 import '../widgets/core_widgets.dart';
+import '../widgets/search_box.dart';
 import 'about_screen.dart';
 import 'background_layer.dart';
 import 'radio_settings_screen.dart';
@@ -106,15 +107,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                  child: TextField(
+                  child: SearchBox(
                     key: const ValueKey('settings-search'),
                     controller: _search,
                     onChanged: (v) =>
                         setState(() => _query = v.trim().toLowerCase()),
-                    decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.search),
-                      labelText: l10n.setgSearch,
-                    ),
+                    label: l10n.setgSearch,
                   ),
                 ),
                 if (_query.isNotEmpty) ...[

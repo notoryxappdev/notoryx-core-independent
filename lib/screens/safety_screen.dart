@@ -24,6 +24,7 @@ import '../app/sos_relay.dart';
 import '../app/post_signing.dart';
 import '../app/radios.dart';
 import 'radios_screen.dart';
+import 'sos_ask.dart';
 
 /// SOS, "I'm OK" check-ins, and the check-in timer.
 class SafetyScreen extends ConsumerStatefulWidget {
@@ -69,6 +70,21 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
     () => ref.read(safetyProvider.notifier).sendSos(),
     context.l10n.sosSentTo(who, ref.read(sosRepeatProvider).inMinutes),
   );
+
+  /// The SOS with nobody chosen yet: who gets it is picked first.
+  Future<void> _startFirstSos() async {
+    final to = await chooseSosRecipient(context);
+    if (to == null || !mounted) return;
+    final log = ref.read(connectionLogProvider);
+    await _run(
+      () => sendFirstSos(
+        ref.read(safetyProvider.notifier),
+        to,
+        onError: (e) => log.add('keeping the main chat: $e'),
+      ),
+      context.l10n.sosSentTo(to.name, ref.read(sosRepeatProvider).inMinutes),
+    );
+  }
 
   Future<void> _endSos({required bool allClear}) async {
     if (!allClear) {
@@ -268,8 +284,11 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
             else
               HoldToSendButton(
                 label: context.l10n.holdForSos,
-                enabled: canCall,
-                onSend: () => _startSos(who),
+                who: recipients.isEmpty ? null : who,
+                enabled: canCall || (connected && !_busy && recipients.isEmpty),
+                onSend: () => recipients.isEmpty
+                    ? unawaited(_startFirstSos())
+                    : _startSos(who),
               ),
             const SizedBox(height: 12),
             SizedBox(
@@ -495,16 +514,22 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
 }
 
 /// A big red button that sends only after being held for [hold], so a
-/// pocket or a stray tap can't call for help. Screen readers can trigger
-/// it with their long-press action.
+/// pocket or a stray tap can't call for help. Moving the finger away calls
+/// it off at any time. A screen reader or a keyboard has nothing to hold, so
+/// for them it asks first.
 class HoldToSendButton extends StatefulWidget {
   const HoldToSendButton({
     required this.label,
     required this.onSend,
     this.enabled = true,
     this.hold = const Duration(seconds: 2),
+    this.who,
     super.key,
   });
+
+  /// Who it goes to, for the question. With null [onSend] asks by itself,
+  /// so there is no second question.
+  final String? who;
 
   final String label;
   final VoidCallback onSend;
@@ -520,14 +545,52 @@ class _HoldToSendButtonState extends State<HoldToSendButton>
   late final AnimationController _progress = AnimationController(
     vsync: this,
     duration: widget.hold,
+    // This is time to think, not decoration. Without it a phone set to less
+    // motion would send after a twentieth of the hold.
+    animationBehavior: AnimationBehavior.preserve,
   )..addStatusListener(_done);
+
+  /// How far a finger may slide before the hold is called off.
+  static const _slack = 24.0;
+
+  bool _focused = false;
+  bool _asking = false;
 
   void _done(AnimationStatus status) {
     if (status == AnimationStatus.completed) {
       _progress.reset();
+      // Some screen readers pass a hold on as it is.
+      if (MediaQuery.accessibleNavigationOf(context)) {
+        unawaited(_ask());
+        return;
+      }
       // A firm buzz says it went, for someone not looking at the screen.
       HapticFeedback.heavyImpact();
       widget.onSend();
+    }
+  }
+
+  void _start() {
+    HapticFeedback.lightImpact();
+    _progress.forward();
+  }
+
+  void _moved(LongPressMoveUpdateDetails to) {
+    // Stays off until the next press, as only that starts it.
+    if (to.offsetFromOrigin.distance > _slack) _progress.reset();
+  }
+
+  Future<void> _ask() async {
+    if (_asking) return;
+    final who = widget.who;
+    if (who == null) return widget.onSend();
+    _asking = true;
+    try {
+      if (!await askToSendSos(context, who: who) || !mounted) return;
+      HapticFeedback.heavyImpact();
+      widget.onSend();
+    } finally {
+      _asking = false;
     }
   }
 
@@ -555,79 +618,93 @@ class _HoldToSendButtonState extends State<HoldToSendButton>
       button: true,
       enabled: enabled,
       label: widget.label,
-      hint: context.l10n.holdForSeconds(widget.hold.inSeconds),
-      onLongPress: enabled ? widget.onSend : null,
+      hint: context.l10n.uishSosHint,
+      focusable: enabled,
+      focused: _focused,
+      onTap: enabled ? _ask : null,
+      onLongPress: enabled ? _ask : null,
       excludeSemantics: true,
-      child: GestureDetector(
-        onTap: enabled ? _hint : null,
-        onLongPressDown: enabled ? (_) => _progress.forward() : null,
-        onLongPressCancel: () => _progress.reverse(),
-        onLongPressUp: () {
-          if (_progress.status != AnimationStatus.completed) {
-            _progress.reverse();
-          }
+      child: FocusableActionDetector(
+        enabled: enabled,
+        onShowFocusHighlight: (on) => setState(() => _focused = on),
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) => _ask(),
+          ),
         },
-        // A long press is recognised well before [hold]; the controller
-        // decides when it sends.
-        onLongPress: enabled ? () {} : null,
-        child: AnimatedBuilder(
-          animation: _progress,
-          builder: (context, _) => Container(
-            constraints: const BoxConstraints(minHeight: 56),
-            decoration: BoxDecoration(
-              color: background,
-              borderRadius: BorderRadius.circular(22),
-              boxShadow: enabled
-                  ? [
-                      BoxShadow(
-                        color: p.alert.withValues(alpha: 0.35),
-                        blurRadius: 18,
-                        offset: const Offset(0, 6),
+        child: GestureDetector(
+          onTap: enabled ? _hint : null,
+          onLongPressDown: enabled ? (_) => _start() : null,
+          onLongPressMoveUpdate: _moved,
+          onLongPressCancel: () => _progress.reverse(),
+          onLongPressUp: () {
+            if (_progress.status != AnimationStatus.completed) {
+              _progress.reverse();
+            }
+          },
+          // A long press is recognised well before [hold]; the controller
+          // decides when it sends.
+          onLongPress: enabled ? () {} : null,
+          child: AnimatedBuilder(
+            animation: _progress,
+            builder: (context, _) => Container(
+              constraints: const BoxConstraints(minHeight: 56),
+              decoration: BoxDecoration(
+                color: background,
+                borderRadius: BorderRadius.circular(22),
+                border: _focused ? Border.all(color: p.ink, width: 3) : null,
+                boxShadow: enabled
+                    ? [
+                        BoxShadow(
+                          color: p.alert.withValues(alpha: 0.35),
+                          blurRadius: 18,
+                          offset: const Offset(0, 6),
+                        ),
+                      ]
+                    : null,
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Positioned.fill(
+                    child: FractionallySizedBox(
+                      alignment: AlignmentDirectional.centerStart,
+                      widthFactor: _progress.value,
+                      child: ColoredBox(
+                        color: foreground.withValues(alpha: 0.25),
                       ),
-                    ]
-                  : null,
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Positioned.fill(
-                  child: FractionallySizedBox(
-                    alignment: AlignmentDirectional.centerStart,
-                    widthFactor: _progress.value,
-                    child: ColoredBox(
-                      color: foreground.withValues(alpha: 0.25),
                     ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 14,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    spacing: 8,
-                    children: [
-                      Icon(Icons.sos_rounded, size: 24, color: foreground),
-                      Flexible(
-                        child: Text(
-                          _progress.value > 0
-                              ? context.l10n.keepHolding
-                              : widget.label,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: foreground,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.4,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 14,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      spacing: 8,
+                      children: [
+                        Icon(Icons.sos_rounded, size: 24, color: foreground),
+                        Flexible(
+                          child: Text(
+                            _progress.value > 0
+                                ? context.l10n.keepHolding
+                                : widget.label,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: foreground,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.4,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
