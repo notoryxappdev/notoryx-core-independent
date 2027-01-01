@@ -7,6 +7,7 @@ import 'package:notoryx_core/app/appearance.dart';
 import 'package:notoryx_core/app/message_runs.dart';
 import 'package:notoryx_core/app/node_look.dart';
 import 'package:notoryx_core/data/data.dart';
+import 'package:notoryx_core/radio/radio.dart';
 import 'package:notoryx_core/screens/conversation_screen.dart'
     show failedBubble;
 import 'package:notoryx_core/theme/core_palette.dart';
@@ -24,8 +25,10 @@ void main() {
   tearDown(() => db.close());
 
   test('a run is the same sender, a short while apart', () async {
-    Future<Message> post(String text, int at) async =>
-        (await store.saveIncoming('aa' * 32, channelPost(text, at, slot: 1)))!;
+    final self = decodeFrame(selfInfoFrame()) as SelfInfo;
+    await store.rememberRadio(self);
+    Future<Message> post(String text, int at) async => (await store
+        .saveIncoming(self.publicKey.hex, channelPost(text, at, slot: 1)))!;
     final first = await post('Ridge: one', 1700000000);
     final soon = await post('Ridge: two', 1700000060);
     final other = await post('Camp: three', 1700000070);
