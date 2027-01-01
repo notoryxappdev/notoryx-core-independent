@@ -443,6 +443,12 @@ void main() {
     await app.close();
   });
 
+  testWidgets('an empty list can be left', (tester) async {
+    await open(tester, []);
+    await tester.pumpWidget(const SizedBox());
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('without groups there is nothing extra to see', (tester) async {
     final app = await open(tester, [_contact('Ann', 1)]);
     expect(find.byType(ChoiceChip), findsNWidgets(NodeFilter.values.length));

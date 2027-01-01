@@ -60,12 +60,16 @@ class NodesTab extends ConsumerStatefulWidget {
 }
 
 class _NodesTabState extends ConsumerState<NodesTab> {
-  late final _search = TextEditingController(
-    text: ref.read(nodesViewProvider(widget.radioKey)).search,
-  );
+  final _search = TextEditingController();
 
   NodesViewNotifier get _view =>
       ref.read(nodesViewProvider(widget.radioKey).notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    _search.text = ref.read(nodesViewProvider(widget.radioKey)).search;
+  }
 
   @override
   void didUpdateWidget(NodesTab old) {
