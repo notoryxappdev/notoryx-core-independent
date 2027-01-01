@@ -4425,7 +4425,7 @@
   "gautFhssRules": "Zasady USA w radiu",
   "gautFhssRulesHelp": "Przełącznik w oprogramowaniu samego radia dla zasad USA. To, co aplikacja pokazuje niżej, jest tylko wskazówką.",
   "gautGpsAdvert": "Ogłoszenie, gdy radio się przemieści",
-  "gautGpsAdvertHelp": "Mówi pobliskim węzłom, także obcym, gdzie jesteś, co 100 m lub więcej, najwyżej raz na minutę i 10 razy na godzinę. Tylko gdy aplikacja działa.",
+  "gautGpsAdvertHelp": "Mówi pobliskim węzłom, także obcym, gdzie jesteś, co {distance} lub więcej, najwyżej raz na minutę i 10 razy na godzinę. Tylko gdy aplikacja działa.",
   "gautGpsAdvertNeeds": "Najpierw włącz udostępnianie pozycji w ogłoszeniach",
   "grepWayTitle": "Jak idą wiadomości",
   "grepWaySafety": "SOS, meldunek i odpowiedzi na nie idą po pierwszej próbie przez całą sieć, bez względu na wybór tutaj.",

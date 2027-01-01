@@ -4425,7 +4425,7 @@
   "gautFhssRules": "Reglas de EE. UU. en la radio",
   "gautFhssRulesHelp": "Un interruptor del propio firmware de la radio para las reglas de salto de EE. UU. Lo que la app muestra abajo es solo una pista.",
   "gautGpsAdvert": "Anuncio cuando esta radio se mueva",
-  "gautGpsAdvertHelp": "Dice a los nodos cercanos, también a desconocidos, dónde estás cada 100 m o más, como mucho una vez por minuto y 10 veces por hora. Solo mientras la app funciona.",
+  "gautGpsAdvertHelp": "Dice a los nodos cercanos, también a desconocidos, dónde estás cada {distance} o más, como mucho una vez por minuto y 10 veces por hora. Solo mientras la app funciona.",
   "gautGpsAdvertNeeds": "Activa primero compartir tu posición en los anuncios",
   "grepWayTitle": "Cómo viajan los mensajes",
   "grepWaySafety": "Un SOS, un aviso de estado y sus respuestas van por toda la malla tras el primer intento, elijas lo que elijas aquí.",

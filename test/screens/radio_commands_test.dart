@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/area_messages.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/region_tag.dart';
+import 'package:notoryx_core/app/units.dart';
 import 'package:notoryx_core/data/data.dart';
 import 'package:notoryx_core/radio/radio.dart';
 import 'package:notoryx_core/screens/area_messages_screen.dart';
@@ -215,6 +216,13 @@ void main() {
       await app.scrollTo(keyed('radio-gps-advert'));
       expect(tile().value, isFalse);
       expect(find.textContaining('strangers too'), findsOneWidget);
+      expect(find.textContaining('every 100 m or more'), findsOneWidget);
+      await app.run(
+        () => ProviderScope.containerOf(
+          tester.element(find.byType(RadioSettingsScreen)),
+        ).read(unitChoicesProvider.notifier).setDistance(UnitChoice.imperial),
+      );
+      expect(find.textContaining('every 328 ft or more'), findsOneWidget);
       await app.tap(keyed('radio-gps-advert'));
       expect(tile().value, isTrue);
       await app.close();

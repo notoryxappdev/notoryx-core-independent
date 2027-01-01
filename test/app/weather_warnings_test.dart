@@ -377,6 +377,45 @@ void main() {
       expect(state().problem, isNull);
     });
 
+    test('fits beside a long radio name', () async {
+      radio.name = 'N' * 31;
+      await sync.start(now: now);
+      features = [_warning('Flood Warning', area: 'Mill County; ' * 30)];
+      await start(post: true);
+      final text = radio.sentTexts.single;
+      expect(
+        utf8.encode(text).length,
+        lessThanOrEqualTo(sync.maxChannelTextBytes),
+      );
+      expect(sync.maxChannelTextBytes, lessThan(maxWarningBytes));
+      expect(text, startsWith('[auto] Flood Warning until 6:30 PM: Mill'));
+      expect(text, endsWith('…'));
+    });
+
+    test('a refused one leaves room for the others, and waits longer each '
+        'time', () async {
+      int used() => container
+          .read(autoSendBudgetProvider)
+          .sentIn(const Duration(hours: 1), now);
+      radio.refuseText = true;
+      features = [for (var i = 1; i <= 4; i++) _warning('Flood Warning $i')];
+      await start(post: true);
+      expect(used(), 3, reason: 'not only the first is tried');
+      features = [_warning('Flood Warning 1')];
+      await look();
+      expect(used(), 4);
+      // Now it waits 20 minutes, and one that comes meanwhile goes out.
+      radio.refuseText = false;
+      features = [_warning('Flood Warning 1'), _warning('Tornado Warning')];
+      await look();
+      expect(radio.sentTexts.single, contains('Tornado Warning'));
+      expect(used(), 5);
+      expect(state().problem, WarningPostProblem.notSent);
+      await look();
+      expect(radio.sentTexts.last, contains('Flood Warning 1'));
+      expect(state().problem, isNull);
+    });
+
     test('waits when the hour is full', () async {
       final budget = container.read(autoSendBudgetProvider);
       for (var i = 0; i < autoSendHourlyLimit; i++) {
@@ -403,17 +442,21 @@ void main() {
     });
 
     test('leaves out what somebody posted already', () async {
-      radio.queue.add(
-        channelMessageFrame('Sam: [auto] Flood Warning until 18:30', channel: 1)
-          ..replaceRange(7, 11, u32(now.millisecondsSinceEpoch ~/ 1000)),
-      );
       // The store goes by the real clock.
       now = DateTime.now();
+      final ends = now.add(const Duration(hours: 2));
+      radio.queue.add(
+        channelMessageFrame(
+          'Sam: [auto] Flood Warning until ${warningTime(ends, now)}',
+          channel: 1,
+        )..replaceRange(7, 11, u32(now.millisecondsSinceEpoch ~/ 1000)),
+      );
       features = [
+        // Given out again after that post, with the same end.
         _warning(
           'Flood Warning',
-          sent: now.subtract(const Duration(hours: 1)),
-          ends: now.add(const Duration(hours: 2)),
+          sent: now.add(const Duration(minutes: 1)),
+          ends: ends,
         ),
         _warning(
           'Tornado Warning',
@@ -425,6 +468,51 @@ void main() {
       await settle();
       await start(post: true);
       expect(radio.sentTexts.single, contains('Tornado Warning'));
+    });
+
+    test('a warning with a longer name is another one', () {
+      WeatherWarning named(String event) =>
+          parseWeatherWarnings(_answer([_warning(event)]), _noon)!.single;
+      bool tells(String body, String event) =>
+          tellsOf(body, named(event), _noon);
+      expect(tells('[auto] Flash Flood Warning', 'Flood Warning'), isFalse);
+      expect(
+        tells('[auto] Flash Flood Warning until 6:30 PM', 'Flood Warning'),
+        isFalse,
+      );
+      expect(tells('[bot] Winter Storm Warning', 'Storm Warning'), isFalse);
+      expect(tells('[bot] Flood Warnings', 'Flood Warning'), isFalse);
+      expect(tells('[bot] NWS: Flood Warning', 'Flood Warning'), isTrue);
+      expect(tells('[bot] New Flood Warning', 'Flood Warning'), isTrue);
+      expect(
+        tells('[bot] Flash Flood Warning, Flood Warning', 'Flood Warning'),
+        isTrue,
+      );
+    });
+
+    test('a time in a post must be the same', () {
+      final w = parseWeatherWarnings(
+        _answer([_warning('Flood Warning')]),
+        _noon,
+      )!.single;
+      bool tells(String until, {DateTime? posted}) =>
+          tellsOf('[auto] Flood Warning until $until', w, posted ?? _noon);
+      expect(tells('6:30 PM: Mill County'), isTrue);
+      expect(tells('18:30'), isTrue);
+      expect(tells('Jun 1, 6:30 PM'), isTrue);
+      expect(tells('3:15 PM'), isFalse);
+      expect(tells('6:30 AM'), isFalse);
+      expect(tells('Jun 2, 6:30 PM'), isFalse);
+      // That was yesterday's.
+      expect(
+        tells('6:30 PM', posted: _noon.subtract(const Duration(hours: 30))),
+        isFalse,
+      );
+      // Before the service gave it out again, with the same end.
+      final earlier = w.sent.subtract(const Duration(hours: 2));
+      expect(tells('6:30 PM', posted: earlier), isTrue);
+      expect(tells('further notice', posted: earlier), isFalse);
+      expect(tells('further notice'), isTrue);
     });
 
     test('people talking about it don’t stop it', () {

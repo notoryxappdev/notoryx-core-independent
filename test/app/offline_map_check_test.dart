@@ -35,6 +35,31 @@ void main() {
     }
 
     expect(await ask(() async => const []), isFalse);
+    MapArea area(int tiles) => (
+      pack: (
+        fileName: 'a',
+        name: 'Hills',
+        format: 'png',
+        minZoom: 5,
+        maxZoom: 14,
+        tileCount: tiles,
+        bytes: 1,
+        bounds: bounds,
+        attribution: null,
+      ),
+      plan: (
+        name: 'Hills',
+        box: (west: -84, south: 35, east: -83, north: 36),
+        minZoom: 5,
+        maxZoom: 14,
+        style: MapStyle.values.first,
+      ),
+      wanted: 1000,
+    );
+    expect(await ask(() async => [area(1000)]), isTrue);
+    expect(await ask(() async => [area(950)]), isTrue);
+    expect(await ask(() async => [area(600)]), isFalse);
+    expect(await ask(() async => [area(0)]), isFalse);
     expect(await ask(() async => throw Exception('no folder')), isNull);
   });
 }

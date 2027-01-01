@@ -129,6 +129,12 @@ void main() {
       expect(recentNoise([at(10, dbm: -90), at(20)], now), -90);
     });
 
+    test('noise of 0 or more is no reading', () {
+      expect(recentNoise([at(10, dbm: 0)], now), isNull);
+      expect(recentNoise([at(10, dbm: 5)], now), isNull);
+      expect(recentNoise([at(10, dbm: -1)], now), -1);
+    });
+
     test('the busy share is between the last two figures', () {
       expect(airUse([at(5)], now), isNull);
       // 30 and 60 of 600 seconds.

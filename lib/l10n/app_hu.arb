@@ -4425,7 +4425,7 @@
   "gautFhssRules": "Amerikai szabályok a rádióban",
   "gautFhssRulesHelp": "Kapcsoló a rádió saját firmware-ében az amerikai ugrási szabályokhoz. Amit az alkalmazás lent mutat, csak tipp.",
   "gautGpsAdvert": "Hirdetés, ha a rádió elmozdul",
-  "gautGpsAdvertHelp": "Legalább 100 m megtétele után megmondja a közeli csomópontoknak, idegeneknek is, hol vagy, legfeljebb percenként egyszer és óránként 10 alkalommal. Csak amíg az alkalmazás fut.",
+  "gautGpsAdvertHelp": "Legalább {distance} megtétele után megmondja a közeli csomópontoknak, idegeneknek is, hol vagy, legfeljebb percenként egyszer és óránként 10 alkalommal. Csak amíg az alkalmazás fut.",
   "gautGpsAdvertNeeds": "Előbb kapcsold be a helyed megosztását a hirdetésekben",
   "grepWayTitle": "Hogyan mennek az üzenetek",
   "grepWaySafety": "Az SOS, a bejelentkezés és a rájuk adott válasz az első próba után az egész hálózaton átmegy, bármit választasz itt.",

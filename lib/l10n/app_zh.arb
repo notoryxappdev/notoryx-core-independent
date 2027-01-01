@@ -4425,7 +4425,7 @@
   "gautFhssRules": "电台中的美国规则",
   "gautFhssRulesHelp": "电台固件中针对美国跳频规则的开关。应用在下方显示的只是提示。",
   "gautGpsAdvert": "电台移动时广播",
-  "gautGpsAdvertHelp": "每移动 100 米或更多，就告诉附近的节点（包括陌生人）你在哪里，最多每分钟一次、每小时 10 次。仅在应用运行时。",
+  "gautGpsAdvertHelp": "每移动 {distance} 或更多，就告诉附近的节点（包括陌生人）你在哪里，最多每分钟一次、每小时 10 次。仅在应用运行时。",
   "gautGpsAdvertNeeds": "请先开启在广播中分享位置",
   "grepWayTitle": "消息如何传送",
   "grepWaySafety": "无论你在这里选什么，SOS、报平安以及对它们的回复，在第一次尝试后都会发往整个网络。",

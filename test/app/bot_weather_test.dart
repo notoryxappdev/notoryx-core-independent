@@ -6,7 +6,6 @@ import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:notoryx_core/app/bot_commands.dart';
 import 'package:notoryx_core/app/bot_weather.dart';
-import 'package:notoryx_core/app/range_rings.dart' show DistanceUnit;
 
 String _reply({
   num celsius = 11.6,
@@ -58,20 +57,17 @@ void main() {
     const at = LatLng(46, 8);
     final first = (await source.now(at))!;
     expect(
-      weatherText(first, now, DistanceUnit.metric, englishTexts),
+      weatherText(first, now, englishTexts),
       'Weather here: 12 °C, rain, wind 14 km/h, humidity 80%.',
     );
     expect(
-      weatherText(first, now, DistanceUnit.imperial, englishTexts),
-      'Weather here: 53 °F, rain, wind 9 mph, humidity 80%.',
+      weatherText(first, now, englishTexts, both: true),
+      'Weather here: 12 °C / 53 °F, rain, wind 14 km/h, humidity 80%.',
     );
     now = now.add(const Duration(minutes: 20));
     final again = (await source.now(at))!;
     expect(asked, hasLength(1));
-    expect(
-      weatherText(again, now, DistanceUnit.metric, englishTexts),
-      endsWith('(20 min old)'),
-    );
+    expect(weatherText(again, now, englishTexts), endsWith('(20 min old)'));
     now = now.add(const Duration(minutes: 10));
     await source.now(at);
     expect(asked, hasLength(2));

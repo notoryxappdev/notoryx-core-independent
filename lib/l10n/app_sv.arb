@@ -4425,7 +4425,7 @@
   "gautFhssRules": "USA:s regler i radion",
   "gautFhssRulesHelp": "En brytare i radions egen firmware för USA:s hoppregler. Det appen visar nedan är bara ett tips.",
   "gautGpsAdvert": "Annons när radion flyttar sig",
-  "gautGpsAdvertHelp": "Talar om för noder i närheten, även främlingar, var du är efter varje 100 m eller mer, högst en gång i minuten och 10 gånger i timmen. Bara medan appen körs.",
+  "gautGpsAdvertHelp": "Talar om för noder i närheten, även främlingar, var du är efter varje {distance} eller mer, högst en gång i minuten och 10 gånger i timmen. Bara medan appen körs.",
   "gautGpsAdvertNeeds": "Slå först på att dela positionen i annonser",
   "grepWayTitle": "Hur meddelanden går",
   "grepWaySafety": "Ett SOS, en incheckning och svaren på dem går genom hela nätet efter första försöket, vad du än väljer här.",

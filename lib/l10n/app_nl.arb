@@ -4425,7 +4425,7 @@
   "gautFhssRules": "Amerikaanse regels in de radio",
   "gautFhssRulesHelp": "Een schakelaar in de firmware van de radio voor de Amerikaanse hopregels. Wat de app hieronder toont is alleen een tip.",
   "gautGpsAdvert": "Aankondigen als deze radio verplaatst",
-  "gautGpsAdvertHelp": "Vertelt nodes in de buurt, ook vreemden, na elke 100 m of meer waar je bent, hoogstens één keer per minuut en 10 keer per uur. Alleen zolang de app draait.",
+  "gautGpsAdvertHelp": "Vertelt nodes in de buurt, ook vreemden, na elke {distance} of meer waar je bent, hoogstens één keer per minuut en 10 keer per uur. Alleen zolang de app draait.",
   "gautGpsAdvertNeeds": "Zet eerst het delen van je positie in aankondigingen aan",
   "grepWayTitle": "Hoe berichten gaan",
   "grepWaySafety": "Een SOS, een statusmelding en de antwoorden daarop gaan na de eerste poging door het hele netwerk, wat je hier ook kiest.",
