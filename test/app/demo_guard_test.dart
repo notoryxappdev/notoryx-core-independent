@@ -116,7 +116,7 @@ const _known = <String, (int, _How)>{
     _Harmless('only reached through Sharing, which refuses in the demo'),
   ),
   'app/sharing.dart#shareCleanupProvider': (1, _ChecksItself()),
-  'app/sharing.dart#Sharing': (3, _ChecksItself()),
+  'app/sharing.dart#Sharing': (2, _ChecksItself()),
   'app/support_file.dart#supportFileSaverProvider': (
     1,
     _Replaced('supportFileSaverProvider'),
@@ -370,7 +370,7 @@ const _known = <String, (int, _How)>{
   ),
   'app/wifi_radios.dart#UdpMdnsSocket': (2, _Replaced('mdnsSocketProvider')),
   'data/backup.dart#backupPayload': (2, _Replaced('backupTempProvider')),
-  'data/backup.dart#restoreDatabase': (1, _Replaced('backupTempProvider')),
+  'data/backup.dart#_restore': (1, _Replaced('backupTempProvider')),
   'data/database.dart#meshDatabaseFile': (3, _Replaced('databaseProvider')),
   'data/database.dart#MeshDatabase': (1, _Replaced('databaseProvider')),
   'data/db_encryption.dart#SecureDbKeyStore': (

@@ -2,7 +2,9 @@
 ///
 /// A shared file is written to the app's cache folder first, because the
 /// other app reads it from there. It is deleted when the sheet is closed
-/// without choosing, and everything else when the app next starts.
+/// without choosing, and everything else when the app next starts. The copy
+/// the share plugin makes always stays until then: some choices in the sheet
+/// are reported as closing it, and still read that copy.
 library;
 
 import 'dart:async';
@@ -152,22 +154,14 @@ class Sharing {
     );
     await folder.create(recursive: true);
     var outcome = ShareOutcome.unavailable;
-    var opened = false;
     try {
       final file = File(p.join(folder.path, shareableName(name)));
       await file.writeAsBytes(bytes, flush: true);
       // The cover can have come up while the file was being written.
       if (_ref.read(coverModeProvider)) return outcome = ShareOutcome.refused;
-      opened = true;
       return outcome = await sheet.file(file.path, anchor: anchor);
     } finally {
-      if (outcome != ShareOutcome.shared) {
-        await _drop(folder);
-        // Only this file: the plugin empties its folder at each new share.
-        if (opened && _pluginCopies) {
-          await _drop(Directory(p.join(cache.path, _pluginFolder)));
-        }
-      }
+      if (outcome != ShareOutcome.shared) await _drop(folder);
     }
   }
 

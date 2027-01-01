@@ -93,15 +93,17 @@ void main() {
     expect(left(), hasLength(1));
   });
 
-  test('a closed sheet also takes the copy the plugin made', () async {
+  test('a closed sheet leaves the copy of the plugin to the next '
+      'start', () async {
+    // Some choices in the sheet are reported as closing it, and the other
+    // app is still reading.
     sheet
       ..answer = ShareOutcome.cancelled
       ..copyTo = Directory('${cache.path}/share_plus');
     await open().read(sharingProvider).file('a.gpx', bytes, anchor: _anchor);
+    expect(left().single.path, '${cache.path}/share_plus/a.gpx');
+    await open().read(shareCleanupProvider.future);
     expect(left(), isEmpty);
-    sheet.answer = ShareOutcome.shared;
-    await open().read(sharingProvider).file('a.gpx', bytes, anchor: _anchor);
-    expect(left(), hasLength(2));
   });
 
   test('the clean up never takes the file being shared', () async {

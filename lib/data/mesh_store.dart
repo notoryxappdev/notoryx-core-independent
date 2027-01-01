@@ -17,6 +17,10 @@ import 'database.dart';
 String smazSetting(String radioKey, String thread) =>
     thread.startsWith('c:') ? 'smaz.$radioKey.$thread' : 'smaz.$thread';
 
+/// The setting that says [MeshStore.maskStoredSecrets] is done. It speaks of
+/// the lines on this phone, so a restored backup doesn't bring it along.
+const secretsMaskedSetting = 'secrets_masked';
+
 /// Thread ids group messages into conversations.
 abstract final class Threads {
   /// A direct conversation, by the contact's full key or, when the sender
@@ -438,6 +442,24 @@ SELECT k FROM asked WHERE short IN (
 
   // Messages
 
+  /// What the newest message that came in on [thread] said, or the newest one
+  /// stored [before] another.
+  Future<String?> lastHeard(String radioKey, String thread, {int? before}) =>
+      (_db.select(_db.messages)
+            ..where(
+              (m) =>
+                  m.radioKey.equals(radioKey) &
+                  m.thread.equals(thread) &
+                  m.outgoing.equals(false) &
+                  (before == null
+                      ? const Constant(true)
+                      : m.id.isSmallerThanValue(before)),
+            )
+            ..orderBy([(m) => OrderingTerm.desc(m.id)])
+            ..limit(1))
+          .map((m) => m.body)
+          .getSingleOrNull();
+
   /// Stores a message from the radio. Returns the new row, or null when the
   /// same message was already stored, since radios can deliver one twice, or
   /// was deleted here. [judge] decides whether it's hidden before anything
@@ -464,7 +486,10 @@ SELECT k FROM asked WHERE short IN (
         var said = frame.text;
         if (frame.type == TextType.cliData) {
           // A repeater spells out a password when it takes or tells it.
-          said = (await _secretsIn(radioKey, thread)).received(frame.text);
+          said = (await _secretsIn(
+            radioKey,
+            thread,
+          )).received(frame.text, storedAt: _clock().millisecondsSinceEpoch);
           // The same answer once more, after its question was settled.
           if (said == frame.text &&
               await _alreadyHad(
@@ -535,19 +560,26 @@ SELECT k FROM asked WHERE short IN (
             .get();
     final secrets = SecretAnswers();
     for (final m in lines.reversed) {
-      m.outgoing ? secrets.sent(m.body) : secrets.received(m.body);
+      m.outgoing
+          ? secrets.sent(m.body, storedAt: m.storedAt, sentAt: m.sentAt)
+          : secrets.received(m.body, storedAt: m.storedAt);
     }
     return secrets;
   }
 
-  static const _secretsMasked = 'secrets_masked';
-
   /// Puts dots over the passwords and keys that earlier versions kept in
   /// console lines. Done once, a few lines at a time, so that nothing else
   /// waits long; when it is cut short it starts over the next time. [again]
-  /// does it even if it was done before.
-  Future<void> maskStoredSecrets({bool again = false, int step = 200}) async {
-    if (!again && await setting(_secretsMasked) != null) return;
+  /// does it even if it was done before. It never runs while a backup is
+  /// being restored.
+  Future<void> maskStoredSecrets({bool again = false, int step = 200}) =>
+      _db.alone(() => _maskStoredSecrets(again: again, step: step));
+
+  Future<void> _maskStoredSecrets({
+    required bool again,
+    required int step,
+  }) async {
+    if (!again && await setting(secretsMaskedSetting) != null) return;
     final chats = <(String, String), SecretAnswers>{};
     var after = 0;
     while (true) {
@@ -572,9 +604,9 @@ SELECT k FROM asked WHERE short IN (
         final String body;
         if (m.outgoing) {
           body = withoutSecret(m.body);
-          secrets.sent(body);
+          secrets.sent(body, storedAt: m.storedAt, sentAt: m.sentAt);
         } else {
-          body = secrets.received(m.body);
+          body = secrets.received(m.body, storedAt: m.storedAt);
         }
         if (body != m.body) changed.add((m, body));
       }
@@ -585,10 +617,17 @@ SELECT k FROM asked WHERE short IN (
         }
       });
     }
-    await saveSetting(_secretsMasked, '1');
+    await saveSetting(secretsMaskedSetting, '1');
   }
 
+  /// Puts [body] in place of what [m] said, if it is still the line that was
+  /// read: its number may belong to another one by now.
   Future<void> _maskLine(Message m, String body) async {
+    Expression<bool> same($MessagesTable o) =>
+        o.id.equals(m.id) &
+        o.radioKey.equals(m.radioKey) &
+        o.thread.equals(m.thread) &
+        o.body.equals(m.body);
     // The mark a repeat is known by ends in what was said.
     final was = m.dedupeKey;
     final mark = was != null && was.endsWith(m.body)
@@ -600,11 +639,11 @@ SELECT k FROM asked WHERE short IN (
       )..where((o) => o.dedupeKey.equals(mark!))).getSingleOrNull();
       if (twin != null) {
         // The same line, already stored without it.
-        await (_db.delete(_db.messages)..where((o) => o.id.equals(m.id))).go();
+        await (_db.delete(_db.messages)..where(same)).go();
         return;
       }
     }
-    await (_db.update(_db.messages)..where((o) => o.id.equals(m.id))).write(
+    await (_db.update(_db.messages)..where(same)).write(
       MessagesCompanion(body: Value(body), dedupeKey: Value(mark)),
     );
   }

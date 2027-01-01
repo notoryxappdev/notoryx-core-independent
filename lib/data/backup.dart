@@ -20,6 +20,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'backup_crypto.dart';
 import 'database.dart';
+import 'mesh_store.dart' show secretsMaskedSetting;
 
 /// What a backup says about itself.
 typedef BackupInfo = ({
@@ -115,12 +116,21 @@ Future<Uint8List> backupPayload(
   }
 }
 
-/// Replaces everything in [live] with the database in [sqlite].
+/// Replaces everything in [live] with the database in [sqlite]. Its console
+/// lines may come from a version that kept passwords in them, so
+/// [MeshStore.maskStoredSecrets] has to run after this, and finds that it
+/// wasn't done yet.
 Future<RestoreSummary> restoreDatabase(
   MeshDatabase live,
   Uint8List sqlite, {
   required Directory temp,
-}) async {
+}) => live.alone(() => _restore(live, sqlite, temp));
+
+Future<RestoreSummary> _restore(
+  MeshDatabase live,
+  Uint8List sqlite,
+  Directory temp,
+) async {
   final staging = File(
     '${temp.path}/notoryx-restore-${DateTime.now().microsecondsSinceEpoch}.sqlite',
   );
@@ -172,6 +182,12 @@ Future<RestoreSummary> restoreDatabase(
             Variable.withInt(mqttWaitingPrefix.length),
             Variable.withString(mqttWaitingPrefix),
           ],
+          updates: {live.settings},
+          updateKind: UpdateKind.delete,
+        );
+        await live.customUpdate(
+          'DELETE FROM main.settings WHERE "key" = ?',
+          variables: [Variable.withString(secretsMaskedSetting)],
           updates: {live.settings},
           updateKind: UpdateKind.delete,
         );

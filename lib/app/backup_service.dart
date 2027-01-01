@@ -22,6 +22,7 @@ import 'quick_messages.dart';
 import 'radios.dart';
 import 'safety.dart';
 import 'safety_radios.dart';
+import 'secret_cleanup.dart';
 import 'slot_settings.dart';
 
 /// Saving and picking backup files. The app uses the system file dialogs;
@@ -172,6 +173,7 @@ class BackupService {
     );
     // These hold settings they read once.
     _ref
+      ..invalidate(secretCleanupProvider)
       ..invalidate(slotSettingsMovedProvider)
       ..invalidate(pinnedChatsProvider)
       ..invalidate(safetyProvider)
@@ -180,6 +182,8 @@ class BackupService {
     if (_ref.exists(radiosProvider)) {
       await _ref.read(radiosProvider).readAgain();
     }
+    // An earlier version may have made it, and kept passwords in it.
+    await _ref.read(secretCleanupProvider.future);
     return summary;
   }
 }

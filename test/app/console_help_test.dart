@@ -149,6 +149,40 @@ void main() {
     expect([for (final l in plain) l.text].skip(1), ['••••••', 'ver', 'v1.14']);
   });
 
+  test('an answer to an earlier question does not end the wait for a '
+      'secret', () {
+    final lines = consoleLines([
+      _line(1, 'ver', out: true, at: 100),
+      _line(2, '01|clock', out: true, at: 101),
+      _line(3, 'get prv.key', out: true, at: 102),
+      _line(4, 'board', out: true, at: 103),
+      _line(5, 'v1.14', at: 104),
+      _line(6, '12:00', at: 105),
+      _line(7, '00ff00ff', at: 106),
+      _line(8, 'Tower', at: 107),
+    ]);
+    expect(
+      [for (final l in lines.skip(4)) l.text],
+      ['••••••', '••••••', '••••••', 'Tower'],
+    );
+  });
+
+  test('a secret that never came does not hide answers for ever', () {
+    final limit = openCommandLimit.inSeconds;
+    List<String> answers(int at) => [
+      for (final l in consoleLines([
+        _line(1, 'get prv.key', out: true, at: 100),
+        _line(2, 'ver', out: true, at: at),
+        _line(3, 'v1.14', at: at + 1),
+        _line(4, 'board', out: true, at: at + 2),
+        _line(5, 'Tower', at: at + 3),
+      ]))
+        if (!l.outgoing) l.text,
+    ];
+    expect(answers(100 + limit - 10), ['••••••', 'Tower']);
+    expect(answers(100 + limit + 10), ['v1.14', 'Tower']);
+  });
+
   test('the list has each command once, and asks before the risky ones', () {
     for (final kind in ConsoleKind.values) {
       final all = [for (final c in knownCommands(kind)) c.command];

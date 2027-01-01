@@ -35,7 +35,6 @@ void main() {
       'help!',
       ' Help. ',
       'HELP HELP',
-      'no',
       'Injured',
       '@[Sam] HELP',
     ]) {
@@ -54,6 +53,23 @@ void main() {
       '',
     ]) {
       expect(isSafetyText(said), isFalse, reason: said);
+    }
+  });
+
+  test('a bare no is told apart, and so is the question it may answer', () {
+    for (final said in ['no', 'No!', ' NO no ', '@[Sam] no']) {
+      expect(isBareNo(said), isTrue, reason: said);
+      expect(isSafetyText(said), isFalse, reason: said);
+      expect(classifyRuokReply(said), RuokReply.help, reason: said);
+    }
+    for (final said in ['no thanks', 'know', 'help', '']) {
+      expect(isBareNo(said), isFalse, reason: said);
+    }
+    for (final said in [ruokQuestion, 'Sam, are you ok?', 'are you okay']) {
+      expect(asksIfOk(said), isTrue, reason: said);
+    }
+    for (final said in ['Are you OK with six?', 'We are OK', 'Coffee?']) {
+      expect(asksIfOk(said), isFalse, reason: said);
     }
   });
 

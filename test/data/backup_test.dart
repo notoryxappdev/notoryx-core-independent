@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -9,6 +10,7 @@ import 'package:notoryx_core/app/backup_service.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/mqtt_servers.dart';
 import 'package:notoryx_core/app/repeater_logins.dart' show loginVaultProvider;
+import 'package:notoryx_core/app/secret_cleanup.dart';
 import 'package:notoryx_core/data/backup.dart';
 import 'package:notoryx_core/data/backup_crypto.dart';
 import 'package:notoryx_core/data/data.dart';
@@ -177,6 +179,70 @@ void main() {
       final editor = container.read(mqttServerEditorProvider);
       expect(await editor.password(restored), isNull);
       container.dispose();
+      await target.close();
+    });
+
+    test('a restored password is taken out, whatever was done here', () async {
+      final key = self.publicKey.hex;
+      final source = MeshDatabase.inMemory();
+      final old = await seed(source, 'x');
+      await old.saveOutgoing(
+        key,
+        thread: 'd:${'02' * 32}',
+        body: 'password hunter2',
+        sentAt: 1,
+        textType: TextType.cliData.value,
+      );
+      // It says it was cleaned. It isn't taken at its word.
+      await old.saveSetting(secretsMaskedSetting, '1');
+      final payload = await backupPayload(source, temp: temp, appVersion: '1');
+      await source.close();
+
+      final target = MeshDatabase.inMemory();
+      final store = MeshStore(target);
+      await store.maskStoredSecrets();
+      final container = ProviderContainer(
+        overrides: [
+          databaseProvider.overrideWithValue(target),
+          loginVaultProvider.overrideWithValue(MemoryLoginVault()),
+          backupTempProvider.overrideWith((_) async => temp),
+          connectionProvider.overrideWith(_NotConnected.new),
+        ],
+      );
+      // As at the start of the app.
+      await container.read(secretCleanupProvider.future);
+      await container
+          .read(backupServiceProvider)
+          .restore(readPayload(payload, currentSchema: target.schemaVersion));
+      final said = [
+        for (final m in await target.select(target.messages).get()) m.body,
+      ];
+      expect(said, ['x', 'password ••••••']);
+      container.dispose();
+      await target.close();
+    });
+
+    test('a restore waits for work on the same lines', () async {
+      final source = MeshDatabase.inMemory();
+      await seed(source, 'from the old phone');
+      final payload = await backupPayload(source, temp: temp, appVersion: '1');
+      await source.close();
+      final target = MeshDatabase.inMemory();
+      final read = readPayload(payload, currentSchema: target.schemaVersion);
+      final gate = Completer<void>();
+      final work = target.alone(() => gate.future);
+      var restored = false;
+      final restore = restoreDatabase(
+        target,
+        read.sqlite,
+        temp: temp,
+      ).then((_) => restored = true);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(restored, isFalse);
+      gate.complete();
+      await work;
+      await restore;
+      expect(restored, isTrue);
       await target.close();
     });
 
