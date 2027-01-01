@@ -9,19 +9,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/data.dart' hide WardriveHit;
 import 'connection.dart';
 import 'safety.dart';
+import 'signal_scale.dart';
 import 'wardrive.dart';
 
 /// How a responder's signal rates, from the weaker of the two directions.
-/// Above 0 dB is comfortable; below −10 dB is near the limit LoRa decodes.
+/// See [SignalGrade].
 enum ResponderSignal {
   strong,
   usable,
   weak;
 
-  static ResponderSignal fromSnr(double snr) => switch (snr) {
-    >= 0 => strong,
-    >= -10 => usable,
-    _ => weak,
+  static ResponderSignal fromSnr(double snr) => switch (SignalGrade.of(snr)) {
+    SignalGrade.good => strong,
+    SignalGrade.fair => usable,
+    SignalGrade.poor => weak,
   };
 }
 

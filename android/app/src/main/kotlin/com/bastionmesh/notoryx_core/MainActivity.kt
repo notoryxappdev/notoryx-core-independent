@@ -35,6 +35,11 @@ class MainActivity : FlutterFragmentActivity() {
                         KeepAliveService.stop(this)
                         result.success(null)
                     }
+                    // Back on the first page: closing it could end the radio link.
+                    "toBackground" -> {
+                        moveTaskToBack(true)
+                        result.success(null)
+                    }
                     "batteryUnrestricted" -> result.success(batteryUnrestricted())
                     "powerSave" -> result.success(
                         (getSystemService(Context.POWER_SERVICE) as PowerManager).isPowerSaveMode,

@@ -905,7 +905,7 @@
       }
     }
   },
-  "signalToNoiseForEachHop": "Signal-to-noise for each hop, out and back. Above 0 dB is comfortable; below −10 dB is close to the limit.",
+  "signalToNoiseForEachHop": "Signal-to-noise for each hop, out and back. Above −5 dB is comfortable; below −12 dB is close to the limit.",
   "db2": "{value1} dB",
   "@db2": {
     "placeholders": {
@@ -7285,5 +7285,81 @@
   "pdevStorageWhy": "They are encrypted. The key is in this device’s secure storage, which did not give it out. Nothing has been deleted.",
   "pdevStorageDo": "Unlock the device and try again. If that doesn’t help, restart the device.",
   "pdevStorageSafety": "Until this works, the app can’t connect to your radio, and you can’t send messages or an SOS with it.",
-  "pdevStorageDont": "Don’t remove the app and don’t clear its data. That would delete your chats for good."
+  "pdevStorageDont": "Don’t remove the app and don’t clear its data. That would delete your chats for good.",
+  "uishSosAskTitle": "Send an SOS?",
+  "uishSosAskBody": "It goes to {who} and repeats until someone answers.",
+  "@uishSosAskBody": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "uishSosSend": "Send SOS",
+  "uishSosHint": "Asks before it sends",
+  "uishSosWho": "Who should get your SOS?",
+  "uishSosWhoNote": "Nothing is sent until you tap once more. Your choice becomes the main chat for SOS and check-ins.",
+  "uishSosNobody": "There is no channel or person to send it to yet. Add one first.",
+  "uishClearSearch": "Clear the search",
+  "uishSearchAll": "Search tools and settings",
+  "uishMoreTools": "More tools ({count})",
+  "@uishMoreTools": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "uishFewerTools": "Show fewer tools",
+  "uishMapAll": "All",
+  "uishMapReadings": "With readings",
+  "uishMapNodes": "Nodes: {count}",
+  "@uishMapNodes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "uishMapLegend": "Numbers and what the marks mean",
+  "uishMapRound": "Round: a person",
+  "uishMapSquare": "Square: a repeater",
+  "uishMapRing": "Green ring: heard in the last hour",
+  "uishMapGrey": "Grey: heard, not in your contacts",
+  "uishDetails": "Details",
+  "uishMapPackets": "Packets",
+  "uishShowMap": "Show the map",
+  "uishDisconnectTitle": "Disconnect the radio?",
+  "uishDisconnectBody": "No messages come in until you connect it again.",
+  "uishHeroQuiet": "Connected, but quiet · {link}",
+  "@uishHeroQuiet": {
+    "placeholders": {
+      "link": {
+        "type": "String"
+      }
+    }
+  },
+  "uishRadiosFound": "Radios found: {count}",
+  "@uishRadiosFound": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "uishKeepClose": "Keep the radio switched on and close to you.",
+  "uishTapToConnect": "Tap yours in the list below.",
+  "uishOtherRadio": "Another radio?",
+  "uishOtherRadioNote": "Searching can briefly disturb the radio in use.",
+  "uishFindRadio": "Find your radio",
+  "uishLastRadio": "Last radio",
+  "uishOtherWays": "Other ways",
+  "uishTipClose": "Hold the phone within a few steps of the radio.",
+  "uishTipAll": "Still missing? Turn on the switch below to see every Bluetooth device.",
+  "uishTheme": "Theme",
+  "uishDarkTheme": "Theme in dark mode",
+  "uishGroundTitle": "Use the theme’s background?",
+  "uishGroundBody": "Your own background is on and covers the one of this theme.",
+  "uishGroundKeep": "Keep mine",
+  "uishGroundUse": "Use the theme’s"
 }

@@ -14,6 +14,7 @@ import '../app/terrain_store.dart';
 import '../l10n/l10n.dart';
 import '../theme/core_palette.dart';
 import 'map_tab.dart' show mapTilesProvider;
+import '../widgets/light_tap.dart';
 
 /// Good signal, or a clear path. The colours the coverage maps use.
 const terrainGoodColour = Color(0xFF009E73);
@@ -298,9 +299,11 @@ class AirBendPicker extends ConsumerWidget {
                 key: ValueKey('terrain-air-${air.name}'),
                 label: Text(_name(l10n, air)),
                 selected: choices.air == air,
-                onSelected: (_) => ref
-                    .read(terrainChoicesProvider.notifier)
-                    .use(choices.copyWith(air: air)),
+                onSelected: ticked(
+                  (_) => ref
+                      .read(terrainChoicesProvider.notifier)
+                      .use(choices.copyWith(air: air)),
+                ),
               ),
           ],
         ),

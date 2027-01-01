@@ -54,6 +54,10 @@ final class AndroidBackgroundKeeper implements BackgroundKeeper {
   @override
   Future<void> requestBatteryUnrestricted() =>
       _channel.invokeMethod<void>('requestBatteryUnrestricted');
+
+  /// Puts the app behind the others, as the phone's Home button does.
+  static Future<void> toBackground() =>
+      _channel.invokeMethod<void>('toBackground');
 }
 
 /// Platforms that don't stop a connected app in the background.
@@ -78,6 +82,21 @@ final keepAliveProvider = Provider<BackgroundKeeper>(
       ? AndroidBackgroundKeeper(() => ref.read(appL10nProvider))
       : const NoBackgroundKeeper(),
 );
+
+/// Puts the app in the background and leaves it running, or null where a
+/// Back button doesn't close apps.
+final toBackgroundProvider = Provider<Future<void> Function()?>(
+  (ref) => Platform.isAndroid ? AndroidBackgroundKeeper.toBackground : null,
+);
+
+/// Whether leaving the app would end the link to a radio: one is connected
+/// or being got back, in use or beside it.
+final holdsRadioProvider = Provider<bool>((ref) {
+  final state = ref.watch(connectionProvider);
+  return state is Connected ||
+      state is Reconnecting ||
+      ref.watch(otherRadiosProvider).any((r) => r.live);
+});
 
 /// The notification text for [state], or null when nothing needs keeping.
 String? keepAliveText(RadioConnectionState state, [AppLocalizations? l10n]) =>

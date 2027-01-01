@@ -11,6 +11,7 @@ import 'starting_map.dart';
 import 'trails_screen.dart' show AreaNameDialog, confirmAreaDelete, megabytes;
 import '../app/demo_mode.dart';
 import 'demo_gate.dart';
+import '../widgets/light_tap.dart';
 
 /// The map's tiles with the credit the downloaded areas need. It's part of
 /// the tiles so that every map in the app shows it.
@@ -265,7 +266,9 @@ class _MapDownloadScreenState extends ConsumerState<MapDownloadScreen> {
                       ChoiceChip(
                         label: Text(mapStyleName(l10n, style)),
                         selected: style == _style,
-                        onSelected: (_) => setState(() => _style = style),
+                        onSelected: ticked(
+                          (_) => setState(() => _style = style),
+                        ),
                       ),
                   ],
                 ),

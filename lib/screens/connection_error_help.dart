@@ -111,10 +111,20 @@ Future<void> showErrorDetails(BuildContext context, String details) =>
       ),
     );
 
-/// Says why the search for Bluetooth radios failed with [error], with what
-/// helps against it.
-class ScanProblem extends ConsumerWidget {
-  const ScanProblem({required this.error, required this.onRetry, super.key});
+/// Why the search for Bluetooth radios failed with [error], in words.
+String scanProblemText(AppLocalizations l10n, Object error) => switch (error) {
+  BluetoothUnavailable(:final message) => connectionErrorText(l10n, message),
+  _ => l10n.pdevBtNotReady,
+};
+
+/// What helps when the search for Bluetooth radios failed with [error].
+/// Takes no room when nothing here does.
+class ScanProblemActions extends ConsumerWidget {
+  const ScanProblemActions({
+    required this.error,
+    required this.onRetry,
+    super.key,
+  });
 
   final Object error;
 
@@ -123,7 +133,6 @@ class ScanProblem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
     final state = switch (error) {
       BluetoothUnavailable(:final message) => message,
       _ => null,
@@ -132,27 +141,42 @@ class ScanProblem extends ConsumerWidget {
       TargetPlatform.android || TargetPlatform.iOS => true,
       _ => false,
     };
-    return ListTile(
-      leading: const Icon(Icons.bluetooth_disabled),
-      title: Text(l10n.cantScanForRadios),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            state == null
-                ? l10n.pdevBtNotReady
-                : connectionErrorText(l10n, state),
+    return Wrap(
+      spacing: 8,
+      children: [
+        if (isBluetoothOff(state)) BluetoothOnButton(onDone: onRetry),
+        if (state == BluetoothUnavailable.notAllowed && phone)
+          TextButton(
+            key: const ValueKey('bluetooth-settings'),
+            onPressed: () => unawaited(ref.read(phoneSettingsProvider)()),
+            child: Text(context.l10n.trblPhoneSettings),
           ),
-          if (isBluetoothOff(state)) BluetoothOnButton(onDone: onRetry),
-          if (state == BluetoothUnavailable.notAllowed && phone)
-            TextButton(
-              key: const ValueKey('bluetooth-settings'),
-              onPressed: () => unawaited(ref.read(phoneSettingsProvider)()),
-              child: Text(l10n.trblPhoneSettings),
-            ),
-          if (state == null) ErrorDetailsButton(details: '$error'),
-        ],
-      ),
+        if (state == null) ErrorDetailsButton(details: '$error'),
+      ],
     );
   }
+}
+
+/// Says why the search for Bluetooth radios failed with [error], with what
+/// helps against it, as a row in a list.
+class ScanProblem extends StatelessWidget {
+  const ScanProblem({required this.error, required this.onRetry, super.key});
+
+  final Object error;
+
+  /// Searches again.
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    leading: const Icon(Icons.bluetooth_disabled),
+    title: Text(context.l10n.cantScanForRadios),
+    subtitle: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(scanProblemText(context.l10n, error)),
+        ScanProblemActions(error: error, onRetry: onRetry),
+      ],
+    ),
+  );
 }

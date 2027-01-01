@@ -5,6 +5,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../app/signal_scale.dart';
+
 /// Gaps between and around things, in logical pixels.
 abstract final class Gap {
   static const xs = 4.0;
@@ -181,11 +183,11 @@ class CorePalette extends ThemeExtension<CorePalette> {
   Color hue(int index) => [accent, second, third, signal][index % 4];
 
   /// How a signal-to-noise ratio in dB rates.
-  Color snr(double db) => db >= 0
-      ? signal
-      : db >= -10
-      ? warn
-      : alert;
+  Color snr(double db) => switch (SignalGrade.of(db)) {
+    SignalGrade.good => signal,
+    SignalGrade.fair => warn,
+    SignalGrade.poor => alert,
+  };
 
   /// A battery's colour: only a low one stands out.
   Color battery(int? percent) => switch (percent) {

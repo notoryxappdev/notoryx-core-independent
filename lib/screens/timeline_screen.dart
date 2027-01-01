@@ -11,6 +11,8 @@ import 'conversation_screen.dart';
 import 'node_journal_screen.dart';
 import 'node_mark_view.dart';
 import 'position_map_screen.dart';
+import '../widgets/chip_icon.dart';
+import '../widgets/light_tap.dart';
 
 /// How far back the timeline looks.
 enum TimelineRange {
@@ -121,11 +123,16 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
                         Padding(
                           padding: const EdgeInsets.all(4),
                           child: FilterChip(
-                            avatar: Icon(_icon(k), size: 18),
+                            avatar: ChipIcon(
+                              _icon(k),
+                              picked: _kinds.contains(k),
+                            ),
                             label: Text(_kindName(l10n, k)),
                             selected: _kinds.contains(k),
-                            onSelected: (on) => setState(
-                              () => on ? _kinds.add(k) : _kinds.remove(k),
+                            onSelected: ticked(
+                              (on) => setState(
+                                () => on ? _kinds.add(k) : _kinds.remove(k),
+                              ),
                             ),
                           ),
                         ),

@@ -14,6 +14,7 @@ import '../l10n/l10n.dart';
 import '../radio/protocol/region_scope.dart';
 import '../radio/radio.dart';
 import 'node_details.dart';
+import '../widgets/light_tap.dart';
 
 /// Asks a repeater or room server something, and keeps track of whether
 /// it's still being asked and why no answer came. Answers can take a while,
@@ -248,7 +249,9 @@ class _NeighboursCardState extends ConsumerState<NeighboursCard>
                 ChoiceChip(
                   label: Text(label),
                   selected: _strongest == strongest,
-                  onSelected: (_) => setState(() => _strongest = strongest),
+                  onSelected: ticked(
+                    (_) => setState(() => _strongest = strongest),
+                  ),
                 ),
             ],
           ),

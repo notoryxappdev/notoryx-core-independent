@@ -16,15 +16,17 @@ import 'coverage_report_screen.dart';
 import 'coverage_screen.dart';
 import 'coverage_share_screen.dart';
 import '../app/demo_mode.dart';
+import '../app/signal_scale.dart';
 import 'demo_gate.dart';
 
 /// The colour for a hexagon's best SNR.
-Color hexagonColor(double? snr) => switch (snr) {
-  null => coverageUnknown,
-  > -5 => coverageGood,
-  > -12 => coverageFair,
-  _ => coverageBad,
-};
+Color hexagonColor(double? snr) => snr == null
+    ? coverageUnknown
+    : switch (SignalGrade.of(snr)) {
+        SignalGrade.good => coverageGood,
+        SignalGrade.fair => coverageFair,
+        SignalGrade.poor => coverageBad,
+      };
 
 /// Records coverage hexagons outside a wardrive and shows those of the last
 /// week on a map.

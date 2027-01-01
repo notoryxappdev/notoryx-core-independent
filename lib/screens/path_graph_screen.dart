@@ -14,6 +14,10 @@ import 'network_diagram.dart';
 import 'path_flow_screen.dart';
 import 'path_map_screen.dart';
 import 'typed_trace_screen.dart';
+import '../widgets/light_tap.dart';
+import '../widgets/empty_note.dart';
+import '../app/troubleshooting.dart' show Trouble;
+import 'troubleshooting_screen.dart';
 
 /// How the paths are shown.
 enum _View { list, busiest, network }
@@ -79,150 +83,168 @@ class _PathGraphScreenState extends ConsumerState<PathGraphScreen> {
           ),
         ],
       ),
-      body: ListView(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(context.l10n.pathGraphIntro),
-          ),
-          if (all.isNotEmpty)
+      body: RefreshIndicator(
+        // Not the counts by day: those are saved only now and then, and
+        // reading them again would lose the newest.
+        onRefresh: () async {
+          ref.invalidate(heardPathsProvider(radioKey));
+          await ref.read(heardPathsProvider(radioKey).future);
+        },
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Wrap(
-                spacing: 8,
-                children: [
-                  for (final period in PathPeriod.values)
-                    ChoiceChip(
-                      key: ValueKey('path-${period.name}'),
-                      label: Text(switch (period) {
-                        PathPeriod.today => context.l10n.rangeToday,
-                        PathPeriod.week => context.l10n.grepPathWeek(
-                          pathDaysKept,
+              padding: const EdgeInsets.all(16),
+              child: Text(context.l10n.pathGraphIntro),
+            ),
+            if (all.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final period in PathPeriod.values)
+                      ChoiceChip(
+                        key: ValueKey('path-${period.name}'),
+                        label: Text(switch (period) {
+                          PathPeriod.today => context.l10n.rangeToday,
+                          PathPeriod.week => context.l10n.grepPathWeek(
+                            pathDaysKept,
+                          ),
+                          PathPeriod.all => context.l10n.grepPathAll,
+                        }),
+                        selected: _period == period,
+                        onSelected: ticked(
+                          (_) => setState(() => _period = period),
                         ),
-                        PathPeriod.all => context.l10n.grepPathAll,
-                      }),
-                      selected: _period == period,
-                      onSelected: (_) => setState(() => _period = period),
-                    ),
-                ],
-              ),
-            ),
-          if (since != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                context.l10n.grepPathSince(
-                  MaterialLocalizations.of(context)
-                      .formatMediumDate(DateTime.parse(since)),
+                      ),
+                  ],
                 ),
-                style: Theme.of(context).textTheme.bodySmall,
               ),
-            ),
-          if (direct.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: SegmentedButton<_View>(
-                key: const Key('path-view'),
-                segments: [
-                  ButtonSegment(
-                    value: _View.list,
-                    icon: const Icon(Icons.list),
-                    label: Text(context.l10n.pathViewList),
+            if (since != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(
+                  context.l10n.grepPathSince(
+                    MaterialLocalizations.of(context)
+                        .formatMediumDate(DateTime.parse(since)),
                   ),
-                  ButtonSegment(
-                    value: _View.busiest,
-                    icon: const Icon(Icons.bar_chart),
-                    label: Text(context.l10n.grepPathBusiest),
-                  ),
-                  ButtonSegment(
-                    value: _View.network,
-                    icon: const Icon(Icons.hub_outlined),
-                    label: Text(context.l10n.pathViewNetwork),
-                  ),
-                ],
-                selected: {_view},
-                onSelectionChanged: (v) => setState(() => _view = v.first),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
               ),
-            ),
-          if (direct.isEmpty)
-            ListTile(
-              title: Text(
-                all.isEmpty
+            if (direct.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: SegmentedButton<_View>(
+                  key: const Key('path-view'),
+                  segments: [
+                    ButtonSegment(
+                      value: _View.list,
+                      icon: const Icon(Icons.list),
+                      label: Text(context.l10n.pathViewList),
+                    ),
+                    ButtonSegment(
+                      value: _View.busiest,
+                      icon: const Icon(Icons.bar_chart),
+                      label: Text(context.l10n.grepPathBusiest),
+                    ),
+                    ButtonSegment(
+                      value: _View.network,
+                      icon: const Icon(Icons.hub_outlined),
+                      label: Text(context.l10n.pathViewNetwork),
+                    ),
+                  ],
+                  selected: {_view},
+                  onSelectionChanged: (v) => setState(() => _view = v.first),
+                ),
+              ),
+            if (direct.isEmpty)
+              EmptyNote(
+                inList: true,
+                icon: Icons.route_outlined,
+                title: all.isEmpty
                     ? context.l10n.noPathsYet
                     : context.l10n.grepPathNone,
-              ),
-            )
-          else if (_view == _View.busiest)
-            for (final r in ranking)
-              PassedOnTile(
-                name: name(r.hash),
-                count: r.passed,
-                outOf: ranking.first.passed,
-                onTap: () => flow(r.hash),
+                actions: [
+                  if (all.isEmpty)
+                    OutlinedButton(
+                      onPressed: () => openTrouble(context, Trouble.hearNobody),
+                      child: Text(context.l10n.trblNobody),
+                    ),
+                ],
               )
-          else if (_view == _View.network)
-            _NetworkView(
-              net: pathNetwork(paths),
-              label: (id) => id == networkSelf ? context.l10n.you : name(id),
-              onOpen: flow,
-            )
-          else
-            ListTile(
-              title: Text(
-                context.l10n.heardDirectly,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
-          for (final r
-              in _view == _View.list ? direct : const <DirectRepeater>[])
-            ExpansionTile(
-              leading: const Icon(Icons.cell_tower),
-              title: Text(name(r.hash)),
-              subtitle: Text(
-                r.averageSnr == null
-                    ? context.l10n.heardTimesNoSnr(r.heard)
-                    : context.l10n.heardTimes(
-                        r.heard,
-                        r.averageSnr!.toStringAsFixed(1),
-                      ),
-              ),
-              children: [
-                ListTile(
-                  dense: true,
-                  leading: const Icon(Icons.swap_horiz),
-                  title: Text(context.l10n.grepPathFlow),
+            else if (_view == _View.busiest)
+              for (final r in ranking)
+                PassedOnTile(
+                  name: name(r.hash),
+                  count: r.passed,
+                  outOf: ranking.first.passed,
                   onTap: () => flow(r.hash),
+                )
+            else if (_view == _View.network)
+              _NetworkView(
+                net: pathNetwork(paths),
+                label: (id) => id == networkSelf ? context.l10n.you : name(id),
+                onOpen: flow,
+              )
+            else
+              ListTile(
+                title: Text(
+                  context.l10n.heardDirectly,
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
-                for (final p in r.paths)
+              ),
+            for (final r
+                in _view == _View.list ? direct : const <DirectRepeater>[])
+              ExpansionTile(
+                leading: const Icon(Icons.cell_tower),
+                title: Text(name(r.hash)),
+                subtitle: Text(
+                  r.averageSnr == null
+                      ? context.l10n.heardTimesNoSnr(r.heard)
+                      : context.l10n.heardTimes(
+                          r.heard,
+                          r.averageSnr!.toStringAsFixed(1),
+                        ),
+                ),
+                children: [
                   ListTile(
                     dense: true,
-                    title: Text(
-                      [
-                        for (final h in pathHops(p.hops)) name(h),
-                        context.l10n.you,
-                      ].join(' → '),
-                    ),
-                    trailing: Text('×${p.count}'),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => PathMapScreen(
-                          radioKey: radioKey,
-                          title: context.l10n.animTitle,
-                          paths: [pathHops(p.hops)],
-                          // The first repeater is as far back as it's known.
-                          start: (label: context.l10n.animSomeone, at: null),
-                          end: (
-                            label: context.l10n.yourRadio,
-                            at: radioSpot(ref.read(connectionProvider)),
+                    leading: const Icon(Icons.swap_horiz),
+                    title: Text(context.l10n.grepPathFlow),
+                    onTap: () => flow(r.hash),
+                  ),
+                  for (final p in r.paths)
+                    ListTile(
+                      dense: true,
+                      title: Text(
+                        [
+                          for (final h in pathHops(p.hops)) name(h),
+                          context.l10n.you,
+                        ].join(' → '),
+                      ),
+                      trailing: Text('×${p.count}'),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => PathMapScreen(
+                            radioKey: radioKey,
+                            title: context.l10n.animTitle,
+                            paths: [pathHops(p.hops)],
+                            // The first repeater is as far back as it's known.
+                            start: (label: context.l10n.animSomeone, at: null),
+                            end: (
+                              label: context.l10n.yourRadio,
+                              at: radioSpot(ref.read(connectionProvider)),
+                            ),
+                            estimate: true,
                           ),
-                          estimate: true,
                         ),
                       ),
                     ),
-                  ),
-              ],
-            ),
-        ],
+                ],
+              ),
+          ],
+        ),
       ),
     );
   }

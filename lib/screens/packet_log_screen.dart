@@ -13,6 +13,7 @@ import '../l10n/l10n.dart';
 import 'packet_details.dart';
 import '../widgets/share_button.dart';
 import 'signal_stats_screen.dart' show exportStats;
+import '../widgets/light_tap.dart';
 
 /// Every packet the radio in use has heard over the air while connected:
 /// what it was, how it travelled, who passed it on, and how strong it was.
@@ -152,10 +153,12 @@ class _PacketLogScreenState extends ConsumerState<PacketLogScreen> {
                               key: ValueKey('packets-${group.name}'),
                               label: Text(packetGroupText(l10n, group)),
                               selected: _groups.contains(group),
-                              onSelected: (on) => setState(
-                                () => on
-                                    ? _groups.add(group)
-                                    : _groups.remove(group),
+                              onSelected: ticked(
+                                (on) => setState(
+                                  () => on
+                                      ? _groups.add(group)
+                                      : _groups.remove(group),
+                                ),
                               ),
                             ),
                         ],

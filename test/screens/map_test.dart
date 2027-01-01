@@ -134,6 +134,8 @@ void main() {
     await openMap(tester);
     await tester.tap(find.bySemanticsLabel('Ridge RPT'));
     await settle(tester);
+    await tester.tap(find.byKey(const Key('map-card-details')));
+    await settle(tester);
     expect(find.text('Repeater'), findsOneWidget);
     expect(
       find.text('Repeater · No route yet (messages flood)'),

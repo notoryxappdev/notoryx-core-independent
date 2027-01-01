@@ -19,7 +19,10 @@ import '../app/route_history.dart';
 import '../app/scheduled_messages.dart';
 import '../app/telemetry.dart';
 import '../l10n/l10n.dart';
+import '../widgets/system_bars.dart';
+import 'app_lock_screen.dart' show BackStaysOnTop;
 import 'home_screen.dart';
+import 'page_ground.dart';
 
 /// Shows the demo over the app while it runs. The app under it keeps its
 /// state and its radio, but can't be seen, tapped or read out.
@@ -40,11 +43,14 @@ class DemoLayer extends ConsumerWidget {
       fit: StackFit.expand,
       children: [
         // Always the same widgets around it, so it is never built anew.
-        ExcludeFocus(
-          excluding: running,
-          child: TickerMode(
-            enabled: !running,
-            child: Offstage(offstage: running, child: child),
+        BackStaysOnTop(
+          covered: running,
+          child: ExcludeFocus(
+            excluding: running,
+            child: TickerMode(
+              enabled: !running,
+              child: Offstage(offstage: running, child: child),
+            ),
           ),
         ),
         if (session != null)
@@ -82,24 +88,26 @@ class _DemoAppState extends ConsumerState<_DemoApp> {
     final themes = appThemes(ref.watch(appearanceProvider));
     return MaterialApp(
       scaffoldMessengerKey: _messenger,
-      theme: themes.light,
-      darkTheme: themes.dark,
+      theme: grounded(themes.light),
+      darkTheme: grounded(themes.dark),
       themeMode: themes.mode,
       locale: ref.watch(languageProvider).value,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       // Above every page and dialog of the demo.
-      builder: (context, child) => Column(
-        children: [
-          const DemoBanner(),
-          Expanded(
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: true,
-              child: child!,
+      builder: (context, child) => SystemBars(
+        child: Column(
+          children: [
+            const DemoBanner(),
+            Expanded(
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                child: child!,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
       home: const _DemoHome(),
     );

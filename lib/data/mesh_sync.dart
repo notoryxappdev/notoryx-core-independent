@@ -2543,6 +2543,21 @@ class MeshSync {
     return read;
   }
 
+  /// Reads the channels from the radio again, with the same care as on
+  /// connecting: a channel that changed there is asked about.
+  Future<void> readAllChannels() {
+    final read = _work.then((_) async {
+      final key = _requireKey();
+      final fetched = await _session.fetchChannels(channelSlots);
+      await _noteChannelMismatches(key, fetched, channelSlots);
+      await _holdMovedPosts(key, fetched);
+      await _dropLostPhotos(key, [for (final c in fetched) c.secret]);
+      await _store.saveChannels(key, fetched);
+    });
+    _work = read.onError((_, _) {});
+    return read;
+  }
+
   Future<void> _syncContacts() async {
     final key = _requireKey();
     final since = (await _store.radio(key))?.contactsSince ?? 0;

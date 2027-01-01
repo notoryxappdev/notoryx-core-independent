@@ -15,6 +15,7 @@ import 'fleet_cards.dart';
 import 'fleet_screen.dart';
 import 'fleet_station_screen.dart';
 import 'history_chart.dart';
+import '../widgets/light_tap.dart';
 
 /// How far back the fleet charts can reach, in days.
 const fleetChartDays = [1, 7, 30, 90];
@@ -284,7 +285,7 @@ class _FleetRepeaterScreenState extends ConsumerState<FleetRepeaterScreen> {
                         key: ValueKey('fleet-days-$days'),
                         label: Text(l10n.fleetDays(days)),
                         selected: _days == days,
-                        onSelected: (_) => setState(() => _days = days),
+                        onSelected: ticked((_) => setState(() => _days = days)),
                       ),
                   ],
                 ),

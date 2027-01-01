@@ -11,6 +11,7 @@ import '../app/cover_mode.dart';
 import '../app/photo_making.dart';
 import '../l10n/l10n.dart';
 import 'pin_pad.dart';
+import '../widgets/light_tap.dart';
 
 /// A photo the person agreed to send.
 typedef PhotoToSend = ({Uint8List bytes, bool colour, bool recovery});
@@ -210,10 +211,10 @@ class _PhotoComposerScreenState extends ConsumerState<PhotoComposerScreen> {
                   ChoiceChip(
                     label: Text(_shapeName(l10n, shape)),
                     selected: _shape == shape,
-                    onSelected: (_) {
+                    onSelected: ticked((_) {
                       setState(() => _shape = shape);
                       unawaited(_remake());
-                    },
+                    }),
                   ),
               ],
             ),

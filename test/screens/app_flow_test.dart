@@ -1518,6 +1518,9 @@ void main() {
     await connect(tester);
     await goTo(tester, 'Home', settle);
     await tester.tap(find.byTooltip('Disconnect'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey('home-disconnect-yes')));
     await settle(tester);
     expect(find.textContaining('No radio connected'), findsOneWidget);
 
@@ -1553,6 +1556,9 @@ void main() {
     await connect(tester);
     await goTo(tester, 'Home', settle);
     await tester.tap(find.byTooltip('Disconnect'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey('home-disconnect-yes')));
     await settle(tester);
     final opens = connector.opened.length;
 
@@ -1576,6 +1582,9 @@ void main() {
 
     await goTo(tester, 'Home', settle);
     await tester.tap(find.byTooltip('Disconnect'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey('home-disconnect-yes')));
     await settle(tester);
     expect(keepAlive.calls.last, 'stop');
     await cleanUp(tester);

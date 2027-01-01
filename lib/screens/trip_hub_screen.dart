@@ -13,13 +13,14 @@ import '../widgets/backdrop.dart';
 import '../widgets/core_widgets.dart';
 import '../widgets/notice.dart';
 import 'background_layer.dart';
-import 'chats_tab.dart' show CentredNote;
+import 'connect_screen.dart';
 import 'pin_pad.dart' show CoverGate;
 import 'trip_brief_screen.dart';
 import 'trip_log_view.dart';
 import 'trip_plan_screen.dart';
 import '../app/demo_mode.dart';
 import 'demo_gate.dart';
+import '../widgets/empty_note.dart';
 
 /// A day and a time, short, in the phone's own way of writing them.
 String tripTime(BuildContext context, DateTime t) {
@@ -44,7 +45,20 @@ class TripHubScreen extends ConsumerWidget {
         scene: BackdropScene.more,
         child: Scaffold(
           appBar: AppBar(title: Text(context.l10n.homeTrip)),
-          body: CentredNote(context.l10n.noRadioYetConnect),
+          body: EmptyNote(
+            icon: Icons.hiking_rounded,
+            title: context.l10n.noRadioYetConnect,
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ConnectScreen(),
+                  ),
+                ),
+                child: Text(context.l10n.connect),
+              ),
+            ],
+          ),
         ),
       );
     }

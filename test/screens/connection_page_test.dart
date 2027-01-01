@@ -159,6 +159,8 @@ void main() {
       home: (_) => const ConnectScreen(),
       overrides: [radioConnectorProvider.overrideWithValue(_Radios())],
     );
+    await app.scrollTo(byKey('connect-way-wifi'));
+    await app.tap(byKey('connect-way-wifi'));
     await app.scrollTo(byKey('wifi-connect'));
     await tester.enterText(byKey('wifi-address'), '10.0.0.2');
     await app.tap(byKey('wifi-connect'));

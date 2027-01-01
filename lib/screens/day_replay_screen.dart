@@ -9,6 +9,8 @@ import '../app/connection.dart';
 import '../app/day_replay.dart';
 import '../l10n/l10n.dart';
 import 'map_tab.dart' show mapTilesProvider;
+import '../theme/core_palette.dart';
+import '../widgets/light_tap.dart';
 
 /// Replays a day: trails that grow up to the chosen time on a map, with a
 /// list underneath that says the same in words. Reads stored positions
@@ -367,13 +369,18 @@ class _DayReplayScreenState extends ConsumerState<DayReplayScreen> {
                     key: ValueKey('replay-chip-${p.id}'),
                     // The avatar says shown or hidden, so no tick is drawn.
                     showCheckmark: false,
+                    // Quieter than other chips, as the dot's colour counts.
+                    selectedColor: CorePalette.of(context).accentBox,
+                    labelStyle: TextStyle(color: CorePalette.of(context).ink),
                     avatar: _hidden.contains(p.id)
                         ? const Icon(Icons.visibility_off, size: 16)
                         : Icon(Icons.circle, size: 12, color: colourOf(p)),
                     label: Text(p.name),
                     selected: !_hidden.contains(p.id),
-                    onSelected: (show) => setState(
-                      () => show ? _hidden.remove(p.id) : _hidden.add(p.id),
+                    onSelected: ticked(
+                      (show) => setState(
+                        () => show ? _hidden.remove(p.id) : _hidden.add(p.id),
+                      ),
                     ),
                   );
                 },
