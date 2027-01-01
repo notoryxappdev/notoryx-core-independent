@@ -271,10 +271,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       onShowNodes: () => _show(HomeSection.nodes),
                       onShowChats: () => _show(HomeSection.chats),
                     ),
-                    HomeSection.chats => ReadAgain(
-                      read: (sync) => sync.readAllChannels(),
-                      child: ChatsTab(radioKey: key),
-                    ),
+                    HomeSection.chats => ChatsTab(radioKey: key),
                     HomeSection.nodes => ReadAgain(
                       read: (sync) => sync.readAllContacts(),
                       child: NodesTab(radioKey: key),

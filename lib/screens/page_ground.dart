@@ -18,10 +18,23 @@ PageTransitionsTheme groundedTransitions(PageTransitionsTheme from) =>
       builders: {
         for (final platform in TargetPlatform.values)
           platform: _Grounded(
-            from.builders[platform] ?? const ZoomPageTransitionsBuilder(),
+            _withoutSwipe(
+              from.builders[platform] ?? const ZoomPageTransitionsBuilder(),
+            ),
           ),
       },
     );
+
+/// [own] without Android's preview of the page before, which has each page
+/// take the Back swipe for itself. Flutter asks every page at once, so one
+/// hidden under the lock or the demo would close too. Without it a swipe goes
+/// the way of the Back button, and pages open and close as they did.
+PageTransitionsBuilder _withoutSwipe(PageTransitionsBuilder own) =>
+    switch (own) {
+      PredictiveBackPageTransitionsBuilder(:final fallbackColor) =>
+        FadeForwardsPageTransitionsBuilder(backgroundColor: fallbackColor),
+      _ => own,
+    };
 
 /// The system's own page change, with the ground behind the page.
 class _Grounded extends PageTransitionsBuilder {

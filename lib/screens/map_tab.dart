@@ -155,9 +155,9 @@ class _MapTabState extends ConsumerState<MapTab> {
   /// Whether someone with a screen reader asked for the map itself.
   bool _mapAnyway = false;
 
-  /// Where the map was left. Kept here, as nothing can be looked up any
-  /// more when the tab goes.
-  late final MapPlace _place = ref.read(mapPlaceProvider);
+  /// Where the map was left, looked up with each build: another radio has a
+  /// place of its own.
+  late MapPlace _place;
 
   /// Shows [node] in the card. A screen reader gets the whole page, as
   /// there is no map to keep in sight.
@@ -174,12 +174,19 @@ class _MapTabState extends ConsumerState<MapTab> {
     (_map.camera.zoom + step).clamp(1, 19).toDouble(),
   );
 
+  /// Keeps where the map was moved or fitted to. Where it merely opened isn't
+  /// kept: with no positions yet that is the whole world, and it would open
+  /// there again instead of on the nodes.
   void _onMove(MapCamera camera) {
     _place.last = (
       centre: camera.center,
       zoom: camera.zoom,
       rotation: camera.rotation,
     );
+    _followZoom(camera);
+  }
+
+  void _followZoom(MapCamera camera) {
     final zoom = (camera.zoom * 2).floorToDouble() / 2;
     if (zoom != _zoom && mounted) setState(() => _zoom = zoom);
   }
@@ -574,7 +581,7 @@ class _MapTabState extends ConsumerState<MapTab> {
       );
     }
 
-    final left = _place.last;
+    final left = (_place = ref.watch(mapPlaceProvider)).last;
     // With what is known now, as the card can stay open for long.
     final picked = _picked == null
         ? null
@@ -604,7 +611,7 @@ class _MapTabState extends ConsumerState<MapTab> {
                       maxZoom: 13,
                     )
                   : null,
-              onMapReady: () => _onMove(_map.camera),
+              onMapReady: () => _followZoom(_map.camera),
               onPositionChanged: (camera, _) => _onMove(camera),
               onTap: (_, _) {
                 if (_picked != null) setState(() => _picked = null);

@@ -21,6 +21,7 @@ import '../widgets/back_closes.dart';
 import '../widgets/choice_tile.dart';
 import '../widgets/core_nav_bar.dart';
 import '../widgets/notice.dart';
+import '../widgets/read_again.dart';
 import 'background_layer.dart';
 import 'channel_mismatch_banner.dart';
 import 'chat_alerts.dart';
@@ -209,7 +210,10 @@ class _ChatsTabState extends ConsumerState<ChatsTab> {
     final chat = _beside(everything);
     final query = _query;
     final list = query == null
-        ? _list(context, everything, chat?.thread)
+        ? ReadAgain(
+            read: (sync) => sync.readAllChannels(),
+            child: _list(context, everything, chat?.thread),
+          )
         : BackCloses(
             key: const ValueKey('chats-searching'),
             onBack: _endSearch,

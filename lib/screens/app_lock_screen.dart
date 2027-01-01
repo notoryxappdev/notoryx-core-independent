@@ -20,6 +20,7 @@ import 'safety_screen.dart';
 import '../app/demo_mode.dart';
 import 'connection_error_help.dart' show showErrorDetails;
 import 'demo_gate.dart';
+import 'demo_layer.dart' show demoNavigator;
 
 /// Covers the app while it is locked, and asks to unlock at launch.
 class AppLockGate extends ConsumerStatefulWidget {
@@ -89,9 +90,9 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
 /// The pages of the lock itself, for Back.
 final _lockNavigator = GlobalKey<NavigatorState>();
 
-/// Keeps Back away from the pages under the lock. Goes above the app's
-/// navigator, which would otherwise be asked first and close a page that
-/// can't be seen.
+/// Keeps Back away from the pages under the lock, and from those under the
+/// demo. Goes above the app's navigator, which would otherwise be asked first
+/// and close a page, or a search on one, that can't be seen.
 class LockBackGuard extends ConsumerStatefulWidget {
   const LockBackGuard({required this.child, super.key});
 
@@ -120,8 +121,14 @@ class _LockBackGuardState extends ConsumerState<LockBackGuard>
   @override
   Future<bool> didPopRoute() async {
     final lock = ref.read(appLockProvider);
-    if (lock.loaded && !lock.locked) return false;
-    await _lockNavigator.currentState?.maybePop();
+    if (!lock.loaded || lock.locked) {
+      await _lockNavigator.currentState?.maybePop();
+      return true;
+    }
+    final demo = demoNavigator.currentState;
+    if (demo == null) return false;
+    // With nothing left to close in the demo, Back closes the app.
+    if (!await demo.maybePop()) await SystemNavigator.pop();
     return true;
   }
 
