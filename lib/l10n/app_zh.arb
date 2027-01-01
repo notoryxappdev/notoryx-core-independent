@@ -4291,5 +4291,18 @@
   "grepPktCopied": "已复制数据包",
   "grepPktExport": "另存为 CSV",
   "grepPktWarnTitle": "保存 {count} 个数据包？",
-  "grepPktWarn": "文件里是数据包本身。广播包含他人的名称、密钥和位置。消息以加密形式保存：拥有频道密钥的人可以读取。其中不含你自己的密钥。"
+  "grepPktWarn": "文件里是数据包本身。广播包含他人的名称、密钥和位置。消息以加密形式保存：拥有频道密钥的人可以读取。其中不含你自己的密钥。",
+  "grepPathWeek": "最近 {days} 天",
+  "grepPathAll": "全部",
+  "grepPathSince": "从 {date} 起才按天统计。",
+  "grepPathBusiest": "最繁忙",
+  "grepPathNone": "这段时间没有听到任何内容。",
+  "grepPathFlow": "它转发的内容",
+  "grepPathPassed": "在听到的 {heard} 个数据包中转发了 {passed} 个。",
+  "grepPathShared": "有多个中继器共用短 ID {id}：{names}。这些数字可能属于其中任何一个。",
+  "grepPathDetails": "{name} 的详情",
+  "grepPathBefore": "它的前一站",
+  "grepPathAfter": "它的后一站",
+  "grepPathSender": "发送者：此中继器是第一站",
+  "grepPathRoutes": "经过它的路由"
 }

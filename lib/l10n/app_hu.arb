@@ -4291,5 +4291,18 @@
   "grepPktCopied": "Csomag kimásolva",
   "grepPktExport": "Mentés CSV fájlba",
   "grepPktWarnTitle": "Mented a(z) {count} csomagot?",
-  "grepPktWarn": "A fájlban maguk a csomagok vannak. A bemutatkozásokban emberek neve, kulcsa és helye szerepel. Az üzenetek titkosítva vannak benne: akinek megvan a csatorna kulcsa, el tudja olvasni őket. A saját kulcsaid nincsenek benne."
+  "grepPktWarn": "A fájlban maguk a csomagok vannak. A bemutatkozásokban emberek neve, kulcsa és helye szerepel. Az üzenetek titkosítva vannak benne: akinek megvan a csatorna kulcsa, el tudja olvasni őket. A saját kulcsaid nincsenek benne.",
+  "grepPathWeek": "Utolsó {days} nap",
+  "grepPathAll": "Minden",
+  "grepPathSince": "Naponkénti számolás csak ettől: {date}.",
+  "grepPathBusiest": "Legforgalmasabb",
+  "grepPathNone": "Ebben az időben nem hallatszott semmi.",
+  "grepPathFlow": "Amit továbbított",
+  "grepPathPassed": "A {heard} hallott csomagból {passed} csomagot továbbított.",
+  "grepPathShared": "A(z) {id} rövid azonosító többé: {names}. A számok bármelyiküké lehetnek.",
+  "grepPathDetails": "{name} részletei",
+  "grepPathBefore": "Közvetlenül előtte",
+  "grepPathAfter": "Közvetlenül utána",
+  "grepPathSender": "A feladó: ez az átjátszó volt az első",
+  "grepPathRoutes": "Rajta átmenő útvonalak"
 }

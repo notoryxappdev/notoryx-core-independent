@@ -4291,5 +4291,18 @@
   "grepPktCopied": "Skopiowano pakiet",
   "grepPktExport": "Zapisz jako CSV",
   "grepPktWarnTitle": "Zapisać pakiety: {count}?",
-  "grepPktWarn": "W pliku są same pakiety. Ogłoszenia zawierają nazwy, klucze i miejsca ludzi. Wiadomości są w nim zaszyfrowane: kto ma klucz kanału, może je przeczytać. Twoich własnych kluczy tam nie ma."
+  "grepPktWarn": "W pliku są same pakiety. Ogłoszenia zawierają nazwy, klucze i miejsca ludzi. Wiadomości są w nim zaszyfrowane: kto ma klucz kanału, może je przeczytać. Twoich własnych kluczy tam nie ma.",
+  "grepPathWeek": "Ostatnie {days} dni",
+  "grepPathAll": "Wszystko",
+  "grepPathSince": "Liczone dniami dopiero od {date}.",
+  "grepPathBusiest": "Najbardziej zajęte",
+  "grepPathNone": "W tym czasie nic nie usłyszano.",
+  "grepPathFlow": "Co przekazał",
+  "grepPathPassed": "Przekazane pakiety: {passed} z {heard} usłyszanych.",
+  "grepPathShared": "Krótki identyfikator {id} ma kilka: {names}. Liczby mogą dotyczyć każdego z nich.",
+  "grepPathDetails": "Szczegóły: {name}",
+  "grepPathBefore": "Tuż przed nim",
+  "grepPathAfter": "Tuż za nim",
+  "grepPathSender": "Nadawca: ten przekaźnik był pierwszy",
+  "grepPathRoutes": "Trasy przez niego"
 }

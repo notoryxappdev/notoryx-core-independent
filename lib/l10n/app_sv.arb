@@ -4291,5 +4291,18 @@
   "grepPktCopied": "Paketet kopierat",
   "grepPktExport": "Spara som CSV",
   "grepPktWarnTitle": "Spara {count} paket?",
-  "grepPktWarn": "Filen innehåller själva paketen. Annonser innehåller människors namn, nycklar och platser. Meddelanden ligger krypterade i den: den som har kanalens nyckel kan läsa dem. Dina egna nycklar finns inte med."
+  "grepPktWarn": "Filen innehåller själva paketen. Annonser innehåller människors namn, nycklar och platser. Meddelanden ligger krypterade i den: den som har kanalens nyckel kan läsa dem. Dina egna nycklar finns inte med.",
+  "grepPathWeek": "Senaste {days} dagarna",
+  "grepPathAll": "Allt",
+  "grepPathSince": "Räknat per dag först sedan {date}.",
+  "grepPathBusiest": "Mest trafik",
+  "grepPathNone": "Inget hördes under den här tiden.",
+  "grepPathFlow": "Vad den skickade vidare",
+  "grepPathPassed": "Den skickade vidare {passed} av {heard} hörda paket.",
+  "grepPathShared": "Flera delar det korta ID:t {id}: {names}. Siffrorna kan gälla vilken som helst av dem.",
+  "grepPathDetails": "Detaljer om {name}",
+  "grepPathBefore": "Närmast före",
+  "grepPathAfter": "Närmast efter",
+  "grepPathSender": "Avsändaren: den här repeatern var först",
+  "grepPathRoutes": "Rutter genom den"
 }

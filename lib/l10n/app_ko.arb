@@ -4291,5 +4291,18 @@
   "grepPktCopied": "패킷을 복사했습니다",
   "grepPktExport": "CSV로 저장",
   "grepPktWarnTitle": "패킷 {count}개를 저장할까요?",
-  "grepPktWarn": "파일에는 패킷 자체가 들어갑니다. 알림에는 사람들의 이름, 키, 위치가 들어 있습니다. 메시지는 암호화된 채로 들어가며, 채널 키를 가진 사람은 읽을 수 있습니다. 내 키는 들어가지 않습니다."
+  "grepPktWarn": "파일에는 패킷 자체가 들어갑니다. 알림에는 사람들의 이름, 키, 위치가 들어 있습니다. 메시지는 암호화된 채로 들어가며, 채널 키를 가진 사람은 읽을 수 있습니다. 내 키는 들어가지 않습니다.",
+  "grepPathWeek": "지난 {days}일",
+  "grepPathAll": "전체",
+  "grepPathSince": "날짜별 집계는 {date}부터입니다.",
+  "grepPathBusiest": "가장 바쁜 순",
+  "grepPathNone": "이 기간에는 아무것도 들리지 않았습니다.",
+  "grepPathFlow": "전달한 내용",
+  "grepPathPassed": "들은 패킷 {heard}개 중 {passed}개를 전달했습니다.",
+  "grepPathShared": "짧은 ID {id}를 여럿이 함께 씁니다: {names}. 숫자는 그중 누구의 것일 수도 있습니다.",
+  "grepPathDetails": "{name} 세부 정보",
+  "grepPathBefore": "바로 앞",
+  "grepPathAfter": "바로 뒤",
+  "grepPathSender": "보낸 사람: 이 중계기가 처음이었습니다",
+  "grepPathRoutes": "이곳을 지나는 경로"
 }

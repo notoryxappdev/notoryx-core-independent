@@ -4291,5 +4291,18 @@
   "grepPktCopied": "Paket kopiran",
   "grepPktExport": "Shrani kot CSV",
   "grepPktWarnTitle": "Shranim pakete: {count}?",
-  "grepPktWarn": "V datoteki so sami paketi. Oglasi vsebujejo imena, ključe in kraje ljudi. Sporočila so v njej šifrirana: kdor ima ključ kanala, jih lahko prebere. Vaših ključev ni v njej."
+  "grepPktWarn": "V datoteki so sami paketi. Oglasi vsebujejo imena, ključe in kraje ljudi. Sporočila so v njej šifrirana: kdor ima ključ kanala, jih lahko prebere. Vaših ključev ni v njej.",
+  "grepPathWeek": "Zadnjih {days} dni",
+  "grepPathAll": "Vse",
+  "grepPathSince": "Po dnevih se šteje šele od {date}.",
+  "grepPathBusiest": "Najbolj zasedeni",
+  "grepPathNone": "V tem času ni bilo nič slišati.",
+  "grepPathFlow": "Kaj je posredoval",
+  "grepPathPassed": "Posredovani paketi: {passed} od {heard} slišanih.",
+  "grepPathShared": "Kratki ID {id} ima več naprav: {names}. Številke so lahko od katere koli.",
+  "grepPathDetails": "Podrobnosti: {name}",
+  "grepPathBefore": "Tik pred njim",
+  "grepPathAfter": "Tik za njim",
+  "grepPathSender": "Pošiljatelj: ta repetitor je bil prvi",
+  "grepPathRoutes": "Poti skozenj"
 }

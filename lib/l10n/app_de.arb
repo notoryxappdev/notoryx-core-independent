@@ -4291,5 +4291,18 @@
   "grepPktCopied": "Paket kopiert",
   "grepPktExport": "Als CSV speichern",
   "grepPktWarnTitle": "{count} Pakete speichern?",
-  "grepPktWarn": "In der Datei stehen die Pakete selbst. Ankündigungen enthalten Namen, Schlüssel und Orte von Leuten. Nachrichten sind verschlüsselt enthalten: Wer den Schlüssel des Kanals hat, kann sie lesen. Deine eigenen Schlüssel sind nicht dabei."
+  "grepPktWarn": "In der Datei stehen die Pakete selbst. Ankündigungen enthalten Namen, Schlüssel und Orte von Leuten. Nachrichten sind verschlüsselt enthalten: Wer den Schlüssel des Kanals hat, kann sie lesen. Deine eigenen Schlüssel sind nicht dabei.",
+  "grepPathWeek": "Letzte {days} Tage",
+  "grepPathAll": "Alles",
+  "grepPathSince": "Nach Tagen gezählt erst seit {date}.",
+  "grepPathBusiest": "Meistgenutzt",
+  "grepPathNone": "In dieser Zeit wurde nichts gehört.",
+  "grepPathFlow": "Was er weitergab",
+  "grepPathPassed": "Er gab {passed} von {heard} gehörten Paketen weiter.",
+  "grepPathShared": "Die kurze ID {id} haben mehrere: {names}. Die Zahlen können zu jedem davon gehören.",
+  "grepPathDetails": "Details zu {name}",
+  "grepPathBefore": "Davor",
+  "grepPathAfter": "Danach",
+  "grepPathSender": "Der Absender: Dieser Repeater war der erste",
+  "grepPathRoutes": "Routen darüber"
 }

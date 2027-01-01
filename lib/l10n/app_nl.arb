@@ -4291,5 +4291,18 @@
   "grepPktCopied": "Pakket gekopieerd",
   "grepPktExport": "Opslaan als CSV",
   "grepPktWarnTitle": "{count} pakketten opslaan?",
-  "grepPktWarn": "In het bestand staan de pakketten zelf. Aankondigingen bevatten namen, sleutels en plaatsen van mensen. Berichten staan er versleuteld in: wie de sleutel van het kanaal heeft, kan ze lezen. Je eigen sleutels staan er niet in."
+  "grepPktWarn": "In het bestand staan de pakketten zelf. Aankondigingen bevatten namen, sleutels en plaatsen van mensen. Berichten staan er versleuteld in: wie de sleutel van het kanaal heeft, kan ze lezen. Je eigen sleutels staan er niet in.",
+  "grepPathWeek": "Laatste {days} dagen",
+  "grepPathAll": "Alles",
+  "grepPathSince": "Per dag geteld pas sinds {date}.",
+  "grepPathBusiest": "Drukste",
+  "grepPathNone": "In deze tijd is niets gehoord.",
+  "grepPathFlow": "Wat hij doorgaf",
+  "grepPathPassed": "Hij gaf {passed} van de {heard} gehoorde pakketten door.",
+  "grepPathShared": "Meerdere delen de korte ID {id}: {names}. De cijfers kunnen van elk van hen zijn.",
+  "grepPathDetails": "Details van {name}",
+  "grepPathBefore": "Er vlak voor",
+  "grepPathAfter": "Er vlak na",
+  "grepPathSender": "De afzender: deze repeater was de eerste",
+  "grepPathRoutes": "Routes erdoor"
 }

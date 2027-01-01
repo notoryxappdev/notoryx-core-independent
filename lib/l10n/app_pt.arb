@@ -4291,5 +4291,18 @@
   "grepPktCopied": "Pacote copiado",
   "grepPktExport": "Salvar como CSV",
   "grepPktWarnTitle": "Salvar {count} pacotes?",
-  "grepPktWarn": "O arquivo contém os próprios pacotes. Os anúncios trazem nomes, chaves e lugares das pessoas. As mensagens vão cifradas: quem tem a chave do canal consegue ler. Suas próprias chaves não estão nele."
+  "grepPktWarn": "O arquivo contém os próprios pacotes. Os anúncios trazem nomes, chaves e lugares das pessoas. As mensagens vão cifradas: quem tem a chave do canal consegue ler. Suas próprias chaves não estão nele.",
+  "grepPathWeek": "Últimos {days} dias",
+  "grepPathAll": "Tudo",
+  "grepPathSince": "Contado por dia só desde {date}.",
+  "grepPathBusiest": "Mais ativos",
+  "grepPathNone": "Nada foi ouvido nesse período.",
+  "grepPathFlow": "O que ele repassou",
+  "grepPathPassed": "Ele repassou {passed} dos {heard} pacotes ouvidos.",
+  "grepPathShared": "Vários têm o mesmo ID curto {id}: {names}. Os números podem ser de qualquer um deles.",
+  "grepPathDetails": "Detalhes de {name}",
+  "grepPathBefore": "Logo antes dele",
+  "grepPathAfter": "Logo depois dele",
+  "grepPathSender": "Quem enviou: este repetidor foi o primeiro",
+  "grepPathRoutes": "Rotas que passam por ele"
 }

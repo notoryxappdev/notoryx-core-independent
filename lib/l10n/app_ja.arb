@@ -4291,5 +4291,18 @@
   "grepPktCopied": "パケットをコピーしました",
   "grepPktExport": "CSVで保存",
   "grepPktWarnTitle": "{count}個のパケットを保存しますか？",
-  "grepPktWarn": "ファイルにはパケットそのものが入ります。アドバートには人の名前、鍵、場所が含まれます。メッセージは暗号化されたまま入るため、チャンネルの鍵を持つ人は読めます。あなた自身の鍵は含まれません。"
+  "grepPktWarn": "ファイルにはパケットそのものが入ります。アドバートには人の名前、鍵、場所が含まれます。メッセージは暗号化されたまま入るため、チャンネルの鍵を持つ人は読めます。あなた自身の鍵は含まれません。",
+  "grepPathWeek": "過去{days}日",
+  "grepPathAll": "すべて",
+  "grepPathSince": "日ごとの集計は{date}からです。",
+  "grepPathBusiest": "中継の多い順",
+  "grepPathNone": "この期間には何も受信していません。",
+  "grepPathFlow": "中継した内容",
+  "grepPathPassed": "受信した{heard}個のうち{passed}個を中継しました。",
+  "grepPathShared": "短いID {id} は複数が共有しています：{names}。数字はそのどれかのものです。",
+  "grepPathDetails": "{name}の詳細",
+  "grepPathBefore": "直前",
+  "grepPathAfter": "直後",
+  "grepPathSender": "送信者（この中継局が最初）",
+  "grepPathRoutes": "ここを通る経路"
 }

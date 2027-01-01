@@ -4291,5 +4291,18 @@
   "grepPktCopied": "Paket skopírovaný",
   "grepPktExport": "Uložiť ako CSV",
   "grepPktWarnTitle": "Uložiť pakety: {count}?",
-  "grepPktWarn": "V súbore sú samotné pakety. Ohlásenia obsahujú mená, kľúče a miesta ľudí. Správy sú v ňom zašifrované: kto má kľúč kanála, môže ich prečítať. Vaše vlastné kľúče v ňom nie sú."
+  "grepPktWarn": "V súbore sú samotné pakety. Ohlásenia obsahujú mená, kľúče a miesta ľudí. Správy sú v ňom zašifrované: kto má kľúč kanála, môže ich prečítať. Vaše vlastné kľúče v ňom nie sú.",
+  "grepPathWeek": "Posledných {days} dní",
+  "grepPathAll": "Všetko",
+  "grepPathSince": "Po dňoch sa počíta až od {date}.",
+  "grepPathBusiest": "Najvyťaženejšie",
+  "grepPathNone": "V tomto čase nebolo nič počuť.",
+  "grepPathFlow": "Čo posunul ďalej",
+  "grepPathPassed": "Posunuté pakety: {passed} z {heard} počutých.",
+  "grepPathShared": "Krátke ID {id} má viacero: {names}. Čísla môžu patriť ktorémukoľvek z nich.",
+  "grepPathDetails": "Podrobnosti: {name}",
+  "grepPathBefore": "Tesne pred ním",
+  "grepPathAfter": "Tesne za ním",
+  "grepPathSender": "Odosielateľ: tento opakovač bol prvý",
+  "grepPathRoutes": "Trasy cez neho"
 }
