@@ -133,6 +133,10 @@ final pinnedChatsProvider = StreamProvider.family<Set<String>, String>((
   radioKey,
 ) async* {
   final store = ref.watch(storeProvider);
+  // Old pins wait for the radio's channels.
+  ref.watch(
+    channelsProvider(radioKey).select((c) => c.value?.isNotEmpty ?? false),
+  );
   await movePins(store, radioKey);
   yield* store
       .watchSettingsWithPrefix(_pinPrefix(radioKey))
@@ -140,18 +144,26 @@ final pinnedChatsProvider = StreamProvider.family<Set<String>, String>((
 });
 
 /// Gives pins kept by slot, as they once were, to the channel in that slot.
-Future<void> movePins(MeshStore store, String radioKey) async {
-  final prefix = _pinPrefix(radioKey);
-  final pins = await store.watchSettingsWithPrefix(prefix).first;
-  final old = pins.keys.where((id) => id.startsWith('c:')).toSet();
-  if (old.isEmpty) return;
-  for (final c in await store.channels(radioKey)) {
-    final thread = Threads.channel(c.slot);
-    if (!old.contains(thread)) continue;
-    await store.saveSetting('$prefix${chatId(thread, c)}', '1');
-    await store.removeSetting('$prefix$thread');
-  }
-}
+/// Those of empty slots go, or a later channel there would get them. While
+/// no channels are stored nobody can tell, so all of them stay.
+Future<void> movePins(MeshStore store, String radioKey) =>
+    store.inOneStep(() async {
+      final prefix = _pinPrefix(radioKey);
+      final pins = await store.watchSettingsWithPrefix(prefix).first;
+      final old = pins.keys.where((id) => id.startsWith('c:')).toSet();
+      if (old.isEmpty) return;
+      final channels = await store.channels(radioKey);
+      if (channels.isEmpty) return;
+      for (final c in channels) {
+        final thread = Threads.channel(c.slot);
+        if (old.contains(thread)) {
+          await store.saveSetting('$prefix${chatId(thread, c)}', '1');
+        }
+      }
+      for (final thread in old) {
+        await store.removeSetting('$prefix$thread');
+      }
+    });
 
 /// Pins the chat with the [InboxEntry.id] [id], or takes its pin off.
 Future<void> setPinned(

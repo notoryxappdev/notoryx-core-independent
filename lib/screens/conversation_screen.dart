@@ -535,10 +535,13 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       SnackBar(content: Text(l10n.thatMessageIsTooLongTo)),
     );
     void done() {
-      if (quick != null) return;
-      _clearBox();
+      if (quick == null) _clearBox();
       if (!mounted) return;
-      setState(() => _replyTo = null);
+      if (quick == null) {
+        setState(() => _replyTo = null);
+      } else if (parseReaction(quick) != null) {
+        return; // it shows on the message, which is in view
+      }
       // Someone who sends wants to see it in the chat. What others write
       // never moves the view.
       if (_scroll.hasClients) _scroll.jumpTo(0);
@@ -1404,6 +1407,30 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     _ => row,
   };
 
+  /// The latest messages of the chat, as many as [_shown], or null while they
+  /// load.
+  List<Message>? _load(String radioKey) => ref
+      .watch(
+        threadProvider((
+          radioKey: radioKey,
+          thread: widget.thread,
+          newest: _shown,
+        )),
+      )
+      .value;
+
+  /// Whether so much came in at once that what is being read isn't among
+  /// the latest messages in [loaded] any more.
+  bool _pushedOut(List<Message>? loaded) {
+    if (loaded == null || loaded.length < _shown || _shown >= _farthest) {
+      return false;
+    }
+    final reading = _scroll.rowsInView.whereType<int>().toSet();
+    if (reading.isEmpty) return false;
+    final oldest = loaded.first.id;
+    return _lastMessages.any((m) => m.id < oldest && reading.contains(m.id));
+  }
+
   void _afterFrame(VoidCallback act) =>
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) act();
@@ -1414,17 +1441,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final radioKey = ref.watch(radioKeyProvider);
     final chatScale = ref.watch(appearanceProvider.select((a) => a.chatScale));
     final connected = ref.watch(connectionProvider) is Connected;
-    final loaded = radioKey == null
-        ? null
-        : ref
-              .watch(
-                threadProvider((
-                  radioKey: radioKey,
-                  thread: widget.thread,
-                  newest: _shown,
-                )),
-              )
-              .value;
+    var loaded = radioKey == null ? null : _load(radioKey);
+    // What is there stays until enough is loaded.
+    while (_pushedOut(loaded)) {
+      _shown += threadPage;
+      loaded = _load(radioKey!);
+    }
     final messages = radioKey == null
         ? const <Message>[]
         : _lastMessages = loaded ?? _lastMessages;

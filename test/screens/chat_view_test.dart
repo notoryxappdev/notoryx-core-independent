@@ -228,6 +228,61 @@ void main() {
     await app.close();
   });
 
+  for (final count in [150, 200, 450]) {
+    testWidgets('$count at once don’t move it either', (tester) async {
+      final app = await openChat(tester, before: (app) => posts(app, 60));
+      await tester.drag(find.byType(ListView), const Offset(0, 900));
+      await app.settle();
+      final reading = tester
+          .widgetList<Text>(find.textContaining('post '))
+          .map((t) => t.data!)
+          .elementAt(5);
+      final y = tester.getTopLeft(find.text(reading)).dy;
+      await app.run(
+        () => app.store.inOneStep(
+          () => posts(
+            app,
+            count,
+            from: 60,
+            text: (i) => 'Ridge: new $i ${'word ' * (i % 7 == 0 ? 25 : 1)}',
+          ),
+        ),
+      );
+      await app.settle(6);
+      expect(tester.takeException(), isNull);
+      expect(tester.getTopLeft(find.text(reading)).dy, closeTo(y, 1));
+      await app.close();
+    });
+  }
+
+  testWidgets('a quick message goes to the newest one, a reaction doesn’t', (
+    tester,
+  ) async {
+    final app = await openChat(tester, before: (app) => posts(app, 60));
+    await tester.longPress(find.text('post 59'));
+    await app.settle();
+    await pick(tester, app, 'Reply');
+    await tester.enterText(find.byType(TextField), 'half a');
+    await tester.drag(find.byType(ListView), const Offset(0, 900));
+    await app.settle();
+    final up = position(tester).pixels;
+    expect(up, greaterThan(400));
+
+    await tester.longPress(find.textContaining('post ').hitTestable().at(2));
+    await app.settle();
+    await app.tap(find.byTooltip('React 👍'));
+    expect(app.radio.sentTexts, hasLength(1));
+    expect(position(tester).pixels, greaterThan(400));
+
+    await app.tap(find.byTooltip('Quick messages'));
+    await app.tap(find.text('On my way'));
+    expect(app.radio.sentTexts, hasLength(2));
+    expect(position(tester).pixels, 0);
+    expect(find.text('half a'), findsOneWidget);
+    expect(find.byTooltip('Cancel reply'), findsOneWidget);
+    await app.close();
+  });
+
   testWidgets('at the bottom the newest message stays in view', (tester) async {
     final app = await openChat(tester, before: (app) => posts(app, 40));
     await app.run(() => posts(app, 1, from: 40));

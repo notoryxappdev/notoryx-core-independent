@@ -188,6 +188,47 @@ void main() {
     await app.close();
   });
 
+  testWidgets('a drag stops at the border of the pinned chats', (tester) async {
+    final app = await openList(tester);
+    await sortBy(tester, app, 'Your own order');
+    await menu(tester, app, 'c:1', 'pin');
+    final before = order(tester);
+    expect(before.first, 'c:1');
+    final handles = find.byIcon(Icons.drag_handle);
+
+    Future<void> drag(int from, double by, void Function() check) async {
+      final finger = await tester.startGesture(
+        tester.getCenter(handles.at(from)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      for (var i = 0; i < 10; i++) {
+        await finger.moveBy(Offset(0, by / 10));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.pump(const Duration(milliseconds: 300));
+      check();
+      await finger.up();
+      await tester.pumpAndSettle();
+      await app.settle(16);
+    }
+
+    final border = tester.getRect(row('c:1')).bottom;
+    final dragged = before[2];
+    await drag(2, -400, () {
+      expect(tester.getRect(row(dragged)).top, greaterThanOrEqualTo(border));
+      expect(tester.getRect(row('c:1')).bottom, closeTo(border, 1));
+    });
+    final after = [before[0], dragged, before[1], ...before.skip(3)];
+    expect(order(tester), after);
+
+    final top = tester.getRect(row('c:1')).top;
+    await drag(0, 400, () {
+      expect(tester.getRect(row('c:1')).top, closeTo(top, 1));
+    });
+    expect(order(tester), after);
+    await app.close();
+  });
+
   testWidgets('fits a small phone with large text', (tester) async {
     tester.view.physicalSize = const Size(320, 568);
     tester.view.devicePixelRatio = 1;

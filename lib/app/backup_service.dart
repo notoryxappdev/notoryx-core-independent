@@ -12,6 +12,7 @@ import '../data/core_import.dart';
 import 'about.dart';
 import 'connection.dart';
 import 'demo_mode.dart';
+import 'inbox.dart';
 import 'language.dart';
 import 'db_encryption_control.dart';
 import 'message_filters.dart';
@@ -165,6 +166,7 @@ class BackupService {
     // These hold settings they read once.
     _ref
       ..invalidate(slotSettingsMovedProvider)
+      ..invalidate(pinnedChatsProvider)
       ..invalidate(safetyProvider)
       ..invalidate(quickMessagesProvider)
       ..invalidate(sosOnAllProvider);
