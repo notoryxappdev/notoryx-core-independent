@@ -53,7 +53,12 @@ void main() {
           status: answers ? repeaterStatusBlock() : const [],
         )
         ..contacts.add(contactFrame('Ridge Relay', keyByte: 0x42, type: type))
-        ..answers[(0x42, NodeRequestType.neighbours)] = (_) => const [0, 0, 0, 0];
+        ..answers[(0x42, NodeRequestType.neighbours)] = (_) => const [
+          0,
+          0,
+          0,
+          0,
+        ];
     },
     before: (app) async {
       await app.sync.setRoute(ridge, const [], hashBytes: 1);
