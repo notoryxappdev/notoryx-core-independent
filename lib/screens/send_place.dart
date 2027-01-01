@@ -12,9 +12,6 @@ import '../data/data.dart';
 import '../l10n/l10n.dart';
 import '../radio/radio.dart';
 
-/// The longest a place waits for a call for help that is being made.
-const _longestWait = Duration(minutes: 2);
-
 /// Lets the person pick a chat and sends it the place [at] called [name].
 /// Asks first when everyone can read the chat. Calls [onSending] once it is
 /// decided, so the page this began on can close.
@@ -87,9 +84,8 @@ Future<void> sendPlace(
     messenger.showSnackBar(SnackBar(content: Text(l10n.tooLongForOneMessage)));
     return;
   }
-  // A call for help that is being made goes first.
-  final giveUp = DateTime.now().add(_longestWait);
-  while (calling.underWay && DateTime.now().isBefore(giveUp)) {
+  // A call for help that is being made goes first, however long it takes.
+  while (calling.underWay) {
     await Future<void>.delayed(const Duration(milliseconds: 250));
   }
   String said;
