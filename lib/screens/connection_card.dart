@@ -12,6 +12,7 @@ import '../app/saved_radio.dart';
 import '../app/telemetry.dart';
 import '../app/troubleshooting.dart' show Trouble;
 import '../l10n/l10n.dart';
+import 'connection_error_help.dart';
 import 'troubleshooting_screen.dart';
 
 /// How a radio is reached, in words.
@@ -135,6 +136,12 @@ class RadioConnectionCard extends ConsumerWidget {
                   style: TextStyle(color: theme.colorScheme.error),
                 ),
               ),
+            ConnectionErrorHelp(
+              error: error,
+              onBluetoothOn: state is Reconnecting
+                  ? controller.retryNow
+                  : () => onConnect(target),
+            ),
             if (error != null && state is! Connected)
               Align(
                 alignment: AlignmentDirectional.centerStart,

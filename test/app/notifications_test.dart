@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:notoryx_core/app/app_lock.dart';
 import 'package:notoryx_core/app/blocking.dart';
 import 'package:notoryx_core/app/busy_channels.dart';
+import 'package:notoryx_core/app/chat_notices.dart';
 import 'package:notoryx_core/app/connection.dart';
 import 'package:notoryx_core/app/notification_replies.dart';
 import 'package:notoryx_core/app/notifications.dart';
@@ -158,8 +159,9 @@ void main() {
         [
           AlertKind.channel,
           AlertKind.direct,
-          AlertKind.mention,
+          // The call for help waits for nothing else.
           AlertKind.safety,
+          AlertKind.mention,
         ],
       );
     });
@@ -175,6 +177,72 @@ void main() {
       expect(notifier.gone, {first.id, second.id, message.id});
     });
 
+    test('of a chat share one notification with its last lines', () async {
+      await posts(2);
+      await direct('On my way');
+      await posts(1, from: 3);
+      final [first, second, message, third] = notifier.shown;
+      expect({first.id, second.id, third.id}, hasLength(1));
+      expect(message.id, isNot(first.id));
+      expect(notifier.earlierLines, [
+        <String>[],
+        ['post 1'],
+        <String>[],
+        ['post 1', 'post 2'],
+      ]);
+      expect(third.body, 'Ridge: post 3');
+      // Only a notification about one message can be quoted in the answer.
+      expect(notifier.aboutMessage.map((id) => id != null), [
+        true,
+        false,
+        true,
+        false,
+      ]);
+    });
+
+    test('once read are not listed again', () async {
+      await posts(2);
+      await store.markRead(key, trail);
+      await posts(1, from: 3);
+      expect(notifier.earlierLines.last, isEmpty);
+    });
+
+    test('answered from the notification are not listed again', () async {
+      await posts(2);
+      container.read(chatNoticesProvider).forget((
+        radioKey: key,
+        thread: trail,
+      ));
+      await posts(1, from: 3);
+      expect(notifier.earlierLines.last, isEmpty);
+    });
+
+    test('a mention and each call for help stand apart', () async {
+      await posts(1);
+      await receive([
+        channelMessageFrame('Ann: @[Base] where are you?', channel: 1),
+        channelMessageFrame('Ann: SOS at the ford', channel: 1),
+        channelMessageFrame('Sam: SOS at the bridge', channel: 1),
+      ]);
+      await posts(1, from: 2);
+      final ids = [for (final n in notifier.shown) n.id];
+      expect(ids.take(4).toSet(), hasLength(4));
+      expect(ids.last, ids.first);
+      expect(notifier.earlierLines.last, ['post 1']);
+      expect(notifier.earlierLines.take(4), everyElement(isEmpty));
+      await readChat(store, notifier, key, trail);
+      expect(notifier.gone, ids.toSet());
+    });
+
+    test('a locked app lists nothing earlier', () async {
+      await store.saveSetting(
+        appLockSetting,
+        jsonEncode({'enabled': true, 'seconds': 60}),
+      );
+      await posts(2);
+      expect(notifier.earlierLines, everyElement(isEmpty));
+    });
+
     test('a chat set to mentions lets through those and an SOS', () async {
       await store.setAlerts(key, trail, ChatAlerts.mentions);
       await receive([
@@ -184,9 +252,9 @@ void main() {
       ]);
       expect(
         [for (final n in notifier.shown) n.title],
-        ['#trail: mentioned you', '#trail'],
+        ['#trail', '#trail: mentioned you'],
       );
-      expect(notifier.shown.last.body, 'Ridge: SOS at the ford');
+      expect(notifier.shown.first.body, 'Ridge: SOS at the ford');
 
       await store.setAlerts(key, alice, ChatAlerts.mentions);
       await direct('hello');
@@ -273,8 +341,7 @@ void main() {
       now = now.add(summaryAfter);
       await posts(1, from: 8);
       expect(notifier.shown.last.title, 'NOTORYX Independent');
-      // The newest one alerted by itself, and doesn't count.
-      expect(notifier.shown.last.body, '2 new posts');
+      expect(notifier.shown.last.body, '8 new posts');
       expect(notifier.shown.last.canReply, isFalse);
     });
 
@@ -300,8 +367,8 @@ void main() {
       await direct('Are you there?');
       expect(bodies().skip(5), [
         'Ridge: post 9',
-        'Ann: @[Base] where are you?',
         'Ann: SOS at the ford',
+        'Ann: @[Base] where are you?',
         'Are you there?',
       ]);
 
@@ -312,7 +379,8 @@ void main() {
       await posts(1, from: 11);
       final summary = notifier.shown.last;
       expect(summary.title, '#trail');
-      expect(summary.body, '3 new posts\nRidge: post 8');
+      // All that is unread there, as the chat has one notification.
+      expect(summary.body, '12 new posts\nRidge: post 11');
       expect(summary.chat.thread, trail);
       expect(summary.canReply, isTrue);
       expect(summary.sender, 'Ridge');
@@ -333,11 +401,10 @@ void main() {
       ];
       expect(
         [for (final n in sums) n.body],
-        ['2 new posts\nRidge: post 7', '5 new posts\nRidge: post 15'],
+        ['8 new posts\nRidge: post 8', '16 new posts\nRidge: post 16'],
       );
-      expect(sums.first.id, sums.last.id);
       final ids = {for (final n in notifier.shown) n.id};
-      expect(ids, hasLength(notifier.shown.length - 1));
+      expect(ids, hasLength(1), reason: 'one notification per chat');
       // The plugin numbers a notification's buttons from 16 times its id.
       expect(ids.every((id) => id > 0 && id < 0x10000000), isTrue);
     });
@@ -442,7 +509,7 @@ void main() {
     expect(notifier.shown, hasLength(5));
     await wait(const Duration(minutes: 1));
     expect(notifier.shown, hasLength(6));
-    expect(notifier.shown.last.body, '3 new posts\nRidge: post 8');
+    expect(notifier.shown.last.body, '8 new posts\nRidge: post 8');
 
     // Then nothing is left to wait for.
     await wait(const Duration(hours: 2));
@@ -740,6 +807,29 @@ void main() {
     expect(one.groupConversation, isFalse);
     expect(one.conversationTitle, isNull);
     expect(one.messages!.single.person!.name, 'Alice');
+  });
+
+  test('earlier messages are listed in both layouts', () {
+    final at = DateTime(2026);
+    final earlier = [(from: 'Sam', text: 'one', at: at)];
+    final spoken = androidStyle(
+      title: '#trail',
+      body: 'Ridge: two',
+      isGroup: true,
+      spoken: (from: 'Ridge', text: 'two', at: at),
+      you: 'You',
+      earlier: earlier,
+    ) as MessagingStyleInformation;
+    expect([for (final m in spoken.messages!) m.text], ['one', 'two']);
+    final plain = androidStyle(
+      title: '#trail',
+      body: 'Ridge: two',
+      isGroup: true,
+      spoken: null,
+      you: 'You',
+      earlier: earlier,
+    ) as BigTextStyleInformation;
+    expect(plain.bigText, 'Ridge: two\nSam: one');
   });
 
   test('both buttons say what they are for and open nothing', () {

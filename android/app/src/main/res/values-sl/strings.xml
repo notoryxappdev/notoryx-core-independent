@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_about">Povezava z radiem, baterija in neprebrana sporočila, z gumboma za javljanje in SOS</string>
+    <string name="widget_sample_status">Povezano</string>
+    <string name="widget_sample_counts">Baterija 80 % · Neprebrano: 2</string>
+    <string name="widget_check_in">Javi se</string>
+</resources>

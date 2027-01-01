@@ -605,6 +605,8 @@ class ConnectionController extends Notifier<RadioConnectionState> {
         },
       );
       if (stale()) return await _drop(own);
+      target = await targetToKeep(ref.read(radioConnectorProvider), target);
+      if (stale()) return await _drop(own);
       _lastTarget = target;
       _lastName = radio.self.name;
       _lastKey = radio.key;
@@ -747,6 +749,8 @@ class ConnectionController extends Notifier<RadioConnectionState> {
   static String _describe(Object error) => switch (error) {
     BluetoothUnavailable() => error.message,
     SerialPortNotAllowed() => _serialNotAllowed,
+    UsbUnavailable(:final problem, details: null) => problem.text,
+    UsbUnavailable(:final details) => '$_couldNotOpenUsb$details',
     RadioTimeout() => _radioDidNotAnswer,
     RadioUnexpectedReply() => _unexpectedReply,
     RadioDisconnected() || LinkClosedException() => _closedBeforeSetup,
@@ -770,6 +774,7 @@ const _serialNotAllowed =
     'This account is not allowed to use serial ports. Add it to the dialout '
     'group, then log out and in again.';
 const _couldNotConnect = 'Could not connect: ';
+const _couldNotOpenUsb = 'The USB radio could not be opened: ';
 
 /// [error] from the connection state, in [l10n]'s language where known.
 String connectionErrorText(AppLocalizations l10n, String error) =>
@@ -780,11 +785,27 @@ String connectionErrorText(AppLocalizations l10n, String error) =>
       _closedBeforeSetup => l10n.errClosedBeforeSetup,
       _unexpectedReply => l10n.errRadioUnexpectedReply,
       _serialNotAllowed => l10n.linuxSerialNotAllowed('dialout'),
-      _ when error.startsWith(_couldNotConnect) => l10n.errCouldNotConnect(
-        error.substring(_couldNotConnect.length),
-      ),
-      _ => error,
+      BluetoothUnavailable.notAllowed => l10n.pdevBtDenied,
+      BluetoothUnavailable.off => l10n.trblBtOff,
+      BluetoothUnavailable.none => l10n.pdevBtNone,
+      BluetoothUnavailable.notReady => l10n.pdevBtNotReady,
+      _ when error == UsbProblem.gone.text => l10n.pdevUsbGone,
+      _ when error == UsbProblem.cantOpen.text => l10n.pdevUsbCantOpen,
+      _ when error.startsWith(_couldNotOpenUsb) => l10n.pdevUsbCantOpen,
+      _ => l10n.pdevCouldNotConnect,
     };
+
+/// What the system said about [error], in its own words, or null when the
+/// app's own text says it all. Only for a page that the person asks for it.
+String? connectionErrorDetails(String error) {
+  for (final start in const [_couldNotConnect, _couldNotOpenUsb]) {
+    if (error.startsWith(start)) return error.substring(start.length);
+  }
+  return null;
+}
+
+/// Whether [error] from the connection state says that Bluetooth is off.
+bool isBluetoothOff(String? error) => error == BluetoothUnavailable.off;
 
 /// One try at a connection, from opening the link on, with all it opened.
 final class RadioAttempt {

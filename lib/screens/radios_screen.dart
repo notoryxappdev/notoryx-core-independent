@@ -18,6 +18,7 @@ import '../app/safety.dart';
 import '../app/safety_radios.dart';
 import '../data/data.dart';
 import '../l10n/l10n.dart';
+import 'connection_error_help.dart';
 import '../radio/radio.dart';
 import '../theme/core_palette.dart';
 import '../widgets/core_widgets.dart';
@@ -729,7 +730,7 @@ class _AddRadioScreenState extends ConsumerState<AddRadioScreen> {
   StreamSubscription<BleTarget>? _scan;
   bool _scanning = false;
   bool _showAll = false;
-  String? _scanError;
+  Object? _scanError;
   final _host = TextEditingController();
 
   @override
@@ -769,7 +770,7 @@ class _AddRadioScreenState extends ConsumerState<AddRadioScreen> {
           onError: (Object error) {
             if (!mounted) return;
             setState(() {
-              _scanError = '$error';
+              _scanError = error;
               _scanning = false;
             });
           },
@@ -829,11 +830,7 @@ class _AddRadioScreenState extends ConsumerState<AddRadioScreen> {
                   ),
           ),
           if (_scanError case final error?)
-            ListTile(
-              leading: const Icon(Icons.bluetooth_disabled),
-              title: Text(l10n.cantScanForRadios),
-              subtitle: Text(error),
-            )
+            ScanProblem(error: error, onRetry: _startScan)
           else if (_found.isEmpty)
             ListTile(
               leading: const Icon(Icons.bluetooth_searching),

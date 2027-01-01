@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_about">Spojenie s rádiom, batéria a neprečítané správy, s tlačidlami na ohlásenie a SOS</string>
+    <string name="widget_sample_status">Pripojené</string>
+    <string name="widget_sample_counts">Batéria 80 % · Neprečítané: 2</string>
+    <string name="widget_check_in">Ohlásiť sa</string>
+</resources>

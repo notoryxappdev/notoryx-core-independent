@@ -31,7 +31,10 @@ class KeepAliveService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+        starting = false
         running = true
+        // Asked to stop before it was up. Android wants the notice shown first.
+        if (owner == 0) stopSelf()
         return START_NOT_STICKY
     }
 
@@ -45,11 +48,34 @@ class KeepAliveService : Service() {
         private const val NOTIFICATION_ID = 7001
         private const val EXTRA_TEXT = "text"
 
+        @Volatile private var starting = false
         @Volatile private var running = false
         @Volatile private var lastText = ""
 
+        // What Android's settings call this notice, in the app's language.
+        private var channelName = "Radio connection"
+        private var channelAbout = ""
+
+        // Which activity's app part holds the radio. Zero once it has let go.
+        @Volatile private var owner = 0
+
         /** Starts the service, or just updates its text when it's running. */
-        fun show(context: Context, text: String) {
+        fun show(activity: MainActivity, text: String, name: String?, about: String?) {
+            owner = System.identityHashCode(activity)
+            name?.let { channelName = it }
+            about?.let { channelAbout = it }
+            show(activity as Context, text)
+        }
+
+        /**
+         * The app part behind [activity] has ended, as when the app is swiped
+         * away. Its radio link went with it, so the notice must not stay.
+         */
+        fun closed(activity: MainActivity) {
+            if (owner == System.identityHashCode(activity)) stop(activity)
+        }
+
+        private fun show(context: Context, text: String) {
             lastText = text
             if (running) {
                 // Restarting from the background is restricted on new
@@ -59,6 +85,7 @@ class KeepAliveService : Service() {
             }
             val intent = Intent(context, KeepAliveService::class.java)
                 .putExtra(EXTRA_TEXT, text)
+            starting = true
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     context.startForegroundService(intent)
@@ -66,12 +93,17 @@ class KeepAliveService : Service() {
                     context.startService(intent)
                 }
             } catch (e: Exception) {
+                starting = false
                 // Not allowed right now (app in the background): the
                 // connection still works while Android lets the app run.
             }
         }
 
         fun stop(context: Context) {
+            owner = 0
+            // Stopping it before it has shown its notice makes Android end
+            // the app. It stops itself once it is up.
+            if (starting) return
             context.stopService(Intent(context, KeepAliveService::class.java))
             running = false
         }
@@ -84,10 +116,10 @@ class KeepAliveService : Service() {
                 manager(context).createNotificationChannel(
                     NotificationChannel(
                         CHANNEL_ID,
-                        "Radio connection",
+                        channelName,
                         NotificationManager.IMPORTANCE_LOW,
                     ).apply {
-                        description = "Shown while the app stays connected to your radio"
+                        description = channelAbout
                         setShowBadge(false)
                     },
                 )
@@ -108,7 +140,7 @@ class KeepAliveService : Service() {
             return builder
                 .setContentTitle("NOTORYX Independent")
                 .setContentText(text)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_notification)
                 .setContentIntent(open)
                 .setOngoing(true)
                 .setShowWhen(false)

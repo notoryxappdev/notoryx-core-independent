@@ -19,6 +19,7 @@ import 'alert_choices.dart';
 import 'app_lock.dart';
 import 'busy_channels.dart';
 import 'calls_for_help.dart';
+import 'chat_notices.dart';
 import 'collected.dart';
 import 'connection.dart';
 import 'cover_mode.dart';
@@ -47,6 +48,7 @@ final class NotificationPayload {
   const NotificationPayload({
     required this.chat,
     this.id,
+    this.message,
     this.radioKey,
     this.sender,
     this.unsentTitle,
@@ -59,6 +61,10 @@ final class NotificationPayload {
 
   /// The notification's id.
   final int? id;
+
+  /// The one message it is about, when that isn't its [id]. Null when it
+  /// stands for several.
+  final int? message;
 
   /// The radio the chat is on. Notifications from older versions don't say.
   final String? radioKey;
@@ -81,6 +87,7 @@ final class NotificationPayload {
     'title': chat.title,
     'isChannel': chat.isChannel,
     'id': ?id,
+    'message': ?message,
     'radio': ?radioKey,
     'sender': ?sender,
     'unsentTitle': ?unsentTitle,
@@ -101,6 +108,7 @@ final class NotificationPayload {
           isChannel: json['isChannel'] == true,
         ),
         id: json['id'] as int?,
+        message: json['message'] as int?,
         radioKey: json['radio'] as String?,
         sender: json['sender'] as String?,
         unsentTitle: json['unsentTitle'] as String?,
@@ -173,7 +181,9 @@ abstract interface class MessageNotifier {
   /// channel, and to mark the chat read. [draft] is a reply that wasn't
   /// sent: tapping the notification puts it in the chat's message box. With
   /// [offLockScreen] Android shows it only once the phone is unlocked. Only
-  /// what may be read out by a car comes with [spoken].
+  /// what may be read out by a car comes with [spoken]. The notification of
+  /// a chat also lists the messages [earlier] than the newest, oldest first,
+  /// and says which [message] it is about when that is only one.
   Future<void> show({
     required int id,
     required String title,
@@ -186,6 +196,8 @@ abstract interface class MessageNotifier {
     String? draft,
     bool offLockScreen = false,
     SpokenMessage? spoken,
+    int? message,
+    List<SpokenMessage> earlier = const [],
   });
 
   /// The ids of this app's notifications that can be seen now.
@@ -352,6 +364,8 @@ final class LocalMessageNotifier implements MessageNotifier {
     String? draft,
     bool offLockScreen = false,
     SpokenMessage? spoken,
+    int? message,
+    List<SpokenMessage> earlier = const [],
   }) async {
     if (_nowhere) return;
     final l10n = canReply ? _l10n() : null;
@@ -366,7 +380,10 @@ final class LocalMessageNotifier implements MessageNotifier {
     await _plugin.show(
       id: id,
       title: title,
-      body: body,
+      // Android has the earlier ones in its own layout.
+      body: defaultTargetPlatform == TargetPlatform.android
+          ? body
+          : _withEarlier(body, earlier, named: chat.isChannel),
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           // Only names one that isn't there yet; see _setUp.
@@ -383,6 +400,7 @@ final class LocalMessageNotifier implements MessageNotifier {
             // A car shows on a screen of its own what stays off the lock
             // screen here, and reads it out to everyone in it.
             spoken: canReply && !offLockScreen ? spoken : null,
+            earlier: earlier,
             you: _l10n().youLabel,
           ),
           actions: l10n == null ? null : androidActions(l10n),
@@ -393,6 +411,7 @@ final class LocalMessageNotifier implements MessageNotifier {
       payload: NotificationPayload(
         chat: chat,
         id: id,
+        message: message,
         radioKey: radioKey,
         sender: sender,
         unsentTitle: l10n?.notifyNotSentYet(chat.title),
@@ -404,27 +423,38 @@ final class LocalMessageNotifier implements MessageNotifier {
   }
 }
 
+/// [body] with the messages [earlier] than it on lines below, newest first,
+/// so that a notification cut short still shows the newest. They are [named]
+/// in a channel.
+String _withEarlier(
+  String body,
+  List<SpokenMessage> earlier, {
+  required bool named,
+}) => [
+  body,
+  for (final m in earlier.reversed) named ? '${m.from}: ${m.text}' : m.text,
+].join('\n');
+
 /// How Android lays a notification out. With [spoken] it is a conversation,
 /// the only kind a car takes; without, it is plain text that stays on the
-/// phone. In a group the [title] names the chat, and otherwise the sender.
+/// phone. Both show the [earlier] messages too. In a group the [title] names
+/// the chat, and otherwise the sender.
 StyleInformation androidStyle({
   required String title,
   required String body,
   required bool isGroup,
   required SpokenMessage? spoken,
   required String you,
+  List<SpokenMessage> earlier = const [],
 }) => spoken == null
-    ? BigTextStyleInformation(body)
+    ? BigTextStyleInformation(_withEarlier(body, earlier, named: isGroup))
     : MessagingStyleInformation(
         Person(name: you),
         groupConversation: isGroup,
         conversationTitle: isGroup ? title : null,
         messages: [
-          notes.Message(
-            spoken.text,
-            spoken.at,
-            Person(name: isGroup ? spoken.from : title),
-          ),
+          for (final m in [...earlier, spoken])
+            notes.Message(m.text, m.at, Person(name: isGroup ? m.from : title)),
         ],
       );
 
@@ -498,6 +528,8 @@ final class CoverNotifier implements MessageNotifier {
     String? draft,
     bool offLockScreen = false,
     SpokenMessage? spoken,
+    int? message,
+    List<SpokenMessage> earlier = const [],
   }) async {
     if (ready?.call() case final known?) await known;
     if (hush?.call() ?? false) return;
@@ -522,6 +554,8 @@ final class CoverNotifier implements MessageNotifier {
       draft: draft,
       offLockScreen: offLockScreen,
       spoken: spoken,
+      message: message,
+      earlier: earlier,
     );
   }
 
@@ -589,6 +623,17 @@ final notificationsAllowedProvider = FutureProvider.autoDispose<bool>((
     return true;
   }
 });
+
+/// Opens this app's page in the phone's own notification settings. Null where
+/// there is no such page to open. Tests replace this.
+final notificationSettingsProvider = Provider<Future<void> Function()?>(
+  (ref) => switch (defaultTargetPlatform) {
+    TargetPlatform.android || TargetPlatform.iOS || TargetPlatform.macOS =>
+      () async =>
+          FlutterLocalNotificationsPlugin().openAppNotificationSettings(),
+    _ => null,
+  },
+);
 
 /// Whether the app is in front, for deciding when to notify.
 typedef ForegroundCheck = bool Function();
@@ -842,7 +887,19 @@ class _MessageAlerts {
     final unread = await _store.stillUnread(ids);
     if (unread.isEmpty) return;
     _busy.told(channel, unread.map((m) => m.id));
-    await _show(unread.last, shows: choices.shows, count: unread.length);
+    // One that came since may have alerted by itself, and stays the newest.
+    final told = _ref
+        .read(chatNoticesProvider)
+        .add(channel, unread.map((m) => m.id), mention: false);
+    final newest = (await _store.stillUnread(told)).lastOrNull;
+    if (newest == null) return;
+    final all = await _store.watchUnreadCounts(channel.radioKey).first;
+    await _show(
+      newest,
+      shows: choices.shows,
+      // The chat has one notification, so it speaks for all that is unread.
+      count: all[channel.thread] ?? unread.length,
+    );
   }
 
   /// Whether [chat] is on screen now, where its messages are read as they
@@ -852,13 +909,60 @@ class _MessageAlerts {
       _ref.read(openThreadProvider) == chat.thread &&
       _ref.read(radioKeyProvider) == chat.radioKey;
 
-  /// Shows [message] or, given a [count], that many posts of which it's the
-  /// newest. A [note] goes on a line of its own. It [shows] what the person
-  /// chose, but a call for help always says what it needs.
+  /// The last notification of an ordinary post.
+  Future<void> _turn = Future.value();
+
+  /// Shows [message] as [_tell] does. Posts go one after the other, so that
+  /// a chat's notification ends up with the newest. A call for help waits
+  /// for none of them.
   Future<void> _show(
     Message message, {
     required AlertShows shows,
     bool mentioned = false,
+    int? count,
+    String? note,
+  }) {
+    Future<void> tell() => _tell(
+      message,
+      shows: shows,
+      mentioned: mentioned,
+      count: count,
+      note: note,
+    );
+    if (isCallForHelp(message.body)) return tell();
+    final mine = _turn.then((_) => tell());
+    _turn = mine.catchError((Object _) {});
+    return mine;
+  }
+
+  /// What the chat's notification told about before [message] and is still
+  /// unread, oldest first. Adds it to that.
+  Future<List<Message>> _earlier(
+    Message message, {
+    required bool mention,
+  }) async {
+    final told = _ref
+        .read(chatNoticesProvider)
+        .add(
+          (radioKey: message.radioKey, thread: message.thread),
+          [message.id],
+          mention: mention,
+        );
+    final unread = await _store.stillUnread(told);
+    return [
+      for (final m in unread)
+        if (m.id != message.id) m,
+    ];
+  }
+
+  /// Shows [message] or, given a [count], that many posts of which it's the
+  /// newest. It takes the place of the chat's last notification and lists
+  /// what that said, but a call for help always has one of its own. A [note] goes on a line of its own. It [shows] what the
+  /// person chose, but a call for help always says what it needs.
+  Future<void> _tell(
+    Message message, {
+    required AlertShows shows,
+    required bool mentioned,
     int? count,
     String? note,
   }) async {
@@ -876,12 +980,32 @@ class _MessageAlerts {
         message.kind == MessageKind.channel && message.senderName != null
         ? '${message.senderName}: $text'
         : text;
+    final earlier = isCall
+        ? const <Message>[]
+        : await _earlier(message, mention: mentioned);
     await _ref
         .read(messageNotifierProvider)
         .show(
-          id: count == null
+          id: isCall
               ? message.id
-              : summaryId(message.radioKey, message.thread),
+              : chatNoticeId(
+                  message.radioKey,
+                  message.thread,
+                  mention: mentioned,
+                ),
+          message: earlier.isEmpty && count == null ? message.id : null,
+          earlier: [
+            if (!silent)
+              for (final m in earlier)
+                (
+                  from: m.senderName ?? chat.title,
+                  text: [
+                    ?emergencyWords(l10n, m.body),
+                    previewText(m.body),
+                  ].join('\n'),
+                  at: DateTime.fromMillisecondsSinceEpoch(m.storedAt),
+                ),
+          ],
           title: silent
               ? 'NOTORYX Independent'
               : mentioned
@@ -924,6 +1048,11 @@ class _MessageAlerts {
   }
 }
 
+/// The id of the one notification of a chat, or of the posts in it that
+/// [mention] the person.
+int chatNoticeId(String radioKey, String thread, {bool mention = false}) =>
+    summaryId(radioKey, mention ? '$thread|@' : thread);
+
 /// The same for every summary of a channel, so a new one takes the place of
 /// the last. It's above any message's id, and below 2^28 because the plugin
 /// numbers a notification's buttons from 16 times its id.
@@ -941,13 +1070,15 @@ Future<void> readChat(
   await store.markRead(radioKey, thread);
   final showing = await notifier.showing();
   if (showing.isEmpty) return;
-  final summary = summaryId(radioKey, thread);
   final collected = summaryId(radioKey, '');
   await notifier.cancel({
     if (showing.contains(collected) &&
         (await store.watchUnreadCounts(radioKey).first).isEmpty)
       collected,
-    if (showing.contains(summary)) summary,
+    for (final mention in const [false, true])
+      if (chatNoticeId(radioKey, thread, mention: mention) case final id
+          when showing.contains(id))
+        id,
     ...await store.messagesIn(radioKey, thread, showing),
   });
 }

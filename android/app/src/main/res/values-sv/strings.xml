@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_about">Radioanslutning, batteri och olästa meddelanden, med knappar för incheckning och SOS</string>
+    <string name="widget_sample_status">Ansluten</string>
+    <string name="widget_sample_counts">Batteri 80 % · Olästa: 2</string>
+    <string name="widget_check_in">Checka in</string>
+</resources>

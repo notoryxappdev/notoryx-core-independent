@@ -74,6 +74,7 @@ void main() {
   Future<ConnectedApp> open(
     WidgetTester tester, {
     bool Function()? allowed,
+    Future<void> Function()? openSettings,
     MeshAlertSettings settings = const MeshAlertSettings(),
     double textScale = 1,
   }) => ConnectedApp.open(
@@ -86,6 +87,7 @@ void main() {
         notificationsAllowedProvider.overrideWith(
           (ref) async => allowed?.call() ?? true,
         ),
+        notificationSettingsProvider.overrideWithValue(openSettings),
       ],
       child: const AlertsScreen(),
     ),
@@ -142,9 +144,16 @@ void main() {
 
   testWidgets('says when the phone keeps notifications off', (tester) async {
     var allowed = false;
-    final app = await open(tester, allowed: () => allowed);
+    var opened = 0;
+    final app = await open(
+      tester,
+      allowed: () => allowed,
+      openSettings: () async => opened++,
+    );
     final note = find.textContaining('Notifications are off for this app');
     expect(note, findsOneWidget);
+    await app.tap(find.text('Open notification settings'));
+    expect(opened, 1);
 
     // Turned on in the phone's settings, and back.
     allowed = true;

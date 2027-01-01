@@ -37,14 +37,29 @@ final class SecureDbKeyStore implements DbKeyStore {
   Future<void> delete() => _storage.delete(key: _name);
 }
 
-/// Why encryption couldn't be changed. Nothing has been altered.
-final class DbEncryptionException implements Exception {
-  const DbEncryptionException(this.message);
+/// Why encryption couldn't be changed.
+enum DbEncryptionProblem { noSecureStorage, notChanged }
 
-  final String message;
+/// Encryption couldn't be changed. Nothing has been altered.
+final class DbEncryptionException implements Exception {
+  const DbEncryptionException(this.problem);
+
+  final DbEncryptionProblem problem;
 
   @override
-  String toString() => message;
+  String toString() => 'DbEncryptionException(${problem.name})';
+}
+
+/// The database is encrypted and the phone's secure storage, which has the
+/// key, doesn't answer. Nothing has been altered.
+final class DbKeyUnavailable implements Exception {
+  const DbKeyUnavailable(this.reason);
+
+  /// What the system said.
+  final String reason;
+
+  @override
+  String toString() => 'DbKeyUnavailable: $reason';
 }
 
 const _plainHeader = 'SQLite format 3';
@@ -78,7 +93,8 @@ File dbSafetyCopy(File file) => File('${file.path}.converting');
 ///
 /// An encrypted file whose key is gone can never be read. It is set aside,
 /// not deleted, and [onUnreadable] is called so a fresh database can open.
-/// If secure storage fails, this throws and leaves the file alone.
+/// If secure storage fails, this throws [DbKeyUnavailable] and leaves the
+/// file alone.
 Future<String?> prepareDatabase(
   File file,
   DbKeyStore store, {
@@ -88,7 +104,12 @@ Future<String?> prepareDatabase(
   final safety = dbSafetyCopy(file);
   // It only outlives a conversion that didn't finish.
   if (safety.existsSync()) await safety.rename(file.path);
-  final key = await store.read();
+  final String? key;
+  try {
+    key = await store.read();
+  } on Object catch (e) {
+    throw DbKeyUnavailable('$e');
+  }
   if (isPlainDatabase(file)) {
     if (key != null) await store.delete();
     return null;
@@ -125,9 +146,7 @@ Future<void> encryptDatabase(
     await store.write(key);
     if (await store.read() != key) throw StateError('key did not read back');
   } on Object {
-    throw const DbEncryptionException(
-      'This device’s secure storage isn’t available, so nothing changed.',
-    );
+    throw const DbEncryptionException(DbEncryptionProblem.noSecureStorage);
   }
   await _withSafetyCopy(
     db,
@@ -136,7 +155,7 @@ Future<void> encryptDatabase(
   );
   if (isPlainDatabase(file)) {
     await store.delete();
-    throw const DbEncryptionException('Encryption didn’t take effect.');
+    throw const DbEncryptionException(DbEncryptionProblem.notChanged);
   }
 }
 
@@ -152,7 +171,7 @@ Future<void> decryptDatabase(
     () => db.customStatement("PRAGMA rekey = ''"),
   );
   if (!isPlainDatabase(file)) {
-    throw const DbEncryptionException('Decrypting didn’t take effect.');
+    throw const DbEncryptionException(DbEncryptionProblem.notChanged);
   }
   await store.delete();
 }

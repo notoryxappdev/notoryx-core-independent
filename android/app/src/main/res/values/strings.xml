@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_about">Radio connection, battery and unread messages, with buttons for check in and SOS</string>
+    <string name="widget_sample_status">Connected</string>
+    <string name="widget_sample_counts">Battery 80% · Unread: 2</string>
+    <string name="widget_check_in">Check in</string>
+</resources>

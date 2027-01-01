@@ -10,6 +10,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'language.dart';
 import '../data/data.dart';
 import '../radio/radio.dart';
 import 'connection.dart';
@@ -672,7 +673,9 @@ Future<NodeImportPlan> applyNodeImport(
 /// unread. Tests replace this.
 final nodeFilePickerProvider = Provider<Future<Uint8List?> Function()>(
   (ref) => () async {
-    final file = await FilePicker.pickFile(dialogTitle: 'Import nodes');
+    final file = await FilePicker.pickFile(
+      dialogTitle: ref.read(appL10nProvider).pdevChooseFile,
+    );
     if (file == null) return null;
     if ((await file.length() ?? 0) > maxNodeImportBytes) {
       return Uint8List(maxNodeImportBytes + 1);

@@ -3,6 +3,8 @@
 /// [PlacesReadProblem].
 library;
 
+import 'language.dart';
+
 import 'dart:convert';
 import 'dart:isolate';
 import 'dart:typed_data';
@@ -638,7 +640,9 @@ String placesFileName(String name, PlacesFormat format) {
 /// bytes plus one, unread, so it's refused. Tests replace this.
 final placesFilePickerProvider = Provider<Future<Uint8List?> Function()>(
   (ref) => () async {
-    final file = await FilePicker.pickFile(dialogTitle: 'Import places');
+    final file = await FilePicker.pickFile(
+      dialogTitle: ref.read(appL10nProvider).pdevChooseFile,
+    );
     if (file == null) return null;
     if ((await file.length() ?? 0) > maxPlacesInput) {
       return Uint8List(maxPlacesInput + 1);

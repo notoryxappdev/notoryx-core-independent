@@ -23,7 +23,12 @@ class MainActivity : FlutterFragmentActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "start" -> {
-                        KeepAliveService.show(this, call.argument<String>("text") ?: "")
+                        KeepAliveService.show(
+                            this,
+                            call.argument<String>("text") ?: "",
+                            call.argument<String>("name"),
+                            call.argument<String>("about"),
+                        )
                         result.success(null)
                     }
                     "stop" -> {
@@ -125,6 +130,7 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onDestroy() {
         releaseMulticast()
         StatusWidget.closed(this)
+        KeepAliveService.closed(this)
         super.onDestroy()
     }
 

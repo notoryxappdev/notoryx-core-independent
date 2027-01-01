@@ -67,6 +67,8 @@ import 'coverage_report.dart';
 import 'db_encryption_control.dart';
 import 'gifs.dart';
 import 'home_widget.dart';
+import 'icon_badge.dart';
+import 'bluetooth_switch.dart';
 import 'map_cache.dart';
 import 'map_packs.dart';
 import 'multicast_lock.dart';
@@ -216,6 +218,9 @@ List<Override> demoOverrides(
   keepAliveProvider.overrideWithValue(const NoBackgroundKeeper()),
   deepLinkProvider.overrideWith((ref) => const Stream.empty()),
   homeWidgetSyncProvider.overrideWithValue(null),
+  iconBadgeSetterProvider.overrideWithValue(null),
+  bluetoothSwitchProvider.overrideWithValue(null),
+  notificationSettingsProvider.overrideWithValue(null),
   // Secrets: kept in memory, never in the phone's secure storage.
   pinVaultProvider.overrideWithValue(_MemoryVault()),
   loginVaultProvider.overrideWithValue(_MemoryLogins()),
@@ -394,6 +399,8 @@ final class _NoNotifications implements MessageNotifier {
     String? draft,
     bool offLockScreen = false,
     SpokenMessage? spoken,
+    int? message,
+    List<SpokenMessage> earlier = const [],
   }) async {}
 
   @override

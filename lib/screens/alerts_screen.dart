@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -83,6 +85,25 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                     child: ListTile(
                       leading: const Icon(Icons.notifications_off_outlined),
                       title: Text(l10n.alertsNotificationsOff),
+                      subtitle: switch (ref.watch(
+                        notificationSettingsProvider,
+                      )) {
+                        final open? => Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: TextButton(
+                            key: const ValueKey('alerts-phone-settings'),
+                            onPressed: () => unawaited(
+                              open().catchError(
+                                (Object e) => ref
+                                    .read(connectionLogProvider)
+                                    .add('notification settings: $e'),
+                              ),
+                            ),
+                            child: Text(l10n.pdevNotifySettings),
+                          ),
+                        ),
+                        null => null,
+                      },
                     ),
                   ),
                 Padding(

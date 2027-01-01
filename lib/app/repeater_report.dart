@@ -9,6 +9,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'language.dart';
 import '../data/data.dart';
 import 'server_history.dart';
 
@@ -158,7 +159,7 @@ final reportFileSaverProvider =
               await FilePicker.saveFile(
                 fileName: name,
                 bytes: bytes,
-                dialogTitle: 'Save status checks',
+                dialogTitle: ref.read(appL10nProvider).pdevSaveFile,
               ) !=
               null,
     );

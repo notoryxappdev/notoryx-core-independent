@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_about">Connexion à la radio, batterie et messages non lus, avec des boutons pour faire le point et pour le SOS</string>
+    <string name="widget_sample_status">Connectée</string>
+    <string name="widget_sample_counts">Batterie 80 % · Non lus : 2</string>
+    <string name="widget_check_in">Faire le point</string>
+</resources>

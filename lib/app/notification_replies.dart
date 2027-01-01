@@ -19,6 +19,7 @@ import '../l10n/l10n.dart';
 import 'alert_choices.dart';
 import 'area_messages.dart';
 import 'calls_for_help.dart';
+import 'chat_notices.dart';
 import 'chat_send.dart';
 import 'connection.dart';
 import 'language.dart';
@@ -174,6 +175,11 @@ class NotificationReplies {
       // From here on the reply is this app's to look after.
       answer.send(true);
       try {
+        // Answered, so the next message doesn't list these again.
+        _ref.read(chatNoticesProvider).forget((
+          radioKey: radioKey,
+          thread: payload.chat.thread,
+        ));
         if (action == replyAction) {
           await _reply(radioKey, payload, text);
         } else if (await _sameChat(radioKey, payload.chat)) {
@@ -258,7 +264,7 @@ class NotificationReplies {
   /// The message on the notification, when a reply to it names its writer.
   /// One notification can stand for several posts; then it isn't known.
   Future<int?> _answered(String radioKey, NotificationPayload payload) async {
-    final id = payload.id;
+    final id = payload.message ?? payload.id;
     if (id == null || !payload.chat.isChannel || payload.sender == null) {
       return null;
     }

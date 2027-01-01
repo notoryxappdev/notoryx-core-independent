@@ -16,6 +16,7 @@ import 'connection_card.dart';
 import 'connection_log_screen.dart';
 import 'field_guide_screen.dart';
 import '../l10n/l10n.dart';
+import 'connection_error_help.dart';
 import 'about_screen.dart';
 import 'demo_layer.dart';
 import 'radios_section.dart';
@@ -42,7 +43,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
 
   /// Whether a Bluetooth search was started on this page.
   bool _scanned = false;
-  String? _scanError;
+  Object? _scanError;
 
   /// While this page is open, no other radio takes the place of the one in
   /// use by itself: the person is choosing.
@@ -96,7 +97,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
           onError: (Object error) {
             if (mounted) {
               setState(() {
-                _scanError = '$error';
+                _scanError = error;
                 _scanning = false;
               });
             }
@@ -191,6 +192,15 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                 color: theme.colorScheme.errorContainer,
                 troubleshoot: true,
               ),
+            if (state
+                case Disconnected(:final error) || ViewingSaved(:final error))
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: ConnectionErrorHelp(
+                  error: error,
+                  onBluetoothOn: _startScan,
+                ),
+              ),
             if (state case Connecting(:final target))
               _Banner(
                 message: context.l10n.connectingTo(target.label),
@@ -271,11 +281,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                   ),
           ),
           if (_scanError case final error?)
-            ListTile(
-              leading: const Icon(Icons.bluetooth_disabled),
-              title: Text(context.l10n.cantScanForRadios),
-              subtitle: Text(error),
-            )
+            ScanProblem(error: error, onRetry: _startScan)
           else if (_ble.isEmpty && _scanned)
             ListTile(
               leading: const Icon(Icons.bluetooth_searching),

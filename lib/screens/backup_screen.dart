@@ -115,7 +115,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         ),
       );
     } on BackupException catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      messenger.showSnackBar(
+        SnackBar(content: Text(backupProblemText(l10n, e.problem))),
+      );
     } on Object catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(l10n.restoreFailed(e))));
     } finally {
@@ -285,6 +287,16 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     );
   }
 }
+
+/// Why a backup can't be used, in [l10n]'s language.
+String backupProblemText(AppLocalizations l10n, BackupProblem problem) =>
+    switch (problem) {
+      BackupProblem.notBackup => l10n.pdevBackupNotOurs,
+      BackupProblem.newerVersion => l10n.pdevBackupNewer,
+      BackupProblem.damaged => l10n.pdevBackupDamaged,
+      BackupProblem.wrongPassword => l10n.pdevBackupPassword,
+      BackupProblem.connected => l10n.disconnectRadioFirst,
+    };
 
 /// Asks for a backup's password. Owns its text box, so it is disposed only
 /// once the dialog has finished closing.

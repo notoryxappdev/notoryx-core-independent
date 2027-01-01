@@ -29,14 +29,23 @@ const backupIterations = 210000;
 
 const _headerLength = 8 + 1 + 4 + 16 + 12;
 
-/// Why a backup file couldn't be opened.
-final class BackupException implements Exception {
-  const BackupException(this.message);
+/// Why a backup can't be used.
+enum BackupProblem {
+  notBackup,
+  newerVersion,
+  damaged,
+  wrongPassword,
+  connected,
+}
 
-  final String message;
+/// Why a backup file couldn't be opened or restored.
+final class BackupException implements Exception {
+  const BackupException(this.problem);
+
+  final BackupProblem problem;
 
   @override
-  String toString() => message;
+  String toString() => 'BackupException(${problem.name})';
 }
 
 /// Seals [plain] with [password]. [salt] and [nonce] are random unless
@@ -81,17 +90,15 @@ Uint8List sealBackup(
 Uint8List openBackup(List<int> file, String password) {
   if (file.length < _headerLength + 16 ||
       ascii.decode(file.sublist(0, 8), allowInvalid: true) != backupMagic) {
-    throw const BackupException('That isn’t a NOTORYX backup file.');
+    throw const BackupException(BackupProblem.notBackup);
   }
   if (file[8] != backupFormat) {
-    throw const BackupException(
-      'This backup was made by a newer version of the app. Update it first.',
-    );
+    throw const BackupException(BackupProblem.newerVersion);
   }
   final data = ByteData.sublistView(Uint8List.fromList(file));
   final iterations = data.getUint32(9);
   if (iterations < 1000 || iterations > 10000000) {
-    throw const BackupException('That backup file is damaged.');
+    throw const BackupException(BackupProblem.damaged);
   }
   final salt = Uint8List.fromList(file.sublist(13, 29));
   final iv = Uint8List.fromList(file.sublist(29, _headerLength));
@@ -109,9 +116,7 @@ Uint8List openBackup(List<int> file, String password) {
   try {
     return cipher.process(Uint8List.fromList(file.sublist(_headerLength)));
   } on InvalidCipherTextException {
-    throw const BackupException(
-      'Wrong password, or the file has been changed.',
-    );
+    throw const BackupException(BackupProblem.wrongPassword);
   }
 }
 

@@ -22,16 +22,18 @@ final class BluetoothUnavailable implements Exception {
 
   final AvailabilityState state;
 
-  /// What the person can do about it.
+  // In English, for the connection log and the connection state. Pages show
+  // them through `connectionErrorText`.
+  static const notAllowed = 'Not allowed to use Bluetooth.';
+  static const off = 'Bluetooth is turned off.';
+  static const none = 'This device has no Bluetooth LE.';
+  static const notReady = 'Bluetooth is not ready yet.';
+
   String get message => switch (state) {
-    AvailabilityState.unauthorized =>
-      'NOTORYX Independent isn\u2019t allowed to use Bluetooth. Turn it on in '
-          'System Settings \u2192 Privacy & Security \u2192 Bluetooth (on a '
-          'phone: Settings \u2192 Apps \u2192 NOTORYX Independent \u2192 '
-          'Permissions), then scan again.',
-    AvailabilityState.poweredOff => 'Bluetooth is turned off.',
-    AvailabilityState.unsupported => 'This device has no Bluetooth LE.',
-    _ => 'Bluetooth isn\u2019t ready yet. Scan again in a moment.',
+    AvailabilityState.unauthorized => notAllowed,
+    AvailabilityState.poweredOff => off,
+    AvailabilityState.unsupported => none,
+    _ => notReady,
   };
 
   @override

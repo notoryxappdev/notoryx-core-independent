@@ -3,6 +3,8 @@
 /// shows who made a reading, not that it is true.
 library;
 
+import 'language.dart';
+
 import 'dart:convert';
 import 'dart:isolate';
 
@@ -290,7 +292,7 @@ final coverageFileSaverProvider =
               await FilePicker.saveFile(
                 fileName: name,
                 bytes: bytes,
-                dialogTitle: 'Save coverage file',
+                dialogTitle: ref.read(appL10nProvider).pdevSaveFile,
               ) !=
               null,
     );
@@ -299,7 +301,9 @@ final coverageFileSaverProvider =
 /// out. Tests replace this.
 final coverageReportPickerProvider = Provider<Future<String?> Function()>(
   (ref) => () async {
-    final file = await FilePicker.pickFile(dialogTitle: 'Open coverage report');
+    final file = await FilePicker.pickFile(
+      dialogTitle: ref.read(appL10nProvider).pdevChooseFile,
+    );
     if (file == null) return null;
     // Too big to be one; the check says so without reading it all.
     if ((await file.length() ?? 0) > coverageReportMaxLength) {

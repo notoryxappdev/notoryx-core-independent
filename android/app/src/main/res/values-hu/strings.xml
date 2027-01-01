@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_about">Rádiókapcsolat, akkumulátor és olvasatlan üzenetek, bejelentkezés és SOS gombbal</string>
+    <string name="widget_sample_status">Csatlakozva</string>
+    <string name="widget_sample_counts">Akkumulátor: 80% · Olvasatlan: 2</string>
+    <string name="widget_check_in">Bejelentkezés</string>
+</resources>
