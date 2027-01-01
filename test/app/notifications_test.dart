@@ -121,6 +121,14 @@ void main() {
 
     List<String> bodies() => [for (final n in notifier.shown) n.body];
 
+    test('are told to a car as what one person said', () async {
+      await posts(1);
+      await direct('On my way');
+      final [post, message] = notifier.shown;
+      expect(post.spoken, (from: 'Ridge', text: 'post 1', at: now));
+      expect(message.spoken, (from: 'Alice', text: 'On my way', at: now));
+    });
+
     test('say who wrote what, where, and can be answered', () async {
       await posts(1);
       await direct('On my way');
@@ -708,6 +716,40 @@ void main() {
       expect(opened, hasLength(2));
       expect(opened.last.radioKey, 'aa');
     });
+  });
+
+  test('only a spoken message becomes a conversation for a car', () {
+    StyleInformation style({required bool isGroup, SpokenMessage? spoken}) =>
+        androidStyle(
+          title: isGroup ? '#trail' : 'Alice',
+          body: 'body',
+          isGroup: isGroup,
+          spoken: spoken,
+          you: 'You',
+        );
+    final spoken = (from: 'Ridge', text: 'post 1', at: DateTime.utc(2026));
+    expect(style(isGroup: true), isA<BigTextStyleInformation>());
+    final group =
+        style(isGroup: true, spoken: spoken) as MessagingStyleInformation;
+    expect(group.groupConversation, isTrue);
+    expect(group.conversationTitle, '#trail');
+    expect(group.messages!.single.person!.name, 'Ridge');
+    expect(group.messages!.single.text, 'post 1');
+    final one =
+        style(isGroup: false, spoken: spoken) as MessagingStyleInformation;
+    expect(one.groupConversation, isFalse);
+    expect(one.conversationTitle, isNull);
+    expect(one.messages!.single.person!.name, 'Alice');
+  });
+
+  test('both buttons say what they are for and open nothing', () {
+    final [reply, read] = androidActions(
+      lookupAppLocalizations(const Locale('en')),
+    );
+    expect(reply.semanticAction, SemanticAction.reply);
+    expect(reply.inputs, hasLength(1));
+    expect(read.semanticAction, SemanticAction.markAsRead);
+    expect(reply.showsUserInterface || read.showsUserInterface, isFalse);
   });
 
   test('on Linux without a session bus nothing is asked of it', () {

@@ -109,7 +109,7 @@ const _known = <String, (int, _How)>{
   ),
   'app/sharing.dart#shareCacheProvider': (1, _Replaced('shareCacheProvider')),
   'app/sharing.dart#shareCleanupProvider': (1, _ChecksItself()),
-  'app/sharing.dart#Sharing': (4, _ChecksItself()),
+  'app/sharing.dart#Sharing': (2, _ChecksItself()),
   'app/support_file.dart#supportFileSaverProvider': (
     1,
     _Replaced('supportFileSaverProvider'),
@@ -352,6 +352,10 @@ const _known = <String, (int, _How)>{
   'app/wardrive_files.dart#wardriveFilePickerProvider': (
     1,
     _Replaced('wardriveFilePickerProvider'),
+  ),
+  'app/wifi_radios.dart#_systemSearch': (
+    1,
+    _Replaced('systemRadioSearchProvider'),
   ),
   'app/wifi_radios.dart#UdpMdnsSocket': (2, _Replaced('mdnsSocketProvider')),
   'data/backup.dart#backupPayload': (2, _Replaced('backupTempProvider')),

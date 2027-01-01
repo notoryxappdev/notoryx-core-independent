@@ -4217,5 +4217,8 @@
   "gshrMapOpen": "In der Karten-App öffnen",
   "gshrMapOpenBody": "Die andere App erfährt diesen Ort und kann ihn an ihren Server schicken. Diese Frage kommt nur einmal.",
   "gshrMapOpenFailed": "Keine App konnte die Karte öffnen.",
-  "gshrPrivMap": "Wenn du einen Ort in der Karten-App öffnest, bekommt sie die Koordinaten. Auf einem Computer ohne solche App öffnet sich die Karte im Browser, von openstreetmap.org."
+  "gshrPrivMap": "Wenn du einen Ort in der Karten-App öffnest, bekommt sie die Koordinaten. Auf einem Computer ohne solche App öffnet sich die Karte im Browser, von openstreetmap.org.",
+  "gshrLinkTitle": "Das hinzufügen?",
+  "gshrLinkChannel": "Ein Link aus einer anderen App will den Kanal „{name}“ zu deinem Funkgerät hinzufügen.",
+  "gshrLinkContact": "Ein Link aus einer anderen App will den Kontakt „{name}“ zu deinem Funkgerät hinzufügen."
 }

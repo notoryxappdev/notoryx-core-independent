@@ -1,4 +1,5 @@
 import Flutter
+import Network
 import UIKit
 import UserNotifications
 import flutter_local_notifications
@@ -8,6 +9,8 @@ import flutter_local_notifications
   /// Whether the app's plugins are there. They come with its window, which iOS can leave out when
   /// it starts the app only for a button on a notification.
   private var hasPlugins = false
+
+  private let wifiRadios = WifiRadioBrowser()
 
   override func application(
     _ application: UIApplication,
@@ -27,6 +30,9 @@ import flutter_local_notifications
       }
     }
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    let messenger = engineBridge.applicationRegistrar.messenger()
+    DeepLinks.shared.register(with: messenger)
+    wifiRadios.register(with: messenger)
     hasPlugins = true
   }
 
@@ -78,5 +84,112 @@ import flutter_local_notifications
     UNUserNotificationCenter.current().add(request) { _ in
       DispatchQueue.main.async(execute: done)
     }
+  }
+}
+
+/// Finds radios on the Wi-Fi network for `wifi_radios.dart`. An iPhone lets an app ask the network
+/// itself only with a special permission, but answers for the services listed in Info.plist.
+///
+/// Each event is everything found so far. Nothing connects to a radio to find out where it is.
+final class WifiRadioBrowser: NSObject, FlutterStreamHandler, NetServiceDelegate {
+  private static let service = "_meshcore._tcp"
+  private static let most = 32
+
+  private var browser: NWBrowser?
+  private var sink: FlutterEventSink?
+  private var texts: [String: [String: String]] = [:]
+  private var services: [String: NetService] = [:]
+
+  func register(with messenger: FlutterBinaryMessenger) {
+    FlutterEventChannel(name: "notoryx/wifi_radios", binaryMessenger: messenger)
+      .setStreamHandler(self)
+  }
+
+  func onListen(
+    withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink
+  ) -> FlutterError? {
+    stop()
+    sink = events
+    let browser = NWBrowser(
+      for: .bonjourWithTXTRecord(type: Self.service, domain: nil), using: NWParameters())
+    self.browser = browser
+    browser.stateUpdateHandler = { [weak self] state in
+      switch state {
+      case .failed(let error), .waiting(let error):
+        // Waiting is what it says when the person refused the local network.
+        self?.sink?(
+          FlutterError(code: "browse", message: error.localizedDescription, details: nil))
+      default:
+        break
+      }
+    }
+    browser.browseResultsChangedHandler = { [weak self] results, _ in self?.found(results) }
+    browser.start(queue: .main)
+    return nil
+  }
+
+  func onCancel(withArguments arguments: Any?) -> FlutterError? {
+    stop()
+    return nil
+  }
+
+  private func stop() {
+    browser?.stateUpdateHandler = nil
+    browser?.browseResultsChangedHandler = nil
+    browser?.cancel()
+    browser = nil
+    services.values.forEach {
+      $0.delegate = nil
+      $0.stop()
+    }
+    services = [:]
+    texts = [:]
+    sink = nil
+  }
+
+  private func found(_ results: Set<NWBrowser.Result>) {
+    var present = Set<String>()
+    for result in results.prefix(Self.most) {
+      guard case .service(let name, let type, let domain, _) = result.endpoint else { continue }
+      present.insert(name)
+      if case .bonjour(let text) = result.metadata { texts[name] = text.dictionary }
+      if services[name] == nil {
+        let service = NetService(domain: domain, type: type, name: name)
+        services[name] = service
+        service.delegate = self
+        service.resolve(withTimeout: 5)
+      }
+    }
+    for name in services.keys where !present.contains(name) {
+      services[name]?.delegate = nil
+      services[name]?.stop()
+      services[name] = nil
+      texts[name] = nil
+    }
+    tell()
+  }
+
+  func netServiceDidResolveAddress(_ sender: NetService) { tell() }
+
+  private func tell() {
+    sink?(
+      services.compactMap { name, service -> [String: Any]? in
+        let addresses = (service.addresses ?? []).compactMap(Self.text)
+        guard service.port > 0, !addresses.isEmpty else { return nil }
+        return [
+          "name": name, "port": service.port, "addresses": addresses, "txt": texts[name] ?? [:],
+        ]
+      })
+  }
+
+  /// An address as numbers, such as 192.168.4.1.
+  private static func text(_ address: Data) -> String? {
+    var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+    let result = address.withUnsafeBytes { raw -> Int32 in
+      guard let sockaddr = raw.bindMemory(to: sockaddr.self).baseAddress else { return -1 }
+      return getnameinfo(
+        sockaddr, socklen_t(address.count), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST)
+    }
+    return result == 0 ? String(cString: host) : nil
   }
 }

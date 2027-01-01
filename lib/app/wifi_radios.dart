@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/services.dart' show EventChannel;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'connection.dart';
@@ -377,12 +378,62 @@ final mdnsSocketProvider = Provider<Future<MdnsSocket> Function()>(
   (ref) => UdpMdnsSocket.open,
 );
 
-/// Whether this device can look for radios by itself. An iPhone only lets
-/// apps with a special permission from Apple ask the whole network, and a
-/// browser lets none.
-final wifiSearchSupportedProvider = Provider<bool>(
-  (ref) => !kIsWeb && defaultTargetPlatform != TargetPlatform.iOS,
+/// Whether this device can look for radios by itself. A browser can't.
+final wifiSearchSupportedProvider = Provider<bool>((ref) => !kIsWeb);
+
+const _systemSearch = EventChannel('notoryx/wifi_radios');
+
+/// The system's own search, or null where this app asks the network itself.
+/// An iPhone only lets apps with a special permission from Apple do that,
+/// but it looks for the services the app named in advance. Each event is
+/// everything found so far.
+final systemRadioSearchProvider = Provider<Stream<Object?> Function()?>(
+  (ref) => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
+      ? _systemSearch.receiveBroadcastStream
+      : null,
 );
+
+/// The radios in one [event] of [systemRadioSearchProvider], by name. Goes
+/// by the same rules as [WifiRadioFinder]: what was announced is not to be
+/// trusted.
+List<WifiRadio> radiosFromSystem(Object? event) {
+  final found = <WifiRadio>[];
+  for (final entry in event is List ? event.take(wifiMostRadios) : const []) {
+    if (entry
+        case {
+          'name': final String offered,
+          'port': final int port,
+          'addresses': final List<Object?> addresses,
+          'txt': final Map<Object?, Object?> text,
+        }
+        when port > 0 && port < 65536) {
+      final usable = [
+        for (final a in addresses.whereType<String>())
+          if (InternetAddress.tryParse(a) case final address?)
+            ?usableAddress(address.rawAddress),
+      ];
+      // An IPv4 address first, like the app's own search.
+      final host =
+          usable.where((a) => !a.contains(':')).firstOrNull ??
+          usable.firstOrNull;
+      if (host == null) continue;
+      String? said(String key) => switch (text[key]) {
+        final String s => WifiRadioFinder._tidy(s),
+        _ => null,
+      };
+      found.add(
+        WifiRadio(
+          id: offered.toLowerCase(),
+          name: said('node-name') ?? WifiRadioFinder._tidy(offered) ?? host,
+          firmware: said('firmware-version'),
+          target: TcpTarget(host: host, port: port),
+        ),
+      );
+    }
+  }
+  return found
+    ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+}
 
 /// Where a search is.
 enum WifiSearchPhase { idle, searching, done, failed }
@@ -414,6 +465,8 @@ class WifiSearcher extends Notifier<WifiSearch> {
     if (!ref.read(wifiSearchSupportedProvider)) return;
     _end?.call();
     final run = ++_run;
+    final system = ref.read(systemRadioSearchProvider);
+    if (system != null) return _startSystem(system);
     final lock = ref.read(multicastLockProvider);
     final holder = 'wifi-search-$run';
     state = const WifiSearch(phase: WifiSearchPhase.searching);
@@ -471,6 +524,35 @@ class WifiSearcher extends Notifier<WifiSearch> {
         end();
         show(WifiSearchPhase.done);
       }),
+    );
+  }
+
+  void _startSystem(Stream<Object?> Function() search) {
+    state = const WifiSearch(phase: WifiSearchPhase.searching);
+    Timer? timer;
+    StreamSubscription<Object?>? listening;
+    void end() {
+      _end = null;
+      timer?.cancel();
+      unawaited(listening?.cancel());
+    }
+
+    _end = end;
+    timer = Timer(wifiSearchTime, () {
+      end();
+      state = WifiSearch(phase: WifiSearchPhase.done, radios: state.radios);
+    });
+    listening = search().listen(
+      (event) {
+        final now = radiosFromSystem(event);
+        if (_same(now, state.radios)) return;
+        state = WifiSearch(phase: WifiSearchPhase.searching, radios: now);
+      },
+      // The person said no to the local network, for one.
+      onError: (Object _) {
+        end();
+        state = WifiSearch(phase: WifiSearchPhase.failed, radios: state.radios);
+      },
     );
   }
 

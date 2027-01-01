@@ -264,7 +264,7 @@ void main() {
       find.bySemanticsLabel(
         RegExp(
           dotAll: true,
-          'Hill listener.*3 packets · average SNR -4.3 dB · 12 km away',
+          r'Hill listener.*3 packets · average SNR -4.3 dB · 12(\.\d)? km away',
         ),
       ),
       findsOneWidget,

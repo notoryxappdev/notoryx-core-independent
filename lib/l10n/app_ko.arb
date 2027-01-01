@@ -4217,5 +4217,8 @@
   "gshrMapOpen": "지도 앱에서 열기",
   "gshrMapOpenBody": "다른 앱이 이 위치를 받으며 자기 서버로 보낼 수 있습니다. 이 질문은 한 번만 나옵니다.",
   "gshrMapOpenFailed": "지도를 열 수 있는 앱이 없습니다.",
-  "gshrPrivMap": "지도 앱에서 위치를 열면 그 앱이 좌표를 받습니다. 지도 앱이 없는 컴퓨터에서는 브라우저에서 openstreetmap.org 지도가 열립니다."
+  "gshrPrivMap": "지도 앱에서 위치를 열면 그 앱이 좌표를 받습니다. 지도 앱이 없는 컴퓨터에서는 브라우저에서 openstreetmap.org 지도가 열립니다.",
+  "gshrLinkTitle": "이것을 추가할까요?",
+  "gshrLinkChannel": "다른 앱의 링크가 채널 “{name}”을(를) 무전기에 추가하려고 합니다.",
+  "gshrLinkContact": "다른 앱의 링크가 연락처 “{name}”을(를) 무전기에 추가하려고 합니다."
 }

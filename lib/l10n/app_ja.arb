@@ -4217,5 +4217,8 @@
   "gshrMapOpen": "地図アプリで開く",
   "gshrMapOpenBody": "この場所が別のアプリに渡り、そのサーバーに送られることがあります。この確認は一度だけです。",
   "gshrMapOpenFailed": "地図を開けるアプリがありません。",
-  "gshrPrivMap": "地図アプリで場所を開くと、そのアプリに座標が渡ります。地図アプリのないパソコンでは、ブラウザーで openstreetmap.org の地図が開きます。"
+  "gshrPrivMap": "地図アプリで場所を開くと、そのアプリに座標が渡ります。地図アプリのないパソコンでは、ブラウザーで openstreetmap.org の地図が開きます。",
+  "gshrLinkTitle": "これを追加しますか？",
+  "gshrLinkChannel": "別のアプリのリンクが、チャンネル「{name}」を無線機に追加しようとしています。",
+  "gshrLinkContact": "別のアプリのリンクが、連絡先「{name}」を無線機に追加しようとしています。"
 }

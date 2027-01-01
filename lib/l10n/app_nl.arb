@@ -4217,5 +4217,8 @@
   "gshrMapOpen": "Openen in de kaartenapp",
   "gshrMapOpenBody": "De andere app krijgt deze plek en kan die naar zijn server sturen. Dit wordt maar één keer gevraagd.",
   "gshrMapOpenFailed": "Geen enkele app kon de kaart openen.",
-  "gshrPrivMap": "Als je een plek in de kaartenapp opent, krijgt die app de coördinaten. Op een computer zonder zo’n app opent de kaart in de browser, van openstreetmap.org."
+  "gshrPrivMap": "Als je een plek in de kaartenapp opent, krijgt die app de coördinaten. Op een computer zonder zo’n app opent de kaart in de browser, van openstreetmap.org.",
+  "gshrLinkTitle": "Dit toevoegen?",
+  "gshrLinkChannel": "Een link uit een andere app wil het kanaal “{name}” aan je radio toevoegen.",
+  "gshrLinkContact": "Een link uit een andere app wil het contact “{name}” aan je radio toevoegen."
 }

@@ -4217,5 +4217,8 @@
   "gshrMapOpen": "Öppna i kartappen",
   "gshrMapOpenBody": "Den andra appen får den här platsen och kan skicka den till sin server. Du får frågan bara en gång.",
   "gshrMapOpenFailed": "Ingen app kunde öppna kartan.",
-  "gshrPrivMap": "När du öppnar en plats i kartappen får den koordinaterna. På en dator utan en sådan öppnas kartan i webbläsaren, från openstreetmap.org."
+  "gshrPrivMap": "När du öppnar en plats i kartappen får den koordinaterna. På en dator utan en sådan öppnas kartan i webbläsaren, från openstreetmap.org.",
+  "gshrLinkTitle": "Lägga till det här?",
+  "gshrLinkChannel": "En länk från en annan app vill lägga till kanalen ”{name}” i din radio.",
+  "gshrLinkContact": "En länk från en annan app vill lägga till kontakten ”{name}” i din radio."
 }

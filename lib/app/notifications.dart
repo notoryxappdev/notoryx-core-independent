@@ -6,6 +6,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart'
     hide Message;
+import 'package:flutter_local_notifications/flutter_local_notifications.dart'
+    as notes
+    show Message;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/data.dart';
@@ -148,6 +151,11 @@ enum AlertKind {
   static AlertKind of(ChatLink chat) => chat.isChannel ? channel : direct;
 }
 
+/// One message as a person said it: who, what, and when. Android reads a
+/// notification that has this out in the car, and lets it be answered there
+/// by voice.
+typedef SpokenMessage = ({String from, String text, DateTime at});
+
 /// Shows message notifications. The app uses [LocalMessageNotifier]; tests
 /// swap in a fake.
 abstract interface class MessageNotifier {
@@ -159,7 +167,8 @@ abstract interface class MessageNotifier {
   /// [canReply] it has buttons to answer, addressed to [sender] in a
   /// channel, and to mark the chat read. [draft] is a reply that wasn't
   /// sent: tapping the notification puts it in the chat's message box. With
-  /// [offLockScreen] Android shows it only once the phone is unlocked.
+  /// [offLockScreen] Android shows it only once the phone is unlocked. Only
+  /// what may be read out by a car comes with [spoken].
   Future<void> show({
     required int id,
     required String title,
@@ -171,6 +180,7 @@ abstract interface class MessageNotifier {
     String? sender,
     String? draft,
     bool offLockScreen = false,
+    SpokenMessage? spoken,
   });
 
   /// The ids of this app's notifications that can be seen now.
@@ -336,6 +346,7 @@ final class LocalMessageNotifier implements MessageNotifier {
     String? sender,
     String? draft,
     bool offLockScreen = false,
+    SpokenMessage? spoken,
   }) async {
     if (_nowhere) return;
     final l10n = canReply ? _l10n() : null;
@@ -360,22 +371,16 @@ final class LocalMessageNotifier implements MessageNotifier {
           priority: Priority.high,
           category: AndroidNotificationCategory.message,
           visibility: offLockScreen ? NotificationVisibility.secret : null,
-          styleInformation: BigTextStyleInformation(body),
-          actions: [
-            if (l10n != null) ...[
-              AndroidNotificationAction(
-                replyAction,
-                l10n.reply,
-                semanticAction: SemanticAction.reply,
-                inputs: [AndroidNotificationActionInput(label: l10n.message)],
-              ),
-              AndroidNotificationAction(
-                markReadAction,
-                l10n.markAsRead,
-                semanticAction: SemanticAction.markAsRead,
-              ),
-            ],
-          ],
+          styleInformation: androidStyle(
+            title: title,
+            body: body,
+            isGroup: chat.isChannel,
+            // A car shows on a screen of its own what stays off the lock
+            // screen here, and reads it out to everyone in it.
+            spoken: canReply && !offLockScreen ? spoken : null,
+            you: _l10n().youLabel,
+          ),
+          actions: l10n == null ? null : androidActions(l10n),
         ),
         iOS: darwin,
         macOS: darwin,
@@ -393,6 +398,46 @@ final class LocalMessageNotifier implements MessageNotifier {
     );
   }
 }
+
+/// How Android lays a notification out. With [spoken] it is a conversation,
+/// the only kind a car takes; without, it is plain text that stays on the
+/// phone. In a group the [title] names the chat, and otherwise the sender.
+StyleInformation androidStyle({
+  required String title,
+  required String body,
+  required bool isGroup,
+  required SpokenMessage? spoken,
+  required String you,
+}) => spoken == null
+    ? BigTextStyleInformation(body)
+    : MessagingStyleInformation(
+        Person(name: you),
+        groupConversation: isGroup,
+        conversationTitle: isGroup ? title : null,
+        messages: [
+          notes.Message(
+            spoken.text,
+            spoken.at,
+            Person(name: isGroup ? spoken.from : title),
+          ),
+        ],
+      );
+
+/// The buttons on a message. Neither opens the app, which a car asks for,
+/// and each says what it is for so that it also works by voice.
+List<AndroidNotificationAction> androidActions(AppLocalizations l10n) => [
+  AndroidNotificationAction(
+    replyAction,
+    l10n.reply,
+    semanticAction: SemanticAction.reply,
+    inputs: [AndroidNotificationActionInput(label: l10n.message)],
+  ),
+  AndroidNotificationAction(
+    markReadAction,
+    l10n.markAsRead,
+    semanticAction: SemanticAction.markAsRead,
+  ),
+];
 
 /// The phone's own notifications, with nothing held back.
 final phoneNotifierProvider = Provider<MessageNotifier>(
@@ -432,6 +477,7 @@ final class CoverNotifier implements MessageNotifier {
     String? sender,
     String? draft,
     bool offLockScreen = false,
+    SpokenMessage? spoken,
   }) => covered()
       ? _phone.show(
           id: id,
@@ -451,6 +497,7 @@ final class CoverNotifier implements MessageNotifier {
           sender: sender,
           draft: draft,
           offLockScreen: offLockScreen,
+          spoken: spoken,
         );
 
   @override
@@ -826,6 +873,19 @@ class _MessageAlerts {
               message.textType != TextType.cliData.value,
           sender: message.senderName,
           offLockScreen: shows == AlertShows.offLockScreen && !isCall,
+          // What the person keeps off the lock screen is not for the car.
+          spoken: silent || (shows == AlertShows.offLockScreen && !isCall)
+              ? null
+              : (
+                  from: message.senderName ?? chat.title,
+                  text: [
+                    if (count != null) l10n.notifyNewPosts(count),
+                    ?emergencyWords(l10n, message.body),
+                    text,
+                    ?note,
+                  ].join('\n'),
+                  at: _ref.read(safetyClockProvider)(),
+                ),
         );
   }
 }

@@ -48,6 +48,7 @@ void main() {
     ));
     expect(temperatureUnitFor(const Locale('es', 'PR')).symbol, '°F');
     expect(temperatureUnitFor(const Locale('en')).symbol, '°C');
+    await pumpEventQueue(); // the saved choices are still being read
   });
 
   test('both choices are kept for the next start', () async {

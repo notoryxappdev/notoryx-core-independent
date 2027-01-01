@@ -15,9 +15,6 @@ void main() {
       home: (_) => const Scaffold(
         body: Column(children: [DistanceUnitTile(), TemperatureUnitTile()]),
       ),
-      overrides: [
-        phoneRegionProvider.overrideWithValue(const Locale('de', 'DE')),
-      ],
     );
     expect(
       find.text('Automatic, by this device’s region (km)'),
@@ -59,9 +56,7 @@ void main() {
         0,
         210,
       ]),
-      overrides: [
-        phoneRegionProvider.overrideWithValue(const Locale('en', 'US')),
-      ],
+      region: const Locale('en', 'US'),
     );
     expect(find.text('69.8°F'), findsWidgets);
     final set = find.byKey(const Key('alert-2-temperature'));

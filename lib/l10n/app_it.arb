@@ -4217,5 +4217,8 @@
   "gshrMapOpen": "Apri nell’app delle mappe",
   "gshrMapOpenBody": "L’altra app riceve questo luogo e può inviarlo al suo server. Questa domanda appare una sola volta.",
   "gshrMapOpenFailed": "Nessuna app è riuscita ad aprire la mappa.",
-  "gshrPrivMap": "Quando apri un luogo nell’app delle mappe, quell’app riceve le coordinate. Su un computer che non ne ha una, la mappa si apre nel browser, da openstreetmap.org."
+  "gshrPrivMap": "Quando apri un luogo nell’app delle mappe, quell’app riceve le coordinate. Su un computer che non ne ha una, la mappa si apre nel browser, da openstreetmap.org.",
+  "gshrLinkTitle": "Aggiungere questo?",
+  "gshrLinkChannel": "Un link da un’altra app vuole aggiungere il canale “{name}” alla tua radio.",
+  "gshrLinkContact": "Un link da un’altra app vuole aggiungere il contatto “{name}” alla tua radio."
 }

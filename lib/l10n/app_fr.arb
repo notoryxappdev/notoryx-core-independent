@@ -4217,5 +4217,8 @@
   "gshrMapOpen": "Ouvrir dans l’appli de cartes",
   "gshrMapOpenBody": "L’autre application reçoit ce lieu et peut l’envoyer à son serveur. Cette question n’est posée qu’une fois.",
   "gshrMapOpenFailed": "Aucune application n’a pu ouvrir la carte.",
-  "gshrPrivMap": "Quand vous ouvrez un lieu dans l’appli de cartes, elle reçoit les coordonnées. Sur un ordinateur qui n’en a pas, la carte s’ouvre dans le navigateur, depuis openstreetmap.org."
+  "gshrPrivMap": "Quand vous ouvrez un lieu dans l’appli de cartes, elle reçoit les coordonnées. Sur un ordinateur qui n’en a pas, la carte s’ouvre dans le navigateur, depuis openstreetmap.org.",
+  "gshrLinkTitle": "Ajouter ceci ?",
+  "gshrLinkChannel": "Un lien venu d’une autre application veut ajouter le canal « {name} » à votre radio.",
+  "gshrLinkContact": "Un lien venu d’une autre application veut ajouter le contact « {name} » à votre radio."
 }

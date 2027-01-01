@@ -4217,5 +4217,8 @@
   "gshrMapOpen": "在地图应用中打开",
   "gshrMapOpenBody": "另一个应用会得到这个位置，并可能把它发送到自己的服务器。此提示只出现一次。",
   "gshrMapOpenFailed": "没有应用能打开地图。",
-  "gshrPrivMap": "在地图应用中打开某个位置时，该应用会得到坐标。电脑上没有地图应用时，地图会在浏览器中打开，来自 openstreetmap.org。"
+  "gshrPrivMap": "在地图应用中打开某个位置时，该应用会得到坐标。电脑上没有地图应用时，地图会在浏览器中打开，来自 openstreetmap.org。",
+  "gshrLinkTitle": "要添加这个吗？",
+  "gshrLinkChannel": "另一个应用的链接想把频道“{name}”添加到你的电台。",
+  "gshrLinkContact": "另一个应用的链接想把联系人“{name}”添加到你的电台。"
 }

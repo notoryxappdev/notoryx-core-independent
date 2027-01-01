@@ -24,6 +24,8 @@ class MainFlutterWindow: NSWindow {
       result(nil)
     }
 
+    DeepLinks.shared.register(with: flutterViewController.engine.binaryMessenger)
+
     super.awakeFromNib()
   }
 }

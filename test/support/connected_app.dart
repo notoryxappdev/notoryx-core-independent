@@ -34,6 +34,7 @@ class ConnectedApp {
     void Function(ScriptedRadio radio)? prepare,
     Future<void> Function(ConnectedApp app)? before,
     Locale locale = const Locale('en'),
+    Locale region = const Locale('de', 'DE'),
     double textScale = 1,
     Duration answerTimeout = const Duration(seconds: 5),
     DateTime Function()? clock,
@@ -61,7 +62,7 @@ class ConnectedApp {
           connectionProvider.overrideWith(() => app._connection),
           if (clock != null) safetyClockProvider.overrideWithValue(clock),
           // The same figures whatever the machine is set to.
-          phoneRegionProvider.overrideWithValue(const Locale('de', 'DE')),
+          phoneRegionProvider.overrideWithValue(region),
           ...overrides,
         ],
         child: MaterialApp(

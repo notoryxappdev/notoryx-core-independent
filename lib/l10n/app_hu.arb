@@ -4217,5 +4217,8 @@
   "gshrMapOpen": "Megnyitás a térképalkalmazásban",
   "gshrMapOpenBody": "A másik alkalmazás megkapja ezt a helyet, és elküldheti a kiszolgálójának. Ez a kérdés csak egyszer jelenik meg.",
   "gshrMapOpenFailed": "Egyik alkalmazás sem tudta megnyitni a térképet.",
-  "gshrPrivMap": "Amikor egy helyet a térképalkalmazásban nyit meg, az megkapja a koordinátákat. Olyan számítógépen, ahol nincs ilyen, a térkép a böngészőben nyílik meg, az openstreetmap.org oldaláról."
+  "gshrPrivMap": "Amikor egy helyet a térképalkalmazásban nyit meg, az megkapja a koordinátákat. Olyan számítógépen, ahol nincs ilyen, a térkép a böngészőben nyílik meg, az openstreetmap.org oldaláról.",
+  "gshrLinkTitle": "Hozzáadja ezt?",
+  "gshrLinkChannel": "Egy másik alkalmazásból érkező hivatkozás a(z) „{name}” csatornát adná hozzá a rádiójához.",
+  "gshrLinkContact": "Egy másik alkalmazásból érkező hivatkozás a(z) „{name}” névjegyet adná hozzá a rádiójához."
 }

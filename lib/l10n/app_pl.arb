@@ -4217,5 +4217,8 @@
   "gshrMapOpen": "Otwórz w aplikacji z mapami",
   "gshrMapOpenBody": "Druga aplikacja dostanie to miejsce i może wysłać je na swój serwer. To pytanie pojawia się tylko raz.",
   "gshrMapOpenFailed": "Żadna aplikacja nie mogła otworzyć mapy.",
-  "gshrPrivMap": "Gdy otwierasz miejsce w aplikacji z mapami, dostaje ona współrzędne. Na komputerze bez takiej aplikacji mapa otwiera się w przeglądarce, z openstreetmap.org."
+  "gshrPrivMap": "Gdy otwierasz miejsce w aplikacji z mapami, dostaje ona współrzędne. Na komputerze bez takiej aplikacji mapa otwiera się w przeglądarce, z openstreetmap.org.",
+  "gshrLinkTitle": "Dodać to?",
+  "gshrLinkChannel": "Link z innej aplikacji chce dodać kanał „{name}” do twojego radia.",
+  "gshrLinkContact": "Link z innej aplikacji chce dodać kontakt „{name}” do twojego radia."
 }

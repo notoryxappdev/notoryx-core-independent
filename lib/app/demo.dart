@@ -287,6 +287,7 @@ List<Override> demoOverrides(
   linkImageFetcherProvider.overrideWithValue((_) async => null),
   gifProvider.overrideWith((ref, _) async => null),
   translatorProvider.overrideWithValue(null),
+  systemRadioSearchProvider.overrideWithValue(null),
   mdnsSocketProvider.overrideWithValue(() async => throw NotInDemo()),
   multicastSwitchProvider.overrideWithValue((_) {}),
   mqttSinkProvider.overrideWithValue(_NoBroker.new),
@@ -383,6 +384,7 @@ final class _NoNotifications implements MessageNotifier {
     String? sender,
     String? draft,
     bool offLockScreen = false,
+    SpokenMessage? spoken,
   }) async {}
 
   @override

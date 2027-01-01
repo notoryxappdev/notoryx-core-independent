@@ -4217,5 +4217,8 @@
   "gshrMapOpen": "Otvoriť v mapovej aplikácii",
   "gshrMapOpenBody": "Druhá aplikácia dostane toto miesto a môže ho poslať na svoj server. Táto otázka sa zobrazí iba raz.",
   "gshrMapOpenFailed": "Mapu nedokázala otvoriť žiadna aplikácia.",
-  "gshrPrivMap": "Keď otvoríte miesto v mapovej aplikácii, dostane súradnice. Na počítači bez takej aplikácie sa mapa otvorí v prehliadači, z openstreetmap.org."
+  "gshrPrivMap": "Keď otvoríte miesto v mapovej aplikácii, dostane súradnice. Na počítači bez takej aplikácie sa mapa otvorí v prehliadači, z openstreetmap.org.",
+  "gshrLinkTitle": "Pridať toto?",
+  "gshrLinkChannel": "Odkaz z inej aplikácie chce do vášho rádia pridať kanál „{name}“.",
+  "gshrLinkContact": "Odkaz z inej aplikácie chce do vášho rádia pridať kontakt „{name}“."
 }
