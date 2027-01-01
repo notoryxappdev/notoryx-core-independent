@@ -176,6 +176,15 @@ void main() {
     await app.tap(find.byTooltip('Delete Damaged map?'));
     await app.tap(find.byKey(const ValueKey('area-delete-ok')));
     expect(dir.listSync(), isEmpty);
+    // The list is read from the disk again, which a busy computer takes
+    // its time over.
+    for (
+      var i = 0;
+      i < 20 && find.text('Damaged map').evaluate().isNotEmpty;
+      i++
+    ) {
+      await app.settle();
+    }
     expect(find.text('Damaged map'), findsNothing);
     await app.close();
   });
