@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../widgets/backdrop.dart';
+import '../widgets/trip_contact_picker.dart';
 import 'background_layer.dart';
 
 import 'field_log_screen.dart';
@@ -126,24 +127,7 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
 
   Future<void> _pickTripContact(List<Contact> choices) async {
     final notifier = ref.read(safetyProvider.notifier);
-    final picked = await showDialog<String>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: Text(context.l10n.addATripContact),
-        children: [
-          if (choices.isEmpty)
-            Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(context.l10n.noOtherPeopleInYourContacts),
-            ),
-          for (final c in choices)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, c.publicKey),
-              child: Text(c.name),
-            ),
-        ],
-      ),
-    );
+    final picked = await pickTripContact(context, choices);
     if (picked != null) await notifier.addTripContact(picked);
   }
 

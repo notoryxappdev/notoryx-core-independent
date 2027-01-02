@@ -19,6 +19,18 @@ final phonePositionProvider = Provider<Future<LatLng?> Function()>(
   },
 );
 
+/// Whether looking for the phone's position would first ask the person to
+/// allow it. Tests replace this.
+final asksForPositionProvider = Provider<Future<bool> Function()>(
+  (ref) => () async {
+    try {
+      return await Geolocator.checkPermission() == LocationPermission.denied;
+    } on Object {
+      return false;
+    }
+  },
+);
+
 /// The phone's position only if location is already allowed; never asks.
 /// Tests replace this.
 final allowedPhonePositionProvider = Provider<Future<LatLng?> Function()>(

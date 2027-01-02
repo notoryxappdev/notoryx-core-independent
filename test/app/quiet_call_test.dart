@@ -170,6 +170,10 @@ class _Phone {
   /// question on the screen.
   int asked = 0;
 
+  /// The question whether the app may look for the phone, while it isn't
+  /// answered. Null when that was settled before.
+  Completer<LatLng?>? question;
+
   DateTime now() => DateTime.utc(2026, 12, 30, 9).add(async.elapsed + slept);
 
   Connected get connected => Connected(
@@ -198,11 +202,16 @@ class _Phone {
           foregroundCheckProvider.overrideWithValue(() => false),
           phonePositionProvider.overrideWithValue(() async {
             asked++;
+            if (question case final open?) return open.future;
             await Future<void>.delayed(finding);
             return here;
           }),
+          asksForPositionProvider.overrideWithValue(
+            () async => question != null,
+          ),
           allowedPhonePositionProvider.overrideWithValue(() async {
             looks++;
+            if (question != null) return null;
             await Future<void>.delayed(finding);
             return here;
           }),
@@ -464,6 +473,85 @@ void main() {
     expect(p.onAir, isEmpty);
     expect(p.call, isNull);
     expect(p.safety.sosActive, isFalse);
+  });
+
+  group('an SOS while the phone would ask to be found', () {
+    void allow(_Phone p) {
+      final question = p.question!;
+      p.question = null;
+      question.complete(p.here);
+    }
+
+    phone('goes out first and asks then', (p) async {
+      p.question = Completer();
+      final before = p.now();
+      await p.wait(p.calls.sendSos);
+      expect(p.radio.sentTexts, ['SOS - I need help. Position unknown.']);
+      expect(p.now().difference(before), lessThan(const Duration(seconds: 1)));
+      await p.settle();
+      expect(p.asked, 1);
+
+      // Left open, it holds up no repeat and isn't asked again.
+      await p.after(const Duration(minutes: 6));
+      expect(p.radio.sentTexts, hasLength(2));
+      expect(p.asked, 1);
+    });
+
+    phone('goes out again with the position once it is allowed', (p) async {
+      p.question = Completer();
+      await p.wait(p.calls.sendSos);
+      await p.settle();
+      allow(p);
+      await p.after(const Duration(seconds: 2));
+      expect(p.radio.sentTexts, [
+        'SOS - I need help. Position unknown.',
+        'SOS (2) - I need help. Position 35.30000,-83.80000',
+      ]);
+    });
+
+    phone('sends nothing more when it had the radio’s position', (p) async {
+      p.radio
+        ..latitude = 35.5
+        ..longitude = -83.5;
+      p.question = Completer();
+      await p.wait(p.calls.sendSos);
+      await p.settle();
+      allow(p);
+      await p.after(const Duration(seconds: 2));
+      expect(p.radio.sentTexts, [
+        'SOS - I need help. Position 35.50000,-83.50000',
+      ]);
+    });
+
+    phone('sends nothing more when it is refused or the SOS is over', (
+      p,
+    ) async {
+      p.question = Completer();
+      await p.wait(p.calls.sendSos);
+      await p.settle();
+      await p.wait(() => p.calls.endSos(allClear: false));
+      allow(p);
+      await p.after(const Duration(seconds: 2));
+      expect(p.radio.sentTexts, hasLength(1));
+
+      p
+        ..question = Completer()
+        ..here = null;
+      await p.wait(p.calls.sendSos);
+      await p.settle();
+      allow(p);
+      await p.after(const Duration(seconds: 2));
+      expect(p.radio.sentTexts, hasLength(2));
+    });
+
+    phone('asks nothing when the second PIN began it', (p) async {
+      await p.choose(SecondPinUse.sos);
+      p.question = Completer();
+      await p.enter(_second);
+      await p.after(const Duration(minutes: 6));
+      expect(p.radio.sentTexts, hasLength(2));
+      expect(p.asked, 0);
+    });
   });
 
   phone('it sends an SOS after 15 seconds and repeats it', (p) async {

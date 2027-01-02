@@ -9,6 +9,7 @@ import '../l10n/l10n.dart';
 import '../radio/radio.dart';
 import '../theme/core_palette.dart';
 import '../widgets/backdrop.dart';
+import '../widgets/trip_contact_picker.dart';
 import 'background_layer.dart';
 import '../app/demo_mode.dart';
 import 'demo_gate.dart';
@@ -53,24 +54,7 @@ class _TripPlanScreenState extends ConsumerState<TripPlanScreen> {
 
   Future<void> _pick(List<Contact> choices) async {
     final safety = ref.read(safetyProvider.notifier);
-    final picked = await showDialog<String>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: Text(context.l10n.addATripContact),
-        children: [
-          if (choices.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(Gap.lg),
-              child: Text(context.l10n.noOtherPeopleInYourContacts),
-            ),
-          for (final c in choices)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, c.publicKey),
-              child: Text(c.name),
-            ),
-        ],
-      ),
-    );
+    final picked = await pickTripContact(context, choices);
     if (picked != null) await safety.addTripContact(picked);
   }
 

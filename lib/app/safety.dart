@@ -809,6 +809,9 @@ class Safety extends AsyncNotifier<SafetyState> {
     state = AsyncData(
       _current.copyWith(sosSince: since, sosLastSent: now, sosSends: sends),
     );
+    if (!s.sosActive && go == null && look) {
+      unawaited(_askForPlace(hadNone: at == null));
+    }
     return home;
   }
 
@@ -1385,7 +1388,10 @@ class Safety extends AsyncNotifier<SafetyState> {
         : null;
     final kept = quiet?.place;
     if (kept != null && kept.age < placeIsNew) return (at: kept.at, old: null);
-    final here = look ? await _phonePlace() : null;
+    // A question on the screen must not hold up a call for help.
+    final here = look && !(isCall && await ref.read(asksForPositionProvider)())
+        ? await _phonePlace()
+        : null;
     if (here != null) {
       quiet?.keepPlace(here, _now());
       return (at: here, old: null);
@@ -1396,6 +1402,23 @@ class Safety extends AsyncNotifier<SafetyState> {
     final there = await _radioPlace();
     if (there != null) return (at: there, old: null);
     return kept == null ? null : (at: kept.at, old: kept.age);
+  }
+
+  /// Asks to be allowed to find the phone, now that the first SOS is out, so
+  /// the next ones can say where it is. One that had no position at all goes
+  /// out again as soon as there is one.
+  Future<void> _askForPlace({required bool hadNone}) async {
+    try {
+      if (ref.read(coverModeProvider)) return;
+      if (!await ref.read(asksForPositionProvider)()) return;
+      final here = await ref.read(phonePositionProvider)();
+      if (here == null || !hadNone || !ref.mounted) return;
+      if (_current.sosRepeating) await sendSos();
+    } on Object catch (e) {
+      if (ref.mounted) {
+        ref.read(connectionLogProvider).add('asking where the phone is: $e');
+      }
+    }
   }
 
   /// Whether the radio in use has a position of its own that is on. Another
