@@ -33,7 +33,8 @@ from scratch for this repository, part of the NOTORYX family. MIT licensed.
 
 ## Status
 
-Test builds are out on the releases page. **Test 61** makes chats,
+Test builds are out on the releases page. **Test 62** fixes three
+things that the first test with real radios found, one of them about the SOS. Test 61 makes chats,
 contacts, repeaters and the map easier to use, sends messages in order, and can call for
 help from a second PIN. It also adds map filters, sharing to other apps, miles and °F,
 messages in the car, kept routes and US weather warnings. Test 59 is

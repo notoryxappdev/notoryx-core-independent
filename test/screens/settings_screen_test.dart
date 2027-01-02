@@ -410,6 +410,8 @@ void main() {
     // The page never opens by itself.
     expect(find.text(en.newsInstalled), findsNothing);
     await app.tap(find.byKey(const ValueKey('settings-news')));
+    // Newer versions stand above it, more of them with every release.
+    await app.scrollTo(find.text(en.newsInstalled));
     expect(find.text(en.newsInstalled), findsOneWidget);
     await tester.pageBack();
     await app.settle();
